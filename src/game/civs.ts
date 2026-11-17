@@ -473,8 +473,8 @@ export const CIVS: Record<CivId, Civ> = {
   mughal: {
     id: 'mughal',
     group: 'turk',
-    name: 'Böyük Moğol İmperiyası',
-    short: 'Moğol (Babur)',
+    name: 'Babur İmperiyası (Baburlular)',
+    short: 'Baburlular',
     color: '#00acc1',
     king: 'Babur',
     title: 'Padşah',
