@@ -13,6 +13,7 @@ import {
   reachable,
   trainableUnits,
   freeVillagers,
+  isWorkplace,
   popCap,
   population,
   unitStats,
@@ -58,22 +59,31 @@ export function planAI(state: GameState, pid: string): Order[] {
   for (const t of s.tiles) {
     if (t.owner !== pid) continue;
     for (const b of buildableHere(s, p, t)) {
-      if (b === 'road' || b === 'walls') continue;
+      if (b === 'road' || b === 'walls' || b === 'port') continue;
       if (canAfford(p.resources, BUILDING_COST[b])) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
       break;
     }
   }
 
+  // 2a. one port per coastal city once ships are known
+  if (p.techs.includes('sailing'))
+    for (const c of citiesOf(s, pid)) {
+      if (s.tiles.some((t) => t.ownerCity === c.id && t.building?.type === 'port')) continue;
+      const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('port'));
+      if (spot && canAfford(p.resources, BUILDING_COST.port)) tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'port' });
+    }
+
   // 2b. train villagers for idle buildings (keep food for a first soldier), then put them to work
-  const idleCount = s.tiles.filter((t) => t.owner === pid && t.building && !t.building.worked && t.building.type !== 'road' && t.building.type !== 'walls').length;
-  const reserve = armyCount(s, pid) < 2 ? 3 : 0;
+  const idleCount = s.tiles.filter((t) => t.owner === pid && t.building && !t.building.worked && isWorkplace(t.building.type)).length;
+  // the first villager always comes first: without one there is no income at all
+  const reserve = armyCount(s, pid) < 2 && p.villagers > 0 ? 3 : 0;
   const home = citiesOf(s, pid)[0];
   for (let i = freeVillagers(s, pid); i < idleCount && home; i++) {
     if (population(s, pid) >= popCap(s, pid) || p.resources.food - 2 < reserve) break;
     tryOrder({ kind: 'trainVillager', cityId: home.id });
   }
   for (const c of citiesOf(s, pid)) {
-    const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && t.building.type !== 'road' && t.building.type !== 'walls');
+    const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && isWorkplace(t.building.type));
     for (const t of idle) tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
   }
 
@@ -100,7 +110,14 @@ export function planAI(state: GameState, pid: string): Order[] {
         continue;
       }
     }
-    if (u.type === 'king') continue; // the king guards the capital
+    if (u.type === 'king') {
+      // the king guards the capital but steps off the city tile so it can train units
+      if (here.cityId) {
+        const step = [...reachable(s, u).keys()].map((k) => k.split(',').map(Number)).find(([x, y]) => dist(x, y, u.x, u.y) === 1);
+        if (step) tryOrder({ kind: 'move', unitId: u.id, x: step[0], y: step[1] });
+      }
+      continue;
+    }
     const goals: { x: number; y: number }[] = Object.values(s.cities).filter((c) => c.owner !== pid && seen(c.x, c.y));
     if (!goals.length) {
       // nothing known yet: explore towards the nearest unexplored land
@@ -126,7 +143,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   // early on, cheap and fast units grab villages; later the elite units fight
   const expanding = citiesOf(s, pid).length < 4 && Object.values(s.cities).some((c) => c.owner === null && p.explored[c.y * s.width + c.x]);
   const pref: UnitType[] = expanding
-    ? ['kipchak', 'sakaArcher', 'rider', 'horseArcher', 'qizilbash', 'warrior', 'archer', 'spearman']
+    ? ['kipchak', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
     : ['legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   for (const c of citiesOf(s, pid)) {
     if (population(s, pid) >= popCap(s, pid)) break;

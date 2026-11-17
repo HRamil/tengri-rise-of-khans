@@ -229,6 +229,18 @@ function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: 
           <Path d="M10 -2 L10 -12 L15 -4 Z" fill="#fafafa" />
         </G>
       );
+    case 'port':
+      return (
+        <G transform={`translate(${x} ${y + 4})`}>
+          <Polygon points={diamond(0, 0, 14)} fill="#a1785a" />
+          <Path d="M-14 0 L0 -7 L14 0" stroke="#7b5a3a" strokeWidth={2} fill="none" />
+          <Path d="M-12 2 L-12 8 M-4 6 L-4 12 M4 6 L4 12 M12 2 L12 8" stroke="#5d4037" strokeWidth={2} />
+          <Path d="M-4 -4 L-4 -22" stroke="#5d4037" strokeWidth={1.6} />
+          <Path d="M-4 -22 L6 -18 L-4 -14 Z" fill="#c0392b" />
+          <Rect x={4} y={-8} width={7} height={5} fill="#c68b4a" />
+          <Rect x={6} y={-12} width={5} height={4} fill="#b07a45" />
+        </G>
+      );
     default:
       return null;
   }
@@ -337,7 +349,8 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   if (t.resource === 'fruit' && b?.type !== 'farm') out.push(<Bush key="f" x={cx - 4} y={cy + 4} />);
   if (t.resource === 'animal' && !b) out.push(<Deer key="d" x={cx - 2} y={cy + 6} />);
   if (t.resource === 'fish' && !b) out.push(<Fish key="fi" x={cx} y={cy + 4} />);
-  if (b && b.type !== 'road' && b.type !== 'walls') {
+  if (b && b.type === 'port') out.push(<Building key="b" type="port" grow={false} x={cx} y={cy} />);
+  if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
     out.push(<Building key="b" type={b.type} grow={b.growIn > 0} x={cx} y={cy} />);
     if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
     else if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={false} />);

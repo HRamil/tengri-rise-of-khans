@@ -45,6 +45,7 @@ export const BUILDING_COST: Record<BuildingType, Partial<Resources>> = {
   quarry: { wood: 3 },
   goldmine: { wood: 3, stone: 2 },
   fishery: { wood: 2 },
+  port: { wood: 3 },
   road: { wood: 1 },
   walls: { stone: 5, wood: 2 },
 };
@@ -57,6 +58,7 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   quarry: 'Daş ocağı',
   goldmine: 'Qızıl mədəni',
   fishery: 'Balıqçılıq',
+  port: 'Liman',
   road: 'Yol',
   walls: 'Divar',
 };
@@ -189,8 +191,18 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
       if (!list.includes(ut)) list.push(ut);
     });
   }
-  const coastal = neighbors(s, city.x, city.y).some((t) => !isLand(t));
-  return list.filter((ut) => (ut === 'ship' ? coastal : true));
+  // ships are launched from a port in the city's land
+  return list.filter((ut) => (ut === 'ship' ? !!freePort(s, city) : true));
+}
+
+/** Buildings that need a villager to produce (roads, walls and ports don't) */
+export function isWorkplace(type: BuildingType): boolean {
+  return type !== 'road' && type !== 'walls' && type !== 'port';
+}
+
+/** A port tile of this city with nobody standing on it */
+export function freePort(s: GameState, city: City): Tile | undefined {
+  return s.tiles.find((t) => t.ownerCity === city.id && t.building?.type === 'port' && !unitAt(s, t.x, t.y));
 }
 
 export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] {
@@ -213,6 +225,8 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   if (t.terrain === 'mountain' && t.resource === 'gold' && unlocked.has('goldmine')) out.push('goldmine');
   else if (t.terrain === 'mountain' && unlocked.has('quarry')) out.push('quarry');
   if (t.terrain === 'water' && t.resource === 'fish' && unlocked.has('fishery')) out.push('fishery');
+  // a port goes on shallow water next to your own land
+  if (t.terrain === 'water' && unlocked.has('port') && neighbors(s, t.x, t.y).some((n) => isLand(n) && n.owner === p.id)) out.push('port');
   return out;
 }
 
@@ -426,7 +440,7 @@ export function cityRoom(c: City): number {
 }
 
 export function cityBuildings(s: GameState, c: City): Tile[] {
-  return s.tiles.filter((t) => t.ownerCity === c.id && t.building && t.building.type !== 'road' && t.building.type !== 'walls');
+  return s.tiles.filter((t) => t.ownerCity === c.id && t.building && isWorkplace(t.building.type));
 }
 
 export function workedCount(s: GameState, c: City): number {
@@ -442,7 +456,7 @@ export function totalVillagers(s: GameState, pid: string): number {
 }
 
 export function workedBuildings(s: GameState, pid: string): Tile[] {
-  return s.tiles.filter((t) => t.owner === pid && t.building?.worked && t.building.type !== 'road' && t.building.type !== 'walls');
+  return s.tiles.filter((t) => t.owner === pid && t.building?.worked && isWorkplace(t.building.type));
 }
 
 export function freeVillagers(s: GameState, pid: string): number {

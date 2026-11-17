@@ -73,8 +73,6 @@ export interface Civ {
   commanders: string[];
   cityNames: string[];
   levels: CivLevel[];
-  /** Can capture a village in the same round it arrives */
-  fastCapture?: boolean;
   /** +1 attack when fighting inside someone else's land (Malazgird) */
   enemyLandAttack?: boolean;
   /** Extra gold when capturing an enemy city */
@@ -102,9 +100,9 @@ export const CIVS: Record<CivId, Civ> = {
       catapult: { attack: 3, range: 2 },
     },
     shipName: 'Çay qayığı',
-    strengths: ['Ən sürətli atlılar (hərəkət 3)', 'Atlı oxçu ən uzağa vurur (məsafə 3)', 'Kəndi gəldiyi turda tutur'],
+    strengths: ['Ən sürətli atlılar (hərəkət 3)', 'Atlı oxçu ən uzağa vurur (məsafə 3)', 'Kəndlərdən +3 qızıl'],
     weakness: 'Zəif donanma və mühasirə',
-    fastCapture: true,
+    villageReward: 3,
     commanders: [
       'Bleda', 'Ruqila', 'Oktar', 'Aybars', 'Mundzuk', 'Ellak', 'Dengizik', 'İrnik', 'Emnetzur',
       'Ultzindur', 'Onegesius', 'Skotta', 'Edeko', 'Orestes', 'Basik', 'Kursik', 'Balamber', 'Uldin', 'Karaton',
@@ -123,7 +121,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Böyük Hun',
     color: '#8e44ad',
     king: 'Mete Xan',
-    startTech: 'smithing',
+    startTech: 'mining',
     uniqueTechs: { armor: 'decimalArmy', archery: 'whistlingArrow' },
     units: {
       rider: { hp: 11 },
@@ -149,7 +147,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Osmanlı',
     color: '#27ae60',
     king: 'Fatih Sultan Mehmet',
-    startTech: 'sailing',
+    startTech: 'fishing',
     uniqueTechs: { smithing: 'janissaryCorps', gunpowder: 'shahiCannon' },
     units: {
       rider: { hp: 11 },
@@ -179,7 +177,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Səfəvi',
     color: '#d35400',
     king: 'Şah İsmayıl',
-    startTech: 'silkRoad',
+    startTech: 'qizilbashOrder',
     uniqueTechs: { trade: 'silkRoad', horsemanship: 'qizilbashOrder' },
     units: {
       rider: { attack: 3, hp: 11 },
@@ -234,7 +232,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Səlcuqlu',
     color: '#16a085',
     king: 'Alp Arslan',
-    startTech: 'archery',
+    startTech: 'turkmenRaid',
     uniqueTechs: { horsemanship: 'turkmenRaid', armor: 'ghulamGuard' },
     units: {
       horseArcher: { hp: 10, attack: 3 },
@@ -260,14 +258,14 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Teymuri',
     color: '#7f8c8d',
     king: 'Əmir Teymur',
-    startTech: 'siege',
+    startTech: 'forestry',
     uniqueTechs: { mounted: 'warElephants', walls: 'registan' },
     units: {
       catapult: { hp: 10, attack: 5 },
       ship: { hp: 9 },
     },
     shipName: 'Teymuri gəmisi',
-    strengths: ['Mühasirə ustası: mancanaq dərhal açıq, hücum 5', 'Döyüş filləri (can 18)', 'Fəth olunan şəhərdən +5 qızıl'],
+    strengths: ['Mühasirə ustası: mancanaq hücum 5', 'Döyüş filləri (can 18)', 'Fəth olunan şəhərdən +5 qızıl'],
     weakness: 'Atlılar adi səviyyədə',
     conquestLoot: 5,
     commanders: ['Şahrux', 'Uluğ bəy', 'Miranşah', 'Ömər Şeyx Mirzə', 'Pir Məhəmməd', 'Xəlil Sultan', 'Məhəmməd Sultan', 'Hüseyn Bayqara', 'Babur'],
@@ -342,7 +340,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Persiya',
     color: '#5b2c6f',
     king: 'Kir II',
-    startTech: 'immortals',
+    startTech: 'farming',
     uniqueTechs: { archery: 'immortals', trade: 'royalRoad' },
     units: {
       archer: { hp: 11, attack: 3 },
@@ -394,7 +392,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Roma',
     color: '#922b21',
     king: 'Yuli Sezar',
-    startTech: 'legion',
+    startTech: 'mining',
     uniqueTechs: { roads: 'romanRoads', smithing: 'legion' },
     units: {
       warrior: { hp: 11, defense: 3 },
@@ -404,7 +402,7 @@ export const CIVS: Record<CivId, Civ> = {
       rider: { hp: 9 },
     },
     shipName: 'Trirem',
-    strengths: ['Legioner dərhal açıq: ən dözümlü piyada', 'Roma yolları: yollu şəhərlər +1 qızıl', 'Güclü donanma (can 12)'],
+    strengths: ['Legioner: ən dözümlü piyada', 'Roma yolları: yollu şəhərlər +1 qızıl', 'Güclü donanma (can 12)'],
     weakness: 'Atlılar zəif',
     commanders: ['Mark Antoni', 'Tit Labien', 'Desim Brut', 'Qay Trebon', 'Kvint Siseron', 'Publi Kras', 'Lepid', 'Aqrippa'],
     cityNames: ['Roma', 'Ravenna', 'Mediolanum', 'Kapua', 'Massiliya', 'Neapol', 'Brundizi', 'Akvileya'],
@@ -421,7 +419,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Fransa',
     color: '#1f3a93',
     king: 'Napoleon Bonapart',
-    startTech: 'roads',
+    startTech: 'farming',
     uniqueTechs: { smithing: 'imperialGuard', gunpowder: 'artilleryCorps' },
     units: {
       warrior: { attack: 1 },

@@ -13,7 +13,9 @@ import {
   citiesOf,
   claimTerritory,
   dist,
+  freePort,
   freeVillagers,
+  isWorkplace,
   neighbors,
   workedBuildings,
   newId,
@@ -150,7 +152,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const c = t.cityId ? s.cities[t.cityId] : undefined;
       if (!c || c.owner === p.id) return fail(ev, p, 'Burada tutulacaq kənd yoxdur');
       const stayed = u.startX === u.x && u.startY === u.y && !u.fresh;
-      if (!stayed && !CIVS[p.civId].fastCapture) return fail(ev, p, 'Kəndi tutmaq üçün bir tur orada qalmaq lazımdır');
+      // like Polytopia: arrive this round, capture next round
+      if (!stayed) return fail(ev, p, 'Kəndi tutmaq üçün bir tur orada qalmaq lazımdır');
       captureCity(s, p, c, ev);
       u.moved = true;
       u.attacked = true;
@@ -159,13 +162,15 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'train': {
       const c = s.cities[o.cityId];
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
-      if (unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
+      const port = o.unitType === 'ship' ? freePort(s, c) : undefined;
+      if (o.unitType === 'ship' && !port) return fail(ev, p, `${c.name}: boş liman yoxdur — dəniz kənarında liman tik`);
+      if (o.unitType !== 'ship' && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
       const cost = UNIT_COST[o.unitType];
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
-      const u = spawnUnit(s, p, o.unitType, c.x, c.y);
+      const u = port ? spawnUnit(s, p, o.unitType, port.x, port.y) : spawnUnit(s, p, o.unitType, c.x, c.y);
       ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
       return;
     }
@@ -198,7 +203,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'assign': {
       const t = tileAt(s, o.x, o.y);
       const b = t?.building;
-      if (!t || !b || t.owner !== p.id || b.type === 'road' || b.type === 'walls') return fail(ev, p, 'Burada kəndli işləyə bilməz');
+      if (!t || !b || t.owner !== p.id || !isWorkplace(b.type)) return fail(ev, p, 'Burada kəndli işləyə bilməz');
       if (b.worked === o.on) return fail(ev, p, o.on ? 'Burada artıq kəndli işləyir' : 'Burada kəndli yoxdur');
       if (o.on && freeVillagers(s, p.id) <= 0) return fail(ev, p, 'İmperiyada boş kəndli yoxdur — şəhərləri böyüt və ya kənd tut');
       b.worked = o.on;

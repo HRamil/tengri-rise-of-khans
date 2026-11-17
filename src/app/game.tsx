@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IsoMap } from '@/components/IsoMap';
 import { KingPortrait } from '@/components/KingPortrait';
+import { TechTree } from '@/components/TechTree';
 import { theme } from '@/components/theme';
 import { planAI } from '@/game/ai';
 import { CIV_LIST, CIVS, UNIT_NAMES } from '@/game/civs';
@@ -24,6 +25,7 @@ import {
   cityBuildings,
   dist,
   freeVillagers,
+  isWorkplace,
   totalVillagers,
   playerIncome,
   reachable,
@@ -38,7 +40,7 @@ import {
   unitStats,
   visibleTiles,
 } from '@/game/rules';
-import { ALL_TECHS, BRANCH_NAMES, techCost, techTreeFor, type Branch } from '@/game/techs';
+import { ALL_TECHS, techCost, techTreeFor } from '@/game/techs';
 import { resolveRound, type Frame } from '@/game/turn';
 import type { CivId, GameState, Order, Resources, Unit } from '@/game/types';
 
@@ -119,18 +121,19 @@ interface Replay {
 }
 
 export default function Game() {
-  const params = useLocalSearchParams<{ civ?: string; seed?: string; reveal?: string }>();
+  const params = useLocalSearchParams<{ civ?: string; seed?: string; reveal?: string; size?: string; rivals?: string }>();
   const myCiv = (params.civ && params.civ in CIVS ? params.civ : 'europeanHuns') as CivId;
 
   const [game, setGame] = useState<GameState>(() =>
     newGame({
       seed: params.seed ? Number(params.seed) : undefined,
+      size: params.size ? Number(params.size) : 16,
       players: [
         { civId: myCiv, isAI: false, name: 'Sən' },
         // 3 random rivals from the other khanates
         ...CIV_LIST.filter((c) => c.id !== myCiv)
           .sort(() => Math.random() - 0.5)
-          .slice(0, 3)
+          .slice(0, params.rivals ? Number(params.rivals) : 3)
           .map((c) => ({ civId: c.id, isAI: true })),
       ],
     }),
@@ -434,7 +437,7 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
             <Text style={styles.chipCount}>×{maxTrainable(state, VILLAGER_COST)} mümkün</Text>
           </Pressable>
           {units.map((ut) => {
-            const ok = !full && canAfford(p.resources, UNIT_COST[ut]) && !unitAt(state, city.x, city.y);
+            const ok = !full && canAfford(p.resources, UNIT_COST[ut]) && (ut === 'ship' || !unitAt(state, city.x, city.y));
             return (
               <Pressable key={ut} style={[styles.chip, !ok && styles.disabled]} onPress={() => addOrder({ kind: 'train', cityId: city.id, unitType: ut })}>
                 <Text style={styles.chipText}>{ut === 'ship' ? CIVS[p.civId].shipName : UNIT_NAMES[ut]}</Text>
@@ -470,7 +473,7 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
   const resNames: Record<string, string> = { fruit: 'meyvə', animal: 'heyvan', fish: 'balıq', gold: 'qızıl damarı' };
   const b = t.building;
   const workCity = t.ownerCity ? state.cities[t.ownerCity] : undefined;
-  const producing = b && b.type !== 'road' && b.type !== 'walls';
+  const producing = b && isWorkplace(b.type);
   const yieldText = b ? costText(buildingYield(p, b.type)).replace('pulsuz', '') : '';
   return (
     <View>
@@ -499,7 +502,14 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
         </View>
       ) : null}
       {t.owner !== ME ? <Text style={styles.small}>Bu torpaq sənin deyil.</Text> : null}
-      {t.owner === ME && !opts.length && !b && !t.cityId ? <Text style={styles.small}>Burada tikmək üçün araşdırma lazımdır.</Text> : null}
+      {t.owner === ME && !opts.length && !b && !t.cityId ? (
+        <Text style={styles.small}>
+          {t.terrain === 'water'
+            ? 'Liman (gəmi yeri) üçün Balıqçılıq, gəmi üçün Gəmiçilik araşdırması lazımdır.'
+            : 'Burada tikmək üçün araşdırma lazımdır.'}
+        </Text>
+      ) : null}
+      {b?.type === 'port' ? <Text style={styles.small}>⚓ Liman: bu şəhərdə döyüş gəmisi hazırlamaq olar (Gəmiçilik lazımdır).</Text> : null}
       <View style={styles.row}>
         {opts.map((b) => (
           <Pressable key={b} style={[styles.chip, !canAfford(p.resources, BUILDING_COST[b]) && styles.disabled]} onPress={() => addOrder({ kind: 'build', x: t.x, y: t.y, building: b })}>
@@ -522,36 +532,16 @@ function TechModal({ visible, onClose, state, addOrder }: { visible: boolean; on
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalBg}>
-        <View style={[styles.modal, { maxHeight: '85%' }]}>
+        <View style={[styles.modal, { height: '88%' }]}>
           <Text style={styles.panelTitle}>📜 Araşdırma · 🪙 {p.resources.gold}</Text>
-          <ScrollView>
-            {(Object.keys(BRANCH_NAMES) as Branch[]).map((b) => (
-              <View key={b} style={{ marginBottom: 10 }}>
-                <Text style={styles.branch}>{BRANCH_NAMES[b]}</Text>
-                {tree
-                  .filter((t) => t.branch === b)
-                  .map((t) => {
-                    const done = p.techs.includes(t.id);
-                    const open = avail.includes(t.id);
-                    const cost = techCost(ALL_TECHS[t.id], cities, p.civId);
-                    return (
-                      <Pressable
-                        key={t.id}
-                        disabled={!open}
-                        onPress={() => addOrder({ kind: 'research', techId: t.id })}
-                        style={[styles.tech, done && { borderColor: theme.ok }, !open && !done && styles.disabled]}
-                      >
-                        <Text style={styles.chipText}>
-                          {done ? '✅ ' : t.unique ? '⭐ ' : ''}
-                          {t.name} {open ? `· 🪙${cost}` : ''}
-                        </Text>
-                        <Text style={styles.chipCost}>{t.text}</Text>
-                      </Pressable>
-                    );
-                  })}
-              </View>
-            ))}
-          </ScrollView>
+          <TechTree
+            tree={tree}
+            known={p.techs}
+            available={avail}
+            gold={p.resources.gold}
+            cost={(t) => techCost(ALL_TECHS[t.id], cities, p.civId)}
+            onResearch={(t) => addOrder({ kind: 'research', techId: t.id })}
+          />
           <Pressable style={styles.btnEnd} onPress={onClose}>
             <Text style={styles.btnEndText}>Bağla</Text>
           </Pressable>

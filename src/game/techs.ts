@@ -1,13 +1,14 @@
 import { CIVS } from './civs';
 import type { BuildingType, CivId, UnitType } from './types';
 
-export type Branch = 'economy' | 'military' | 'navy' | 'building';
+export type Branch = 'economy' | 'riding' | 'forest' | 'mining' | 'navy';
 
 export const BRANCH_NAMES: Record<Branch, string> = {
-  economy: 'İqtisadiyyat',
-  military: 'Ordu',
-  navy: 'Donanma',
-  building: 'Tikinti',
+  economy: 'Torpaq',
+  riding: 'At',
+  forest: 'Meşə',
+  mining: 'Dağ',
+  navy: 'Dəniz',
 };
 
 export interface Tech {
@@ -23,59 +24,69 @@ export interface Tech {
   unique?: boolean;
 }
 
+/**
+ * The research tree grows from one trunk into five branches (like Polytopia):
+ * only the five first techs are open at the start, everything else needs its parent.
+ */
 const COMMON: Tech[] = [
-  // İqtisadiyyat
+  // Torpaq
   { id: 'farming', name: 'Əkinçilik', branch: 'economy', tier: 1, unlocksBuildings: ['farm'], text: 'Tarla tikmək olar' },
   { id: 'irrigation', name: 'Suvarma', branch: 'economy', tier: 2, requires: 'farming', text: 'Tarlalar +1 ət verir' },
   { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'irrigation', text: 'Hər şəhər +1 qızıl' },
   { id: 'trade', name: 'Ticarət yolu', branch: 'economy', tier: 4, requires: 'market', text: 'Paytaxta yolla bağlı şəhər +1 qızıl' },
-  // Ordu
-  { id: 'archery', name: 'Oxçuluq', branch: 'military', tier: 1, unlocksUnits: ['archer'], text: 'Oxçu hazırlamaq olar' },
-  { id: 'horsemanship', name: 'Atçılıq', branch: 'military', tier: 1, unlocksUnits: ['rider'], text: 'Atlı hazırlamaq olar' },
-  { id: 'smithing', name: 'Dəmirçilik', branch: 'military', tier: 2, unlocksUnits: ['spearman'], text: 'Nizəçi (atlıya qarşı 2 qat)' },
-  { id: 'armor', name: 'Zireh', branch: 'military', tier: 3, requires: 'smithing', text: 'Bütün quru vahidləri +1 müdafiə' },
-  { id: 'mounted', name: 'Atlı oxçuluq', branch: 'military', tier: 3, requires: 'horsemanship', unlocksUnits: ['horseArcher'], text: 'Atlı oxçu' },
-  { id: 'siege', name: 'Mühasirə', branch: 'military', tier: 3, requires: 'smithing', unlocksUnits: ['catapult'], text: 'Mancanaq (şəhərə 2 qat zərər)' },
-  { id: 'gunpowder', name: 'Barıt', branch: 'military', tier: 4, requires: 'siege', text: 'Toplar +2 hücum' },
-  // Donanma
-  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery'], text: 'Balıqçılıq tikmək olar' },
-  { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, unlocksUnits: ['ship'], text: 'Döyüş gəmisi' },
+  // At
+  { id: 'horsemanship', name: 'Atçılıq', branch: 'riding', tier: 1, unlocksUnits: ['rider'], text: 'Atlı hazırlamaq olar' },
+  { id: 'roads', name: 'Yol', branch: 'riding', tier: 2, requires: 'horsemanship', unlocksBuildings: ['road'], text: 'Yolda hərəkət 2 qat sürətli' },
+  { id: 'mounted', name: 'Atlı oxçuluq', branch: 'riding', tier: 2, requires: 'horsemanship', unlocksUnits: ['horseArcher'], text: 'Atlı oxçu' },
+  // Meşə
+  { id: 'forestry', name: 'Meşəçilik', branch: 'forest', tier: 1, unlocksBuildings: ['lumber'], text: 'Odunçu tikmək olar' },
+  { id: 'archery', name: 'Oxçuluq', branch: 'forest', tier: 2, requires: 'forestry', unlocksUnits: ['archer'], text: 'Oxçu hazırlamaq olar' },
+  { id: 'siege', name: 'Mühasirə', branch: 'forest', tier: 3, requires: 'archery', unlocksUnits: ['catapult'], text: 'Mancanaq (şəhərə 2 qat zərər)' },
+  { id: 'gunpowder', name: 'Barıt', branch: 'forest', tier: 4, requires: 'siege', text: 'Toplar +2 hücum' },
+  // Dağ
+  { id: 'mining', name: 'Mədənçilik', branch: 'mining', tier: 1, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı və qızıl mədəni' },
+  { id: 'smithing', name: 'Dəmirçilik', branch: 'mining', tier: 2, requires: 'mining', unlocksUnits: ['spearman'], text: 'Nizəçi (atlıya qarşı 2 qat)' },
+  { id: 'armor', name: 'Zireh', branch: 'mining', tier: 3, requires: 'smithing', text: 'Bütün quru vahidləri +1 müdafiə' },
+  { id: 'walls', name: 'Divar', branch: 'mining', tier: 2, requires: 'mining', unlocksBuildings: ['walls'], text: 'Şəhər divarı (müdafiə 3 qat)' },
+  // Dəniz
+  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery', 'port'], text: 'Balıqçılıq və liman tikmək olar' },
+  { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, requires: 'fishing', unlocksUnits: ['ship'], text: 'Limanda döyüş gəmisi' },
   { id: 'navigation', name: 'Naviqasiya', branch: 'navy', tier: 3, requires: 'sailing', text: 'Gəmilər +1 hərəkət' },
   { id: 'cannonShips', name: 'Toplu gəmi', branch: 'navy', tier: 4, requires: 'navigation', text: 'Gəmilər +1 hücum' },
-  // Tikinti
-  { id: 'roads', name: 'Yol', branch: 'building', tier: 1, unlocksBuildings: ['road'], text: 'Yolda hərəkət 2 qat sürətli' },
-  { id: 'forestry', name: 'Meşəçilik', branch: 'building', tier: 1, unlocksBuildings: ['lumber'], text: 'Odunçu tikmək olar' },
-  { id: 'mining', name: 'Mədənçilik', branch: 'building', tier: 2, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı və qızıl mədəni' },
-  { id: 'walls', name: 'Divar', branch: 'building', tier: 3, requires: 'mining', unlocksBuildings: ['walls'], text: 'Şəhər divarı (müdafiə 3 qat)' },
 ];
 
+/** Parent → children, for drawing the tree */
+export function techChildren(tree: Tech[], parent: string | undefined): Tech[] {
+  return tree.filter((t) => t.requires === parent);
+}
+
 const UNIQUE: Tech[] = [
-  { id: 'compositeBow', name: 'Kompozit yay', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer', 'horseArcher'], text: 'Oxçu və atlı oxçu dərhal açılır' },
-  { id: 'nomadMarch', name: 'Köçəri yürüş', branch: 'building', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + atlılar çöldə yolsuz da sürətli' },
-  { id: 'decimalArmy', name: 'Onluq sistem', branch: 'military', tier: 3, requires: 'smithing', unique: true, text: 'Yanında 2+ dost olan vahid +1 hücum, +1 müdafiə' },
-  { id: 'whistlingArrow', name: 'Fit verən ox', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer'], text: 'Oxçular +1 hücum' },
-  { id: 'janissaryCorps', name: 'Yeniçəri ocağı', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'janissary'], text: 'Yeniçəri: tüfəngli elit piyada' },
-  { id: 'shahiCannon', name: 'Şahi top', branch: 'military', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum, divara 3 qat zərər' },
+  { id: 'compositeBow', name: 'Kompozit yay', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['archer', 'horseArcher'], text: 'Oxçu və atlı oxçu dərhal açılır' },
+  { id: 'nomadMarch', name: 'Köçəri yürüş', branch: 'mining', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + atlılar çöldə yolsuz da sürətli' },
+  { id: 'decimalArmy', name: 'Onluq sistem', branch: 'riding', tier: 3, requires: 'smithing', unique: true, text: 'Yanında 2+ dost olan vahid +1 hücum, +1 müdafiə' },
+  { id: 'whistlingArrow', name: 'Fit verən ox', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['archer'], text: 'Oxçular +1 hücum' },
+  { id: 'janissaryCorps', name: 'Yeniçəri ocağı', branch: 'riding', tier: 2, unique: true, unlocksUnits: ['spearman', 'janissary'], text: 'Yeniçəri: tüfəngli elit piyada' },
+  { id: 'shahiCannon', name: 'Şahi top', branch: 'riding', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum, divara 3 qat zərər' },
   { id: 'silkRoad', name: 'İpək yolu', branch: 'economy', tier: 4, unique: true, text: 'Yolla bağlı şəhərlər +2 qızıl' },
-  { id: 'ironForge', name: 'Dəmir ocağı', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'boru'], text: 'Börü atlısı: zirehli elit atlı' },
-  { id: 'orkhonOath', name: 'Orxon andı', branch: 'military', tier: 3, requires: 'ironForge', unique: true, text: 'Zireh (+1 müdafiə) və qəhrəmanlar +5 can' },
-  { id: 'turkmenRaid', name: 'Türkmən axını', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'horseArcher'], text: 'Atlı və atlı oxçu dərhal açılır' },
-  { id: 'ghulamGuard', name: 'Qulam mühafizəsi', branch: 'military', tier: 3, requires: 'smithing', unique: true, unlocksUnits: ['ghulam'], text: 'Zireh (+1 müdafiə) və Qulam elit atlısı' },
-  { id: 'warElephants', name: 'Döyüş filləri', branch: 'military', tier: 3, requires: 'horsemanship', unique: true, unlocksUnits: ['horseArcher', 'elephant'], text: 'Döyüş fili və atlı oxçu' },
-  { id: 'registan', name: 'Registan', branch: 'building', tier: 3, requires: 'mining', unique: true, unlocksBuildings: ['walls'], text: 'Divar və hər şəhər +1 qızıl' },
-  { id: 'kipchakHost', name: 'Qıpçaq ordası', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'kipchak'], text: 'Atlı və Qıpçaq atlısı' },
+  { id: 'ironForge', name: 'Dəmir ocağı', branch: 'riding', tier: 2, unique: true, unlocksUnits: ['spearman', 'boru'], text: 'Börü atlısı: zirehli elit atlı' },
+  { id: 'orkhonOath', name: 'Orxon andı', branch: 'riding', tier: 3, requires: 'ironForge', unique: true, text: 'Zireh (+1 müdafiə) və qəhrəmanlar +5 can' },
+  { id: 'turkmenRaid', name: 'Türkmən axını', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['rider', 'horseArcher'], text: 'Atlı və atlı oxçu dərhal açılır' },
+  { id: 'ghulamGuard', name: 'Qulam mühafizəsi', branch: 'riding', tier: 3, requires: 'smithing', unique: true, unlocksUnits: ['ghulam'], text: 'Zireh (+1 müdafiə) və Qulam elit atlısı' },
+  { id: 'warElephants', name: 'Döyüş filləri', branch: 'riding', tier: 3, requires: 'horsemanship', unique: true, unlocksUnits: ['horseArcher', 'elephant'], text: 'Döyüş fili və atlı oxçu' },
+  { id: 'registan', name: 'Registan', branch: 'mining', tier: 3, requires: 'mining', unique: true, unlocksBuildings: ['walls'], text: 'Divar və hər şəhər +1 qızıl' },
+  { id: 'kipchakHost', name: 'Qıpçaq ordası', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['rider', 'kipchak'], text: 'Atlı və Qıpçaq atlısı' },
   { id: 'yam', name: 'Yam sistemi', branch: 'economy', tier: 4, requires: 'market', unique: true, unlocksBuildings: ['road'], text: 'Yol + paytaxta bağlı şəhər +1 qızıl' },
-  { id: 'sakaHorse', name: 'Saka atçılığı', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'sakaArcher'], text: 'Atlı və Saka atlı oxçusu' },
-  { id: 'goldenArmor', name: 'Qızıl zireh', branch: 'military', tier: 3, requires: 'smithing', unique: true, text: 'Zireh (+1 müdafiə), atlılar +2 can' },
-  { id: 'immortals', name: 'Ölümsüzlər', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer', 'immortal'], text: 'Oxçu və Ölümsüzlər' },
+  { id: 'sakaHorse', name: 'Saka atçılığı', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['rider', 'sakaArcher'], text: 'Atlı və Saka atlı oxçusu' },
+  { id: 'goldenArmor', name: 'Qızıl zireh', branch: 'riding', tier: 3, requires: 'smithing', unique: true, text: 'Zireh (+1 müdafiə), atlılar +2 can' },
+  { id: 'immortals', name: 'Ölümsüzlər', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['archer', 'immortal'], text: 'Oxçu və Ölümsüzlər' },
   { id: 'royalRoad', name: 'Şah yolu', branch: 'economy', tier: 4, requires: 'market', unique: true, unlocksBuildings: ['road'], text: 'Yol + paytaxta bağlı şəhər +1 qızıl' },
-  { id: 'companions', name: 'Hetayrlar', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider'], text: 'Hetayr atlısı (hücum 3)' },
-  { id: 'sarissa', name: 'Sarissa', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'phalanx'], text: 'Falanqa: atlıya qarşı 2 qat' },
-  { id: 'romanRoads', name: 'Roma yolları', branch: 'building', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + yolla bağlı şəhər +1 qızıl' },
-  { id: 'legion', name: 'Legion', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'legionary'], text: 'Legioner: dözümlü elit piyada' },
-  { id: 'imperialGuard', name: 'İmperator qvardiyası', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'guard'], text: 'Tüfəngli elit piyada' },
-  { id: 'artilleryCorps', name: 'Artilleriya korpusu', branch: 'military', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum' },
-  { id: 'qizilbashOrder', name: 'Qızılbaş təriqəti', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'qizilbash'], text: 'Qızılbaş elit atlısı' },
+  { id: 'companions', name: 'Hetayrlar', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['rider'], text: 'Hetayr atlısı (hücum 3)' },
+  { id: 'sarissa', name: 'Sarissa', branch: 'riding', tier: 2, unique: true, unlocksUnits: ['spearman', 'phalanx'], text: 'Falanqa: atlıya qarşı 2 qat' },
+  { id: 'romanRoads', name: 'Roma yolları', branch: 'mining', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + yolla bağlı şəhər +1 qızıl' },
+  { id: 'legion', name: 'Legion', branch: 'riding', tier: 2, unique: true, unlocksUnits: ['spearman', 'legionary'], text: 'Legioner: dözümlü elit piyada' },
+  { id: 'imperialGuard', name: 'İmperator qvardiyası', branch: 'riding', tier: 2, unique: true, unlocksUnits: ['spearman', 'guard'], text: 'Tüfəngli elit piyada' },
+  { id: 'artilleryCorps', name: 'Artilleriya korpusu', branch: 'riding', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum' },
+  { id: 'qizilbashOrder', name: 'Qızılbaş təriqəti', branch: 'riding', tier: 1, unique: true, unlocksUnits: ['rider', 'qizilbash'], text: 'Qızılbaş elit atlısı' },
 ];
 
 export const ALL_TECHS: Record<string, Tech> = Object.fromEntries([...COMMON, ...UNIQUE].map((t) => [t.id, t]));
@@ -87,8 +98,8 @@ export function techTreeFor(civId: CivId): Tech[] {
     const uid = civ.uniqueTechs[t.id];
     if (!uid) return t;
     const u = ALL_TECHS[uid];
-    // keep the slot's prerequisite unless unique defines one
-    return { ...u, requires: u.requires ?? t.requires };
+    // a unique tech sits in the same place of the tree as the one it replaces
+    return { ...u, branch: t.branch, tier: t.tier, requires: t.requires ? civTechId(civId, t.requires) : undefined };
   });
 }
 

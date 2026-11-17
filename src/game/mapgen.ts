@@ -2,6 +2,23 @@ import { CIVS } from './civs';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
 import type { CivId, GameState, Player, Tile } from './types';
 
+export interface MapSize {
+  id: string;
+  name: string;
+  size: number;
+  maxRivals: number;
+  defaultRivals: number;
+}
+
+/** Five map sizes (side × side tiles) */
+export const MAP_SIZES: MapSize[] = [
+  { id: 'small', name: 'Kiçik', size: 12, maxRivals: 3, defaultRivals: 1 },
+  { id: 'medium', name: 'Orta', size: 16, maxRivals: 5, defaultRivals: 3 },
+  { id: 'large', name: 'Böyük', size: 20, maxRivals: 7, defaultRivals: 4 },
+  { id: 'huge', name: 'Nəhəng', size: 26, maxRivals: 10, defaultRivals: 6 },
+  { id: 'massive', name: 'Massiv', size: 32, maxRivals: 12, defaultRivals: 8 },
+];
+
 export interface NewGameOptions {
   seed?: number;
   size?: number;
@@ -83,12 +100,23 @@ export function newGame(opts: NewGameOptions): GameState {
 
   // --- players & capitals: spread out over land ---
   const landTiles = s.tiles.filter((t) => t.terrain === 'field' || t.terrain === 'forest');
-  const corners: [number, number][] = [
-    [2, 2],
-    [size - 3, size - 3],
-    [size - 3, 2],
-    [2, size - 3],
-  ];
+  // capitals as far apart as possible (works for 2 to 13 players)
+  const spots: Tile[] = [];
+  const candidates = landTiles.filter((t) => dist(t.x, t.y, cx, cx) < size / 2 - 1);
+  const pool = candidates.length >= opts.players.length ? candidates : landTiles;
+  for (let i = 0; i < opts.players.length; i++) {
+    let best: Tile | undefined;
+    let bestD = -1;
+    for (const t of pool) {
+      if (spots.includes(t)) continue;
+      const d = spots.length ? Math.min(...spots.map((o) => dist(o.x, o.y, t.x, t.y))) : dist(t.x, t.y, 2, 2) === 0 ? 99 : 99 - dist(t.x, t.y, 2, 2);
+      if (d > bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    spots.push(best!);
+  }
   opts.players.forEach((po, i) => {
     const civ = CIVS[po.civId];
     const p: Player = {
@@ -106,10 +134,7 @@ export function newGame(opts: NewGameOptions): GameState {
       villagers: 0,
     };
     s.players.push(p);
-    const [tx, ty] = corners[i % corners.length];
-    const spot = landTiles
-      .filter((t) => !t.cityId)
-      .sort((a, b) => dist(a.x, a.y, tx, ty) - dist(b.x, b.y, tx, ty))[0];
+    const spot = spots[i];
     spot.terrain = 'field';
     spot.resource = undefined;
     const id = `c${s.nextId++}`;

@@ -14,6 +14,7 @@ export type BuildingType =
   | 'quarry' // daş ocağı — daş
   | 'goldmine' // qızıl mədəni — qızıl
   | 'fishery' // balıqçılıq — ət
+  | 'port' // liman — gəmilər burada hazırlanır
   | 'road' // yol
   | 'walls'; // divar (şəhər xanasında)
 
