@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Tengri serverini qurur və ya yeniləyir. sudo/root lazım deyil.
+#   bash server/deploy.sh
+# Docker işləyirsə Docker ilə, yoxsa Node.js (nvm) + pm2 ilə işə salır.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+
+echo "== Kod yenilənir"
+git pull --ff-only || echo "(git pull alınmadı — yerli kodla davam edirik)"
+
+if [ ! -f server/.env ]; then
+  cp server/.env.example server/.env
+  echo
+  echo "server/.env yaradıldı. İndi doldur və skripti yenidən işə sal:"
+  echo "  nano server/.env"
+  exit 1
+fi
+PORT="$(grep -E '^PORT=' server/.env | cut -d= -f2 | tr -d '[:space:]')"
+PORT="${PORT:-1313}"
+
+if docker ps >/dev/null 2>&1; then
+  echo "== Docker tapıldı, konteyner qurulur"
+  docker compose -f server/docker-compose.yml up -d --build
+else
+  echo "== Docker yoxdur və ya icazə yoxdur — Node.js ilə işə salırıq"
+  export NVM_DIR="$HOME/.nvm"
+  NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  if [ "$NODE_MAJOR" -lt 20 ]; then
+    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+      echo "== nvm quraşdırılır (ev qovluğuna, sudo olmadan)"
+      curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+    fi
+    # shellcheck disable=SC1091
+    . "$NVM_DIR/nvm.sh"
+    nvm install 22 >/dev/null
+    nvm use 22 >/dev/null
+  fi
+  echo "== Node $(node -v)"
+  cd "$ROOT/server"
+  npm ci --omit=dev
+  npm i --no-save pm2@5 >/dev/null
+  PM2="$ROOT/server/node_modules/.bin/pm2"
+  if "$PM2" describe tengri >/dev/null 2>&1; then
+    "$PM2" restart tengri --update-env
+  else
+    "$PM2" start "$ROOT/server/node_modules/.bin/tsx" --name tengri --cwd "$ROOT/server" -- index.ts
+  fi
+  "$PM2" save
+  # server yenidən başlayanda oyun serveri də özü qalxsın (istifadəçi crontab-ı, sudo lazım deyil)
+  NODE_BIN="$(dirname "$(command -v node)")"
+  if command -v crontab >/dev/null; then
+    (crontab -l 2>/dev/null | grep -v 'tengri-pm2'; echo "@reboot PATH=$NODE_BIN:\$PATH $PM2 resurrect # tengri-pm2") | crontab -
+  else
+    echo "(crontab yoxdur: server yenidən başlayanda bu skripti əl ilə işə sal)"
+  fi
+  cd "$ROOT"
+fi
+
+echo "== Yoxlanılır"
+sleep 4
+if curl -fsS "http://localhost:$PORT/api/health"; then
+  echo
+  echo "Hazırdır! Tətbiqdə server ünvanı: http://$(curl -fsS https://api.ipify.org 2>/dev/null || echo SERVER_IP):$PORT"
+else
+  echo "Server cavab vermədi. Loglara bax:"
+  echo "  docker compose -f server/docker-compose.yml logs   (Docker ilə)"
+  echo "  server/node_modules/.bin/pm2 logs tengri            (Node ilə)"
+  exit 1
+fi

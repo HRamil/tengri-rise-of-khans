@@ -22,6 +22,17 @@ import { resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, GameState, Order } from '../src/game/types';
 import { compactFrames, viewFor } from '../src/game/view';
 
+// Load server/.env when running without Docker (Docker passes it via env_file).
+// Values already set in the environment win.
+for (const file of [path.join(process.cwd(), '.env'), path.join(process.cwd(), 'server', '.env')]) {
+  if (!fs.existsSync(file)) continue;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && !line.trim().startsWith('#') && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+  break;
+}
+
 const PORT = Number(process.env.PORT ?? 1313);
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'games'), { recursive: true });

@@ -27,6 +27,8 @@ curl http://localhost:1313/api/health
 Open port 1313 in the firewall if it is on (`ufw allow 1313`).
 In the app: **Online → Server ünvanı** → `http://YOUR_SERVER_IP:1313`.
 
+Azərbaycanca, sudo-suz addım-addım təlimat: [QURULMA.md](QURULMA.md)
+
 Update after `git pull`:
 
 ```bash
