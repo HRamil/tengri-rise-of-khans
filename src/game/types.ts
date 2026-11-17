@@ -108,6 +108,8 @@ export interface Player {
   rebellion: number;
   alive: boolean;
   commandersUsed: number;
+  /** Fog of war: 1 = tile has been seen at least once (index = y * width + x) */
+  explored: number[];
 }
 
 export type CivId =

@@ -1,5 +1,5 @@
 import { CIVS } from './civs';
-import { claimTerritory, dist, rand, tileAt } from './rules';
+import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
 import type { CivId, GameState, Player, Tile } from './types';
 
 export interface NewGameOptions {
@@ -102,6 +102,7 @@ export function newGame(opts: NewGameOptions): GameState {
       rebellion: 0,
       alive: true,
       commandersUsed: 0,
+      explored: [],
     };
     s.players.push(p);
     const [tx, ty] = corners[i % corners.length];
@@ -140,6 +141,26 @@ export function newGame(opts: NewGameOptions): GameState {
       attacked: false,
       fresh: false,
     };
+    // a starting scout next to the capital (Polytopia gives one unit too)
+    const near = s.tiles
+      .filter((t) => dist(t.x, t.y, spot.x, spot.y) === 1 && (t.terrain === 'field' || t.terrain === 'forest'))
+      .sort((a, b) => (a.terrain === 'field' ? 0 : 1) - (b.terrain === 'field' ? 0 : 1))[0];
+    if (near) {
+      const wid = `u${s.nextId++}`;
+      s.units[wid] = {
+        id: wid,
+        owner: p.id,
+        type: 'warrior',
+        x: near.x,
+        y: near.y,
+        hp: 10,
+        startX: near.x,
+        startY: near.y,
+        moved: false,
+        attacked: false,
+        fresh: false,
+      };
+    }
   });
 
   // --- neutral villages, at least 3 tiles apart from any city ---
@@ -166,5 +187,6 @@ export function newGame(opts: NewGameOptions): GameState {
     };
     t.cityId = id;
   }
+  for (const p of s.players) updateExplored(s, p.id);
   return s;
 }

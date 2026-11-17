@@ -29,6 +29,7 @@ import {
   unitCap,
   unitStats,
   unitsOf,
+  updateExplored,
 } from './rules';
 import type { City, GameEvent, GameState, Order, Player, Unit } from './types';
 
@@ -87,6 +88,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   }
 
   endOfRound(s, ev);
+  for (const pl of s.players) updateExplored(s, pl.id);
   s.lastEvents = ev;
   snap();
   return s;
@@ -97,6 +99,11 @@ function fail(ev: GameEvent[], p: Player, text: string) {
 }
 
 export function applyOrder(s: GameState, p: Player, o: Order, ev: GameEvent[]): void {
+  applyOrderInner(s, p, o, ev);
+  updateExplored(s, p.id);
+}
+
+function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): void {
   switch (o.kind) {
     case 'move': {
       const u = s.units[o.unitId];

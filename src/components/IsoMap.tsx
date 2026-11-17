@@ -64,10 +64,19 @@ interface TileProps {
   cityIcon?: string;
   cityColor?: string;
   highlight?: 'move' | 'attack' | 'select';
+  /** 0 = never seen (cloud), 1 = seen before (dimmed), 2 = visible now */
+  sight: 0 | 1 | 2;
 }
 
-const TileView = memo(function TileView({ tile, h, ownerColor, cityLabel, cityIcon, cityColor, highlight }: TileProps) {
+const TileView = memo(function TileView({ tile, h, ownerColor, cityLabel, cityIcon, cityColor, highlight, sight }: TileProps) {
   const pos = isoPos(tile.x, tile.y, h);
+  if (sight === 0) {
+    return (
+      <View style={[styles.tile, pos, { pointerEvents: 'none' }]}>
+        <View style={[styles.diamond, styles.cloud]} />
+      </View>
+    );
+  }
   const b = tile.building;
   const icon = tile.cityId
     ? undefined
@@ -99,6 +108,7 @@ const TileView = memo(function TileView({ tile, h, ownerColor, cityLabel, cityIc
           ]}
         />
       ) : null}
+      {sight === 1 ? <View style={[styles.diamond, styles.dim]} /> : null}
       {icon ? <Text style={styles.icon}>{icon}</Text> : null}
       {cityIcon ? (
         <>
@@ -132,9 +142,11 @@ export interface IsoMapProps {
   highlights: Map<string, 'move' | 'attack' | 'select'>;
   onTap: (x: number, y: number) => void;
   focus: [number, number];
+  /** Fog of war for the viewing player */
+  fog?: { visible: Set<number>; explored: number[] };
 }
 
-export function IsoMap({ state, maxHp, highlights, onTap, focus }: IsoMapProps) {
+export function IsoMap({ state, maxHp, highlights, onTap, focus, fog }: IsoMapProps) {
   const { width: w, height: h } = state;
   const [view, setView] = useState({ w: 0, h: 0 });
   const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
@@ -182,7 +194,18 @@ export function IsoMap({ state, maxHp, highlights, onTap, focus }: IsoMapProps) 
   /* eslint-enable react-hooks/refs */
 
   const ordered = useMemo(() => [...state.tiles].sort((a, b) => a.x + a.y - (b.x + b.y)), [state.tiles]);
-  const units = useMemo(() => Object.values(state.units).sort((a, b) => a.x + a.y - (b.x + b.y)), [state.units]);
+  const units = useMemo(
+    () =>
+      Object.values(state.units)
+        .filter((u) => !fog || fog.visible.has(u.y * w + u.x))
+        .sort((a, b) => a.x + a.y - (b.x + b.y)),
+    [state.units, fog, w],
+  );
+  const sightOf = (t: Tile): 0 | 1 | 2 => {
+    if (!fog) return 2;
+    const i = t.y * w + t.x;
+    return fog.visible.has(i) ? 2 : fog.explored[i] ? 1 : 0;
+  };
   const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const o = offset ?? { x: 0, y: 0 };
 
@@ -202,6 +225,7 @@ export function IsoMap({ state, maxHp, highlights, onTap, focus }: IsoMapProps) 
                 cityLabel={c ? `${c.name}${c.owner ? ` ·${c.level}` : ''}${c.walls ? ' 🧱' : ''}` : undefined}
                 cityColor={c?.owner ? colorOf(c.owner) : '#666'}
                 highlight={highlights.get(`${t.x},${t.y}`)}
+                sight={sightOf(t)}
               />
             );
           })}
@@ -225,6 +249,8 @@ const styles = StyleSheet.create({
     top: (TH - DIAMOND) / 2,
     transform: [{ scaleY: 0.5 }, { rotate: '45deg' }],
   },
+  cloud: { backgroundColor: '#e8e4dc', borderWidth: 1, borderColor: '#d6d0c4' },
+  dim: { backgroundColor: 'rgba(20,15,10,0.35)' },
   road: { position: 'absolute', width: 26, height: 6, borderRadius: 3, backgroundColor: '#8b6b3e', top: TH / 2 + 4 },
   icon: { fontSize: 16, marginTop: -6 },
   city: { fontSize: 22, marginTop: -12 },

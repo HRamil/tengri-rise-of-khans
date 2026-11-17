@@ -15,6 +15,7 @@ import {
   unitCap,
   unitStats,
   unitsOf,
+  visibleTiles,
 } from './rules';
 import { applyOrder, clone } from './turn';
 import type { GameEvent, GameState, Order, UnitType } from './types';
@@ -61,8 +62,10 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
-  // 3. units: capture, attack, advance
+  // 3. units: capture, attack, advance (the AI only knows what it has seen)
+  const seen = (x: number, y: number) => p.explored[y * s.width + x] === 1;
   for (const u of unitsOf(s, pid)) {
+    const vis = visibleTiles(s, pid);
     if (u.fresh) continue;
     const st = unitStats(s, u);
     const here = s.tiles[u.y * s.width + u.x];
@@ -70,7 +73,7 @@ export function planAI(state: GameState, pid: string): Order[] {
       tryOrder({ kind: 'capture', unitId: u.id });
       continue;
     }
-    const enemies = Object.values(s.units).filter((e) => e.owner !== pid);
+    const enemies = Object.values(s.units).filter((e) => e.owner !== pid && vis.has(e.y * s.width + e.x));
     const inRange = enemies
       .filter((e) => dist(u.x, u.y, e.x, e.y) <= st.range)
       .sort((a, b) => previewCombat(s, u, b).damage - b.hp - (previewCombat(s, u, a).damage - a.hp));
@@ -83,8 +86,13 @@ export function planAI(state: GameState, pid: string): Order[] {
       }
     }
     if (u.type === 'king') continue; // the king guards the capital
-    const goals = Object.values(s.cities).filter((c) => c.owner !== pid);
-    if (!goals.length) continue;
+    const goals: { x: number; y: number }[] = Object.values(s.cities).filter((c) => c.owner !== pid && seen(c.x, c.y));
+    if (!goals.length) {
+      // nothing known yet: explore towards the nearest unexplored land
+      const fog = s.tiles.filter((t) => !seen(t.x, t.y) && t.terrain !== 'ocean');
+      if (!fog.length) continue;
+      goals.push(fog.sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0]);
+    }
     const goal = goals.sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
     let best: [number, number] | undefined;
     let bd = dist(u.x, u.y, goal.x, goal.y);

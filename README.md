@@ -25,6 +25,8 @@ npm run typecheck
 - **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
 - **Sərkərdələr:** şəhər 4-cü səviyyəyə çatanda tarixi sərkərdə gəlir (Bleda, Ellak, Barbaros, Allahverdi Xan...). Ölən sərkərdə qayıtmır
 - **Döyüş:** Polytopia düsturu, nizəçi atlıya, atlı oxçuya, oxçu piyadaya üstün; şəhərdə müdafiə bonusu, divar 3 qat
+- **Müharibə dumanı:** xəritə buludla örtülüdür, vahidlər və şəhərlər ətrafı görür. Görünməyən rəqib vahidləri və onların sakit hərəkətləri (tikinti, araşdırma) gizlidir; döyüş, şəhər tutma və kral ölümü hamıya bəlli olur. Kompüter də ancaq gördüyünü bilir və kəşf edir
+- Hər oyunçu kral + 1 piyada ilə başlayır
 - **Qələbə:** hamını məğlub et və ya 30 turdan sonra ən çox xal
 
 ## Struktur
@@ -46,5 +48,5 @@ src/components izometrik xəritə
 
 - Qalan xalqlar (Babur, Nadir Şah, Ağqoyunlu, Qaraqoyunlu, dünya imperiyaları)
 - Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
-- Müharibə dumanı, onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
+- Onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
 - Əsl qrafika (indi emoji ilə çəkilib)

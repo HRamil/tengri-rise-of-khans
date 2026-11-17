@@ -121,6 +121,30 @@ export function newId(s: GameState, prefix: string): string {
   return `${prefix}${s.nextId++}`;
 }
 
+// ---------- fog of war ----------
+
+/** Tiles a player sees right now: around units (mountain = farther) and city territory. */
+export function visibleTiles(s: GameState, pid: string): Set<number> {
+  const vis = new Set<number>();
+  const reveal = (cx: number, cy: number, r: number) => {
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const t = tileAt(s, cx + dx, cy + dy);
+        if (t) vis.add(t.y * s.width + t.x);
+      }
+  };
+  for (const u of unitsOf(s, pid)) reveal(u.x, u.y, tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1);
+  for (const c of citiesOf(s, pid)) reveal(c.x, c.y, c.level >= 3 ? 3 : 2);
+  return vis;
+}
+
+export function updateExplored(s: GameState, pid: string): void {
+  const p = s.players.find((pp) => pp.id === pid);
+  if (!p || !p.alive) return;
+  if (p.explored.length !== s.tiles.length) p.explored = new Array(s.tiles.length).fill(0);
+  for (const i of visibleTiles(s, pid)) p.explored[i] = 1;
+}
+
 // ---------- stats ----------
 
 export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitStats {

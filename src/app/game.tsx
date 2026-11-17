@@ -30,6 +30,7 @@ import {
   unitCap,
   unitStats,
   villagers,
+  visibleTiles,
 } from '@/game/rules';
 import { ALL_TECHS, BRANCH_NAMES, techCost, techTreeFor, type Branch } from '@/game/techs';
 import { resolveRound, type Frame } from '@/game/turn';
@@ -96,7 +97,15 @@ export default function Game() {
     [orders, game, rebel],
   );
 
-  const selUnit: Unit | undefined = sel?.kind === 'unit' ? preview.units[sel.id] : undefined;
+  // fog of war from my point of view (preview while planning, frame during replay)
+  const fog = useMemo(() => {
+    const p = shown.players.find((pp) => pp.id === ME)!;
+    return { visible: visibleTiles(shown, ME), explored: p.explored };
+  }, [shown]);
+  const canSee = useCallback((x: number, y: number) => fog.visible.has(y * preview.width + x), [fog, preview.width]);
+
+  const selUnitRaw: Unit | undefined = sel?.kind === 'unit' ? preview.units[sel.id] : undefined;
+  const selUnit = selUnitRaw && (selUnitRaw.owner === ME || canSee(selUnitRaw.x, selUnitRaw.y)) ? selUnitRaw : undefined;
 
   const highlights = useMemo(() => {
     const m = new Map<string, 'move' | 'attack' | 'select'>();
@@ -106,17 +115,19 @@ export default function Game() {
       if (!selUnit.attacked) {
         const r = unitStats(preview, selUnit).range;
         for (const e of Object.values(preview.units))
-          if (e.owner !== ME && dist(e.x, e.y, selUnit.x, selUnit.y) <= r) m.set(`${e.x},${e.y}`, 'attack');
+          if (e.owner !== ME && canSee(e.x, e.y) && dist(e.x, e.y, selUnit.x, selUnit.y) <= r) m.set(`${e.x},${e.y}`, 'attack');
       }
       m.set(`${selUnit.x},${selUnit.y}`, 'select');
     } else if (sel?.kind === 'tile') m.set(`${sel.x},${sel.y}`, 'select');
     return m;
-  }, [sel, selUnit, preview, replay]);
+  }, [sel, selUnit, preview, replay, canSee]);
 
   const onTap = useCallback(
     (x: number, y: number) => {
       if (replay) return;
-      const target = unitAt(preview, x, y);
+      const seenUnit = unitAt(preview, x, y);
+      const target = seenUnit && (seenUnit.owner === ME || canSee(x, y)) ? seenUnit : undefined;
+      if (!fog.explored[y * preview.width + x]) return flash('Bu yer hələ kəşf olunmayıb');
       if (selUnit && selUnit.owner === ME && !selUnit.fresh) {
         if (target && target.owner !== ME && !selUnit.attacked) {
           addOrder({ kind: 'attack', unitId: selUnit.id, targetId: target.id });
@@ -131,7 +142,7 @@ export default function Game() {
       if (target && !(selUnit && selUnit.id === target.id)) setSel({ kind: 'unit', id: target.id });
       else setSel({ kind: 'tile', x, y });
     },
-    [preview, selUnit, addOrder, replay],
+    [preview, selUnit, addOrder, replay, canSee, fog],
   );
 
   // ---- end turn & replay ----
@@ -178,7 +189,8 @@ export default function Game() {
   const logLines = replay
     ? replay.after.lastEvents
         .slice(0, replay.frames[replay.index].events)
-        .filter((e) => e.kind !== 'fail' || e.playerId === ME)
+        // rivals' quiet actions stay hidden; battles, captures and kings are news for everyone
+        .filter((e) => e.playerId === ME || ['attack', 'capture', 'kingDied', 'kingReturns', 'rebellion', 'eliminated', 'phase'].includes(e.kind))
         .slice(-4)
         .map((e) => describeEvent(e, replay.before, replay.after))
     : [];
@@ -207,6 +219,7 @@ export default function Game() {
         state={shown}
         maxHp={(u) => unitStats(shown, u).hp}
         highlights={highlights}
+        fog={fog}
         onTap={onTap}
         focus={capital ? [capital.x, capital.y] : [0, 0]}
       />
