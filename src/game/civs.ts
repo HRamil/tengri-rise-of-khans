@@ -368,7 +368,7 @@ export const CIVS: Record<CivId, Civ> = {
     name: 'Makedoniya',
     short: 'Makedoniya',
     color: '#b9770e',
-    king: 'Makedoniyalı İskəndər',
+    king: 'Makedoniyalı İsgəndər',
     startTech: 'companions',
     uniqueTechs: { horsemanship: 'companions', smithing: 'sarissa' },
     units: {
@@ -380,11 +380,11 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Hetayr atlıları (hücum 3)', 'Falanqa: uzun nizəli piyada (müdafiə 3)', 'Nizəçilər güclü'],
     weakness: 'Oxçular adi səviyyədə',
     commanders: ['Parmenion', 'Hefestion', 'Kleitos', 'Ptolemey', 'Selevk', 'Antiqon', 'Krater', 'Perdikka', 'Lisimax', 'Filota'],
-    cityNames: ['Pella', 'Ege', 'Amfipolis', 'Saloniki', 'İskəndəriyyə', 'Filippi', 'Dion', 'Olint'],
+    cityNames: ['Pella', 'Ege', 'Amfipolis', 'Saloniki', 'İsgəndəriyyə', 'Filippi', 'Dion', 'Olint'],
     levels: [
       { level: 1, title: 'II Filipp', hero: 'II Filipp', text: 'Falanqa ordusunun qurucusu' },
-      { level: 2, title: 'İskəndər', hero: 'Makedoniyalı İskəndər', text: 'Hetayr atlıları ilə sürətli fəth' },
-      { level: 3, title: 'Ellinizm', hero: 'Ptolemey', text: 'İskəndəriyyə kitabxanası: elm' },
+      { level: 2, title: 'İsgəndər', hero: 'Makedoniyalı İsgəndər', text: 'Hetayr atlıları ilə sürətli fəth' },
+      { level: 3, title: 'Ellinizm', hero: 'Ptolemey', text: 'İsgəndəriyyə kitabxanası: elm' },
     ],
   },
   rome: {
