@@ -57,7 +57,7 @@ export default function Online() {
     setServerOk(ok);
     setEmailAuth(ea);
     if (ok) await saveServer(server);
-    else setError('Server cavab vermir. Ünvan belə olmalıdır: http://SERVER_IP:3000');
+    else setError('Server cavab vermir. Ünvan belə olmalıdır: http://SERVER_IP:1313');
     setBusy(false);
   };
 
@@ -122,7 +122,7 @@ export default function Online() {
               setServer(t);
               setServerOk(null);
             }}
-            placeholder="http://SERVER_IP:3000"
+            placeholder="http://SERVER_IP:1313"
             placeholderTextColor={theme.dim}
             autoCapitalize="none"
             autoCorrect={false}

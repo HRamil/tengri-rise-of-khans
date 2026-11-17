@@ -6,6 +6,6 @@ RUN cd server && npm ci --omit=dev
 COPY src/game src/game
 COPY server server
 WORKDIR /app/server
-ENV PORT=3000 DATA_DIR=/data
-EXPOSE 3000
+ENV PORT=1313 DATA_DIR=/data
+EXPOSE 1313
 CMD ["npx", "tsx", "index.ts"]

@@ -22,7 +22,7 @@ import { resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, GameState, Order } from '../src/game/types';
 import { compactFrames, viewFor } from '../src/game/view';
 
-const PORT = Number(process.env.PORT ?? 3000);
+const PORT = Number(process.env.PORT ?? 1313);
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'games'), { recursive: true });
 

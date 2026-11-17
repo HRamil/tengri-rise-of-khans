@@ -7,6 +7,6 @@ services:
     env_file:
       - .env
     ports:
-      - "3000:3000"
+      - "1313:1313"
     volumes:
       - ./data:/data

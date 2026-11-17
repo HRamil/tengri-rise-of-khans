@@ -21,11 +21,11 @@ nano server/.env        # fill SMTP_USER, SMTP_PASS, MAIL_FROM
 docker compose -f server/docker-compose.yml up -d --build
 
 # check
-curl http://localhost:3000/api/health
+curl http://localhost:1313/api/health
 ```
 
-Open port 3000 in the firewall if it is on (`ufw allow 3000`).
-In the app: **Online → Server ünvanı** → `http://YOUR_SERVER_IP:3000`.
+Open port 1313 in the firewall if it is on (`ufw allow 1313`).
+In the app: **Online → Server ünvanı** → `http://YOUR_SERVER_IP:1313`.
 
 Update after `git pull`:
 
@@ -36,7 +36,7 @@ docker compose -f server/docker-compose.yml up -d --build
 ## Without Docker
 
 ```bash
-cd server && npm ci && npm start          # PORT=3000, DATA_DIR=./data
+cd server && npm ci && npm start          # PORT=1313, DATA_DIR=./data
 ```
 
 Keep it running with pm2: `npm i -g pm2 && pm2 start "npm start" --name tengri && pm2 save`.
@@ -49,7 +49,7 @@ Point a domain (e.g. `tengri.example.com`) at the server and put Caddy in front:
 ```
 # /etc/caddy/Caddyfile
 tengri.example.com {
-  reverse_proxy localhost:3000
+  reverse_proxy localhost:1313
 }
 ```
 
