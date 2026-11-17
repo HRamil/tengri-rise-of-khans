@@ -660,10 +660,12 @@ function Person({ color, hat, weapon, shield, cape }: { color: string; hat: Hat;
       <Rect x={1} y={-8} width={3} height={8} rx={1} fill={shade(DARK, 0.2)} />
       <Path d="M-6 -20 L0 -21 L0 -6 L-7 -6 Z" fill={tint(color, 0.12)} />
       <Path d="M0 -21 L6 -20 L7 -6 L0 -6 Z" fill={shade(color, 0.18)} />
+      <Path d="M-6 -20 L0 -21 L6 -20 L7 -6 L-7 -6 Z" fill="none" stroke={shade(color, 0.55)} strokeOpacity={0.5} strokeWidth={0.6} />
+      <Path d="M-3 -20.6 L0 -17 L3 -20.6" stroke={tint(color, 0.45)} strokeWidth={1} fill="none" />
       <Rect x={-7} y={-10} width={14} height={2} fill={shade(color, 0.45)} />
       <Rect x={-9} y={-19} width={3} height={9} rx={1.5} fill={tint(color, 0.05)} />
       <Rect x={6} y={-19} width={3} height={9} rx={1.5} fill={shade(color, 0.25)} />
-      <Circle cx={0} cy={-25} r={5} fill={SKIN_F} />
+      <Circle cx={0} cy={-25} r={5} fill={SKIN_F} stroke="#7a4b2a" strokeOpacity={0.35} strokeWidth={0.6} />
       <Path d="M0 -30 A5 5 0 0 1 0 -20 Z" fill="#dba77c" />
       <Circle cx={-1.8} cy={-25.5} r={0.7} fill={DARK} />
       <Circle cx={1.8} cy={-25.5} r={0.7} fill={DARK} />
