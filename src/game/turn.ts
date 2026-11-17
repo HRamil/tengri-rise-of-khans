@@ -15,6 +15,7 @@ import {
   dist,
   freeVillagers,
   neighbors,
+  workedBuildings,
   newId,
   pay,
   player,
@@ -186,10 +187,9 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'assign': {
       const t = tileAt(s, o.x, o.y);
       const b = t?.building;
-      const c = t?.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (!t || !b || !c || c.owner !== p.id) return fail(ev, p, 'Burada kəndli işləyə bilməz');
+      if (!t || !b || t.owner !== p.id || b.type === 'road' || b.type === 'walls') return fail(ev, p, 'Burada kəndli işləyə bilməz');
       if (b.worked === o.on) return fail(ev, p, o.on ? 'Burada artıq kəndli işləyir' : 'Burada kəndli yoxdur');
-      if (o.on && freeVillagers(s, c) <= 0) return fail(ev, p, `${c.name}: boş kəndli yoxdur, şəhəri böyüt`);
+      if (o.on && freeVillagers(s, p.id) <= 0) return fail(ev, p, 'İmperiyada boş kəndli yoxdur — şəhərləri böyüt və ya kənd tut');
       b.worked = o.on;
       ev.push({ kind: 'assign', playerId: p.id, x: t.x, y: t.y, on: o.on });
       return;
@@ -347,6 +347,16 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2));
     }
     u.fresh = false;
+  }
+
+  // a lost city takes its villagers with it: send home whoever has no place left
+  for (const p of s.players) {
+    let extra = -freeVillagers(s, p.id);
+    for (const t of workedBuildings(s, p.id).reverse()) {
+      if (extra <= 0) break;
+      t.building!.worked = false;
+      extra--;
+    }
   }
 
   for (const p of s.players) {

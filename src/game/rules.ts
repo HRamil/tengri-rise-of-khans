@@ -413,8 +413,20 @@ export function workedCount(s: GameState, c: City): number {
   return cityBuildings(s, c).filter((t) => t.building!.worked).length;
 }
 
-export function freeVillagers(s: GameState, c: City): number {
-  return villagers(c) - workedCount(s, c);
+/**
+ * Villagers are one pool for the whole empire: every city adds level + 1,
+ * and any free villager can work any building on your land.
+ */
+export function totalVillagers(s: GameState, pid: string): number {
+  return citiesOf(s, pid).reduce((a, c) => a + villagers(c), 0);
+}
+
+export function workedBuildings(s: GameState, pid: string): Tile[] {
+  return s.tiles.filter((t) => t.owner === pid && t.building?.worked && t.building.type !== 'road' && t.building.type !== 'walls');
+}
+
+export function freeVillagers(s: GameState, pid: string): number {
+  return totalVillagers(s, pid) - workedBuildings(s, pid).length;
 }
 
 /** What a building yields per round when a villager works it */

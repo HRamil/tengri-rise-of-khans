@@ -24,6 +24,7 @@ import {
   cityBuildings,
   dist,
   freeVillagers,
+  totalVillagers,
   playerIncome,
   reachable,
   score,
@@ -60,8 +61,8 @@ function maxTrainable(state: GameState, cost: Partial<Resources>): number {
 /** Summary line under the panel: villagers and soldiers across the empire */
 function EmpireStatus({ state }: { state: GameState }) {
   const cities = citiesOf(state, ME);
-  const total = cities.reduce((a, c) => a + villagers(c), 0);
-  const free = cities.reduce((a, c) => a + freeVillagers(state, c), 0);
+  const total = totalVillagers(state, ME);
+  const free = freeVillagers(state, ME);
   const army = armyCount(state, ME);
   const cap = unitCap(state, ME);
   return (
@@ -379,13 +380,13 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
           {city.name} · səviyyə {city.level} ({city.pop}/{city.level + 1})
         </Text>
         <Text style={styles.small}>
-          👨‍🌾 Kəndlilər: {villagers(city) - freeVillagers(state, city)}/{villagers(city)} işləyir · binalar: {blds.length}
+          👨‍🌾 Bu şəhər imperiyaya {villagers(city)} kəndli verir · binalar: {blds.length}
           {city.walls ? ' · 🧱 divar' : ''}
         </Text>
         <Text style={styles.small}>
           ⚔️ Bu şəhər {city.level + 1} əsgər yeri verir · yeni kəndli: şəhər {city.level + 1}-ci səviyyəyə çatanda (+1)
         </Text>
-        {freeVillagers(state, city) > 0 && blds.some((b) => !b.building!.worked) ? (
+        {freeVillagers(state, ME) > 0 && blds.some((b) => !b.building!.worked) ? (
           <Text style={styles.small}>💤 Boş binalar var: binaya toxunub kəndli göndər.</Text>
         ) : null}
         <View style={styles.row}>
@@ -447,7 +448,7 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
             {b!.growIn ? ` · ${b!.growIn} tura yetişir` : ''}
           </Text>
           <Text style={styles.small}>
-            {workCity.name}: boş kəndli {freeVillagers(state, workCity)}/{villagers(workCity)}
+            İmperiyada boş kəndli: {freeVillagers(state, ME)}/{totalVillagers(state, ME)}
           </Text>
           <Pressable style={styles.btnSmall} onPress={() => addOrder({ kind: 'assign', x: t.x, y: t.y, on: !b!.worked })}>
             <Text style={styles.btnText}>{b!.worked ? '↩ Kəndlini geri çağır' : '👨‍🌾 Kəndli göndər'}</Text>
