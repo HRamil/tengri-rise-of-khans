@@ -72,6 +72,10 @@ interface User {
   token: string;
   createdAt: number;
   email?: string;
+  /** login name, unique (case-insensitive); shown in games as `name` */
+  username?: string;
+  /** scrypt$salt$hash */
+  passHash?: string;
 }
 
 interface Seat {
@@ -101,6 +105,7 @@ const users = new Map<string, User>();
 const byToken = new Map<string, User>();
 const games = new Map<string, Game>();
 const byEmail = new Map<string, User>();
+const byUsername = new Map<string, User>(); // lower-case username -> user
 
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
@@ -110,6 +115,7 @@ function load() {
       users.set(u.id, u);
       byToken.set(u.token, u);
       if (u.email) byEmail.set(u.email, u);
+      if (u.username) byUsername.set(u.username.toLowerCase(), u);
     }
   }
   for (const f of fs.readdirSync(path.join(DATA_DIR, 'games'))) {
@@ -245,7 +251,7 @@ function auth(req: Request, res: Response, next: NextFunction) {
   const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
   const u = byToken.get(token);
   // only accounts confirmed by an e-mail code can play
-  if (!u || !u.email) return void res.status(401).json({ error: 'Qeydiyyat lazımdır — e-poçt kodu ilə daxil ol' });
+  if (!u || !u.email) return void res.status(401).json({ error: 'Qeydiyyat lazımdır — hesabına daxil ol' });
   (req as AuthedRequest).user = u;
   next();
 }
@@ -254,59 +260,161 @@ const bad = (res: Response, msg: string, code = 400) => void res.status(code).js
 
 app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
 
-// Step 1: send a 6-digit code to the e-mail address
-app.post('/api/auth/start', async (req, res) => {
-  const email = normEmail(req.body?.email);
-  if (!validEmail(email)) return bad(res, 'E-poçt ünvanı düzgün deyil');
-  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return bad(res, 'Serverdə e-poçt qurulmayıb (SMTP_USER / SMTP_PASS)', 503);
-  const old = codes.get(email);
-  if (old && Date.now() - old.sentAt < 60_000) return bad(res, 'Kod artıq göndərilib, 1 dəqiqə sonra yenidən yoxla', 429);
+// ---------- accounts: username + e-mail + password, e-mail confirmed by a code ----------
+
+const validUsername = (n: string) => /^[\p{L}\p{N}_.]{3,20}$/u.test(n);
+const PASS_MIN = 6;
+
+function hashPassword(pw: string) {
+  const salt = crypto.randomBytes(16).toString('base64url');
+  return `scrypt$${salt}$${crypto.scryptSync(pw, salt, 32).toString('base64url')}`;
+}
+function checkPassword(pw: string, stored?: string) {
+  const [kind, salt, hash] = (stored ?? '').split('$');
+  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const a = crypto.scryptSync(pw, salt, 32);
+  const b = Buffer.from(hash, 'base64url');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+type Purpose = 'register' | 'reset';
+const codeKey = (purpose: Purpose, email: string) => `${purpose}:${email}`;
+/** sign-ups waiting for their e-mail code, by e-mail */
+const pendingSignups = new Map<string, { username: string; passHash: string }>();
+
+/** Make, store and mail a 6-digit code. Returns an error text, or the dev code / null on success. */
+async function sendCode(purpose: Purpose, email: string): Promise<{ error?: string; status?: number; devCode?: string }> {
+  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return { error: 'Serverdə e-poçt qurulmayıb (SMTP_USER / SMTP_PASS)', status: 503 };
+  const key = codeKey(purpose, email);
+  const old = codes.get(key);
+  if (old && Date.now() - old.sentAt < 60_000) return { error: 'Kod artıq göndərilib, 1 dəqiqə sonra yenidən yoxla', status: 429 };
   const code = String(crypto.randomInt(100000, 1000000));
-  codes.set(email, { hash: hashCode(email, code), expires: Date.now() + 10 * 60_000, sentAt: Date.now(), tries: 0 });
-  if (DEV_SHOW_CODE) return void res.json({ ok: true, isNew: !byEmail.has(email), devCode: code });
+  codes.set(key, { hash: hashCode(key, code), expires: Date.now() + 10 * 60_000, sentAt: Date.now(), tries: 0 });
+  if (DEV_SHOW_CODE) return { devCode: code };
+  const what = purpose === 'register' ? 'Qeydiyyat kodun' : 'Şifrəni yeniləmək üçün kodun';
   try {
     await mailer!.sendMail({
       from: `"Tengri: Rise of Khans" <${SMTP.from}>`,
       to: email,
       subject: `Tengri təsdiq kodu: ${code}`,
-      text: `Salam!\n\nTengri: Rise of Khans oyununa giriş kodun: ${code}\n\nKod 10 dəqiqə etibarlıdır. Bu kodu sən istəməmisənsə, məktubu sadəcə sil.`,
+      text: `Salam!\n\n${what}: ${code}\n\nKod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.`,
       html: `<div style="font-family:sans-serif;max-width:420px;margin:auto;text-align:center">
         <h2 style="color:#b8860b">🐺 Tengri: Rise of Khans</h2>
-        <p>Giriş kodun:</p>
+        <p>${what}:</p>
         <p style="font-size:36px;font-weight:900;letter-spacing:8px">${code}</p>
-        <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bu kodu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
+        <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
     });
-    res.json({ ok: true, isNew: !byEmail.has(email) });
+    return {};
   } catch (e) {
-    codes.delete(email);
+    codes.delete(key);
     console.error('mail error', e);
-    bad(res, 'Məktub göndərilmədi — serverin e-poçt ayarlarını yoxla', 502);
+    return { error: 'Məktub göndərilmədi — serverin e-poçt ayarlarını yoxla', status: 502 };
   }
+}
+
+/** Check a code; deletes it when used up. Returns an error text or null. */
+function useCode(purpose: Purpose, email: string, code: string): string | null {
+  const key = codeKey(purpose, email);
+  const p = codes.get(key);
+  if (!p || Date.now() > p.expires) return 'Kodun vaxtı bitib, yenisini istə';
+  if (++p.tries > 5) {
+    codes.delete(key);
+    return 'Çox səhv cəhd oldu, yeni kod istə';
+  }
+  if (hashCode(key, code) !== p.hash) return 'Kod səhvdir';
+  codes.delete(key);
+  return null;
+}
+
+const session = (u: User) => ({ token: u.token, user: { id: u.id, name: u.name, email: u.email } });
+
+// Sign-up step 1: username, e-mail, password -> a code is mailed
+app.post('/api/auth/register', async (req, res) => {
+  const username = String(req.body?.username ?? '').trim();
+  const email = normEmail(req.body?.email);
+  const password = String(req.body?.password ?? '');
+  if (!validUsername(username)) return bad(res, 'İstifadəçi adı 3–20 simvol olmalıdır: hərf, rəqəm, _ və ya .');
+  if (!validEmail(email)) return bad(res, 'E-poçt ünvanı düzgün deyil');
+  if (password.length < PASS_MIN) return bad(res, `Şifrə ən azı ${PASS_MIN} simvol olmalıdır`);
+  if (byEmail.has(email)) return bad(res, 'Bu e-poçtla artıq hesab var — daxil ol', 409);
+  const taken = byUsername.get(username.toLowerCase());
+  if (taken) return bad(res, 'Bu istifadəçi adı artıq tutulub', 409);
+  const r = await sendCode('register', email);
+  if (r.error) return bad(res, r.error, r.status);
+  pendingSignups.set(email, { username, passHash: hashPassword(password) });
+  res.json({ ok: true, devCode: r.devCode });
 });
 
-// Step 2: check the code; a new address also gives a name. Returns the login token.
-app.post('/api/auth/verify', (req, res) => {
+// Sign-up step 2: the code from the e-mail creates the account
+app.post('/api/auth/register/verify', (req, res) => {
   const email = normEmail(req.body?.email);
-  const code = String(req.body?.code ?? '').trim();
-  const p = codes.get(email);
-  if (!p || Date.now() > p.expires) return bad(res, 'Kodun vaxtı bitib, yenisini istə');
-  if (++p.tries > 5) {
-    codes.delete(email);
-    return bad(res, 'Çox səhv cəhd oldu, yeni kod istə', 429);
+  const pending = pendingSignups.get(email);
+  if (!pending) return bad(res, 'Qeydiyyatı yenidən başla');
+  const err = useCode('register', email, String(req.body?.code ?? '').trim());
+  if (err) return bad(res, err);
+  if (byEmail.has(email) || byUsername.has(pending.username.toLowerCase())) return bad(res, 'Bu ad və ya e-poçt artıq istifadə olunur', 409);
+  pendingSignups.delete(email);
+  const u: User = {
+    id: newId(),
+    name: pending.username,
+    username: pending.username,
+    email,
+    passHash: pending.passHash,
+    token: crypto.randomBytes(24).toString('base64url'),
+    createdAt: Date.now(),
+  };
+  users.set(u.id, u);
+  byToken.set(u.token, u);
+  byEmail.set(email, u);
+  byUsername.set(u.username!.toLowerCase(), u);
+  saveUsers();
+  res.json(session(u));
+});
+
+// Login with username or e-mail + password; too many misses lock the login for 15 minutes
+const loginFails = new Map<string, { n: number; until: number }>();
+app.post('/api/auth/login', (req, res) => {
+  const login = String(req.body?.login ?? '').trim().toLowerCase();
+  const password = String(req.body?.password ?? '');
+  const f = loginFails.get(login);
+  if (f && f.until > Date.now()) return bad(res, 'Çox səhv cəhd oldu. 15 dəqiqə sonra yenidən yoxla və ya şifrəni yenilə', 429);
+  const u = login.includes('@') ? byEmail.get(login) : byUsername.get(login);
+  if (!u || !checkPassword(password, u.passHash)) {
+    const n = (f?.n ?? 0) + 1;
+    loginFails.set(login, { n: n >= 8 ? 0 : n, until: n >= 8 ? Date.now() + 15 * 60_000 : 0 });
+    return bad(res, 'İstifadəçi adı / e-poçt və ya şifrə səhvdir', 401);
   }
-  if (hashCode(email, code) !== p.hash) return bad(res, 'Kod səhvdir');
-  let u = byEmail.get(email);
-  if (!u) {
-    const name = String(req.body?.name ?? '').trim().slice(0, 20);
-    if (name.length < 2) return bad(res, 'Ad ən azı 2 hərf olmalıdır');
-    u = { id: newId(), name, token: crypto.randomBytes(24).toString('base64url'), createdAt: Date.now(), email };
-    users.set(u.id, u);
-    byToken.set(u.token, u);
-    byEmail.set(email, u);
-    saveUsers();
-  }
-  codes.delete(email);
-  res.json({ token: u.token, user: { id: u.id, name: u.name } });
+  loginFails.delete(login);
+  res.json(session(u));
+});
+
+// Forgotten password: a code to the account's e-mail, then a new password
+app.post('/api/auth/reset', async (req, res) => {
+  const email = normEmail(req.body?.email);
+  if (!validEmail(email)) return bad(res, 'E-poçt ünvanı düzgün deyil');
+  if (!byEmail.has(email)) return bad(res, 'Bu e-poçtla hesab yoxdur', 404);
+  const r = await sendCode('reset', email);
+  if (r.error) return bad(res, r.error, r.status);
+  res.json({ ok: true, devCode: r.devCode });
+});
+
+app.post('/api/auth/reset/verify', (req, res) => {
+  const email = normEmail(req.body?.email);
+  const password = String(req.body?.password ?? '');
+  const u = byEmail.get(email);
+  if (!u) return bad(res, 'Bu e-poçtla hesab yoxdur', 404);
+  if (password.length < PASS_MIN) return bad(res, `Şifrə ən azı ${PASS_MIN} simvol olmalıdır`);
+  const err = useCode('reset', email, String(req.body?.code ?? '').trim());
+  if (err) return bad(res, err);
+  // a new password also signs out every other device
+  byToken.delete(u.token);
+  u.token = crypto.randomBytes(24).toString('base64url');
+  u.passHash = hashPassword(password);
+  byToken.set(u.token, u);
+  loginFails.delete(email);
+  if (u.username) loginFails.delete(u.username.toLowerCase());
+  saveUsers();
+  res.json(session(u));
 });
 
 app.get('/api/me', auth, (req, res) => {

@@ -19,29 +19,36 @@ async function call(method: string, p: string, token?: string, body?: unknown) {
 
 try {
   for (let i = 0; i < 40; i++) { try { await fetch(base + '/api/health'); break; } catch { await sleep(250); } }
-  const login = async (email: string, name: string) => {
-    const st = await call('POST', '/api/auth/start', undefined, { email });
+  const signup = async (username: string, email: string, password: string) => {
+    const st = await call('POST', '/api/auth/register', undefined, { username, email, password });
     let wrong = '';
-    try { await call('POST', '/api/auth/verify', undefined, { email, code: '000000', name }); } catch (e) { wrong = String(e); }
+    try { await call('POST', '/api/auth/register/verify', undefined, { email, code: '000000' }); } catch (e) { wrong = String(e); }
     if (!wrong.includes('Kod səhvdir')) throw new Error('wrong code accepted');
-    return call('POST', '/api/auth/verify', undefined, { email, code: st.devCode, name });
+    return call('POST', '/api/auth/register/verify', undefined, { email, code: st.devCode });
   };
-  // no way in without an e-mail code
-  let noReg = '';
-  try { await call('POST', '/api/register', undefined, { name: 'Fırıldaq' }); } catch (e) { noReg = String(e); }
-  let noTok = '';
-  try { await call('GET', '/api/games', 'fake-token'); } catch (e) { noTok = String(e); }
-  let noName = '';
-  try {
-    const st = await call('POST', '/api/auth/start', undefined, { email: 'adsiz@example.com' });
-    await call('POST', '/api/auth/verify', undefined, { email: 'adsiz@example.com', code: st.devCode, name: '' });
-  } catch (e) { noName = String(e); }
-  console.log('name-only signup blocked:', !!noReg, '| fake token rejected:', noTok.includes('Qeydiyyat'), '| new account needs a name:', noName.includes('Ad'));
-  if (!noReg || !noTok.includes('Qeydiyyat') || !noName.includes('Ad')) throw new Error('registration gate broken');
-  const a = await login('ramil@example.com', 'Ramil');
-  const b = await login('dost@example.com', 'Dost');
-  const again = await login('ramil@example.com', 'ignored');
-  console.log('same account on second login:', again.user.id === a.user.id, again.user.name);
+  const expectFail = async (what: string, fn: () => Promise<unknown>, text: string) => {
+    let err = '';
+    try { await fn(); } catch (e) { err = String(e); }
+    if (!err.includes(text)) throw new Error(`${what}: expected "${text}", got ${err || 'success'}`);
+    console.log('ok:', what);
+  };
+  await expectFail('old name-only signup gone', () => call('POST', '/api/register', undefined, { name: 'X' }), 'Error');
+  await expectFail('fake token rejected', () => call('GET', '/api/games', 'fake'), 'Qeydiyyat');
+  await expectFail('short password', () => call('POST', '/api/auth/register', undefined, { username: 'Ramil', email: 'r@example.com', password: '123' }), 'Şifrə');
+  await expectFail('bad username', () => call('POST', '/api/auth/register', undefined, { username: 'a b', email: 'r@example.com', password: '123456' }), 'İstifadəçi adı');
+  const a = await signup('Ramil', 'ramil@example.com', 'gizli123');
+  const b = await signup('Dost', 'dost@example.com', 'parol456');
+  await expectFail('username taken (any case)', () => call('POST', '/api/auth/register', undefined, { username: 'RAMIL', email: 'x@example.com', password: '123456' }), 'tutulub');
+  await expectFail('email taken', () => call('POST', '/api/auth/register', undefined, { username: 'Yeni', email: 'ramil@example.com', password: '123456' }), 'artıq hesab');
+  await expectFail('wrong password', () => call('POST', '/api/auth/login', undefined, { login: 'ramil', password: 'yanlis' }), 'səhvdir');
+  const byName = await call('POST', '/api/auth/login', undefined, { login: 'ramil', password: 'gizli123' });
+  const byMail = await call('POST', '/api/auth/login', undefined, { login: 'RAMIL@example.com', password: 'gizli123' });
+  console.log('login by username / e-mail:', byName.user.id === a.user.id, byMail.user.id === a.user.id);
+  const rs = await call('POST', '/api/auth/reset', undefined, { email: 'ramil@example.com' });
+  const reset = await call('POST', '/api/auth/reset/verify', undefined, { email: 'ramil@example.com', code: rs.devCode, password: 'yeni789' });
+  await expectFail('old token dead after reset', () => call('GET', '/api/games', a.token), 'Qeydiyyat');
+  await expectFail('old password dead after reset', () => call('POST', '/api/auth/login', undefined, { login: 'ramil', password: 'gizli123' }), 'səhvdir');
+  a.token = reset.token;
   const g = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
   console.log('code', g.code);
   let err = '';

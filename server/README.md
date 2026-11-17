@@ -69,8 +69,11 @@ accounts. `DEV_SHOW_CODE=1` returns the code in the API response — only for lo
 
 | Method | Path | |
 |---|---|---|
-| POST | /api/auth/start `{email}` | mail a 6-digit code |
-| POST | /api/auth/verify `{email,code,name}` | check code → `{token}` (name only for new accounts) |
+| POST | /api/auth/register `{username,email,password}` | check details, mail a 6-digit code |
+| POST | /api/auth/register/verify `{email,code}` | create the account → `{token}` |
+| POST | /api/auth/login `{login,password}` | login by username or e-mail → `{token}` |
+| POST | /api/auth/reset `{email}` | mail a code for a new password |
+| POST | /api/auth/reset/verify `{email,code,password}` | set the password, sign out other devices → `{token}` |
 
 Every game endpoint needs a token from an e-mail-confirmed account; there is no other way to sign up.
 | POST | /api/games `{civId,sizeId,aiCount,maxHumans,turnSeconds}` | create, returns 6-digit `code` |

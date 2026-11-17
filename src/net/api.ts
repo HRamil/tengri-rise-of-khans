@@ -61,18 +61,29 @@ export async function logout() {
 
 export class ApiError extends Error {}
 
+/** fetch that gives up after `ms` instead of spinning forever when the server is unreachable */
+async function fetchT(url: string, init: RequestInit = {}, ms = 20000): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const s = await loadSession();
   if (!s.server) throw new ApiError('Əvvəl server ünvanını yaz');
   let res: Response;
   try {
-    res = await fetch(s.server + path, {
+    res = await fetchT(s.server + path, {
       method,
       headers: { 'Content-Type': 'application/json', ...(s.token ? { Authorization: `Bearer ${s.token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('Serverə qoşulmaq olmadı — ünvanı və interneti yoxla');
+    throw new ApiError('Serverə qoşulmaq olmadı. İnterneti yoxla və bir az sonra yenidən cəhd et.');
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError((json as { error?: string }).error ?? `Server xətası (${res.status})`);
@@ -87,7 +98,7 @@ export async function checkLogin(): Promise<'ok' | 'invalid' | 'offline' | 'none
   const s = await loadSession();
   if (!s.token) return 'none';
   try {
-    const r = await fetch(s.server + '/api/me', { headers: { Authorization: `Bearer ${s.token}` } });
+    const r = await fetchT(s.server + '/api/me', { headers: { Authorization: `Bearer ${s.token}` } });
     if (r.status === 401) {
       await logout();
       return 'invalid';
@@ -101,7 +112,7 @@ export async function checkLogin(): Promise<'ok' | 'invalid' | 'offline' | 'none
 /** Is the server up, and does it log in with e-mail codes? */
 export async function checkServer(url: string): Promise<{ ok: boolean; emailAuth: boolean }> {
   try {
-    const r = await fetch(url.trim().replace(/\/+$/, '') + '/api/health');
+    const r = await fetchT(url.trim().replace(/\/+$/, '') + '/api/health', {}, 8000);
     const j = await r.json();
     return { ok: !!j.ok, emailAuth: !!j.emailAuth };
   } catch {
@@ -109,17 +120,31 @@ export async function checkServer(url: string): Promise<{ ok: boolean; emailAuth
   }
 }
 
-/** Step 1 of e-mail login: the server mails a 6-digit code */
-export async function sendEmailCode(email: string) {
-  return call<{ ok: true; isNew: boolean; devCode?: string }>('POST', '/api/auth/start', { email });
-}
-
-/** Step 2: check the code (a new account also gives a name) and remember the login */
-export async function verifyEmailCode(email: string, code: string, name: string) {
-  const r = await call<{ token: string; user: { id: string; name: string } }>('POST', '/api/auth/verify', { email, code, name });
+type SessionReply = { token: string; user: { id: string; name: string } };
+async function remember(r: SessionReply) {
   await setItem(KEYS.token, r.token);
   await setItem(KEYS.name, r.user.name);
   return r.user;
+}
+
+/** Sign-up step 1: the server checks the details and mails a 6-digit code */
+export function startSignup(username: string, email: string, password: string) {
+  return call<{ ok: true; devCode?: string }>('POST', '/api/auth/register', { username, email, password });
+}
+/** Sign-up step 2: the code creates the account and logs in */
+export async function finishSignup(email: string, code: string) {
+  return remember(await call<SessionReply>('POST', '/api/auth/register/verify', { email, code }));
+}
+/** Login with username or e-mail + password */
+export async function login(loginName: string, password: string) {
+  return remember(await call<SessionReply>('POST', '/api/auth/login', { login: loginName, password }));
+}
+/** Forgotten password: mail a code, then set a new password with it */
+export function startReset(email: string) {
+  return call<{ ok: true; devCode?: string }>('POST', '/api/auth/reset', { email });
+}
+export async function finishReset(email: string, code: string, password: string) {
+  return remember(await call<SessionReply>('POST', '/api/auth/reset/verify', { email, code, password }));
 }
 
 export interface GameSummary {

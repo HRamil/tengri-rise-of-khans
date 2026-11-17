@@ -1,140 +1,198 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { theme } from '@/components/theme';
-import { DEFAULT_SERVER, checkServer, loadSession, saveServer, sendEmailCode, verifyEmailCode } from '@/net/api';
+import { DEFAULT_SERVER, finishReset, finishSignup, loadSession, login, saveServer, startReset, startSignup } from '@/net/api';
+
+type Mode = 'login' | 'signup' | 'signupCode' | 'reset' | 'resetCode';
 
 /**
- * Registration / login with an e-mail code. Nobody plays without it:
- * the menu sends here until the device holds a confirmed login.
+ * Accounts: username + e-mail + password; the e-mail is confirmed with a code.
+ * Nobody plays without an account — the menu sends here until the device is logged in.
  */
 export default function Register() {
-  const [server, setServer] = useState(DEFAULT_SERVER);
-  const [showServer, setShowServer] = useState(false);
+  const [mode, setMode] = useState<Mode>('login');
+  const [loginName, setLoginName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
   const [code, setCode] = useState('');
-  const [sent, setSent] = useState<{ isNew: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [info, setInfo] = useState<string>();
+  // hidden for players: a long press on the title opens the server address (for testing)
+  const [server, setServer] = useState(DEFAULT_SERVER);
+  const [showServer, setShowServer] = useState(false);
 
   useEffect(() => {
     loadSession().then((s) => setServer(s.server));
   }, []);
 
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const go = (m: Mode) => {
+    setMode(m);
+    setError(undefined);
+    setInfo(undefined);
+    setCode('');
+  };
 
-  const askCode = async () => {
+  const run = async (fn: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
-      const c = await checkServer(server);
-      if (!c.ok) throw new Error('Server cavab vermir. İnterneti yoxla və bir az sonra yenidən cəhd et.');
-      if (!c.emailAuth) throw new Error('Serverdə e-poçt təsdiqi hələ qurulmayıb.');
-      await saveServer(server);
-      const r = await sendEmailCode(email.trim());
-      setSent({ isNew: r.isNew });
-      if (r.devCode) setCode(r.devCode);
+      if (showServer) await saveServer(server);
+      await fn();
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   };
 
-  const confirm = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await verifyEmailCode(email.trim(), code, name);
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const userOk = /^[\p{L}\p{N}_.]{3,20}$/u.test(username.trim());
+  const passOk = password.length >= 6;
+
+  const doLogin = () =>
+    run(async () => {
+      await login(loginName.trim(), password);
       router.replace('/');
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  };
+    });
 
-  const canConfirm = code.length === 6 && (!sent?.isNew || name.trim().length >= 2);
+  const doSignup = () =>
+    run(async () => {
+      if (password !== password2) throw new Error('Şifrələr eyni deyil');
+      const r = await startSignup(username.trim(), email.trim(), password);
+      go('signupCode');
+      setInfo(`${email.trim()} ünvanına 6 rəqəmli kod göndərdik. Görmürsənsə, Spam qovluğuna bax.`);
+      if (r.devCode) setCode(r.devCode);
+    });
+
+  const doSignupCode = () =>
+    run(async () => {
+      await finishSignup(email.trim(), code);
+      router.replace('/');
+    });
+
+  const doReset = () =>
+    run(async () => {
+      const r = await startReset(email.trim());
+      go('resetCode');
+      setPassword('');
+      setPassword2('');
+      setInfo(`${email.trim()} ünvanına kod göndərdik. Kodu və yeni şifrəni yaz.`);
+      if (r.devCode) setCode(r.devCode);
+    });
+
+  const doResetCode = () =>
+    run(async () => {
+      if (password !== password2) throw new Error('Şifrələr eyni deyil');
+      await finishReset(email.trim(), code, password);
+      router.replace('/');
+    });
+
+  const resend = () =>
+    run(async () => {
+      if (mode === 'signupCode') await startSignup(username.trim(), email.trim(), password);
+      else await startReset(email.trim());
+      setInfo('Yeni kod göndərildi.');
+    });
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={styles.wolf}>🐺</Text>
-          <Text style={styles.title}>TENGRI</Text>
+          <Emblem />
+          <Pressable onLongPress={() => setShowServer((v) => !v)} delayLongPress={1500}>
+            <Text style={styles.title}>TENGRI</Text>
+          </Pressable>
           <Text style={styles.subtitle}>Rise of Khans</Text>
 
-          <Text style={styles.heading}>{sent?.isNew ? 'Qeydiyyat' : sent ? 'Daxil ol' : 'Qeydiyyat / Daxil ol'}</Text>
-          <Text style={styles.dim}>Oynamaq üçün e-poçtunu təsdiqlə. Kod məktubla gələcək.</Text>
+          <View style={styles.card}>
+            {mode === 'login' || mode === 'signup' ? (
+              <View style={styles.tabs}>
+                <Tab label="Daxil ol" on={mode === 'login'} onPress={() => go('login')} />
+                <Tab label="Qeydiyyat" on={mode === 'signup'} onPress={() => go('signup')} />
+              </View>
+            ) : (
+              <View style={styles.backRow}>
+                <Pressable hitSlop={10} onPress={() => go(mode === 'signupCode' ? 'signup' : 'login')}>
+                  <Text style={styles.back}>‹ Geri</Text>
+                </Pressable>
+                <Text style={styles.cardTitle}>{mode === 'signupCode' ? 'E-poçtu təsdiqlə' : 'Şifrəni yenilə'}</Text>
+              </View>
+            )}
 
-          <Text style={styles.label}>E-poçt</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={(t) => {
-              setEmail(t);
-              setSent(null);
-              setCode('');
-            }}
-            placeholder="ad@gmail.com"
-            placeholderTextColor={theme.dim}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            autoComplete="email"
-            editable={!busy}
-          />
-          <Pressable style={[styles.btn, (!emailOk || busy) && styles.off]} disabled={!emailOk || busy} onPress={askCode}>
-            <Text style={styles.btnText}>{sent ? 'Kodu yenidən göndər' : 'Kod göndər'}</Text>
-          </Pressable>
+            {mode === 'login' ? (
+              <>
+                <Field label="İstifadəçi adı və ya e-poçt" value={loginName} onChangeText={setLoginName} placeholder="ramil və ya ad@gmail.com" autoCapitalize="none" autoComplete="username" />
+                <PasswordField label="Şifrə" value={password} onChangeText={setPassword} autoComplete="current-password" />
+                <Pressable onPress={() => go('reset')} style={styles.forgot} hitSlop={8}>
+                  <Text style={styles.link}>Şifrəni unutmusan?</Text>
+                </Pressable>
+                <Big label="Daxil ol" disabled={!loginName.trim() || !password || busy} onPress={doLogin} />
+              </>
+            ) : null}
 
-          {sent ? (
-            <>
-              <Text style={styles.note}>📧 {email.trim()} ünvanına 6 rəqəmli kod göndərildi. Görmürsənsə, Spam qovluğuna bax.</Text>
-              {sent.isNew ? (
-                <>
-                  <Text style={styles.label}>Oyunda görünəcək adın</Text>
-                  <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Məsələn: Ramil" placeholderTextColor={theme.dim} maxLength={20} />
-                </>
-              ) : null}
-              <Text style={styles.label}>Təsdiq kodu</Text>
-              <TextInput
-                style={[styles.input, styles.code]}
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-                placeholder="______"
-                placeholderTextColor={theme.dim}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-              />
-              <Pressable style={[styles.big, (!canConfirm || busy) && styles.off]} disabled={!canConfirm || busy} onPress={confirm}>
-                <Text style={styles.bigText}>{sent.isNew ? 'Qeydiyyatdan keç' : 'Daxil ol'}</Text>
-              </Pressable>
-            </>
-          ) : null}
+            {mode === 'signup' ? (
+              <>
+                <Field label="İstifadəçi adı" value={username} onChangeText={setUsername} placeholder="Məsələn: Ramil" autoCapitalize="none" maxLength={20} autoComplete="username-new" hint={username && !userOk ? '3–20 simvol: hərf, rəqəm, _ və ya .' : 'Oyunda bu ad görünəcək'} bad={!!username && !userOk} />
+                <Field label="E-poçt" value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" bad={!!email && !emailOk} />
+                <PasswordField label="Şifrə" value={password} onChangeText={setPassword} autoComplete="new-password" hint="Ən azı 6 simvol" bad={!!password && !passOk} />
+                <PasswordField label="Şifrəni təkrarla" value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} hint={password2 && password2 !== password ? 'Şifrələr eyni deyil' : undefined} />
+                <Big label="Davam et" disabled={!userOk || !emailOk || !passOk || password !== password2 || busy} onPress={doSignup} />
+              </>
+            ) : null}
 
-          {busy ? <ActivityIndicator color={theme.gold} style={{ marginTop: 14 }} /> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+            {mode === 'reset' ? (
+              <>
+                <Text style={styles.info}>Hesabının e-poçtunu yaz, sənə şifrəni yeniləmək üçün kod göndərək.</Text>
+                <Field label="E-poçt" value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                <Big label="Kod göndər" disabled={!emailOk || busy} onPress={doReset} />
+              </>
+            ) : null}
 
-          <Pressable onPress={() => setShowServer((v) => !v)} style={{ marginTop: 28 }}>
-            <Text style={styles.link}>Server ayarı</Text>
-          </Pressable>
+            {mode === 'signupCode' || mode === 'resetCode' ? (
+              <>
+                {info ? <Text style={styles.info}>{info}</Text> : null}
+                <Text style={styles.label}>Təsdiq kodu</Text>
+                <TextInput
+                  style={[styles.input, styles.code]}
+                  value={code}
+                  onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="• • • • • •"
+                  placeholderTextColor={theme.dim}
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  autoFocus
+                />
+                {mode === 'resetCode' ? (
+                  <>
+                    <PasswordField label="Yeni şifrə" value={password} onChangeText={setPassword} autoComplete="new-password" hint="Ən azı 6 simvol" bad={!!password && !passOk} />
+                    <PasswordField label="Yeni şifrəni təkrarla" value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} />
+                  </>
+                ) : null}
+                <Big
+                  label={mode === 'signupCode' ? 'Qeydiyyatı tamamla' : 'Şifrəni yenilə'}
+                  disabled={code.length !== 6 || busy || (mode === 'resetCode' && (!passOk || password !== password2))}
+                  onPress={mode === 'signupCode' ? doSignupCode : doResetCode}
+                />
+                <Pressable onPress={resend} style={{ alignSelf: 'center', marginTop: 14 }} hitSlop={8} disabled={busy}>
+                  <Text style={styles.link}>Kodu yenidən göndər</Text>
+                </Pressable>
+              </>
+            ) : null}
+
+            {busy ? <ActivityIndicator color={theme.gold} style={{ marginTop: 14 }} /> : null}
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+
           {showServer ? (
-            <View style={{ width: '100%' }}>
-              <TextInput
-                style={styles.input}
-                value={server}
-                onChangeText={(t) => {
-                  setServer(t);
-                  setSent(null);
-                }}
-                placeholder={DEFAULT_SERVER}
-                placeholderTextColor={theme.dim}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-              />
+            <View style={{ width: '100%', marginTop: 18 }}>
+              <Text style={styles.label}>Server (test üçün)</Text>
+              <TextInput style={styles.input} value={server} onChangeText={setServer} placeholder={DEFAULT_SERVER} placeholderTextColor={theme.dim} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             </View>
           ) : null}
         </ScrollView>
@@ -143,23 +201,100 @@ export default function Register() {
   );
 }
 
+function Tab({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={[styles.tab, on && styles.tabOn]} onPress={onPress}>
+      <Text style={[styles.tabText, on && styles.tabTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+type InputProps = ComponentProps<typeof TextInput> & { label: string; hint?: string; bad?: boolean };
+
+function Field({ label, hint, bad, style, ...rest }: InputProps) {
+  return (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput style={[styles.input, bad && styles.inputBad, style]} placeholderTextColor={theme.dim} autoCorrect={false} {...rest} />
+      {hint ? <Text style={[styles.hint, bad && { color: '#ff8a80' }]}>{hint}</Text> : null}
+    </>
+  );
+}
+
+function PasswordField({ label, hint, bad, ...rest }: InputProps) {
+  const [show, setShow] = useState(false);
+  return (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <View style={[styles.input, styles.passRow, bad && styles.inputBad]}>
+        <TextInput style={styles.passInput} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} placeholder="••••••" placeholderTextColor={theme.dim} {...rest} />
+        <Pressable onPress={() => setShow((v) => !v)} hitSlop={10}>
+          <Text style={styles.show}>{show ? 'Gizlət' : 'Göstər'}</Text>
+        </Pressable>
+      </View>
+      {hint ? <Text style={[styles.hint, bad && { color: '#ff8a80' }]}>{hint}</Text> : null}
+    </>
+  );
+}
+
+function Big({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={({ pressed }) => [styles.big, disabled && styles.off, pressed && { transform: [{ scale: 0.98 }] }]} disabled={disabled} onPress={onPress}>
+      <Text style={styles.bigText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A gold sun disc with a running wolf — the Tengri emblem */
+function Emblem() {
+  return (
+    <Svg width={96} height={96} viewBox="0 0 100 100">
+      <Defs>
+        <LinearGradient id="em-sun" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#ffd77a" />
+          <Stop offset="1" stopColor="#b8862b" />
+        </LinearGradient>
+      </Defs>
+      {Array.from({ length: 16 }, (_, i) => {
+        const a = (i / 16) * Math.PI * 2;
+        return <Rect key={i} x={49} y={2} width={2} height={10} fill="#e8b64c" opacity={0.7} transform={`rotate(${(a * 180) / Math.PI} 50 50)`} />;
+      })}
+      <Circle cx={50} cy={50} r={34} fill="url(#em-sun)" stroke="#7a5414" strokeWidth={2} />
+      <Path
+        d="M24 60 L32 52 L40 50 L52 49 L60 44 L64 36 L67 41 L72 40 L76 45 L72 48 L66 50 L64 56 L70 64 L65 65 L58 58 L48 58 L42 64 L37 65 L40 57 L33 58 L28 64 Z"
+        fill="#2a1a0e"
+      />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  body: { padding: 22, paddingBottom: 40, alignItems: 'center' },
-  wolf: { fontSize: 56, marginTop: 12 },
-  title: { fontSize: 40, fontWeight: '900', color: theme.gold, letterSpacing: 8 },
-  subtitle: { fontSize: 18, color: theme.text, marginBottom: 22 },
-  heading: { color: theme.text, fontSize: 22, fontWeight: '900', alignSelf: 'flex-start' },
-  label: { color: theme.text, fontSize: 15, fontWeight: '800', marginTop: 16, marginBottom: 6, alignSelf: 'flex-start' },
-  input: { width: '100%', backgroundColor: theme.panel, color: theme.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 },
-  code: { letterSpacing: 8, fontSize: 22, textAlign: 'center' },
-  btn: { width: '100%', backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 10 },
-  btnText: { color: theme.bg, fontWeight: '900', fontSize: 15 },
-  big: { width: '100%', backgroundColor: theme.gold, borderRadius: 12, padding: 15, alignItems: 'center', marginTop: 16 },
+  body: { padding: 20, paddingBottom: 40, alignItems: 'center' },
+  title: { fontSize: 40, fontWeight: '900', color: theme.gold, letterSpacing: 10, marginTop: 6 },
+  subtitle: { fontSize: 16, color: theme.dim, marginBottom: 20, letterSpacing: 2 },
+  card: { width: '100%', backgroundColor: theme.panel, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: '#4a3828' },
+  tabs: { flexDirection: 'row', backgroundColor: theme.bg, borderRadius: 12, padding: 4, marginBottom: 6 },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: 'center' },
+  tabOn: { backgroundColor: theme.gold },
+  tabText: { color: theme.dim, fontWeight: '800', fontSize: 15 },
+  tabTextOn: { color: theme.bg },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  back: { color: theme.dim, fontSize: 15, fontWeight: '700' },
+  cardTitle: { color: theme.text, fontSize: 18, fontWeight: '900' },
+  label: { color: theme.text, fontSize: 14, fontWeight: '800', marginTop: 14, marginBottom: 6 },
+  input: { width: '100%', backgroundColor: theme.bg, color: theme.text, borderRadius: 11, paddingHorizontal: 13, paddingVertical: 12, fontSize: 16, borderWidth: 1, borderColor: '#4a3828' },
+  inputBad: { borderColor: '#c0574b' },
+  passRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
+  passInput: { flex: 1, color: theme.text, fontSize: 16, paddingVertical: 12 },
+  show: { color: theme.gold, fontWeight: '800', fontSize: 13 },
+  hint: { color: theme.dim, fontSize: 12, marginTop: 4 },
+  code: { letterSpacing: 10, fontSize: 24, textAlign: 'center', fontWeight: '800' },
+  forgot: { alignSelf: 'flex-end', marginTop: 10 },
+  big: { width: '100%', backgroundColor: theme.gold, borderRadius: 12, padding: 15, alignItems: 'center', marginTop: 18 },
   bigText: { color: theme.bg, fontWeight: '900', fontSize: 17 },
   off: { opacity: 0.4 },
-  dim: { color: theme.dim, fontSize: 13, alignSelf: 'flex-start', marginTop: 4 },
-  note: { color: theme.dim, fontSize: 13, marginTop: 10, alignSelf: 'flex-start' },
-  link: { color: theme.dim, textDecorationLine: 'underline' },
+  info: { color: theme.dim, fontSize: 13, marginTop: 8, lineHeight: 19 },
+  link: { color: theme.gold, fontWeight: '700' },
   error: { color: '#ff8a80', marginTop: 14, fontWeight: '700', textAlign: 'center' },
 });
