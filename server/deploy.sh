@@ -57,9 +57,14 @@ else
   cd "$ROOT"
 fi
 
-echo "== Yoxlanılır"
-sleep 4
-if curl -fsS "http://localhost:$PORT/api/health"; then
+echo "== Yoxlanılır (server açılana qədər 30 saniyəyə qədər gözləyirik)"
+OK=0
+for _ in $(seq 1 15); do
+  sleep 2
+  if curl -fsS "http://localhost:$PORT/api/health" >/tmp/tengri-health 2>/dev/null; then OK=1; break; fi
+done
+if [ "$OK" = 1 ]; then
+  cat /tmp/tengri-health
   echo
   echo "Hazırdır! Tətbiqdə server ünvanı: http://$(curl -fsS https://api.ipify.org 2>/dev/null || echo SERVER_IP):$PORT"
 else
