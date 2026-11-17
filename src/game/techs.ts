@@ -57,6 +57,14 @@ const UNIQUE: Tech[] = [
   { id: 'janissaryCorps', name: 'Yeniçəri ocağı', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'janissary'], text: 'Yeniçəri: tüfəngli elit piyada' },
   { id: 'shahiCannon', name: 'Şahi top', branch: 'military', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum, divara 3 qat zərər' },
   { id: 'silkRoad', name: 'İpək yolu', branch: 'economy', tier: 4, unique: true, text: 'Yolla bağlı şəhərlər +2 qızıl' },
+  { id: 'ironForge', name: 'Dəmir ocağı', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'boru'], text: 'Börü atlısı: zirehli elit atlı' },
+  { id: 'orkhonOath', name: 'Orxon andı', branch: 'military', tier: 3, requires: 'ironForge', unique: true, text: 'Zireh (+1 müdafiə) və qəhrəmanlar +5 can' },
+  { id: 'turkmenRaid', name: 'Türkmən axını', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'horseArcher'], text: 'Atlı və atlı oxçu dərhal açılır' },
+  { id: 'ghulamGuard', name: 'Qulam mühafizəsi', branch: 'military', tier: 3, requires: 'smithing', unique: true, unlocksUnits: ['ghulam'], text: 'Zireh (+1 müdafiə) və Qulam elit atlısı' },
+  { id: 'warElephants', name: 'Döyüş filləri', branch: 'military', tier: 3, requires: 'horsemanship', unique: true, unlocksUnits: ['horseArcher', 'elephant'], text: 'Döyüş fili və atlı oxçu' },
+  { id: 'registan', name: 'Registan', branch: 'building', tier: 3, requires: 'mining', unique: true, unlocksBuildings: ['walls'], text: 'Divar və hər şəhər +1 qızıl' },
+  { id: 'kipchakHost', name: 'Qıpçaq ordası', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'kipchak'], text: 'Atlı və Qıpçaq atlısı' },
+  { id: 'yam', name: 'Yam sistemi', branch: 'economy', tier: 4, requires: 'market', unique: true, unlocksBuildings: ['road'], text: 'Yol + paytaxta bağlı şəhər +1 qızıl' },
   { id: 'qizilbashOrder', name: 'Qızılbaş təriqəti', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'qizilbash'], text: 'Qızılbaş elit atlısı' },
 ];
 
@@ -76,8 +84,8 @@ export function techTreeFor(civId: CivId): Tech[] {
 
 /** Gold cost grows with tier and number of cities (like Polytopia). */
 export function techCost(tech: Tech, cityCount: number, civId: CivId): number {
-  const base = tech.tier * 2 + Math.max(0, cityCount - 1);
-  return civId === 'greatHuns' ? base + 1 : base;
+  void civId;
+  return tech.tier * 2 + Math.max(0, cityCount - 1);
 }
 
 /** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */

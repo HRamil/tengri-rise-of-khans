@@ -24,6 +24,10 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
   ship: { wood: 5, gold: 2 },
   janissary: { food: 3, gold: 3 },
   qizilbash: { food: 3, gold: 3 },
+  boru: { food: 3, stone: 1, gold: 3 },
+  ghulam: { food: 3, gold: 3 },
+  elephant: { food: 4, gold: 3 },
+  kipchak: { food: 3, gold: 2 },
   king: {},
   commander: {},
 };
@@ -126,6 +130,7 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
   const t = p.techs;
   if (!st.naval && u.type !== 'king' && u.type !== 'commander' && hasTech(t, p.civId, 'armor')) st.defense += 1;
   if (u.type === 'archer' && t.includes('whistlingArrow')) st.attack += 1;
+  if ((u.type === 'king' || u.type === 'commander') && t.includes('orkhonOath')) st.hp += 5;
   if (u.type === 'catapult') {
     if (t.includes('shahiCannon')) st.attack += 3;
     else if (t.includes('gunpowder')) st.attack += 2;
@@ -255,10 +260,15 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
 
 // ---------- combat (Polytopia formula) ----------
 
+const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant'];
+const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak'];
+const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary'];
+
 function typeBonus(att: UnitType, def: UnitType): number {
-  if ((att === 'spearman' || att === 'janissary') && (def === 'rider' || def === 'horseArcher' || def === 'qizilbash')) return 2;
-  if ((att === 'rider' || att === 'qizilbash') && (def === 'archer' || def === 'horseArcher')) return 1.5;
-  if ((att === 'archer' || att === 'horseArcher') && (def === 'warrior' || def === 'spearman')) return 1.5;
+  if ((att === 'spearman' || att === 'janissary') && CAVALRY.includes(def)) return 2;
+  if (att === 'elephant' && MELEE_CAVALRY.includes(def)) return 1.5;
+  if (MELEE_CAVALRY.includes(att) && (def === 'archer' || def === 'horseArcher')) return 1.5;
+  if ((att === 'archer' || att === 'horseArcher') && FOOT.includes(def)) return 1.5;
   return 1;
 }
 
@@ -291,7 +301,9 @@ export interface CombatResult {
 export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const as = unitStats(s, a);
   const ds = unitStats(s, d);
-  const aAtk = (as.attack + decimalBonus(s, a)) * typeBonus(a.type, d.type);
+  const dTile = tileAt(s, d.x, d.y);
+  const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird) * typeBonus(a.type, d.type);
   const dDef = (ds.defense + decimalBonus(s, d)) * typeBonus(d.type, a.type);
   const aForce = aAtk * (a.hp / as.hp);
   const dForce = dDef * (d.hp / ds.hp) * defenseBonus(s, d, a);
@@ -367,9 +379,10 @@ export function playerIncome(s: GameState, p: Player): Resources {
   for (const c of citiesOf(s, p.id)) {
     r.gold += 1 + Math.floor(c.level / 2);
     if (hasTech(p.techs, p.civId, 'market')) r.gold += 1;
+    if (p.techs.includes('registan')) r.gold += 1;
     if (connectedToCapital(s, c)) {
       if (p.techs.includes('silkRoad')) r.gold += 2;
-      else if (p.techs.includes('trade')) r.gold += 1;
+      else if (hasTech(p.techs, p.civId, 'trade')) r.gold += 1;
     }
     r.food += 1; // the city's own fields
     const worked = cityBuildings(s, c).slice(0, villagers(c));

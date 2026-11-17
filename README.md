@@ -8,13 +8,14 @@ Polytopia kimi növbəli xanalı xəritə, Age of Empires kimi iqtisadiyyat və 
 ```bash
 npm install
 npx expo start        # telefonda Expo Go ilə QR kodu oxut
-npm run simulate      # kompüter vs kompüter 20 oyun (mühərrik testi)
+npm run simulate      # kompüter vs kompüter oyunlar: xəta yoxlaması və xalq balansı
 npm run typecheck
 ```
 
 ## Versiya 0.1-də olanlar
 
-- **4 xalq:** Avropa Hunları (Atilla), Böyük Hun (Mete Xan), Osmanlı (Fatih), Səfəvi (Şah İsmayıl) — hər birinin öz vahid göstəriciləri, başlanğıc və xüsusi araşdırmaları
+- **8 xalq:** Avropa Hunları (Atilla), Böyük Hun (Mete Xan), Osmanlı (Fatih), Səfəvi (Şah İsmayıl), Göytürk (Bilgə Xaqan), Səlcuqlu (Alp Arslan), Teymurilər (Əmir Teymur), Qızıl Orda (Batu Xan) — hər birinin öz vahid göstəriciləri, başlanğıc və xüsusi araşdırmaları, xüsusi vahidi (Yeniçəri, Qızılbaş, Börü atlısı, Qulam, Döyüş fili, Qıpçaq atlısı)
+- Hər oyunda 3 təsadüfi rəqib
 - **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
 - **Əsgər limiti:** hər şəhər `səviyyə + 1` əsgər saxlayır
@@ -43,7 +44,7 @@ src/components izometrik xəritə
 
 ## Növbəti addımlar
 
-- Qalan xalqlar (Göytürk, Səlcuqlu, Teymurilər, Qızıl Orda ...)
+- Qalan xalqlar (Babur, Nadir Şah, Ağqoyunlu, Qaraqoyunlu, dünya imperiyaları)
 - Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
 - Müharibə dumanı, onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
 - Əsl qrafika (indi emoji ilə çəkilib)

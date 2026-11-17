@@ -8,7 +8,8 @@ import { BASE_UNITS, CIV_LIST, UNIT_NAMES } from '@/game/civs';
 import { ALL_TECHS, BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
 import type { CivId, UnitStats, UnitType } from '@/game/types';
 
-const SHOWN: UnitType[] = ['rider', 'horseArcher', 'archer', 'catapult', 'ship'];
+const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'ship'];
+const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
   ['attack', 'Hücum'],
@@ -21,6 +22,7 @@ export default function CivSelect() {
   const [sel, setSel] = useState<CivId>('europeanHuns');
   const civ = CIV_LIST.find((c) => c.id === sel)!;
   const tree = techTreeFor(sel);
+  const uniqueUnits = UNIQUE_UNITS.filter((u) => tree.some((t) => t.unlocksUnits?.includes(u)));
 
   return (
     <SafeAreaView style={styles.root}>
@@ -43,12 +45,15 @@ export default function CivSelect() {
         <Text style={styles.line}>❌ {civ.weakness}</Text>
 
         <Text style={styles.section}>Ordu (normal ilə müqayisə)</Text>
-        {SHOWN.map((ut) => {
+        {[...uniqueUnits, ...SHOWN].map((ut) => {
           const over = civ.units[ut] ?? {};
           const st = { ...BASE_UNITS[ut], ...over };
           return (
             <View key={ut} style={styles.statRow}>
-              <Text style={styles.statName}>{ut === 'ship' ? civ.shipName : UNIT_NAMES[ut]}</Text>
+              <Text style={styles.statName}>
+                {uniqueUnits.includes(ut) ? '⭐ ' : ''}
+                {ut === 'ship' ? civ.shipName : UNIT_NAMES[ut]}
+              </Text>
               <View style={styles.stats}>
                 {STAT_LABEL.map(([k, label]) => {
                   const v = st[k] as number;

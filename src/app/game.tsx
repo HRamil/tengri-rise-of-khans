@@ -59,7 +59,11 @@ export default function Game() {
     newGame({
       players: [
         { civId: myCiv, isAI: false, name: 'Sən' },
-        ...CIV_LIST.filter((c) => c.id !== myCiv).map((c) => ({ civId: c.id, isAI: true })),
+        // 3 random rivals from the other khanates
+        ...CIV_LIST.filter((c) => c.id !== myCiv)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3)
+          .map((c) => ({ civId: c.id, isAI: true })),
       ],
     }),
   );

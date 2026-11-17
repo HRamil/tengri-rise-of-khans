@@ -62,6 +62,10 @@ export type UnitType =
   | 'ship' // gəmi
   | 'janissary' // Yeniçəri (Osmanlı)
   | 'qizilbash' // Qızılbaş (Səfəvi)
+  | 'boru' // Börü atlısı (Göytürk)
+  | 'ghulam' // Qulam (Səlcuqlu)
+  | 'elephant' // Döyüş fili (Teymurilər)
+  | 'kipchak' // Qıpçaq atlısı (Qızıl Orda)
   | 'king' // kral
   | 'commander'; // sərkərdə
 
@@ -106,7 +110,15 @@ export interface Player {
   commandersUsed: number;
 }
 
-export type CivId = 'europeanHuns' | 'greatHuns' | 'ottoman' | 'safavid';
+export type CivId =
+  | 'europeanHuns'
+  | 'greatHuns'
+  | 'ottoman'
+  | 'safavid'
+  | 'gokturk'
+  | 'seljuk'
+  | 'timurid'
+  | 'goldenHorde';
 
 export type Order =
   | { kind: 'move'; unitId: string; x: number; y: number }

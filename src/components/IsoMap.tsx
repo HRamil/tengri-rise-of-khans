@@ -34,6 +34,10 @@ const UNIT_ICON: Record<Unit['type'], string> = {
   ship: '⛵',
   janissary: '💂',
   qizilbash: '🐎',
+  boru: '🐺',
+  ghulam: '🛡️',
+  elephant: '🐘',
+  kipchak: '🐎',
   king: '👑',
   commander: '🎖️',
 };

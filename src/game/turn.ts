@@ -277,7 +277,9 @@ function captureCity(s: GameState, p: Player, c: City, ev: GameEvent[]) {
   if (from === null) {
     const used = new Set(Object.values(s.cities).map((cc) => cc.name));
     c.name = CIVS[p.civId].cityNames.find((n) => !used.has(n)) ?? c.name;
-    p.resources.gold += 2; // village reward
+    p.resources.gold += CIVS[p.civId].villageReward ?? 2; // village reward (Qızıl Orda: xərac)
+  } else {
+    p.resources.gold += CIVS[p.civId].conquestLoot ?? 0; // Teymurilər: fəth qəniməti
   }
   setCityOwner(s, c, p.id);
   ev.push({ kind: 'capture', playerId: p.id, cityId: c.id, from });

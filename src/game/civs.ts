@@ -11,6 +11,10 @@ export const BASE_UNITS: Record<UnitType, UnitStats> = {
   ship: { hp: 10, attack: 2, defense: 2, move: 2, range: 2, naval: true },
   janissary: { hp: 12, attack: 3, defense: 2, move: 1, range: 2 },
   qizilbash: { hp: 11, attack: 3, defense: 2, move: 2, range: 1 },
+  boru: { hp: 14, attack: 3, defense: 3, move: 2, range: 1 },
+  ghulam: { hp: 13, attack: 3, defense: 3, move: 2, range: 1 },
+  elephant: { hp: 18, attack: 4, defense: 2, move: 1, range: 1 },
+  kipchak: { hp: 11, attack: 3, defense: 1, move: 3, range: 1 },
   king: { hp: 20, attack: 3, defense: 3, move: 1, range: 1 },
   commander: { hp: 30, attack: 4, defense: 3, move: 1, range: 1 },
 };
@@ -25,6 +29,10 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   ship: 'Döyüş gəmisi',
   janissary: 'Yeniçəri',
   qizilbash: 'Qızılbaş',
+  boru: 'Börü atlısı',
+  ghulam: 'Qulam',
+  elephant: 'Döyüş fili',
+  kipchak: 'Qıpçaq atlısı',
   king: 'Kral',
   commander: 'Sərkərdə',
 };
@@ -56,6 +64,12 @@ export interface Civ {
   levels: CivLevel[];
   /** Can capture a village in the same round it arrives */
   fastCapture?: boolean;
+  /** +1 attack when fighting inside someone else's land (Malazgird) */
+  enemyLandAttack?: boolean;
+  /** Extra gold when capturing an enemy city */
+  conquestLoot?: number;
+  /** Gold for capturing a neutral village (default 2) */
+  villageReward?: number;
 }
 
 export const CIVS: Record<CivId, Civ> = {
@@ -68,8 +82,8 @@ export const CIVS: Record<CivId, Civ> = {
     startTech: 'horsemanship',
     uniqueTechs: { archery: 'compositeBow', roads: 'nomadMarch' },
     units: {
-      rider: { hp: 9, move: 3 },
-      horseArcher: { hp: 9, move: 3, range: 3 },
+      rider: { hp: 8, move: 3 },
+      horseArcher: { hp: 8, move: 3, range: 3 },
       ship: { hp: 6, attack: 1, move: 3 },
       catapult: { attack: 3, range: 2 },
     },
@@ -104,9 +118,9 @@ export const CIVS: Record<CivId, Civ> = {
     },
     shipName: 'Çay gəmisi',
     strengths: ['Dözümlü atlılar (can 12)', 'Güclü oxçular (hücum 3)', 'Onluq sistem: yan-yana dəstələr güclənir'],
-    weakness: 'Araşdırma bahadır',
+    weakness: 'Zəif donanma',
     commanders: ['Tümən', 'Ki-ok', 'Gunçen', 'İçise', 'Uçulu', 'Huhanye', 'Çiçi'],
-    cityNames: ['Ötükən', 'Lunçen', 'Orxon', 'Selenqa', 'Ordos', 'Tula', 'Kerulen', 'Altay', 'Yinşan'],
+    cityNames: ['Lunçen', 'Orxon', 'Selenqa', 'Ordos', 'Tula', 'Kerulen', 'Yinşan', 'Onqin', 'Xanqay'],
     levels: [
       { level: 1, title: 'Tümən Yabqu dövrü', hero: 'Tümən', text: 'İqtisadiyyat, kəndlər tez tutulur' },
       { level: 2, title: 'Fit verən ox', hero: 'Mete Xan', text: 'Metenin hədəfinə bütün yaxın ordu hücum edir' },
@@ -151,13 +165,13 @@ export const CIVS: Record<CivId, Civ> = {
     startTech: 'silkRoad',
     uniqueTechs: { trade: 'silkRoad', horsemanship: 'qizilbashOrder' },
     units: {
-      rider: { attack: 3 },
-      archer: { range: 2 },
+      rider: { attack: 3, hp: 11 },
+      archer: { attack: 3 },
       ship: { hp: 9, move: 3 },
       catapult: { move: 2 },
     },
     shipName: 'Xəzər gəmisi',
-    strengths: ['Ən güclü atlı hücumu (hücum 3)', 'İpək yolu: yollu şəhərlər 2 qat qızıl', 'Səyyar top (hərəkət 2)'],
+    strengths: ['Ən güclü atlı hücumu (hücum 3, can 11)', 'İpək yolu: yollu şəhərlər 2 qat qızıl', 'Səyyar top (hərəkət 2)'],
     weakness: 'Divar gec açılır',
     commanders: [
       'Şah Təhmasib', 'Şah Abbas', 'Dev Sultan Rumlu', 'Durmuş Xan Şamlu', 'Hüseyn bəy Lələ',
@@ -169,6 +183,106 @@ export const CIVS: Record<CivId, Civ> = {
       { level: 1, title: 'Şah İsmayıl Xətai', hero: 'Şah İsmayıl', text: 'Qızılbaş ordusu, şeirlə ruhlandırma' },
       { level: 2, title: 'Şah Təhmasib', hero: 'Şah Təhmasib', text: 'Yandırılmış torpaq taktikası' },
       { level: 3, title: 'Şah Abbas', hero: 'Şah Abbas', text: 'Tüfəngçi və topçu ordusu, İsfahan' },
+    ],
+  },
+  gokturk: {
+    id: 'gokturk',
+    name: 'Göytürk Xaqanlığı',
+    short: 'Göytürk',
+    color: '#2980b9',
+    king: 'Bilgə Xaqan',
+    startTech: 'mining',
+    uniqueTechs: { smithing: 'ironForge', armor: 'orkhonOath' },
+    units: {
+      rider: { hp: 12, defense: 2 },
+      spearman: { attack: 2, hp: 12 },
+      warrior: { attack: 3 },
+      ship: { hp: 8 },
+    },
+    shipName: 'Çay gəmisi',
+    strengths: ['Dəmirçi xalq: güclü piyada və nizəçi', 'Börü atlısı: ən zirehli atlı', 'Orxon andı: qəhrəmanlar +5 can'],
+    weakness: 'Atlı oxçuları adi səviyyədə',
+    commanders: ['Bumın Xaqan', 'İstəmi Yabqu', 'Muxan Xaqan', 'Tardu', 'Kültigin', 'Tonyukuk', 'İltəriş Xaqan', 'Qapağan Xaqan', 'Taspar Xaqan', 'Kürşad'],
+    cityNames: ['Ötükən', 'Suyab', 'Talas', 'Altay', 'Kögmen', 'Tamır', 'Çuy', 'İli', 'Balasaqun'],
+    levels: [
+      { level: 1, title: 'Bumın Xaqan', hero: 'Bumın Xaqan', text: 'Dövlətin qurucusu, kəndlər tez böyüyür' },
+      { level: 2, title: 'Bilgə Xaqan və Tonyukuk', hero: 'Bilgə Xaqan', text: 'Tonyukuk araşdırmanı ucuzlaşdırır' },
+      { level: 3, title: 'Orxon abidələri', hero: 'Kültigin', text: 'Abidə: əsgərlərə ruh yüksəkliyi' },
+    ],
+  },
+  seljuk: {
+    id: 'seljuk',
+    name: 'Böyük Səlcuqlu Dövləti',
+    short: 'Səlcuqlu',
+    color: '#16a085',
+    king: 'Alp Arslan',
+    startTech: 'archery',
+    uniqueTechs: { horsemanship: 'turkmenRaid', armor: 'ghulamGuard' },
+    units: {
+      horseArcher: { hp: 11, attack: 3 },
+      archer: { defense: 2 },
+      ship: { hp: 9 },
+    },
+    shipName: 'Səlcuqlu gəmisi',
+    strengths: ['Ən güclü atlı oxçu (can 11, hücum 3)', 'Malazgird: düşmən torpağında +1 hücum', 'Qulam elit mühafizəsi'],
+    weakness: 'Öz torpağında xüsusi bonusu yoxdur',
+    enemyLandAttack: true,
+    commanders: ['Toğrul bəy', 'Çağrı bəy', 'Məlikşah', 'Sultan Səncər', 'Nizamülmülk', 'Artuk bəy', 'Afşin bəy', 'Sav Təkin', 'Kutalmış', 'Süleyman Şah', 'Porsuk'],
+    cityNames: ['Mərv', 'Nişapur', 'Rey', 'Bağdad', 'Kirman', 'Malazgird', 'Ani', 'Ahlat', 'Urmiya'],
+    levels: [
+      { level: 1, title: 'Toğrul bəy', hero: 'Toğrul bəy', text: 'Dandanakan zəfəri, sürətli genişlənmə' },
+      { level: 2, title: 'Alp Arslan', hero: 'Alp Arslan', text: 'Malazgird: düşmən torpağında daha güclü' },
+      { level: 3, title: 'Məlikşah və Nizamülmülk', hero: 'Məlikşah', text: 'Mədrəsələr: araşdırma sürətlənir' },
+    ],
+  },
+  timurid: {
+    id: 'timurid',
+    name: 'Teymurilər Dövləti',
+    short: 'Teymuri',
+    color: '#7f8c8d',
+    king: 'Əmir Teymur',
+    startTech: 'siege',
+    uniqueTechs: { mounted: 'warElephants', walls: 'registan' },
+    units: {
+      catapult: { hp: 10, attack: 5 },
+      ship: { hp: 9 },
+    },
+    shipName: 'Teymuri gəmisi',
+    strengths: ['Mühasirə ustası: mancanaq dərhal açıq, hücum 5', 'Döyüş filləri (can 18)', 'Fəth olunan şəhərdən +5 qızıl'],
+    weakness: 'Atlılar adi səviyyədə',
+    conquestLoot: 5,
+    commanders: ['Şahrux', 'Uluğ bəy', 'Miranşah', 'Ömər Şeyx Mirzə', 'Pir Məhəmməd', 'Xəlil Sultan', 'Məhəmməd Sultan', 'Hüseyn Bayqara', 'Babur'],
+    cityNames: ['Səmərqənd', 'Buxara', 'Herat', 'Kəş', 'Xocənd', 'Bəlx', 'Termiz', 'Daşkənd', 'Otrar'],
+    levels: [
+      { level: 1, title: 'Əmir Teymur', hero: 'Əmir Teymur', text: 'Ankara döyüşü, mühasirə və fəth' },
+      { level: 2, title: 'Şahrux', hero: 'Şahrux', text: 'Herat: iqtisadiyyat və ticarət' },
+      { level: 3, title: 'Uluğ bəy', hero: 'Uluğ bəy', text: 'Rəsədxana: elm və araşdırma' },
+    ],
+  },
+  goldenHorde: {
+    id: 'goldenHorde',
+    name: 'Qızıl Orda',
+    short: 'Qızıl Orda',
+    color: '#f1c40f',
+    king: 'Batu Xan',
+    startTech: 'kipchakHost',
+    uniqueTechs: { horsemanship: 'kipchakHost', trade: 'yam' },
+    units: {
+      rider: { move: 3 },
+      horseArcher: { move: 3 },
+      ship: { hp: 7, attack: 1 },
+      catapult: { attack: 3 },
+    },
+    shipName: 'Volqa qayığı',
+    strengths: ['Ən sürətli ordu (atlılar hərəkət 3)', 'Qıpçaq atlısı dərhal açıq', 'Xərac: kənd tutanda +5 qızıl'],
+    weakness: 'Zəif donanma və mühasirə',
+    villageReward: 5,
+    commanders: ['Berke Xan', 'Özbək Xan', 'Toxtamış', 'Mamay', 'Nogay', 'Edigü', 'Canıbəy Xan', 'Möngke Teymur', 'Toqtoğa'],
+    cityNames: ['Saray', 'Yeni Saray', 'Həştərxan', 'Azak', 'Bolqar', 'Ürgənc', 'Sığnaq', 'Ukek', 'Kazan'],
+    levels: [
+      { level: 1, title: 'Batu Xan', hero: 'Batu Xan', text: 'Böyük yürüş, sürətli ordu' },
+      { level: 2, title: 'Özbək Xan', hero: 'Özbək Xan', text: 'Ticarət və Yam poçt sistemi' },
+      { level: 3, title: 'Toxtamış', hero: 'Toxtamış', text: 'Ordanın birləşməsi, xərac toplama' },
     ],
   },
 };
