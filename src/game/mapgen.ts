@@ -97,12 +97,13 @@ export function newGame(opts: NewGameOptions): GameState {
       name: po.name ?? civ.short,
       color: civ.color,
       isAI: po.isAI,
-      resources: { food: 5, wood: 4, stone: 2, gold: 4 },
+      resources: { food: 6, wood: 4, stone: 2, gold: 4 },
       techs: [civ.startTech],
       rebellion: 0,
       alive: true,
       commandersUsed: 0,
       explored: [],
+      villagers: 0,
     };
     s.players.push(p);
     const [tx, ty] = corners[i % corners.length];
@@ -141,26 +142,7 @@ export function newGame(opts: NewGameOptions): GameState {
       attacked: false,
       fresh: false,
     };
-    // a starting scout next to the capital (Polytopia gives one unit too)
-    const near = s.tiles
-      .filter((t) => dist(t.x, t.y, spot.x, spot.y) === 1 && (t.terrain === 'field' || t.terrain === 'forest'))
-      .sort((a, b) => (a.terrain === 'field' ? 0 : 1) - (b.terrain === 'field' ? 0 : 1))[0];
-    if (near) {
-      const wid = `u${s.nextId++}`;
-      s.units[wid] = {
-        id: wid,
-        owner: p.id,
-        type: 'warrior',
-        x: near.x,
-        y: near.y,
-        hp: 10,
-        startX: near.x,
-        startY: near.y,
-        moved: false,
-        attacked: false,
-        fresh: false,
-      };
-    }
+    // the game starts with the king only: everything else you build yourself
   });
 
   // --- neutral villages, at least 3 tiles apart from any city ---

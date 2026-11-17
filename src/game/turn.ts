@@ -6,7 +6,7 @@ import {
   FARM_GROW_TURNS,
   REBELLION_ROUNDS,
   UNIT_COST,
-  armyCount,
+  VILLAGER_COST,
   availableTechs,
   buildableHere,
   canAfford,
@@ -28,7 +28,8 @@ import {
   tileAt,
   trainableUnits,
   unitAt,
-  unitCap,
+  popCap,
+  population,
   unitStats,
   unitsOf,
   updateExplored,
@@ -160,12 +161,22 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
       if (unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
-      if (armyCount(s, p.id) >= unitCap(s, p.id)) return fail(ev, p, 'Əsgər limiti doludur, şəhərləri böyüt');
+      if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
       const cost = UNIT_COST[o.unitType];
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       const u = spawnUnit(s, p, o.unitType, c.x, c.y);
       ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
+      return;
+    }
+    case 'trainVillager': {
+      const c = s.cities[o.cityId];
+      if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
+      if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
+      if (!canAfford(p.resources, VILLAGER_COST)) return fail(ev, p, 'Ət çatmır');
+      pay(p.resources, VILLAGER_COST);
+      p.villagers += 1;
+      ev.push({ kind: 'trainVillager', playerId: p.id, cityId: c.id });
       return;
     }
     case 'build': {

@@ -119,6 +119,8 @@ export interface Player {
   commandersUsed: number;
   /** Fog of war: 1 = tile has been seen at least once (index = y * width + x) */
   explored: number[];
+  /** Villagers the player has trained (empire-wide pool) */
+  villagers: number;
 }
 
 export type CivId =
@@ -141,6 +143,7 @@ export type Order =
   | { kind: 'attack'; unitId: string; targetId: string }
   | { kind: 'capture'; unitId: string }
   | { kind: 'train'; cityId: string; unitType: UnitType }
+  | { kind: 'trainVillager'; cityId: string }
   | { kind: 'build'; x: number; y: number; building: BuildingType }
   | { kind: 'research'; techId: string }
   /** Send a villager to a building (on) or call them back (off) */
@@ -161,6 +164,7 @@ export type GameEvent =
     }
   | { kind: 'capture'; playerId: string; cityId: string; from: string | null }
   | { kind: 'train'; playerId: string; unitId: string; cityId: string }
+  | { kind: 'trainVillager'; playerId: string; cityId: string }
   | { kind: 'build'; playerId: string; x: number; y: number; building: BuildingType }
   | { kind: 'research'; playerId: string; techId: string }
   | { kind: 'assign'; playerId: string; x: number; y: number; on: boolean }

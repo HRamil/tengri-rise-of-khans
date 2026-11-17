@@ -20,16 +20,16 @@ npm run typecheck
 - Hər oyunda 3 təsadüfi rəqib
 - **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
-- **Əsgər limiti:** hər şəhər `səviyyə + 1` əsgər saxlayır
-- **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Heyvan və meyvə öz-özünə heç nə vermir: öz ərazində bina tikirsən (ovçu daxması, meyvə bağı, tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq) və binaya **kəndli göndərirsən**. Kəndlisiz bina qazanc vermir. Kəndlilər bütün imperiyanın ortaq hovuzudur: hər şəhər `səviyyə + 1` kəndli verir və istənilən boş kəndli öz torpağındakı istənilən binaya göndərilə bilər. Tarla 2 turda yetişir
+- **Nüfus:** hər şəhər `səviyyə × 4` yer verir; kəndlilər və əsgərlər eyni yeri tutur (kral və sərkərdələr sayılmır)
+- **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Heyvan və meyvə öz-özünə heç nə vermir: öz ərazində bina tikirsən (ovçu daxması, meyvə bağı, tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq) və binaya **kəndli göndərirsən**. Kəndlisiz bina qazanc vermir. Kəndlilər bütün imperiyanın ortaq hovuzudur: şəhərdə hazırlanır və istənilən boş kəndli öz torpağındakı istənilən binaya göndərilə bilər. Tarla 2 turda yetişir
 - **Araşdırma** qızılla: İqtisadiyyat, Ordu, Donanma, Tikinti qolları
 - **Yollar:** yolda hərəkət 2 qat sürətli; paytaxta yolla bağlı şəhər əlavə qızıl verir
 - **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
 - **Sərkərdələr:** şəhər 4-cü səviyyəyə çatanda tarixi sərkərdə gəlir (Bleda, Ellak, Barbaros, Allahverdi Xan...). Ölən sərkərdə qayıtmır
 - **Döyüş:** Polytopia düsturu, nizəçi atlıya, atlı oxçuya, oxçu piyadaya üstün; şəhərdə müdafiə bonusu, divar 3 qat
 - **Müharibə dumanı:** xəritə buludla örtülüdür, vahidlər və şəhərlər ətrafı görür. Görünməyən rəqib vahidləri və onların sakit hərəkətləri (tikinti, araşdırma) gizlidir; döyüş, şəhər tutma və kral ölümü hamıya bəlli olur. Kompüter də ancaq gördüyünü bilir və kəşf edir
-- Hər oyunçu kral + 1 piyada ilə başlayır
-- Xəritə vektor qrafika ilə çəkilir (3D xana blokları, ağaclar, dağlar, heyvanlar, binalar, şəhərlər, bulud dumanı, vahid nişanları və can zolaqları); barmaqla sürüşdürmə, iki barmaqla böyütmə, ＋/－ və 🎯 (paytaxta qayıt) düymələri
+- Oyun ancaq kralla başlayır: kəndliləri (🍖2) və əsgərləri şəhərdə özün hazırlayırsan
+- Xəritə vektor qrafika ilə çəkilir (3D xana blokları, ağaclar, dağlar, heyvanlar, binalar, şəhərlər, bulud dumanı, hər vahid növü üçün Polytopia tərzli fiqurlar, binalarda işləyən kəndlilər və can zolaqları); barmaqla sürüşdürmə, iki barmaqla böyütmə, ＋/－ və 🎯 (paytaxta qayıt) düymələri
 - **Qələbə:** hamını məğlub et və ya 30 turdan sonra ən çox xal
 
 ## Struktur

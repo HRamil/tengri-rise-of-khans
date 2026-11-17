@@ -225,8 +225,23 @@ export function availableTechs(p: Player): string[] {
 
 // ---------- unit cap (Polytopia-like) ----------
 
+/** Population room: every city gives level × 4 */
+export const POP_PER_LEVEL = 4;
+export const VILLAGER_COST: Partial<Resources> = { food: 2 };
+
+export function popCap(s: GameState, pid: string): number {
+  return citiesOf(s, pid).reduce((sum, c) => sum + c.level * POP_PER_LEVEL, 0);
+}
+
+/** Villagers + soldiers (the king and commanders don't count) */
+export function population(s: GameState, pid: string): number {
+  const p = s.players.find((pp) => pp.id === pid);
+  return (p?.villagers ?? 0) + armyCount(s, pid);
+}
+
+/** @deprecated kept for older callers: room left for anyone = popCap - population */
 export function unitCap(s: GameState, pid: string): number {
-  return citiesOf(s, pid).reduce((sum, c) => sum + c.level + 1, 0);
+  return popCap(s, pid) - (s.players.find((pp) => pp.id === pid)?.villagers ?? 0);
 }
 
 export function armyCount(s: GameState, pid: string): number {
@@ -372,7 +387,11 @@ export function claimTerritory(s: GameState, c: City): void {
 export function setCityOwner(s: GameState, c: City, owner: string | null): void {
   c.owner = owner;
   c.isCapital = false;
-  for (const t of s.tiles) if (t.ownerCity === c.id) t.owner = owner ?? undefined;
+  for (const t of s.tiles)
+    if (t.ownerCity === c.id) {
+      t.owner = owner ?? undefined;
+      if (t.building) t.building.worked = false; // the old owner's villagers go home
+    }
   claimTerritory(s, c);
 }
 
@@ -401,8 +420,9 @@ export function connectedToCapital(s: GameState, c: City): boolean {
 }
 
 /** Villagers per city = level + 1. Each worked building produces every round. */
-export function villagers(c: City): number {
-  return c.level + 1;
+/** Population room one city gives */
+export function cityRoom(c: City): number {
+  return c.level * POP_PER_LEVEL;
 }
 
 export function cityBuildings(s: GameState, c: City): Tile[] {
@@ -414,11 +434,11 @@ export function workedCount(s: GameState, c: City): number {
 }
 
 /**
- * Villagers are one pool for the whole empire: every city adds level + 1,
+ * Villagers are one pool for the whole empire: you train them in cities,
  * and any free villager can work any building on your land.
  */
 export function totalVillagers(s: GameState, pid: string): number {
-  return citiesOf(s, pid).reduce((a, c) => a + villagers(c), 0);
+  return s.players.find((p) => p.id === pid)?.villagers ?? 0;
 }
 
 export function workedBuildings(s: GameState, pid: string): Tile[] {
@@ -484,6 +504,7 @@ export function score(s: GameState, pid: string): number {
   return (
     cs.length * 100 +
     cs.reduce((a, c) => a + c.level * 40, 0) +
+    p.villagers * 5 +
     p.techs.length * 30 +
     unitsOf(s, pid).length * 10 +
     s.tiles.filter((t) => t.owner === pid).length * 5

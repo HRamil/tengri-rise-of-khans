@@ -339,7 +339,8 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   if (t.resource === 'fish' && !b) out.push(<Fish key="fi" x={cx} y={cy + 4} />);
   if (b && b.type !== 'road' && b.type !== 'walls') {
     out.push(<Building key="b" type={b.type} grow={b.growIn > 0} x={cx} y={cy} />);
-    if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={b.worked} />);
+    if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
+    else if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={false} />);
   }
   return out.length ? <G key={`dec${k}`}>{out}</G> : null;
 }
@@ -466,4 +467,323 @@ export function EmblemArt({ e }: { e: Emblem }) {
     case 'star':
       return <Polygon points="0,-9 2.6,-3 9,-2.8 4,1.4 5.6,8 0,4.4 -5.6,8 -4,1.4 -9,-2.8 -2.6,-3" fill={W} />;
   }
+}
+
+// ---------- 3D-looking unit figures (Polytopia-like) ----------
+
+const SKIN_F = '#f0c49a';
+const DARK = '#3b2a1e';
+
+type Hat =
+  | 'helmet'
+  | 'crest'
+  | 'hood'
+  | 'bork'
+  | 'bicorne'
+  | 'qizilbash'
+  | 'wolf'
+  | 'spike'
+  | 'fur'
+  | 'tiara'
+  | 'plume'
+  | 'crown'
+  | 'straw';
+type Weapon = 'sword' | 'spear' | 'bow' | 'musket' | 'hoe' | 'banner' | 'none';
+
+function HatArt({ hat, color }: { hat: Hat; color: string }) {
+  switch (hat) {
+    case 'helmet':
+      return (
+        <G>
+          <Path d="M-5.5 -26 Q0 -34 5.5 -26 Z" fill="#9aa3ab" />
+          <Path d="M0 -33 Q5.5 -31 5.5 -26 L0 -26 Z" fill="#7b848c" />
+          <Rect x={-0.6} y={-27} width={1.2} height={4} fill="#7b848c" />
+        </G>
+      );
+    case 'crest':
+      return (
+        <G>
+          <Path d="M-5.5 -25 Q0 -34 5.5 -25 Z" fill="#c9a227" />
+          <Path d="M0 -33 Q5.5 -31 5.5 -25 L0 -25 Z" fill="#a8861c" />
+          <Path d="M-6 -33 Q0 -40 6 -33 Q0 -36 -6 -33 Z" fill="#c62828" />
+        </G>
+      );
+    case 'hood':
+      return <Path d="M-6 -22 Q-7 -33 0 -33 Q7 -33 6 -22 L4 -24 Q4 -30 0 -30 Q-4 -30 -4 -24 Z" fill={shade(color, 0.3)} />;
+    case 'bork':
+      return (
+        <G>
+          <Path d="M-4.5 -28 L-3 -40 Q2 -44 6 -38 L4.5 -28 Z" fill="#f5f5f0" />
+          <Path d="M2 -42 Q6 -40 6 -38 L4.5 -28 L1 -28 Z" fill="#dcdcd2" />
+          <Rect x={-5} y={-29} width={10} height={3} fill="#c9a227" />
+        </G>
+      );
+    case 'bicorne':
+      return (
+        <G>
+          <Path d="M-10 -27 Q0 -36 10 -27 Q0 -30 -10 -27 Z" fill="#1c1c1c" />
+          <Circle cx={4} cy={-30} r={1.4} fill="#2e86c1" />
+        </G>
+      );
+    case 'qizilbash':
+      return (
+        <G>
+          <Ellipse cx={0} cy={-28} rx={6} ry={2.6} fill="#fafafa" />
+          <Rect x={-2} y={-40} width={4} height={12} rx={1.8} fill="#c62828" />
+          <Rect x={0} y={-40} width={2} height={12} rx={1} fill="#9e1f1f" />
+        </G>
+      );
+    case 'wolf':
+      return (
+        <G>
+          <Path d="M-6 -22 Q-7 -33 0 -33 Q7 -33 6 -22 L4 -25 Q3 -30 0 -30 Q-3 -30 -4 -25 Z" fill="#7d838a" />
+          <Path d="M-5 -31 L-4 -37 L-1 -32 Z M5 -31 L4 -37 L1 -32 Z" fill="#62676d" />
+          <Path d="M-2 -30 L0 -27 L2 -30 Z" fill="#3d4044" />
+        </G>
+      );
+    case 'spike':
+      return (
+        <G>
+          <Path d="M-5.5 -26 Q-5 -32 0 -33 Q5 -32 5.5 -26 Z" fill="#9aa3ab" />
+          <Path d="M0 -33 L0 -38" stroke="#7b848c" strokeWidth={1.4} />
+          <Path d="M-5.5 -26 L-6 -21 M5.5 -26 L6 -21" stroke="#b0b8bf" strokeWidth={1.6} />
+        </G>
+      );
+    case 'fur':
+      return (
+        <G>
+          <Path d="M-5 -27 L0 -37 L5 -27 Z" fill={color} />
+          <Path d="M0 -37 L5 -27 L1 -27 Z" fill={shade(color, 0.2)} />
+          <Ellipse cx={0} cy={-27} rx={6.5} ry={2.2} fill="#8d6e4a" />
+        </G>
+      );
+    case 'tiara':
+      return (
+        <G>
+          <Rect x={-5} y={-30} width={10} height={3} fill="#f1c40f" />
+          <Path d="M-5 -30 L-3 -33 L-1 -30 L1 -33 L3 -30 L5 -33 L5 -30 Z" fill="#f1c40f" />
+        </G>
+      );
+    case 'plume':
+      return (
+        <G>
+          <Path d="M-5.5 -26 Q0 -34 5.5 -26 Z" fill="#d4ac0d" />
+          <Path d="M0 -33 Q5.5 -31 5.5 -26 L0 -26 Z" fill="#b7950b" />
+          <Path d="M0 -33 Q6 -42 10 -38 Q5 -36 0 -33" fill="#fafafa" />
+        </G>
+      );
+    case 'crown':
+      return (
+        <G>
+          <Path d="M-5.5 -28 L-5.5 -34 L-3 -31 L0 -36 L3 -31 L5.5 -34 L5.5 -28 Z" fill="#f1c40f" stroke="#b7950b" strokeWidth={0.8} />
+          <Circle cx={0} cy={-30} r={1.1} fill="#c62828" />
+        </G>
+      );
+    case 'straw':
+      return (
+        <G>
+          <Ellipse cx={0} cy={-27} rx={8.5} ry={2.4} fill="#e6c36a" />
+          <Path d="M-4 -27 Q0 -34 4 -27 Z" fill="#d9b052" />
+        </G>
+      );
+  }
+}
+
+function WeaponArt({ w }: { w: Weapon }) {
+  switch (w) {
+    case 'sword':
+      return (
+        <G>
+          <Path d="M7 -12 L13 -22" stroke="#dfe6ea" strokeWidth={2} strokeLinecap="round" />
+          <Path d="M5.5 -13 L9 -11" stroke="#8d6e4a" strokeWidth={1.6} />
+        </G>
+      );
+    case 'spear':
+      return (
+        <G>
+          <Path d="M8 0 L8 -38" stroke="#8d6e4a" strokeWidth={1.4} />
+          <Polygon points="8,-43 6,-37 10,-37" fill="#cfd8dc" />
+        </G>
+      );
+    case 'bow':
+      return (
+        <G>
+          <Path d="M8 -26 Q14 -17 8 -8" stroke="#6d4c2f" strokeWidth={1.6} fill="none" />
+          <Path d="M8 -26 L8 -8" stroke="#eee" strokeWidth={0.6} />
+        </G>
+      );
+    case 'musket':
+      return (
+        <G>
+          <Path d="M3 -8 L12 -30" stroke="#4e342e" strokeWidth={2} strokeLinecap="round" />
+          <Path d="M10 -25 L12.5 -31" stroke="#9e9e9e" strokeWidth={1.2} />
+        </G>
+      );
+    case 'hoe':
+      return (
+        <G>
+          <Path d="M7 -4 L10 -24" stroke="#8d6e4a" strokeWidth={1.4} />
+          <Path d="M9 -24 L13 -22" stroke="#9e9e9e" strokeWidth={2} />
+        </G>
+      );
+    case 'banner':
+      return (
+        <G>
+          <Path d="M8 0 L8 -42" stroke="#6d4c2f" strokeWidth={1.4} />
+          <Path d="M8 -42 L18 -38 L8 -33 Z" fill="#c62828" />
+        </G>
+      );
+    case 'none':
+      return null;
+  }
+}
+
+/** A little person: legs, tunic shaded left/right, arms, head, hat and weapon */
+function Person({ color, hat, weapon, shield, cape }: { color: string; hat: Hat; weapon: Weapon; shield?: 'round' | 'rect'; cape?: boolean }) {
+  return (
+    <G>
+      {cape ? <Path d="M-6 -21 L-9 -4 L9 -4 L6 -21 Z" fill={shade(color, 0.35)} /> : null}
+      <Rect x={-4} y={-8} width={3} height={8} rx={1} fill={DARK} />
+      <Rect x={1} y={-8} width={3} height={8} rx={1} fill={shade(DARK, 0.2)} />
+      <Path d="M-6 -20 L0 -21 L0 -6 L-7 -6 Z" fill={tint(color, 0.12)} />
+      <Path d="M0 -21 L6 -20 L7 -6 L0 -6 Z" fill={shade(color, 0.18)} />
+      <Rect x={-7} y={-10} width={14} height={2} fill={shade(color, 0.45)} />
+      <Rect x={-9} y={-19} width={3} height={9} rx={1.5} fill={tint(color, 0.05)} />
+      <Rect x={6} y={-19} width={3} height={9} rx={1.5} fill={shade(color, 0.25)} />
+      <Circle cx={0} cy={-25} r={5} fill={SKIN_F} />
+      <Path d="M0 -30 A5 5 0 0 1 0 -20 Z" fill="#dba77c" />
+      <Circle cx={-1.8} cy={-25.5} r={0.7} fill={DARK} />
+      <Circle cx={1.8} cy={-25.5} r={0.7} fill={DARK} />
+      <HatArt hat={hat} color={color} />
+      <WeaponArt w={weapon} />
+      {shield === 'round' ? (
+        <G>
+          <Circle cx={-8} cy={-13} r={5} fill={shade(color, 0.25)} stroke="#c9a227" strokeWidth={1.2} />
+          <Circle cx={-8} cy={-13} r={1.4} fill="#c9a227" />
+        </G>
+      ) : null}
+      {shield === 'rect' ? (
+        <G>
+          <Rect x={-12} y={-20} width={8} height={13} rx={1.5} fill="#b71c1c" stroke="#f1c40f" strokeWidth={1} />
+          <Circle cx={-8} cy={-13.5} r={1.4} fill="#f1c40f" />
+        </G>
+      ) : null}
+    </G>
+  );
+}
+
+function Horse({ color }: { color: string }) {
+  return (
+    <G>
+      <Path d="M-11 0 L-10 -8 M-6 0 L-6 -8 M6 0 L6 -8 M11 0 L10 -8" stroke="#5d3f26" strokeWidth={2.2} strokeLinecap="round" />
+      <Ellipse cx={0} cy={-11} rx={12} ry={5.5} fill="#8a5a33" />
+      <Path d="M0 -16.5 Q12 -16 12 -11 Q12 -6 0 -5.5 Z" fill="#6f4627" />
+      <Path d="M9 -13 L14 -22 L18 -21 L19 -18 L15 -17 L12 -10 Z" fill="#8a5a33" />
+      <Path d="M14 -22 L15 -25 L16 -22" fill="#6f4627" />
+      <Path d="M-12 -12 Q-17 -8 -15 -2" stroke="#4a2f1b" strokeWidth={2.2} fill="none" strokeLinecap="round" />
+      <Path d="M-6 -16 L6 -16 L5 -10 L-5 -10 Z" fill={color} />
+    </G>
+  );
+}
+
+function Elephant({ color }: { color: string }) {
+  return (
+    <G>
+      <Path d="M-11 0 L-11 -9 M-5 0 L-5 -9 M5 0 L5 -9 M11 0 L11 -9" stroke="#6f757b" strokeWidth={4} strokeLinecap="round" />
+      <Ellipse cx={0} cy={-14} rx={14} ry={9} fill="#9aa1a8" />
+      <Path d="M0 -23 Q14 -22 14 -14 Q14 -6 0 -5 Z" fill="#848b92" />
+      <Ellipse cx={14} cy={-17} rx={6} ry={6.5} fill="#9aa1a8" />
+      <Path d="M18 -14 Q22 -6 19 0" stroke="#8a9198" strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Path d="M17 -12 L22 -11" stroke="#fffaf0" strokeWidth={1.6} strokeLinecap="round" />
+      <Ellipse cx={10} cy={-17} rx={4} ry={5} fill="#b3b9bf" />
+      <Rect x={-7} y={-26} width={12} height={5} rx={1.5} fill={color} />
+    </G>
+  );
+}
+
+function Catapult({ color }: { color: string }) {
+  return (
+    <G>
+      <Path d="M-12 -4 L12 -4 L10 -8 L-10 -8 Z" fill="#8d5a2b" />
+      <Path d="M-6 -8 L-2 -22 L2 -22 L6 -8" stroke="#6d4421" strokeWidth={2} fill="none" />
+      <Path d="M-10 -18 L10 -26" stroke="#a0693a" strokeWidth={2.4} strokeLinecap="round" />
+      <Circle cx={-10} cy={-18} r={3} fill="#757575" />
+      <Circle cx={-8} cy={-3} r={3.5} fill="#5d4037" stroke="#3e2723" strokeWidth={1} />
+      <Circle cx={8} cy={-3} r={3.5} fill="#5d4037" stroke="#3e2723" strokeWidth={1} />
+      <Rect x={-3} y={-12} width={6} height={4} fill={color} />
+    </G>
+  );
+}
+
+function Boat({ color }: { color: string }) {
+  return (
+    <G>
+      <Path d="M-15 -6 L15 -6 L10 2 L-11 2 Z" fill="#8d5a2b" />
+      <Path d="M0 -6 L15 -6 L10 2 L0 2 Z" fill="#6d4421" />
+      <Path d="M0 -6 L0 -36" stroke="#5d4037" strokeWidth={1.6} />
+      <Path d="M1 -34 Q13 -24 1 -10 Z" fill={tint(color, 0.15)} />
+      <Path d="M-1 -30 Q-10 -22 -1 -12 Z" fill={shade(color, 0.15)} />
+      <Path d="M0 -36 L8 -38 L0 -40 Z" fill="#fafafa" />
+    </G>
+  );
+}
+
+interface FigureSpec {
+  mount?: 'horse' | 'elephant';
+  machine?: 'catapult' | 'boat';
+  hat: Hat;
+  weapon: Weapon;
+  shield?: 'round' | 'rect';
+  cape?: boolean;
+}
+
+export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
+  warrior: { hat: 'helmet', weapon: 'sword', shield: 'round' },
+  spearman: { hat: 'helmet', weapon: 'spear', shield: 'round' },
+  archer: { hat: 'hood', weapon: 'bow' },
+  rider: { mount: 'horse', hat: 'fur', weapon: 'spear' },
+  horseArcher: { mount: 'horse', hat: 'fur', weapon: 'bow' },
+  catapult: { machine: 'catapult', hat: 'helmet', weapon: 'none' },
+  ship: { machine: 'boat', hat: 'helmet', weapon: 'none' },
+  janissary: { hat: 'bork', weapon: 'musket' },
+  qizilbash: { mount: 'horse', hat: 'qizilbash', weapon: 'sword' },
+  boru: { mount: 'horse', hat: 'wolf', weapon: 'spear' },
+  ghulam: { mount: 'horse', hat: 'spike', weapon: 'sword', shield: 'round' },
+  elephant: { mount: 'elephant', hat: 'fur', weapon: 'spear' },
+  kipchak: { mount: 'horse', hat: 'fur', weapon: 'sword' },
+  legionary: { hat: 'crest', weapon: 'sword', shield: 'rect' },
+  guard: { hat: 'bicorne', weapon: 'musket' },
+  phalanx: { hat: 'crest', weapon: 'spear', shield: 'round' },
+  immortal: { hat: 'tiara', weapon: 'bow' },
+  sakaArcher: { mount: 'horse', hat: 'fur', weapon: 'bow' },
+  king: { hat: 'crown', weapon: 'banner', cape: true },
+  commander: { hat: 'plume', weapon: 'banner', cape: true },
+  villager: { hat: 'straw', weapon: 'hoe' },
+};
+
+/** A unit standing on its tile, feet at (0,0). Draws inside an SVG <G>. */
+export function UnitFigure({ type, color, elite }: { type: Unit['type'] | 'villager'; color: string; elite?: boolean }) {
+  const f = FIGURES[type];
+  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} />;
+  return (
+    <G>
+      <Ellipse cx={0} cy={0} rx={13} ry={4.5} fill="#000" opacity={0.22} />
+      <Ellipse cx={0} cy={-0.5} rx={11} ry={3.6} fill={color} stroke={elite ? '#f7c948' : '#ffffff'} strokeWidth={elite ? 1.8 : 1} />
+      {f.machine === 'catapult' ? <Catapult color={color} /> : null}
+      {f.machine === 'boat' ? <Boat color={color} /> : null}
+      {f.mount === 'horse' ? (
+        <G>
+          <G transform="translate(-1 -9) scale(0.85)">{person}</G>
+          <Horse color={color} />
+        </G>
+      ) : null}
+      {f.mount === 'elephant' ? (
+        <G>
+          <G transform="translate(-1 -20) scale(0.75)">{person}</G>
+          <Elephant color={color} />
+        </G>
+      ) : null}
+      {!f.mount && !f.machine ? person : null}
+    </G>
+  );
 }

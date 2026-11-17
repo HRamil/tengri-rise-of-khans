@@ -12,7 +12,9 @@ import {
   previewCombat,
   reachable,
   trainableUnits,
-  unitCap,
+  freeVillagers,
+  popCap,
+  population,
   unitStats,
   unitsOf,
   visibleTiles,
@@ -62,7 +64,14 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
-  // 2b. send free villagers to idle buildings (best yield first)
+  // 2b. train villagers for idle buildings (keep food for a first soldier), then put them to work
+  const idleCount = s.tiles.filter((t) => t.owner === pid && t.building && !t.building.worked && t.building.type !== 'road' && t.building.type !== 'walls').length;
+  const reserve = armyCount(s, pid) < 2 ? 3 : 0;
+  const home = citiesOf(s, pid)[0];
+  for (let i = freeVillagers(s, pid); i < idleCount && home; i++) {
+    if (population(s, pid) >= popCap(s, pid) || p.resources.food - 2 < reserve) break;
+    tryOrder({ kind: 'trainVillager', cityId: home.id });
+  }
   for (const c of citiesOf(s, pid)) {
     const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && t.building.type !== 'road' && t.building.type !== 'walls');
     for (const t of idle) tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
@@ -120,7 +129,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     ? ['kipchak', 'sakaArcher', 'rider', 'horseArcher', 'qizilbash', 'warrior', 'archer', 'spearman']
     : ['legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   for (const c of citiesOf(s, pid)) {
-    if (armyCount(s, pid) >= unitCap(s, pid)) break;
+    if (population(s, pid) >= popCap(s, pid)) break;
     const can = trainableUnits(s, p, c);
     const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, UNIT_COST[t]));
     if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });

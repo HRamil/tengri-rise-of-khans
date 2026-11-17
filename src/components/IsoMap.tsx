@@ -1,11 +1,11 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Ellipse, G, Line, Path, Polygon } from 'react-native-svg';
+import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 
 import type { CivId, GameState, Tile, Unit } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 
-import { CityArt, Cloud, DEPTH, ELITE, EmblemArt, TH, TileBlock, TileDecor, TW, UNIT_EMBLEM, diamond, shade } from './MapArt';
+import { CityArt, Cloud, DEPTH, ELITE, TH, TileBlock, TileDecor, TW, UnitFigure, diamond, shade } from './MapArt';
 
 export { TH, TW };
 const PAD = 44; // room above the first row for trees, towers and units
@@ -132,30 +132,22 @@ const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: 
   const pos = isoPos(unit.x, unit.y, h);
   const cx = pos.left + TW / 2;
   const cy = pos.top + TH / 2;
-  if (unit.type === 'king') {
-    return (
-      <View style={[styles.unitWrap, { left: cx - 21, top: cy - 44, width: 42 }]}>
-        <View style={[styles.king, { borderColor: color }]}>
-          <KingPortrait civ={civ} size={38} />
-        </View>
-        <HpBar hp={unit.hp} max={maxHp} width={30} />
-      </View>
-    );
-  }
   const elite = ELITE.includes(unit.type);
+  const king = unit.type === 'king';
   return (
-    <View style={[styles.unitWrap, { left: cx - 18, top: cy - 38, width: 36 }]}>
-      <Svg width={36} height={40} viewBox="-18 -18 36 40">
-        <Ellipse cx={0} cy={19} rx={11} ry={3.5} fill="#000" opacity={0.25} />
-        <Path d="M0 17 L-6 11 L6 11 Z" fill={shade(color, 0.3)} />
-        <Circle cx={0} cy={0} r={14} fill={shade(color, 0.3)} />
-        <Circle cx={0} cy={-1} r={13} fill={color} stroke={elite ? '#f7c948' : '#ffffff'} strokeWidth={elite ? 2.5 : 1.5} />
-        <G transform="translate(0 -1)">
-          <EmblemArt e={UNIT_EMBLEM[unit.type]} />
-        </G>
+    <View style={[styles.unitWrap, { left: cx - 26, top: cy - 52, width: 52 }]}>
+      <Svg width={52} height={58} viewBox="-26 -52 52 58">
+        <UnitFigure type={unit.type} color={color} elite={elite} />
       </Svg>
-      <HpBar hp={unit.hp} max={maxHp} width={26} />
-      {unit.name ? (
+      <View style={styles.unitInfo}>
+        {king ? (
+          <View style={[styles.kingBadge, { borderColor: color }]}>
+            <KingPortrait civ={civ} size={18} />
+          </View>
+        ) : null}
+        <HpBar hp={unit.hp} max={maxHp} width={26} />
+      </View>
+      {unit.name && !king ? (
         <Text style={[styles.unitName, { backgroundColor: shade(color, 0.2) }]} numberOfLines={1}>
           {unit.name}
         </Text>
@@ -377,7 +369,9 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     overflow: 'hidden',
   },
-  hpBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1, marginTop: -4 },
+  unitInfo: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: -6 },
+  kingBadge: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, backgroundColor: '#fdf6e3', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  hpBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1 },
   unitName: { fontSize: 7, color: '#fff', fontWeight: '800', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1, maxWidth: 70 },
   unitWrap: { position: 'absolute', width: 32, alignItems: 'center' },
   king: {

@@ -28,6 +28,8 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     }
     case 'capture':
       return `🏳️ ${pname(e.playerId)} ${after.cities[e.cityId]?.name ?? 'kəndi'} tutdu`;
+    case 'trainVillager':
+      return `👨‍🌾 ${pname(e.playerId)}: yeni kəndli hazırlandı`;
     case 'train':
       return `${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} hazırlandı`;
     case 'build':
