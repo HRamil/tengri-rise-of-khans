@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IsoMap } from '@/components/IsoMap';
+import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { planAI } from '@/game/ai';
 import { CIV_LIST, CIVS, UNIT_NAMES } from '@/game/civs';
@@ -301,7 +302,13 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
     const city = t.cityId ? state.cities[t.cityId] : undefined;
     const canCapture = u.owner === ME && city && city.owner !== ME && !u.attacked;
     return (
-      <View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {u.type === 'king' ? (
+          <View style={[styles.portrait, { borderColor: owner.color }]}>
+            <KingPortrait civ={owner.civId} size={72} />
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }}>
         <Text style={styles.panelTitle}>
           {u.name ? `${u.name} · ` : ''}
           {u.type === 'ship' ? CIVS[owner.civId].shipName : UNIT_NAMES[u.type]}{' '}
@@ -319,6 +326,7 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
             <Text style={styles.btnText}>🏳️ {city!.name} tut</Text>
           </Pressable>
         ) : null}
+        </View>
       </View>
     );
   }
@@ -442,6 +450,7 @@ function TechModal({ visible, onClose, state, addOrder }: { visible: boolean; on
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  portrait: { width: 78, height: 78, borderRadius: 12, borderWidth: 3, backgroundColor: '#fdf6e3', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   top: { paddingHorizontal: 10, paddingVertical: 6, backgroundColor: theme.panel },
   res: { color: theme.text, fontSize: 13, fontWeight: '600' },
   round: { color: theme.dim, fontSize: 12, marginTop: 2 },

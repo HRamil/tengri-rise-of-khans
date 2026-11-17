@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { BASE_UNITS, CIV_LIST, UNIT_NAMES } from '@/game/civs';
 import { ALL_TECHS, BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
@@ -35,8 +36,15 @@ export default function CivSelect() {
         ))}
       </ScrollView>
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.civName, { color: civ.color }]}>{civ.name}</Text>
-        <Text style={styles.king}>👑 Kral: {civ.king}</Text>
+        <View style={styles.heroRow}>
+          <View style={[styles.portrait, { borderColor: civ.color }]}>
+            <KingPortrait civ={civ.id} size={110} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.civName, { color: civ.color }]}>{civ.name}</Text>
+            <Text style={styles.king}>👑 Kral: {civ.king}</Text>
+          </View>
+        </View>
 
         <Text style={styles.section}>Güclü tərəflər</Text>
         {civ.strengths.map((s) => (
@@ -121,6 +129,8 @@ const styles = StyleSheet.create({
   tab: { borderWidth: 2, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 14 },
   tabText: { color: theme.text, fontWeight: '700' },
   body: { padding: 14, paddingBottom: 40 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  portrait: { width: 116, height: 116, borderRadius: 16, borderWidth: 3, backgroundColor: '#fdf6e3', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   civName: { fontSize: 22, fontWeight: '800' },
   king: { color: theme.text, marginTop: 4, fontSize: 15 },
   section: { color: theme.gold, fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 6 },

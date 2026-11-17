@@ -49,4 +49,4 @@ src/components izometrik xəritə
 - Qalan xalqlar (Babur, Nadir Şah, Ağqoyunlu, Qaraqoyunlu, dünya imperiyaları)
 - Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
 - Onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
-- Əsl qrafika (indi emoji ilə çəkilib)
+- Əsl qrafika (krallar SVG portretlə çəkilib, qalan vahidlər hələ emoji)

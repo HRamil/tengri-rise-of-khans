@@ -1,7 +1,8 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import type { GameState, Tile, Unit } from '@/game/types';
+import type { CivId, GameState, Tile, Unit } from '@/game/types';
+import { KingPortrait } from './KingPortrait';
 import { theme } from './theme';
 
 export const TW = 72; // tile width on screen
@@ -122,8 +123,20 @@ const TileView = memo(function TileView({ tile, h, ownerColor, cityLabel, cityIc
   );
 });
 
-const UnitView = memo(function UnitView({ unit, h, color, maxHp }: { unit: Unit; h: number; color: string; maxHp: number }) {
+const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId }) {
   const pos = isoPos(unit.x, unit.y, h);
+  if (unit.type === 'king') {
+    return (
+      <View style={[styles.unitWrap, { left: pos.left + TW / 2 - 16, top: pos.top - 22, pointerEvents: 'none' }]}>
+        <View style={[styles.king, { borderColor: color }]}>
+          <KingPortrait civ={civ} size={36} />
+        </View>
+        <Text style={[styles.hp, { backgroundColor: color }]}>
+          {unit.hp}/{maxHp}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={[styles.unitWrap, { left: pos.left + TW / 2 - 16, top: pos.top - 14, pointerEvents: "none" }]}>
       <View style={[styles.unit, { borderColor: color }]}>
@@ -230,7 +243,14 @@ export function IsoMap({ state, maxHp, highlights, onTap, focus, fog }: IsoMapPr
             );
           })}
           {units.map((u) => (
-            <UnitView key={u.id} unit={u} h={h} color={colorOf(u.owner) ?? '#000'} maxHp={maxHp(u)} />
+            <UnitView
+              key={u.id}
+              unit={u}
+              h={h}
+              color={colorOf(u.owner) ?? '#000'}
+              maxHp={maxHp(u)}
+              civ={state.players.find((p) => p.id === u.owner)?.civId ?? 'europeanHuns'}
+            />
           ))}
         </View>
       )}
@@ -275,5 +295,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unitIcon: { fontSize: 16 },
+  king: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 3,
+    backgroundColor: '#fdf6e3',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
   hp: { fontSize: 8, color: '#fff', paddingHorizontal: 2, borderRadius: 3, overflow: 'hidden', marginTop: 1 },
 });
