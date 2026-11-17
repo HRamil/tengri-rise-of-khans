@@ -46,6 +46,36 @@ function costText(c: Partial<Resources>): string {
   return (Object.keys(c) as (keyof Resources)[]).map((k) => `${RES_ICON[k]}${c[k]}`).join(' ') || 'pulsuz';
 }
 
+/** How many of this unit could be trained with current resources and free army slots */
+function maxTrainable(state: GameState, cost: Partial<Resources>): number {
+  const p = state.players.find((pp) => pp.id === ME)!;
+  const slots = Math.max(0, unitCap(state, ME) - armyCount(state, ME));
+  const byRes = (Object.keys(cost) as (keyof Resources)[]).reduce(
+    (m, k) => (cost[k] ? Math.min(m, Math.floor(p.resources[k] / cost[k]!)) : m),
+    Number.POSITIVE_INFINITY,
+  );
+  return Math.min(slots, byRes);
+}
+
+/** Summary line under the panel: villagers and soldiers across the empire */
+function EmpireStatus({ state }: { state: GameState }) {
+  const cities = citiesOf(state, ME);
+  const total = cities.reduce((a, c) => a + villagers(c), 0);
+  const free = cities.reduce((a, c) => a + freeVillagers(state, c), 0);
+  const army = armyCount(state, ME);
+  const cap = unitCap(state, ME);
+  return (
+    <View style={styles.status}>
+      <Text style={styles.statusText}>
+        👨‍🌾 Kəndli: <Text style={styles.statusStrong}>{free}</Text> boş / {total}
+      </Text>
+      <Text style={styles.statusText}>
+        ⚔️ Əsgər: {army}/{cap} · <Text style={styles.statusStrong}>{Math.max(0, cap - army)}</Text> daha çıxarmaq olar
+      </Text>
+    </View>
+  );
+}
+
 type Selection = { kind: 'unit'; id: string } | { kind: 'tile'; x: number; y: number } | null;
 
 interface Replay {
@@ -252,6 +282,7 @@ export default function Game() {
         ) : (
           <>
             <Panel state={preview} sel={sel} addOrder={addOrder} />
+            <EmpireStatus state={preview} />
             <View style={styles.actions}>
               <Pressable style={styles.btnSmall} onPress={() => setShowTech(true)}>
                 <Text style={styles.btnText}>📜 Araşdırma</Text>
@@ -351,6 +382,9 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
           👨‍🌾 Kəndlilər: {villagers(city) - freeVillagers(state, city)}/{villagers(city)} işləyir · binalar: {blds.length}
           {city.walls ? ' · 🧱 divar' : ''}
         </Text>
+        <Text style={styles.small}>
+          ⚔️ Bu şəhər {city.level + 1} əsgər yeri verir · yeni kəndli: şəhər {city.level + 1}-ci səviyyəyə çatanda (+1)
+        </Text>
         {freeVillagers(state, city) > 0 && blds.some((b) => !b.building!.worked) ? (
           <Text style={styles.small}>💤 Boş binalar var: binaya toxunub kəndli göndər.</Text>
         ) : null}
@@ -361,6 +395,7 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
               <Pressable key={ut} style={[styles.chip, !ok && styles.disabled]} onPress={() => addOrder({ kind: 'train', cityId: city.id, unitType: ut })}>
                 <Text style={styles.chipText}>{ut === 'ship' ? CIVS[p.civId].shipName : UNIT_NAMES[ut]}</Text>
                 <Text style={styles.chipCost}>{costText(UNIT_COST[ut])}</Text>
+                <Text style={styles.chipCount}>×{maxTrainable(state, UNIT_COST[ut])} mümkün</Text>
               </Pressable>
             );
           })}
@@ -372,6 +407,9 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
           ))}
         </View>
         {full ? <Text style={styles.small}>Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut.</Text> : null}
+        {!full && unitAt(state, city.x, city.y) ? (
+          <Text style={styles.small}>⚠️ Şəhər xanasında vahid dayanır — yeni əsgər üçün əvvəl onu çıxar.</Text>
+        ) : null}
       </ScrollView>
     );
   }
@@ -497,6 +535,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   chip: { backgroundColor: theme.panel2, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 8 },
   chipText: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  chipCount: { color: theme.gold, fontSize: 10, fontWeight: '800' },
+  status: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.panel2 },
+  statusText: { color: theme.dim, fontSize: 12 },
+  statusStrong: { color: theme.gold, fontWeight: '800' },
   chipCost: { color: theme.dim, fontSize: 11 },
   disabled: { opacity: 0.4 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' },
