@@ -244,7 +244,8 @@ type AuthedRequest = Request & { user: User };
 function auth(req: Request, res: Response, next: NextFunction) {
   const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
   const u = byToken.get(token);
-  if (!u) return void res.status(401).json({ error: 'Giriş lazımdır' });
+  // only accounts confirmed by an e-mail code can play
+  if (!u || !u.email) return void res.status(401).json({ error: 'Qeydiyyat lazımdır — e-poçt kodu ilə daxil ol' });
   (req as AuthedRequest).user = u;
   next();
 }
@@ -305,18 +306,6 @@ app.post('/api/auth/verify', (req, res) => {
     saveUsers();
   }
   codes.delete(email);
-  res.json({ token: u.token, user: { id: u.id, name: u.name } });
-});
-
-// Name-only accounts are allowed only when the server has no e-mail set up
-app.post('/api/register', (req, res) => {
-  if (EMAIL_AUTH) return bad(res, 'Bu serverdə giriş e-poçt kodu ilədir', 403);
-  const name = String(req.body?.name ?? '').trim().slice(0, 20);
-  if (name.length < 2) return bad(res, 'Ad ən azı 2 hərf olmalıdır');
-  const u: User = { id: newId(), name, token: crypto.randomBytes(24).toString('base64url'), createdAt: Date.now() };
-  users.set(u.id, u);
-  byToken.set(u.token, u);
-  saveUsers();
   res.json({ token: u.token, user: { id: u.id, name: u.name } });
 });
 
@@ -439,7 +428,7 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 wss.on('connection', (ws, req) => {
   const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? '';
   const u = byToken.get(token);
-  if (!u) return ws.close(4001, 'auth');
+  if (!u || !u.email) return ws.close(4001, 'auth');
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
   ws.on('close', () => sockets.get(u.id)?.delete(ws));
@@ -449,5 +438,5 @@ wss.on('connection', (ws, req) => {
 setInterval(() => wss.clients.forEach((c) => c.readyState === WebSocket.OPEN && c.ping()), 25000);
 
 server.listen(PORT, () =>
-  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'off (name only)'}`),
+  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'OFF — nobody can register until SMTP_USER / SMTP_PASS are set'}`),
 );

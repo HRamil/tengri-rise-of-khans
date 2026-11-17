@@ -8,6 +8,9 @@ import { Platform } from 'react-native';
 import type { CompactFrame } from '@/game/view';
 import type { CivId, GameState, Order } from '@/game/types';
 
+/** The game's own server; players can still point the app elsewhere */
+export const DEFAULT_SERVER = 'http://217.76.62.247:1313';
+
 const KEYS = { server: 'tengri_server', token: 'tengri_token', name: 'tengri_name' } as const;
 
 async function getItem(k: string): Promise<string | null> {
@@ -41,7 +44,7 @@ export interface Session {
 
 export async function loadSession(): Promise<Session> {
   return {
-    server: (await getItem(KEYS.server)) ?? '',
+    server: (await getItem(KEYS.server)) || DEFAULT_SERVER,
     token: await getItem(KEYS.token),
     name: await getItem(KEYS.name),
   };
@@ -76,6 +79,25 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return json as T;
 }
 
+/**
+ * Is the saved login still valid? 'ok' / 'invalid' (server rejected it, so it is
+ * cleared) / 'offline' (no answer: offline modes still work with the saved login).
+ */
+export async function checkLogin(): Promise<'ok' | 'invalid' | 'offline' | 'none'> {
+  const s = await loadSession();
+  if (!s.token) return 'none';
+  try {
+    const r = await fetch(s.server + '/api/me', { headers: { Authorization: `Bearer ${s.token}` } });
+    if (r.status === 401) {
+      await logout();
+      return 'invalid';
+    }
+    return r.ok ? 'ok' : 'offline';
+  } catch {
+    return 'offline';
+  }
+}
+
 /** Is the server up, and does it log in with e-mail codes? */
 export async function checkServer(url: string): Promise<{ ok: boolean; emailAuth: boolean }> {
   try {
@@ -95,13 +117,6 @@ export async function sendEmailCode(email: string) {
 /** Step 2: check the code (a new account also gives a name) and remember the login */
 export async function verifyEmailCode(email: string, code: string, name: string) {
   const r = await call<{ token: string; user: { id: string; name: string } }>('POST', '/api/auth/verify', { email, code, name });
-  await setItem(KEYS.token, r.token);
-  await setItem(KEYS.name, r.user.name);
-  return r.user;
-}
-
-export async function register(name: string) {
-  const r = await call<{ token: string; user: { id: string; name: string } }>('POST', '/api/register', { name });
   await setItem(KEYS.token, r.token);
   await setItem(KEYS.name, r.user.name);
   return r.user;

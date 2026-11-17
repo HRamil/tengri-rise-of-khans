@@ -1,12 +1,54 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/components/theme';
+import { checkLogin, loadSession, logout } from '@/net/api';
 
 export default function Menu() {
+  // nobody plays without a login confirmed by an e-mail code
+  const [me, setMe] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      loadSession().then((s) => {
+        if (!live) return;
+        if (!s.token) return router.replace('/register');
+        setMe(s.name ?? '');
+        checkLogin().then((r) => {
+          if (live && r === 'invalid') router.replace('/register');
+        });
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  if (me === null)
+    return (
+      <SafeAreaView style={styles.root}>
+        <View style={styles.center}>
+          <ActivityIndicator color={theme.gold} />
+        </View>
+      </SafeAreaView>
+    );
+
   return (
     <SafeAreaView style={styles.root}>
+      <View style={styles.user}>
+        <Text style={styles.userName}>👋 {me}</Text>
+        <Pressable
+          hitSlop={10}
+          onPress={async () => {
+            await logout();
+            router.replace('/register');
+          }}
+        >
+          <Text style={styles.userOut}>Çıxış</Text>
+        </Pressable>
+      </View>
       <View style={styles.center}>
         <Text style={styles.wolf}>🐺</Text>
         <Text style={styles.title}>TENGRI</Text>
@@ -32,6 +74,9 @@ export default function Menu() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  user: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 8 },
+  userName: { color: theme.text, fontWeight: '800' },
+  userOut: { color: theme.dim, textDecorationLine: 'underline' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   wolf: { fontSize: 72 },
   title: { fontSize: 48, fontWeight: '900', color: theme.gold, letterSpacing: 8 },

@@ -26,6 +26,18 @@ try {
     if (!wrong.includes('Kod səhvdir')) throw new Error('wrong code accepted');
     return call('POST', '/api/auth/verify', undefined, { email, code: st.devCode, name });
   };
+  // no way in without an e-mail code
+  let noReg = '';
+  try { await call('POST', '/api/register', undefined, { name: 'Fırıldaq' }); } catch (e) { noReg = String(e); }
+  let noTok = '';
+  try { await call('GET', '/api/games', 'fake-token'); } catch (e) { noTok = String(e); }
+  let noName = '';
+  try {
+    const st = await call('POST', '/api/auth/start', undefined, { email: 'adsiz@example.com' });
+    await call('POST', '/api/auth/verify', undefined, { email: 'adsiz@example.com', code: st.devCode, name: '' });
+  } catch (e) { noName = String(e); }
+  console.log('name-only signup blocked:', !!noReg, '| fake token rejected:', noTok.includes('Qeydiyyat'), '| new account needs a name:', noName.includes('Ad'));
+  if (!noReg || !noTok.includes('Qeydiyyat') || !noName.includes('Ad')) throw new Error('registration gate broken');
   const a = await login('ramil@example.com', 'Ramil');
   const b = await login('dost@example.com', 'Dost');
   const again = await login('ramil@example.com', 'ignored');

@@ -6,41 +6,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
-import { api, checkServer, loadSession, logout, register, saveServer, sendEmailCode, subscribe, verifyEmailCode, type GameSummary } from '@/net/api';
+import { api, loadSession, logout, subscribe, type GameSummary } from '@/net/api';
 
 /** Online home: server address, player name, create / join by code, my games */
 export default function Online() {
-  const [server, setServer] = useState('');
-  const [serverOk, setServerOk] = useState<boolean | null>(null);
-  const [name, setName] = useState('');
   const [me, setMe] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [games, setGames] = useState<GameSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // e-mail login
-  const [emailAuth, setEmailAuth] = useState(false);
-  const [email, setEmail] = useState('');
-  const [emailCode, setEmailCode] = useState('');
-  const [codeSent, setCodeSent] = useState<{ isNew: boolean } | null>(null);
 
   const refresh = useCallback(async () => {
     const s = await loadSession();
-    setServer((v) => v || s.server);
-    setMe(s.token ? s.name : null);
-    if (s.server && !s.token) {
-      const c = await checkServer(s.server);
-      setServerOk(c.ok);
-      setEmailAuth(c.emailAuth);
-    }
-    if (s.server && s.token) {
-      try {
-        setGames(await api.myGames());
-        setServerOk(true);
-      } catch (e) {
-        setError((e as Error).message);
+    if (!s.token) return void router.replace('/register');
+    setMe(s.name);
+    setBusy(true);
+    try {
+      setGames(await api.myGames());
+      setError(undefined);
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (msg.startsWith('Qeydiyyat')) {
+        await logout();
+        return void router.replace('/register');
       }
+      setError(msg);
     }
+    setBusy(false);
   }, []);
 
   useFocusEffect(
@@ -49,57 +41,6 @@ export default function Online() {
     }, [refresh]),
   );
   useEffect(() => subscribe(() => refresh()), [refresh]);
-
-  const connect = async () => {
-    setError(undefined);
-    setBusy(true);
-    const { ok, emailAuth: ea } = await checkServer(server);
-    setServerOk(ok);
-    setEmailAuth(ea);
-    if (ok) await saveServer(server);
-    else setError('Server cavab vermir. Ünvan belə olmalıdır: http://SERVER_IP:1313');
-    setBusy(false);
-  };
-
-  const signUp = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const u = await register(name);
-      setMe(u.name);
-      refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  };
-
-  const askCode = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const r = await sendEmailCode(email);
-      setCodeSent({ isNew: r.isNew });
-      if (r.devCode) setEmailCode(r.devCode);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  };
-
-  const confirmCode = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const u = await verifyEmailCode(email, emailCode, name);
-      setMe(u.name);
-      setCodeSent(null);
-      refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  };
 
   const status = (g: GameSummary) =>
     g.status === 'lobby' ? 'Oyunçular gözlənilir' : g.status === 'over' ? 'Bitib' : g.yourTurn ? '⚔️ Sənin növbən!' : `Tur ${g.round} · rəqiblər oynayır`;
@@ -113,85 +54,6 @@ export default function Online() {
         <Text style={styles.header}>Online</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={styles.section}>Server ünvanı</Text>
-        <View style={styles.row}>
-          <TextInput
-            style={[styles.input, { flex: 1 }]}
-            value={server}
-            onChangeText={(t) => {
-              setServer(t);
-              setServerOk(null);
-            }}
-            placeholder="http://SERVER_IP:1313"
-            placeholderTextColor={theme.dim}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-          />
-          <Pressable style={styles.btn} onPress={connect}>
-            <Text style={styles.btnText}>{serverOk ? '✓' : 'Qoşul'}</Text>
-          </Pressable>
-        </View>
-
-        {serverOk && !me && emailAuth ? (
-          <>
-            <Text style={styles.section}>E-poçtun</Text>
-            <View style={styles.row}>
-              <TextInput
-                style={[styles.input, { flex: 1 }]}
-                value={email}
-                onChangeText={(t) => {
-                  setEmail(t);
-                  setCodeSent(null);
-                }}
-                placeholder="ad@gmail.com"
-                placeholderTextColor={theme.dim}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-              />
-              <Pressable style={styles.btn} onPress={askCode}>
-                <Text style={styles.btnText}>{codeSent ? 'Yenidən' : 'Kod göndər'}</Text>
-              </Pressable>
-            </View>
-            {codeSent ? (
-              <>
-                <Text style={styles.dim}>📧 {email} ünvanına 6 rəqəmli kod göndərildi (Spam qovluğuna da bax).</Text>
-                <Text style={styles.section}>Təsdiq kodu</Text>
-                <TextInput
-                  style={[styles.input, { letterSpacing: 6, fontSize: 20, textAlign: 'center' }]}
-                  value={emailCode}
-                  onChangeText={(t) => setEmailCode(t.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="______"
-                  placeholderTextColor={theme.dim}
-                  keyboardType="number-pad"
-                />
-                {codeSent.isNew ? (
-                  <>
-                    <Text style={styles.section}>Oyunda görünəcək adın</Text>
-                    <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Məsələn: Ramil" placeholderTextColor={theme.dim} maxLength={20} />
-                  </>
-                ) : null}
-                <Pressable style={[styles.big, emailCode.length !== 6 && { opacity: 0.4 }]} disabled={emailCode.length !== 6} onPress={confirmCode}>
-                  <Text style={styles.bigText}>Təsdiqlə</Text>
-                </Pressable>
-              </>
-            ) : null}
-          </>
-        ) : null}
-
-        {serverOk && !me && !emailAuth ? (
-          <>
-            <Text style={styles.section}>Adın</Text>
-            <View style={styles.row}>
-              <TextInput style={[styles.input, { flex: 1 }]} value={name} onChangeText={setName} placeholder="Məsələn: Ramil" placeholderTextColor={theme.dim} maxLength={20} />
-              <Pressable style={styles.btn} onPress={signUp}>
-                <Text style={styles.btnText}>Davam</Text>
-              </Pressable>
-            </View>
-          </>
-        ) : null}
-
         {me ? (
           <>
             <View style={[styles.row, { marginTop: 10 }]}>
@@ -199,8 +61,7 @@ export default function Online() {
               <Pressable
                 onPress={async () => {
                   await logout();
-                  setMe(null);
-                  setGames([]);
+                  router.replace('/register');
                 }}
               >
                 <Text style={styles.link}>Çıxış</Text>
