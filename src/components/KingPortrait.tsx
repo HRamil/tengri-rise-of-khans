@@ -289,7 +289,7 @@ const LOOKS: Record<CivId, Look> = {
     ),
     front: <Path d="M30 82 L70 82" stroke="#f4d03f" strokeWidth={2.5} />,
   },
-  // Makedoniyalı İskəndər — bronze Greek helmet with tall red crest, young, wavy hair, armour
+  // Makedoniyalı İsgəndər — bronze Greek helmet with tall red crest, young, wavy hair, armour
   macedon: {
     robe: '#a04000',
     trim: '#f5cba7',
