@@ -38,6 +38,8 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
 };
 
 export const BUILDING_COST: Record<BuildingType, Partial<Resources>> = {
+  hunter: { wood: 1 },
+  gatherer: { wood: 1 },
   farm: { wood: 2 },
   lumber: { food: 2 },
   quarry: { wood: 3 },
@@ -48,6 +50,8 @@ export const BUILDING_COST: Record<BuildingType, Partial<Resources>> = {
 };
 
 export const BUILDING_NAMES: Record<BuildingType, string> = {
+  hunter: 'Ovçu daxması',
+  gatherer: 'Meyvə bağı',
   farm: 'Tarla',
   lumber: 'Odunçu',
   quarry: 'Daş ocağı',
@@ -192,7 +196,8 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
 export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] {
   if (t.owner !== p.id) return [];
   const out: BuildingType[] = [];
-  const unlocked = new Set<BuildingType>();
+  // hunting and gathering need no research (Polytopia-like start)
+  const unlocked = new Set<BuildingType>(['hunter', 'gatherer']);
   for (const id of p.techs) ALL_TECHS[id]?.unlocksBuildings?.forEach((b) => unlocked.add(b));
   if (t.cityId) {
     const c = s.cities[t.cityId];
@@ -201,6 +206,8 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   }
   if (isLand(t) && !t.road && unlocked.has('road')) out.push('road');
   if (t.building) return out;
+  if (t.terrain === 'field' && t.resource === 'fruit') out.push('gatherer');
+  if (t.terrain === 'forest' && t.resource === 'animal') out.push('hunter');
   if (t.terrain === 'field' && unlocked.has('farm')) out.push('farm');
   if (t.terrain === 'forest' && unlocked.has('lumber')) out.push('lumber');
   if (t.terrain === 'mountain' && t.resource === 'gold' && unlocked.has('goldmine')) out.push('goldmine');
@@ -402,6 +409,36 @@ export function cityBuildings(s: GameState, c: City): Tile[] {
   return s.tiles.filter((t) => t.ownerCity === c.id && t.building && t.building.type !== 'road' && t.building.type !== 'walls');
 }
 
+export function workedCount(s: GameState, c: City): number {
+  return cityBuildings(s, c).filter((t) => t.building!.worked).length;
+}
+
+export function freeVillagers(s: GameState, c: City): number {
+  return villagers(c) - workedCount(s, c);
+}
+
+/** What a building yields per round when a villager works it */
+export function buildingYield(p: Player, type: BuildingType): Partial<Resources> {
+  switch (type) {
+    case 'hunter':
+      return { food: 2 };
+    case 'gatherer':
+      return { food: 1 };
+    case 'farm':
+      return { food: 2 + (p.techs.includes('irrigation') ? 1 : 0) };
+    case 'fishery':
+      return { food: 2 };
+    case 'lumber':
+      return { wood: 2 };
+    case 'quarry':
+      return { stone: 2 };
+    case 'goldmine':
+      return { gold: 3 };
+    default:
+      return {};
+  }
+}
+
 export interface Income {
   resources: Resources;
 }
@@ -418,16 +455,12 @@ export function playerIncome(s: GameState, p: Player): Resources {
       else if (hasTech(p.techs, p.civId, 'trade')) r.gold += 1;
       if (p.techs.includes('romanRoads')) r.gold += 1;
     }
-    r.food += 1; // the city's own fields
-    const worked = cityBuildings(s, c).slice(0, villagers(c));
-    for (const t of worked) {
+    // only buildings with a villager produce anything
+    for (const t of cityBuildings(s, c)) {
       const b = t.building!;
-      if (b.growIn > 0) continue;
-      if (b.type === 'farm') r.food += 2 + (p.techs.includes('irrigation') ? 1 : 0);
-      if (b.type === 'fishery') r.food += 2;
-      if (b.type === 'lumber') r.wood += 2;
-      if (b.type === 'quarry') r.stone += 2;
-      if (b.type === 'goldmine') r.gold += 3;
+      if (!b.worked || b.growIn > 0) continue;
+      const y = buildingYield(p, b.type);
+      (Object.keys(y) as (keyof Resources)[]).forEach((k) => (r[k] += y[k] ?? 0));
     }
   }
   return r;

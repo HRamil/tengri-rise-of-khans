@@ -7,6 +7,8 @@ export type ResourceKind = 'food' | 'wood' | 'stone' | 'gold';
 export type Resources = Record<ResourceKind, number>;
 
 export type BuildingType =
+  | 'hunter' // ovçu daxması — heyvanlı meşədə ət
+  | 'gatherer' // meyvə bağı — meyvəli çöldə ət
   | 'farm' // tarla — ət (yemək), böyüməsi vaxt aparır
   | 'lumber' // odunçu — taxta
   | 'quarry' // daş ocağı — daş
@@ -19,6 +21,8 @@ export interface Building {
   type: BuildingType;
   /** Turns until it starts producing (crops growing). 0 = ready. */
   growIn: number;
+  /** A villager works here. Buildings produce nothing without one. */
+  worked: boolean;
 }
 
 export interface Tile {
@@ -138,7 +142,9 @@ export type Order =
   | { kind: 'capture'; unitId: string }
   | { kind: 'train'; cityId: string; unitType: UnitType }
   | { kind: 'build'; x: number; y: number; building: BuildingType }
-  | { kind: 'research'; techId: string };
+  | { kind: 'research'; techId: string }
+  /** Send a villager to a building (on) or call them back (off) */
+  | { kind: 'assign'; x: number; y: number; on: boolean };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
@@ -157,6 +163,7 @@ export type GameEvent =
   | { kind: 'train'; playerId: string; unitId: string; cityId: string }
   | { kind: 'build'; playerId: string; x: number; y: number; building: BuildingType }
   | { kind: 'research'; playerId: string; techId: string }
+  | { kind: 'assign'; playerId: string; x: number; y: number; on: boolean }
   | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
   | { kind: 'commander'; playerId: string; unitId: string; name: string }
   | { kind: 'kingDied'; playerId: string }

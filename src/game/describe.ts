@@ -32,6 +32,8 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
       return `${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} hazırlandı`;
     case 'build':
       return `${pname(e.playerId)}: ${BUILDING_NAMES[e.building]} tikildi`;
+    case 'assign':
+      return `👨‍🌾 ${pname(e.playerId)}: kəndli ${e.on ? 'işə göndərildi' : 'geri çağırıldı'}`;
     case 'research':
       return `📜 ${pname(e.playerId)}: ${ALL_TECHS[e.techId]?.name} öyrənildi`;
     case 'levelUp':

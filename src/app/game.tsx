@@ -20,8 +20,10 @@ import {
   buildableHere,
   canAfford,
   citiesOf,
+  buildingYield,
   cityBuildings,
   dist,
+  freeVillagers,
   playerIncome,
   reachable,
   score,
@@ -54,11 +56,12 @@ interface Replay {
 }
 
 export default function Game() {
-  const params = useLocalSearchParams<{ civ?: string }>();
+  const params = useLocalSearchParams<{ civ?: string; seed?: string }>();
   const myCiv = (params.civ && params.civ in CIVS ? params.civ : 'europeanHuns') as CivId;
 
   const [game, setGame] = useState<GameState>(() =>
     newGame({
+      seed: params.seed ? Number(params.seed) : undefined,
       players: [
         { civId: myCiv, isAI: false, name: 'Sən' },
         // 3 random rivals from the other khanates
@@ -197,7 +200,7 @@ export default function Game() {
     : [];
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
       {/* top bar */}
       <View style={styles.top}>
         <Text style={styles.res}>
@@ -220,6 +223,7 @@ export default function Game() {
         state={shown}
         maxHp={(u) => unitStats(shown, u).hp}
         highlights={highlights}
+        me={ME}
         fog={fog}
         onTap={onTap}
         focus={capital ? [capital.x, capital.y] : [0, 0]}
@@ -344,9 +348,12 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
           {city.name} · səviyyə {city.level} ({city.pop}/{city.level + 1})
         </Text>
         <Text style={styles.small}>
-          👨‍🌾 Kəndlilər: {Math.min(blds.length, villagers(city))}/{villagers(city)} işləyir · binalar: {blds.length}
+          👨‍🌾 Kəndlilər: {villagers(city) - freeVillagers(state, city)}/{villagers(city)} işləyir · binalar: {blds.length}
           {city.walls ? ' · 🧱 divar' : ''}
         </Text>
+        {freeVillagers(state, city) > 0 && blds.some((b) => !b.building!.worked) ? (
+          <Text style={styles.small}>💤 Boş binalar var: binaya toxunub kəndli göndər.</Text>
+        ) : null}
         <View style={styles.row}>
           {units.map((ut) => {
             const ok = !full && canAfford(p.resources, UNIT_COST[ut]) && !unitAt(state, city.x, city.y);
@@ -378,6 +385,11 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
   }
   const opts = buildableHere(state, p, t);
   const names: Record<string, string> = { field: 'Çöl', forest: 'Meşə', mountain: 'Dağ', water: 'Dayaz su', ocean: 'Okean' };
+  const resNames: Record<string, string> = { fruit: 'meyvə', animal: 'heyvan', fish: 'balıq', gold: 'qızıl damarı' };
+  const b = t.building;
+  const workCity = t.ownerCity ? state.cities[t.ownerCity] : undefined;
+  const producing = b && b.type !== 'road' && b.type !== 'walls';
+  const yieldText = b ? costText(buildingYield(p, b.type)).replace('pulsuz', '') : '';
   return (
     <View>
       <Text style={styles.panelTitle}>
@@ -385,8 +397,27 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
         {t.building ? ` · ${BUILDING_NAMES[t.building.type]}${t.building.growIn ? ` (${t.building.growIn} tura yetişir)` : ''}` : ''}
         {t.road ? ' · yol' : ''}
       </Text>
+      {t.resource && !b ? (
+        <Text style={styles.small}>
+          Burada {resNames[t.resource]} var. Qazanc üçün bina tik və ora kəndli göndər.
+        </Text>
+      ) : null}
+      {producing && t.owner === ME && workCity ? (
+        <View>
+          <Text style={styles.small}>
+            {b!.worked ? `👨‍🌾 Kəndli işləyir: hər tur +${yieldText}` : `💤 Kəndli yoxdur — heç nə vermir (kəndli ilə: +${yieldText})`}
+            {b!.growIn ? ` · ${b!.growIn} tura yetişir` : ''}
+          </Text>
+          <Text style={styles.small}>
+            {workCity.name}: boş kəndli {freeVillagers(state, workCity)}/{villagers(workCity)}
+          </Text>
+          <Pressable style={styles.btnSmall} onPress={() => addOrder({ kind: 'assign', x: t.x, y: t.y, on: !b!.worked })}>
+            <Text style={styles.btnText}>{b!.worked ? '↩ Kəndlini geri çağır' : '👨‍🌾 Kəndli göndər'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {t.owner !== ME ? <Text style={styles.small}>Bu torpaq sənin deyil.</Text> : null}
-      {t.owner === ME && !opts.length ? <Text style={styles.small}>Burada tikmək üçün araşdırma lazımdır.</Text> : null}
+      {t.owner === ME && !opts.length && !b && !t.cityId ? <Text style={styles.small}>Burada tikmək üçün araşdırma lazımdır.</Text> : null}
       <View style={styles.row}>
         {opts.map((b) => (
           <Pressable key={b} style={[styles.chip, !canAfford(p.resources, BUILDING_COST[b]) && styles.disabled]} onPress={() => addOrder({ kind: 'build', x: t.x, y: t.y, building: b })}>
@@ -458,7 +489,7 @@ const styles = StyleSheet.create({
   rebelText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   toast: { position: 'absolute', top: 90, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.8)', padding: 10, borderRadius: 8 },
   toastText: { color: '#fff' },
-  bottom: { backgroundColor: theme.panel, padding: 10, paddingBottom: 24, minHeight: 150 },
+  bottom: { backgroundColor: theme.panel, padding: 10, paddingBottom: 12, minHeight: 150 },
   panelTitle: { color: theme.gold, fontWeight: '800', fontSize: 15, marginBottom: 4 },
   hint: { color: theme.dim, marginBottom: 6 },
   small: { color: theme.dim, fontSize: 11, marginVertical: 2 },

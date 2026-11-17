@@ -21,7 +21,7 @@ npm run typecheck
 - **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
 - **Əsgər limiti:** hər şəhər `səviyyə + 1` əsgər saxlayır
-- **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Öz ərazində tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq tikilir; hər şəhərin `səviyyə + 1` kəndlisi binalarda işləyir. Tarla 2 turda yetişir
+- **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Heyvan və meyvə öz-özünə heç nə vermir: öz ərazində bina tikirsən (ovçu daxması, meyvə bağı, tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq) və binaya **kəndli göndərirsən**. Kəndlisiz bina qazanc vermir. Hər şəhərin `səviyyə + 1` kəndlisi var. Tarla 2 turda yetişir
 - **Araşdırma** qızılla: İqtisadiyyat, Ordu, Donanma, Tikinti qolları
 - **Yollar:** yolda hərəkət 2 qat sürətli; paytaxta yolla bağlı şəhər əlavə qızıl verir
 - **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
@@ -29,6 +29,7 @@ npm run typecheck
 - **Döyüş:** Polytopia düsturu, nizəçi atlıya, atlı oxçuya, oxçu piyadaya üstün; şəhərdə müdafiə bonusu, divar 3 qat
 - **Müharibə dumanı:** xəritə buludla örtülüdür, vahidlər və şəhərlər ətrafı görür. Görünməyən rəqib vahidləri və onların sakit hərəkətləri (tikinti, araşdırma) gizlidir; döyüş, şəhər tutma və kral ölümü hamıya bəlli olur. Kompüter də ancaq gördüyünü bilir və kəşf edir
 - Hər oyunçu kral + 1 piyada ilə başlayır
+- Xəritə SVG ilə çəkilir; barmaqla sürüşdürmə, iki barmaqla böyütmə, ＋/－ və 🎯 (paytaxta qayıt) düymələri
 - **Qələbə:** hamını məğlub et və ya 30 turdan sonra ən çox xal
 
 ## Struktur

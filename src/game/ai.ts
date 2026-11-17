@@ -62,6 +62,12 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
+  // 2b. send free villagers to idle buildings (best yield first)
+  for (const c of citiesOf(s, pid)) {
+    const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && t.building.type !== 'road' && t.building.type !== 'walls');
+    for (const t of idle) tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
+  }
+
   // 3. units: capture, attack, advance (the AI only knows what it has seen)
   const seen = (x: number, y: number) => p.explored[y * s.width + x] === 1;
   for (const u of unitsOf(s, pid)) {

@@ -13,6 +13,7 @@ import {
   citiesOf,
   claimTerritory,
   dist,
+  freeVillagers,
   neighbors,
   newId,
   pay,
@@ -175,11 +176,22 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.building === 'road') t.road = true;
       else if (o.building === 'walls') s.cities[t.cityId!].walls = true;
       else {
-        t.building = { type: o.building, growIn: o.building === 'farm' ? FARM_GROW_TURNS : 0 };
+        t.building = { type: o.building, growIn: o.building === 'farm' ? FARM_GROW_TURNS : 0, worked: false };
         const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
         if (c) growCity(s, p, c, 1, ev);
       }
       ev.push({ kind: 'build', playerId: p.id, x: t.x, y: t.y, building: o.building });
+      return;
+    }
+    case 'assign': {
+      const t = tileAt(s, o.x, o.y);
+      const b = t?.building;
+      const c = t?.ownerCity ? s.cities[t.ownerCity] : undefined;
+      if (!t || !b || !c || c.owner !== p.id) return fail(ev, p, 'Burada kəndli işləyə bilməz');
+      if (b.worked === o.on) return fail(ev, p, o.on ? 'Burada artıq kəndli işləyir' : 'Burada kəndli yoxdur');
+      if (o.on && freeVillagers(s, c) <= 0) return fail(ev, p, `${c.name}: boş kəndli yoxdur, şəhəri böyüt`);
+      b.worked = o.on;
+      ev.push({ kind: 'assign', playerId: p.id, x: t.x, y: t.y, on: o.on });
       return;
     }
     case 'research': {
