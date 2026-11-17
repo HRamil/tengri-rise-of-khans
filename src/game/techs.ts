@@ -65,6 +65,16 @@ const UNIQUE: Tech[] = [
   { id: 'registan', name: 'Registan', branch: 'building', tier: 3, requires: 'mining', unique: true, unlocksBuildings: ['walls'], text: 'Divar və hər şəhər +1 qızıl' },
   { id: 'kipchakHost', name: 'Qıpçaq ordası', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'kipchak'], text: 'Atlı və Qıpçaq atlısı' },
   { id: 'yam', name: 'Yam sistemi', branch: 'economy', tier: 4, requires: 'market', unique: true, unlocksBuildings: ['road'], text: 'Yol + paytaxta bağlı şəhər +1 qızıl' },
+  { id: 'sakaHorse', name: 'Saka atçılığı', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'sakaArcher'], text: 'Atlı və Saka atlı oxçusu' },
+  { id: 'goldenArmor', name: 'Qızıl zireh', branch: 'military', tier: 3, requires: 'smithing', unique: true, text: 'Zireh (+1 müdafiə), atlılar +2 can' },
+  { id: 'immortals', name: 'Ölümsüzlər', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer', 'immortal'], text: 'Oxçu və Ölümsüzlər' },
+  { id: 'royalRoad', name: 'Şah yolu', branch: 'economy', tier: 4, requires: 'market', unique: true, unlocksBuildings: ['road'], text: 'Yol + paytaxta bağlı şəhər +1 qızıl' },
+  { id: 'companions', name: 'Hetayrlar', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider'], text: 'Hetayr atlısı (hücum 3)' },
+  { id: 'sarissa', name: 'Sarissa', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'phalanx'], text: 'Falanqa: atlıya qarşı 2 qat' },
+  { id: 'romanRoads', name: 'Roma yolları', branch: 'building', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + yolla bağlı şəhər +1 qızıl' },
+  { id: 'legion', name: 'Legion', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'legionary'], text: 'Legioner: dözümlü elit piyada' },
+  { id: 'imperialGuard', name: 'İmperator qvardiyası', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'guard'], text: 'Tüfəngli elit piyada' },
+  { id: 'artilleryCorps', name: 'Artilleriya korpusu', branch: 'military', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum' },
   { id: 'qizilbashOrder', name: 'Qızılbaş təriqəti', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'qizilbash'], text: 'Qızılbaş elit atlısı' },
 ];
 

@@ -66,6 +66,11 @@ export type UnitType =
   | 'ghulam' // Qulam (Səlcuqlu)
   | 'elephant' // Döyüş fili (Teymurilər)
   | 'kipchak' // Qıpçaq atlısı (Qızıl Orda)
+  | 'legionary' // Legioner (Roma)
+  | 'guard' // İmperator qvardiyası (Fransa)
+  | 'phalanx' // Falanqa (Makedoniya)
+  | 'immortal' // Ölümsüzlər (Əhəmənilər)
+  | 'sakaArcher' // Saka atlı oxçusu (Massagetlər)
   | 'king' // kral
   | 'commander'; // sərkərdə
 
@@ -120,7 +125,12 @@ export type CivId =
   | 'gokturk'
   | 'seljuk'
   | 'timurid'
-  | 'goldenHorde';
+  | 'goldenHorde'
+  | 'rome'
+  | 'france'
+  | 'macedon'
+  | 'persia'
+  | 'massagetae';
 
 export type Order =
   | { kind: 'move'; unitId: string; x: number; y: number }

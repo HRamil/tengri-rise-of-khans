@@ -10,7 +10,7 @@ import { ALL_TECHS, BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs'
 import type { CivId, UnitStats, UnitType } from '@/game/types';
 
 const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'ship'];
-const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak'];
+const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
   ['attack', 'Hücum'],
@@ -29,11 +29,16 @@ export default function CivSelect() {
     <SafeAreaView style={styles.root}>
       <Text style={styles.header}>Xalqını seç</Text>
       <ScrollView horizontal style={styles.tabs} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' }} showsHorizontalScrollIndicator={false}>
-        {CIV_LIST.map((c) => (
+        {CIV_LIST.map((c, i) => [
+          i === 0 || CIV_LIST[i - 1].group !== c.group ? (
+            <Text key={`g-${c.group}`} style={styles.group}>
+              {c.group === 'turk' ? 'Türk' : 'Dünya'}
+            </Text>
+          ) : null,
           <Pressable key={c.id} onPress={() => setSel(c.id)} style={[styles.tab, { borderColor: c.color }, sel === c.id && { backgroundColor: c.color }]}>
             <Text style={styles.tabText}>{c.short}</Text>
-          </Pressable>
-        ))}
+          </Pressable>,
+        ])}
       </ScrollView>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.heroRow}>
@@ -127,6 +132,7 @@ const styles = StyleSheet.create({
   header: { color: theme.gold, fontSize: 22, fontWeight: '800', padding: 12 },
   tabs: { flexGrow: 0, flexShrink: 0, minHeight: 44, marginBottom: 8 },
   tab: { borderWidth: 2, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 14 },
+  group: { color: theme.dim, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
   tabText: { color: theme.text, fontWeight: '700' },
   body: { padding: 14, paddingBottom: 40 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },

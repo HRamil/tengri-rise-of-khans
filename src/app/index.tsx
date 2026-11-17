@@ -15,7 +15,7 @@ export default function Menu() {
         <Pressable style={styles.button} onPress={() => router.push('/civ')}>
           <Text style={styles.buttonText}>Yeni oyun</Text>
         </Pressable>
-        <Text style={styles.note}>Kompüterə qarşı · 8 xalq · 30 tur</Text>
+        <Text style={styles.note}>Kompüterə qarşı · 13 xalq · 30 tur</Text>
       </View>
     </SafeAreaView>
   );

@@ -15,6 +15,11 @@ export const BASE_UNITS: Record<UnitType, UnitStats> = {
   ghulam: { hp: 13, attack: 3, defense: 3, move: 2, range: 1 },
   elephant: { hp: 18, attack: 4, defense: 2, move: 1, range: 1 },
   kipchak: { hp: 11, attack: 3, defense: 1, move: 3, range: 1 },
+  legionary: { hp: 12, attack: 2, defense: 3, move: 1, range: 1 },
+  guard: { hp: 12, attack: 3, defense: 2, move: 1, range: 2 },
+  phalanx: { hp: 12, attack: 2, defense: 3, move: 1, range: 1 },
+  immortal: { hp: 12, attack: 2, defense: 2, move: 1, range: 2 },
+  sakaArcher: { hp: 11, attack: 3, defense: 1, move: 2, range: 2 },
   king: { hp: 20, attack: 3, defense: 3, move: 1, range: 1 },
   commander: { hp: 30, attack: 4, defense: 3, move: 1, range: 1 },
 };
@@ -33,6 +38,11 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   ghulam: 'Qulam',
   elephant: 'Döyüş fili',
   kipchak: 'Qıpçaq atlısı',
+  legionary: 'Legioner',
+  guard: 'İmperator qvardiyası',
+  phalanx: 'Falanqa',
+  immortal: 'Ölümsüzlər',
+  sakaArcher: 'Saka atlı oxçusu',
   king: 'Kral',
   commander: 'Sərkərdə',
 };
@@ -46,6 +56,7 @@ export interface CivLevel {
 
 export interface Civ {
   id: CivId;
+  group: 'turk' | 'world';
   name: string;
   short: string;
   color: string;
@@ -70,11 +81,14 @@ export interface Civ {
   conquestLoot?: number;
   /** Gold for capturing a neutral village (default 2) */
   villageReward?: number;
+  /** +2 attack against kings (Tomris — Kirin qisası) */
+  kingHunter?: boolean;
 }
 
 export const CIVS: Record<CivId, Civ> = {
   europeanHuns: {
     id: 'europeanHuns',
+    group: 'turk',
     name: 'Avropa Hun İmperiyası',
     short: 'Hunlar',
     color: '#c0392b',
@@ -104,6 +118,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   greatHuns: {
     id: 'greatHuns',
+    group: 'turk',
     name: 'Böyük Hun İmperiyası',
     short: 'Böyük Hun',
     color: '#8e44ad',
@@ -111,13 +126,13 @@ export const CIVS: Record<CivId, Civ> = {
     startTech: 'smithing',
     uniqueTechs: { armor: 'decimalArmy', archery: 'whistlingArrow' },
     units: {
-      rider: { hp: 12 },
+      rider: { hp: 11 },
       horseArcher: { attack: 3 },
       archer: { attack: 3 },
       ship: { hp: 8, attack: 1 },
     },
     shipName: 'Çay gəmisi',
-    strengths: ['Dözümlü atlılar (can 12)', 'Güclü oxçular (hücum 3)', 'Onluq sistem: yan-yana dəstələr güclənir'],
+    strengths: ['Dözümlü atlılar (can 11)', 'Güclü oxçular (hücum 3)', 'Onluq sistem: yan-yana dəstələr güclənir'],
     weakness: 'Zəif donanma',
     commanders: ['Tümən', 'Ki-ok', 'Gunçen', 'İçise', 'Uçulu', 'Huhanye', 'Çiçi'],
     cityNames: ['Lunçen', 'Orxon', 'Selenqa', 'Ordos', 'Tula', 'Kerulen', 'Yinşan', 'Onqin', 'Xanqay'],
@@ -129,6 +144,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   ottoman: {
     id: 'ottoman',
+    group: 'turk',
     name: 'Osmanlı İmperiyası',
     short: 'Osmanlı',
     color: '#27ae60',
@@ -158,6 +174,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   safavid: {
     id: 'safavid',
+    group: 'turk',
     name: 'Səfəvi Dövləti',
     short: 'Səfəvi',
     color: '#d35400',
@@ -187,6 +204,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   gokturk: {
     id: 'gokturk',
+    group: 'turk',
     name: 'Göytürk Xaqanlığı',
     short: 'Göytürk',
     color: '#2980b9',
@@ -194,13 +212,12 @@ export const CIVS: Record<CivId, Civ> = {
     startTech: 'mining',
     uniqueTechs: { smithing: 'ironForge', armor: 'orkhonOath' },
     units: {
-      rider: { hp: 12, defense: 2 },
+      rider: { hp: 11, defense: 2 },
       spearman: { attack: 2, hp: 12 },
-      warrior: { attack: 3 },
       ship: { hp: 8 },
     },
     shipName: 'Çay gəmisi',
-    strengths: ['Dəmirçi xalq: güclü piyada və nizəçi', 'Börü atlısı: ən zirehli atlı', 'Orxon andı: qəhrəmanlar +5 can'],
+    strengths: ['Dəmirçi xalq: güclü nizəçi (hücum 2, can 12)', 'Börü atlısı: ən zirehli atlı', 'Orxon andı: qəhrəmanlar +5 can'],
     weakness: 'Atlı oxçuları adi səviyyədə',
     commanders: ['Bumın Xaqan', 'İstəmi Yabqu', 'Muxan Xaqan', 'Tardu', 'Kültigin', 'Tonyukuk', 'İltəriş Xaqan', 'Qapağan Xaqan', 'Taspar Xaqan', 'Kürşad'],
     cityNames: ['Ötükən', 'Suyab', 'Talas', 'Altay', 'Kögmen', 'Tamır', 'Çuy', 'İli', 'Balasaqun'],
@@ -212,6 +229,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   seljuk: {
     id: 'seljuk',
+    group: 'turk',
     name: 'Böyük Səlcuqlu Dövləti',
     short: 'Səlcuqlu',
     color: '#16a085',
@@ -237,6 +255,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   timurid: {
     id: 'timurid',
+    group: 'turk',
     name: 'Teymurilər Dövləti',
     short: 'Teymuri',
     color: '#7f8c8d',
@@ -261,6 +280,7 @@ export const CIVS: Record<CivId, Civ> = {
   },
   goldenHorde: {
     id: 'goldenHorde',
+    group: 'turk',
     name: 'Qızıl Orda',
     short: 'Qızıl Orda',
     color: '#f1c40f',
@@ -283,6 +303,142 @@ export const CIVS: Record<CivId, Civ> = {
       { level: 1, title: 'Batu Xan', hero: 'Batu Xan', text: 'Böyük yürüş, sürətli ordu' },
       { level: 2, title: 'Özbək Xan', hero: 'Özbək Xan', text: 'Ticarət və Yam poçt sistemi' },
       { level: 3, title: 'Toxtamış', hero: 'Toxtamış', text: 'Ordanın birləşməsi, xərac toplama' },
+    ],
+  },
+  // ---------------- Dünya imperiyaları ----------------
+  massagetae: {
+    id: 'massagetae',
+    group: 'turk',
+    name: 'Massagetlər (Saka-Turan)',
+    short: 'Massaget',
+    color: '#a04000',
+    king: 'Tomris',
+    startTech: 'sakaHorse',
+    uniqueTechs: { horsemanship: 'sakaHorse', armor: 'goldenArmor' },
+    units: {
+      rider: { hp: 11, attack: 3 },
+      horseArcher: { attack: 3 },
+      sakaArcher: { hp: 12 },
+      ship: { hp: 7, attack: 1 },
+      catapult: { attack: 3 },
+    },
+    shipName: 'Araz qayığı',
+    strengths: ['Saka atlı oxçusu dərhal açıq, atlılar güclü (hücum 3)', 'Kirin qisası: krallara qarşı +2 hücum', 'Kəndlərdən +4 qızıl'],
+    weakness: 'Zəif donanma və mühasirə',
+    kingHunter: true,
+    villageReward: 4,
+    commanders: ['Spargapis', 'Şirak', 'Amorq', 'Skunxa', 'Zarina'],
+    cityNames: ['Yaksart', 'Aral', 'Oks', 'Kanqa', 'Çaç', 'Uzboy', 'Saka', 'Tamqa'],
+    levels: [
+      { level: 1, title: 'Çöl kraliçası', hero: 'Tomris', text: 'Atlı oxçu ordusu, sürətli basqınlar' },
+      { level: 2, title: 'Spargapisin qisası', hero: 'Tomris', text: 'Krallara və sərkərdələrə qarşı daha güclü' },
+      { level: 3, title: 'Şirakın hiyləsi', hero: 'Şirak', text: 'Düşməni səhraya çəkmək: düşmən hərəkəti azalır' },
+    ],
+  },
+  persia: {
+    id: 'persia',
+    group: 'world',
+    name: 'Əhəməni İmperiyası',
+    short: 'Persiya',
+    color: '#5b2c6f',
+    king: 'Kir II',
+    startTech: 'immortals',
+    uniqueTechs: { archery: 'immortals', trade: 'royalRoad' },
+    units: {
+      archer: { hp: 11, attack: 3 },
+      immortal: { hp: 13, attack: 3 },
+      ship: { hp: 10 },
+      rider: { hp: 9 },
+    },
+    shipName: 'Finikiya gəmisi',
+    strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol + ticarət qızılı', 'Kəndlərdən +3 qızıl'],
+    weakness: 'Atlılar zəif',
+    villageReward: 3,
+    commanders: ['Harpaq', 'Mazares', 'Hidarn', 'Qobrias', 'Datis', 'Artafern', 'Mardoni', 'Otan'],
+    cityNames: ['Pasarqad', 'Persepol', 'Suza', 'Ekbatan', 'Babil', 'Sard', 'Baktra', 'Memfis'],
+    levels: [
+      { level: 1, title: 'Kir II', hero: 'Kir II', text: 'İmperiyanın qurucusu, kəndlər tez tutulur' },
+      { level: 2, title: 'Dara I', hero: 'Dara I', text: 'Satraplıqlar və Şah yolu' },
+      { level: 3, title: 'Kserks', hero: 'Kserks', text: 'Böyük ordu və donanma' },
+    ],
+  },
+  macedon: {
+    id: 'macedon',
+    group: 'world',
+    name: 'Makedoniya',
+    short: 'Makedoniya',
+    color: '#b9770e',
+    king: 'Makedoniyalı İskəndər',
+    startTech: 'companions',
+    uniqueTechs: { horsemanship: 'companions', smithing: 'sarissa' },
+    units: {
+      rider: { attack: 3 },
+      spearman: { defense: 3 },
+      ship: { hp: 11 },
+    },
+    shipName: 'Trirem',
+    strengths: ['Hetayr atlıları (hücum 3)', 'Falanqa: uzun nizəli piyada (müdafiə 3)', 'Nizəçilər güclü'],
+    weakness: 'Oxçular adi səviyyədə',
+    commanders: ['Parmenion', 'Hefestion', 'Kleitos', 'Ptolemey', 'Selevk', 'Antiqon', 'Krater', 'Perdikka', 'Lisimax', 'Filota'],
+    cityNames: ['Pella', 'Ege', 'Amfipolis', 'Saloniki', 'İskəndəriyyə', 'Filippi', 'Dion', 'Olint'],
+    levels: [
+      { level: 1, title: 'II Filipp', hero: 'II Filipp', text: 'Falanqa ordusunun qurucusu' },
+      { level: 2, title: 'İskəndər', hero: 'Makedoniyalı İskəndər', text: 'Hetayr atlıları ilə sürətli fəth' },
+      { level: 3, title: 'Ellinizm', hero: 'Ptolemey', text: 'İskəndəriyyə kitabxanası: elm' },
+    ],
+  },
+  rome: {
+    id: 'rome',
+    group: 'world',
+    name: 'Roma',
+    short: 'Roma',
+    color: '#922b21',
+    king: 'Yuli Sezar',
+    startTech: 'legion',
+    uniqueTechs: { roads: 'romanRoads', smithing: 'legion' },
+    units: {
+      warrior: { hp: 11, defense: 3 },
+      legionary: { attack: 3 },
+      catapult: { hp: 9 },
+      ship: { hp: 12 },
+      rider: { hp: 9 },
+    },
+    shipName: 'Trirem',
+    strengths: ['Legioner dərhal açıq: ən dözümlü piyada', 'Roma yolları: yollu şəhərlər +1 qızıl', 'Güclü donanma (can 12)'],
+    weakness: 'Atlılar zəif',
+    commanders: ['Mark Antoni', 'Tit Labien', 'Desim Brut', 'Qay Trebon', 'Kvint Siseron', 'Publi Kras', 'Lepid', 'Aqrippa'],
+    cityNames: ['Roma', 'Ravenna', 'Mediolanum', 'Kapua', 'Massiliya', 'Neapol', 'Brundizi', 'Akvileya'],
+    levels: [
+      { level: 1, title: 'Respublika', hero: 'Skipion', text: 'Legion ordusu, yollar' },
+      { level: 2, title: 'Yuli Sezar', hero: 'Yuli Sezar', text: 'Qalliya yürüşü, sürətli fəth' },
+      { level: 3, title: 'Avqust', hero: 'Avqust', text: 'Pax Romana: iqtisadiyyat' },
+    ],
+  },
+  france: {
+    id: 'france',
+    group: 'world',
+    name: 'Fransa İmperiyası',
+    short: 'Fransa',
+    color: '#1f3a93',
+    king: 'Napoleon Bonapart',
+    startTech: 'roads',
+    uniqueTechs: { smithing: 'imperialGuard', gunpowder: 'artilleryCorps' },
+    units: {
+      warrior: { attack: 1 },
+      archer: { attack: 1 },
+      rider: { hp: 11 },
+      catapult: { attack: 5, range: 4 },
+      ship: { hp: 11 },
+    },
+    shipName: 'Linkor',
+    strengths: ['Ən güclü top (hücum 5, məsafə 4)', 'İmperator qvardiyası: tüfəngli elit', 'Kirasir atlıları (can 11)'],
+    weakness: 'Erkən dövrdə zəif: piyada və oxçu hücumu 1',
+    commanders: ['Ney', 'Mürat', 'Davu', 'Lann', 'Massena', 'Sult', 'Bernadot', 'Bertye', 'Kleber'],
+    cityNames: ['Paris', 'Lion', 'Marsel', 'Tuluza', 'Bordo', 'Strasburq', 'Lill', 'Nant'],
+    levels: [
+      { level: 1, title: 'Konsulluq', hero: 'Napoleon', text: 'İnqilab orduları, top' },
+      { level: 2, title: 'İmperator', hero: 'Napoleon Bonapart', text: 'Austerlis: Böyük Ordu' },
+      { level: 3, title: 'Napoleon məcəlləsi', hero: 'Napoleon', text: 'İqtisadiyyat və idarəetmə' },
     ],
   },
 };

@@ -39,6 +39,11 @@ const UNIT_ICON: Record<Unit['type'], string> = {
   ghulam: '🛡️',
   elephant: '🐘',
   kipchak: '🐎',
+  legionary: '🛡️',
+  guard: '💂',
+  phalanx: '🔱',
+  immortal: '🏹',
+  sakaArcher: '🏇',
   king: '👑',
   commander: '🎖️',
 };

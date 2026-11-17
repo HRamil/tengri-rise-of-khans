@@ -108,7 +108,11 @@ export function planAI(state: GameState, pid: string): Order[] {
   }
 
   // 4. train an army
-  const pref: UnitType[] = ['boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
+  // early on, cheap and fast units grab villages; later the elite units fight
+  const expanding = citiesOf(s, pid).length < 4 && Object.values(s.cities).some((c) => c.owner === null && p.explored[c.y * s.width + c.x]);
+  const pref: UnitType[] = expanding
+    ? ['kipchak', 'sakaArcher', 'rider', 'horseArcher', 'qizilbash', 'warrior', 'archer', 'spearman']
+    : ['legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   for (const c of citiesOf(s, pid)) {
     if (armyCount(s, pid) >= unitCap(s, pid)) break;
     const can = trainableUnits(s, p, c);
