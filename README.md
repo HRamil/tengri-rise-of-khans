@@ -1,0 +1,49 @@
+# 🐺 Tengri: Rise of Khans
+**Xaqanların Yüksəlişi** — türk xaqanlıqları haqqında telefon üçün strategiya oyunu (React Native + Expo).
+
+Polytopia kimi növbəli xanalı xəritə, Age of Empires kimi iqtisadiyyat və tarixi hökmdarlar.
+
+## İşə salmaq
+
+```bash
+npm install
+npx expo start        # telefonda Expo Go ilə QR kodu oxut
+npm run simulate      # kompüter vs kompüter 20 oyun (mühərrik testi)
+npm run typecheck
+```
+
+## Versiya 0.1-də olanlar
+
+- **4 xalq:** Avropa Hunları (Atilla), Böyük Hun (Mete Xan), Osmanlı (Fatih), Səfəvi (Şah İsmayıl) — hər birinin öz vahid göstəriciləri, başlanğıc və xüsusi araşdırmaları
+- **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
+- **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
+- **Əsgər limiti:** hər şəhər `səviyyə + 1` əsgər saxlayır
+- **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Öz ərazində tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq tikilir; hər şəhərin `səviyyə + 1` kəndlisi binalarda işləyir. Tarla 2 turda yetişir
+- **Araşdırma** qızılla: İqtisadiyyat, Ordu, Donanma, Tikinti qolları
+- **Yollar:** yolda hərəkət 2 qat sürətli; paytaxta yolla bağlı şəhər əlavə qızıl verir
+- **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
+- **Sərkərdələr:** şəhər 4-cü səviyyəyə çatanda tarixi sərkərdə gəlir (Bleda, Ellak, Barbaros, Allahverdi Xan...). Ölən sərkərdə qayıtmır
+- **Döyüş:** Polytopia düsturu, nizəçi atlıya, atlı oxçuya, oxçu piyadaya üstün; şəhərdə müdafiə bonusu, divar 3 qat
+- **Qələbə:** hamını məğlub et və ya 30 turdan sonra ən çox xal
+
+## Struktur
+
+```
+src/game/      oyun mühərriki (təmiz TypeScript, UI-dan asılı deyil)
+  types.ts     məlumat tipləri
+  civs.ts      xalqlar, hökmdarlar, sərkərdələr, səviyyələr
+  techs.ts     araşdırma ağacı
+  rules.ts     hərəkət, döyüş, ərazi, gəlir
+  turn.ts      turun həlli (eyni vaxtda plan → ardıcıl icra)
+  ai.ts        kompüter rəqib
+  mapgen.ts    xəritə yaradılması
+src/app/       ekranlar (Expo Router)
+src/components izometrik xəritə
+```
+
+## Növbəti addımlar
+
+- Qalan xalqlar (Göytürk, Səlcuqlu, Teymurilər, Qızıl Orda ...)
+- Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
+- Müharibə dumanı, onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
+- Əsl qrafika (indi emoji ilə çəkilib)

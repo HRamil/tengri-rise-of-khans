@@ -1,0 +1,389 @@
+import { CIVS } from './civs';
+import { ALL_TECHS, techCost } from './techs';
+import {
+  BUILDING_COST,
+  COMMANDER_LEVEL,
+  FARM_GROW_TURNS,
+  REBELLION_ROUNDS,
+  UNIT_COST,
+  armyCount,
+  availableTechs,
+  buildableHere,
+  canAfford,
+  citiesOf,
+  claimTerritory,
+  dist,
+  neighbors,
+  newId,
+  pay,
+  player,
+  playerIncome,
+  previewCombat,
+  reachable,
+  score,
+  setCityOwner,
+  strongestCity,
+  tileAt,
+  trainableUnits,
+  unitAt,
+  unitCap,
+  unitStats,
+  unitsOf,
+} from './rules';
+import type { City, GameEvent, GameState, Order, Player, Unit } from './types';
+
+export function clone(s: GameState): GameState {
+  return JSON.parse(JSON.stringify(s));
+}
+
+/**
+ * Player order for a round. Rotates every round so nobody is always first.
+ * Round 1: A B C D, round 2: B C D A, ...
+ */
+export function turnOrder(s: GameState): Player[] {
+  const alive = s.players.filter((p) => p.alive);
+  const n = alive.length;
+  if (!n) return [];
+  const shift = (s.round - 1) % n;
+  return [...alive.slice(shift), ...alive.slice(0, shift)];
+}
+
+/**
+ * Resolve one round: everyone planned at the same time, now orders run
+ * player by player (in rotating order) and every step is recorded as an event.
+ */
+export interface Frame {
+  state: GameState;
+  /** number of events that happened up to this frame */
+  events: number;
+}
+
+export function resolveRound(prev: GameState, orders: Record<string, Order[]>, frames?: Frame[]): GameState {
+  const s = clone(prev);
+  const ev: GameEvent[] = [];
+  const snap = () => frames?.push({ state: clone(s), events: ev.length });
+
+  for (const u of Object.values(s.units)) {
+    u.startX = u.x;
+    u.startY = u.y;
+    u.moved = false;
+    u.attacked = false;
+  }
+
+  for (const p of turnOrder(s)) {
+    if (!p.alive) continue;
+    if (p.rebellion > 0) {
+      ev.push({ kind: 'rebellion', playerId: p.id, roundsLeft: p.rebellion });
+      snap();
+      continue;
+    }
+    ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
+    for (const o of orders[p.id] ?? []) {
+      if (p.rebellion > 0) break; // king died mid-turn: the rest of the orders are lost
+      const before = ev.length;
+      applyOrder(s, p, o, ev);
+      if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
+    }
+  }
+
+  endOfRound(s, ev);
+  s.lastEvents = ev;
+  snap();
+  return s;
+}
+
+function fail(ev: GameEvent[], p: Player, text: string) {
+  ev.push({ kind: 'fail', playerId: p.id, text });
+}
+
+export function applyOrder(s: GameState, p: Player, o: Order, ev: GameEvent[]): void {
+  switch (o.kind) {
+    case 'move': {
+      const u = s.units[o.unitId];
+      if (!u || u.owner !== p.id || u.fresh || u.moved) return fail(ev, p, 'Vahid hərəkət edə bilmir');
+      const occ = unitAt(s, o.x, o.y);
+      if (occ && occ.owner !== p.id) {
+        // the plan met an enemy who arrived first -> fight
+        return doAttack(s, p, u, occ, ev, true);
+      }
+      const reach = reachable(s, u);
+      if (!reach.has(`${o.x},${o.y}`)) {
+        // blocked: go as close as possible
+        let best: [number, number] | undefined;
+        let bd = dist(u.x, u.y, o.x, o.y);
+        for (const k of reach.keys()) {
+          const [x, y] = k.split(',').map(Number);
+          const d = dist(x, y, o.x, o.y);
+          if (d < bd) {
+            bd = d;
+            best = [x, y];
+          }
+        }
+        if (!best) return fail(ev, p, 'Yol bağlıdır');
+        moveUnit(s, p, u, best[0], best[1], ev);
+        return;
+      }
+      moveUnit(s, p, u, o.x, o.y, ev);
+      return;
+    }
+    case 'attack': {
+      const u = s.units[o.unitId];
+      const target = s.units[o.targetId];
+      if (!u || u.owner !== p.id || u.fresh || u.attacked) return fail(ev, p, 'Hücum mümkün deyil');
+      if (!target) return fail(ev, p, 'Hədəf artıq yoxdur');
+      return doAttack(s, p, u, target, ev, true);
+    }
+    case 'capture': {
+      const u = s.units[o.unitId];
+      if (!u || u.owner !== p.id || u.attacked) return fail(ev, p, 'Tutmaq mümkün deyil');
+      const t = tileAt(s, u.x, u.y)!;
+      const c = t.cityId ? s.cities[t.cityId] : undefined;
+      if (!c || c.owner === p.id) return fail(ev, p, 'Burada tutulacaq kənd yoxdur');
+      const stayed = u.startX === u.x && u.startY === u.y && !u.fresh;
+      if (!stayed && !CIVS[p.civId].fastCapture) return fail(ev, p, 'Kəndi tutmaq üçün bir tur orada qalmaq lazımdır');
+      captureCity(s, p, c, ev);
+      u.moved = true;
+      u.attacked = true;
+      return;
+    }
+    case 'train': {
+      const c = s.cities[o.cityId];
+      if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
+      if (unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
+      if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
+      if (armyCount(s, p.id) >= unitCap(s, p.id)) return fail(ev, p, 'Əsgər limiti doludur, şəhərləri böyüt');
+      const cost = UNIT_COST[o.unitType];
+      if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, cost);
+      const u = spawnUnit(s, p, o.unitType, c.x, c.y);
+      ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
+      return;
+    }
+    case 'build': {
+      const t = tileAt(s, o.x, o.y);
+      if (!t || !buildableHere(s, p, t).includes(o.building)) return fail(ev, p, 'Burada tikmək olmaz');
+      const cost = BUILDING_COST[o.building];
+      if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, cost);
+      if (o.building === 'road') t.road = true;
+      else if (o.building === 'walls') s.cities[t.cityId!].walls = true;
+      else {
+        t.building = { type: o.building, growIn: o.building === 'farm' ? FARM_GROW_TURNS : 0 };
+        const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
+        if (c) growCity(s, p, c, 1, ev);
+      }
+      ev.push({ kind: 'build', playerId: p.id, x: t.x, y: t.y, building: o.building });
+      return;
+    }
+    case 'research': {
+      if (!availableTechs(p).includes(o.techId)) return fail(ev, p, 'Bu araşdırma açıq deyil');
+      const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId);
+      if (p.resources.gold < cost) return fail(ev, p, 'Qızıl çatmır');
+      p.resources.gold -= cost;
+      p.techs.push(o.techId);
+      ev.push({ kind: 'research', playerId: p.id, techId: o.techId });
+      return;
+    }
+  }
+}
+
+function moveUnit(s: GameState, p: Player, u: Unit, x: number, y: number, ev: GameEvent[]) {
+  ev.push({ kind: 'move', playerId: p.id, unitId: u.id, from: [u.x, u.y], to: [x, y] });
+  u.x = x;
+  u.y = y;
+  u.moved = true;
+}
+
+function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[], allowApproach: boolean) {
+  if (target.owner === p.id) return fail(ev, p, 'Öz vahidinə hücum olmaz');
+  const range = unitStats(s, u).range;
+  if (dist(u.x, u.y, target.x, target.y) > range) {
+    if (!allowApproach || u.moved) return fail(ev, p, 'Hədəf uzaqdadır');
+    // move to the reachable tile closest to the target, then strike if in range
+    let best: [number, number] | undefined;
+    let bd = Infinity;
+    for (const k of reachable(s, u).keys()) {
+      const [x, y] = k.split(',').map(Number);
+      const d = dist(x, y, target.x, target.y);
+      if (d < bd) {
+        bd = d;
+        best = [x, y];
+      }
+    }
+    if (!best) return fail(ev, p, 'Hədəfə çatmaq olmur');
+    moveUnit(s, p, u, best[0], best[1], ev);
+    if (bd > range) return;
+  }
+  const { damage, retaliation } = previewCombat(s, u, target);
+  target.hp -= damage;
+  const killed = target.hp <= 0;
+  let attackerDied = false;
+  if (!killed) {
+    u.hp -= retaliation;
+    attackerDied = u.hp <= 0;
+  }
+  u.attacked = true;
+  u.moved = true;
+  ev.push({
+    kind: 'attack',
+    playerId: p.id,
+    unitId: u.id,
+    targetId: target.id,
+    damage,
+    retaliation: killed ? 0 : retaliation,
+    killed,
+    attackerDied,
+  });
+  if (killed) {
+    const tx = target.x;
+    const ty = target.y;
+    killUnit(s, target, ev);
+    // melee units step into the tile they cleared (Polytopia)
+    if (range === 1 && !unitAt(s, tx, ty) && tileAt(s, tx, ty) && reachableOrAdjacent(s, u, tx, ty)) {
+      moveUnit(s, p, u, tx, ty, ev);
+    }
+  }
+  if (attackerDied) killUnit(s, u, ev);
+}
+
+function reachableOrAdjacent(s: GameState, u: Unit, x: number, y: number) {
+  const t = tileAt(s, x, y)!;
+  const naval = unitStats(s, u).naval;
+  const ok = naval ? t.terrain === 'water' || t.terrain === 'ocean' : t.terrain !== 'water' && t.terrain !== 'ocean';
+  return ok && dist(u.x, u.y, x, y) === 1;
+}
+
+function killUnit(s: GameState, u: Unit, ev: GameEvent[]) {
+  delete s.units[u.id];
+  if (u.type === 'king') {
+    const p = player(s, u.owner);
+    // rest of this round + 3 full rounds of rebellion; king returns after them
+    p.rebellion = REBELLION_ROUNDS + 1;
+    ev.push({ kind: 'kingDied', playerId: p.id });
+  }
+}
+
+export function spawnUnit(s: GameState, p: Player, type: Unit['type'], x: number, y: number, name?: string): Unit {
+  const id = newId(s, 'u');
+  const u: Unit = { id, owner: p.id, type, x, y, hp: 0, name, startX: x, startY: y, moved: true, attacked: true, fresh: true };
+  u.hp = unitStats(s, u).hp;
+  s.units[id] = u;
+  return u;
+}
+
+function captureCity(s: GameState, p: Player, c: City, ev: GameEvent[]) {
+  const from = c.owner;
+  const wasCapital = c.isCapital;
+  if (from === null) {
+    const used = new Set(Object.values(s.cities).map((cc) => cc.name));
+    c.name = CIVS[p.civId].cityNames.find((n) => !used.has(n)) ?? c.name;
+    p.resources.gold += 2; // village reward
+  }
+  setCityOwner(s, c, p.id);
+  ev.push({ kind: 'capture', playerId: p.id, cityId: c.id, from });
+  if (from && wasCapital) {
+    const loser = player(s, from);
+    const next = strongestCity(s, from);
+    if (next) next.isCapital = true;
+    void loser;
+  }
+}
+
+function growCity(s: GameState, p: Player, c: City, amount: number, ev: GameEvent[]) {
+  c.pop += amount;
+  while (c.pop >= c.level + 1) {
+    c.pop -= c.level + 1;
+    c.level += 1;
+    claimTerritory(s, c);
+    ev.push({ kind: 'levelUp', playerId: p.id, cityId: c.id, level: c.level });
+    if (c.level >= COMMANDER_LEVEL && !c.commanderGiven) {
+      c.commanderGiven = true;
+      giveCommander(s, p, c, ev);
+    }
+  }
+}
+
+/** Big city -> a named historical commander. Commanders never revive. */
+function giveCommander(s: GameState, p: Player, c: City, ev: GameEvent[]) {
+  const names = CIVS[p.civId].commanders;
+  const i = p.commandersUsed++;
+  const round = Math.floor(i / names.length);
+  const name = names[i % names.length] + (round > 0 ? ` ${'I'.repeat(round + 1)}` : '');
+  const spot = [tileAt(s, c.x, c.y)!, ...neighbors(s, c.x, c.y)].find(
+    (t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y),
+  );
+  if (!spot) return;
+  const u = spawnUnit(s, p, 'commander', spot.x, spot.y, name);
+  ev.push({ kind: 'commander', playerId: p.id, unitId: u.id, name });
+}
+
+function endOfRound(s: GameState, ev: GameEvent[]) {
+  // healing: units that rested
+  for (const u of Object.values(s.units)) {
+    if (!u.moved && !u.attacked && !u.fresh) {
+      const t = tileAt(s, u.x, u.y)!;
+      const inOwnCity = t.cityId && s.cities[t.cityId].owner === u.owner;
+      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2));
+    }
+    u.fresh = false;
+  }
+
+  for (const p of s.players) {
+    if (!p.alive) continue;
+    if (p.rebellion > 0) {
+      // kəndlilər üsyan edir: heç bir qazanc yoxdur
+      p.rebellion -= 1;
+      if (p.rebellion === 0) respawnKing(s, p, ev);
+      continue;
+    }
+    const inc = playerIncome(s, p);
+    p.resources.food += inc.food;
+    p.resources.wood += inc.wood;
+    p.resources.stone += inc.stone;
+    p.resources.gold += inc.gold;
+  }
+  // crops grow only for loyal players
+  for (const t of s.tiles) {
+    if (t.building && t.building.growIn > 0 && t.owner && player(s, t.owner).rebellion === 0) t.building.growIn -= 1;
+  }
+
+  // elimination
+  for (const p of s.players) {
+    if (!p.alive) continue;
+    if (citiesOf(s, p.id).length === 0) {
+      p.alive = false;
+      for (const u of unitsOf(s, p.id)) delete s.units[u.id];
+      ev.push({ kind: 'eliminated', playerId: p.id });
+    }
+  }
+
+  const alive = s.players.filter((p) => p.alive);
+  if (alive.length <= 1) {
+    s.over = true;
+    s.winner = alive[0]?.id;
+  } else if (s.round >= s.maxRounds) {
+    s.over = true;
+    s.winner = alive.sort((a, b) => score(s, b.id) - score(s, a.id))[0].id;
+  }
+  s.round += 1;
+}
+
+function respawnKing(s: GameState, p: Player, ev: GameEvent[]) {
+  let cap = citiesOf(s, p.id).find((c) => c.isCapital);
+  if (!cap) {
+    cap = strongestCity(s, p.id);
+    if (!cap) return;
+    for (const c of citiesOf(s, p.id)) c.isCapital = false;
+    cap.isCapital = true; // the strongest city becomes the new capital
+  }
+  const spot = [tileAt(s, cap.x, cap.y)!, ...neighbors(s, cap.x, cap.y)].find(
+    (t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y),
+  );
+  if (!spot) {
+    p.rebellion = 1; // nowhere to stand: try again next round
+    return;
+  }
+  const u = spawnUnit(s, p, 'king', spot.x, spot.y, CIVS[p.civId].king);
+  u.fresh = false;
+  ev.push({ kind: 'kingReturns', playerId: p.id, cityId: cap.id });
+}

@@ -1,0 +1,160 @@
+// Tengri: Rise of Khans — core game types
+
+export type Terrain = 'field' | 'forest' | 'mountain' | 'water' | 'ocean';
+export type TileResource = 'fruit' | 'animal' | 'fish' | 'gold';
+
+export type ResourceKind = 'food' | 'wood' | 'stone' | 'gold';
+export type Resources = Record<ResourceKind, number>;
+
+export type BuildingType =
+  | 'farm' // tarla — ət (yemək), böyüməsi vaxt aparır
+  | 'lumber' // odunçu — taxta
+  | 'quarry' // daş ocağı — daş
+  | 'goldmine' // qızıl mədəni — qızıl
+  | 'fishery' // balıqçılıq — ət
+  | 'road' // yol
+  | 'walls'; // divar (şəhər xanasında)
+
+export interface Building {
+  type: BuildingType;
+  /** Turns until it starts producing (crops growing). 0 = ready. */
+  growIn: number;
+}
+
+export interface Tile {
+  x: number;
+  y: number;
+  terrain: Terrain;
+  resource?: TileResource;
+  /** City/village on this tile */
+  cityId?: string;
+  /** Territory owner (player id) */
+  owner?: string;
+  /** City that owns this tile's territory */
+  ownerCity?: string;
+  building?: Building;
+  road?: boolean;
+}
+
+export interface City {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** null = neutral village */
+  owner: string | null;
+  level: number;
+  /** progress to next level */
+  pop: number;
+  isCapital: boolean;
+  /** commander already granted for this city */
+  commanderGiven: boolean;
+  walls: boolean;
+}
+
+export type UnitType =
+  | 'warrior' // piyada
+  | 'spearman' // nizəçi
+  | 'archer' // oxçu
+  | 'rider' // atlı
+  | 'horseArcher' // atlı oxçu
+  | 'catapult' // mancanaq / top
+  | 'ship' // gəmi
+  | 'janissary' // Yeniçəri (Osmanlı)
+  | 'qizilbash' // Qızılbaş (Səfəvi)
+  | 'king' // kral
+  | 'commander'; // sərkərdə
+
+export interface UnitStats {
+  hp: number;
+  attack: number;
+  defense: number;
+  move: number;
+  range: number;
+  naval?: boolean;
+}
+
+export interface Unit {
+  id: string;
+  owner: string;
+  type: UnitType;
+  x: number;
+  y: number;
+  hp: number;
+  /** Named heroes: king & commanders */
+  name?: string;
+  /** Position at the start of the round (for capture rule) */
+  startX: number;
+  startY: number;
+  moved: boolean;
+  attacked: boolean;
+  /** Spawned this round — cannot act */
+  fresh: boolean;
+}
+
+export interface Player {
+  id: string;
+  civId: CivId;
+  name: string;
+  color: string;
+  isAI: boolean;
+  resources: Resources;
+  techs: string[];
+  /** Rounds of rebellion left after the king died. 0 = normal. */
+  rebellion: number;
+  alive: boolean;
+  commandersUsed: number;
+}
+
+export type CivId = 'europeanHuns' | 'greatHuns' | 'ottoman' | 'safavid';
+
+export type Order =
+  | { kind: 'move'; unitId: string; x: number; y: number }
+  | { kind: 'attack'; unitId: string; targetId: string }
+  | { kind: 'capture'; unitId: string }
+  | { kind: 'train'; cityId: string; unitType: UnitType }
+  | { kind: 'build'; x: number; y: number; building: BuildingType }
+  | { kind: 'research'; techId: string };
+
+export type GameEvent =
+  | { kind: 'phase'; playerId: string; text: string }
+  | { kind: 'move'; playerId: string; unitId: string; from: [number, number]; to: [number, number] }
+  | {
+      kind: 'attack';
+      playerId: string;
+      unitId: string;
+      targetId: string;
+      damage: number;
+      retaliation: number;
+      killed: boolean;
+      attackerDied: boolean;
+    }
+  | { kind: 'capture'; playerId: string; cityId: string; from: string | null }
+  | { kind: 'train'; playerId: string; unitId: string; cityId: string }
+  | { kind: 'build'; playerId: string; x: number; y: number; building: BuildingType }
+  | { kind: 'research'; playerId: string; techId: string }
+  | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
+  | { kind: 'commander'; playerId: string; unitId: string; name: string }
+  | { kind: 'kingDied'; playerId: string }
+  | { kind: 'kingReturns'; playerId: string; cityId: string }
+  | { kind: 'rebellion'; playerId: string; roundsLeft: number }
+  | { kind: 'eliminated'; playerId: string }
+  | { kind: 'fail'; playerId: string; text: string };
+
+export interface GameState {
+  seed: number;
+  rngState: number;
+  width: number;
+  height: number;
+  tiles: Tile[];
+  cities: Record<string, City>;
+  units: Record<string, Unit>;
+  players: Player[];
+  round: number;
+  maxRounds: number;
+  nextId: number;
+  winner?: string;
+  over: boolean;
+  /** Events of the last resolved round (for replay) */
+  lastEvents: GameEvent[];
+}

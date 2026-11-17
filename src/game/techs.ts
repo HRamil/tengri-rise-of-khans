@@ -1,0 +1,90 @@
+import { CIVS } from './civs';
+import type { BuildingType, CivId, UnitType } from './types';
+
+export type Branch = 'economy' | 'military' | 'navy' | 'building';
+
+export const BRANCH_NAMES: Record<Branch, string> = {
+  economy: 'İqtisadiyyat',
+  military: 'Ordu',
+  navy: 'Donanma',
+  building: 'Tikinti',
+};
+
+export interface Tech {
+  id: string;
+  name: string;
+  branch: Branch;
+  tier: number;
+  requires?: string;
+  unlocksUnits?: UnitType[];
+  unlocksBuildings?: BuildingType[];
+  text: string;
+  /** Only for one civ — replaces a common tech in the same slot */
+  unique?: boolean;
+}
+
+const COMMON: Tech[] = [
+  // İqtisadiyyat
+  { id: 'farming', name: 'Əkinçilik', branch: 'economy', tier: 1, unlocksBuildings: ['farm'], text: 'Tarla tikmək olar' },
+  { id: 'irrigation', name: 'Suvarma', branch: 'economy', tier: 2, requires: 'farming', text: 'Tarlalar +1 ət verir' },
+  { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'irrigation', text: 'Hər şəhər +1 qızıl' },
+  { id: 'trade', name: 'Ticarət yolu', branch: 'economy', tier: 4, requires: 'market', text: 'Paytaxta yolla bağlı şəhər +1 qızıl' },
+  // Ordu
+  { id: 'archery', name: 'Oxçuluq', branch: 'military', tier: 1, unlocksUnits: ['archer'], text: 'Oxçu hazırlamaq olar' },
+  { id: 'horsemanship', name: 'Atçılıq', branch: 'military', tier: 1, unlocksUnits: ['rider'], text: 'Atlı hazırlamaq olar' },
+  { id: 'smithing', name: 'Dəmirçilik', branch: 'military', tier: 2, unlocksUnits: ['spearman'], text: 'Nizəçi (atlıya qarşı 2 qat)' },
+  { id: 'armor', name: 'Zireh', branch: 'military', tier: 3, requires: 'smithing', text: 'Bütün quru vahidləri +1 müdafiə' },
+  { id: 'mounted', name: 'Atlı oxçuluq', branch: 'military', tier: 3, requires: 'horsemanship', unlocksUnits: ['horseArcher'], text: 'Atlı oxçu' },
+  { id: 'siege', name: 'Mühasirə', branch: 'military', tier: 3, requires: 'smithing', unlocksUnits: ['catapult'], text: 'Mancanaq (şəhərə 2 qat zərər)' },
+  { id: 'gunpowder', name: 'Barıt', branch: 'military', tier: 4, requires: 'siege', text: 'Toplar +2 hücum' },
+  // Donanma
+  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery'], text: 'Balıqçılıq tikmək olar' },
+  { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, unlocksUnits: ['ship'], text: 'Döyüş gəmisi' },
+  { id: 'navigation', name: 'Naviqasiya', branch: 'navy', tier: 3, requires: 'sailing', text: 'Gəmilər +1 hərəkət' },
+  { id: 'cannonShips', name: 'Toplu gəmi', branch: 'navy', tier: 4, requires: 'navigation', text: 'Gəmilər +1 hücum' },
+  // Tikinti
+  { id: 'roads', name: 'Yol', branch: 'building', tier: 1, unlocksBuildings: ['road'], text: 'Yolda hərəkət 2 qat sürətli' },
+  { id: 'forestry', name: 'Meşəçilik', branch: 'building', tier: 1, unlocksBuildings: ['lumber'], text: 'Odunçu tikmək olar' },
+  { id: 'mining', name: 'Mədənçilik', branch: 'building', tier: 2, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı və qızıl mədəni' },
+  { id: 'walls', name: 'Divar', branch: 'building', tier: 3, requires: 'mining', unlocksBuildings: ['walls'], text: 'Şəhər divarı (müdafiə 3 qat)' },
+];
+
+const UNIQUE: Tech[] = [
+  { id: 'compositeBow', name: 'Kompozit yay', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer', 'horseArcher'], text: 'Oxçu və atlı oxçu dərhal açılır' },
+  { id: 'nomadMarch', name: 'Köçəri yürüş', branch: 'building', tier: 1, unique: true, unlocksBuildings: ['road'], text: 'Yol + atlılar çöldə yolsuz da sürətli' },
+  { id: 'decimalArmy', name: 'Onluq sistem', branch: 'military', tier: 3, requires: 'smithing', unique: true, text: 'Yanında 2+ dost olan vahid +1 hücum, +1 müdafiə' },
+  { id: 'whistlingArrow', name: 'Fit verən ox', branch: 'military', tier: 1, unique: true, unlocksUnits: ['archer'], text: 'Oxçular +1 hücum' },
+  { id: 'janissaryCorps', name: 'Yeniçəri ocağı', branch: 'military', tier: 2, unique: true, unlocksUnits: ['spearman', 'janissary'], text: 'Yeniçəri: tüfəngli elit piyada' },
+  { id: 'shahiCannon', name: 'Şahi top', branch: 'military', tier: 4, requires: 'siege', unique: true, text: 'Toplar +3 hücum, divara 3 qat zərər' },
+  { id: 'silkRoad', name: 'İpək yolu', branch: 'economy', tier: 4, unique: true, text: 'Yolla bağlı şəhərlər +2 qızıl' },
+  { id: 'qizilbashOrder', name: 'Qızılbaş təriqəti', branch: 'military', tier: 1, unique: true, unlocksUnits: ['rider', 'qizilbash'], text: 'Qızılbaş elit atlısı' },
+];
+
+export const ALL_TECHS: Record<string, Tech> = Object.fromEntries([...COMMON, ...UNIQUE].map((t) => [t.id, t]));
+
+/** The research tree a civ sees: common techs with its unique ones swapped in. */
+export function techTreeFor(civId: CivId): Tech[] {
+  const civ = CIVS[civId];
+  return COMMON.map((t) => {
+    const uid = civ.uniqueTechs[t.id];
+    if (!uid) return t;
+    const u = ALL_TECHS[uid];
+    // keep the slot's prerequisite unless unique defines one
+    return { ...u, requires: u.requires ?? t.requires };
+  });
+}
+
+/** Gold cost grows with tier and number of cities (like Polytopia). */
+export function techCost(tech: Tech, cityCount: number, civId: CivId): number {
+  const base = tech.tier * 2 + Math.max(0, cityCount - 1);
+  return civId === 'greatHuns' ? base + 1 : base;
+}
+
+/** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */
+export function civTechId(civId: CivId, commonId: string): string {
+  return CIVS[civId].uniqueTechs[commonId] ?? commonId;
+}
+
+export function hasTech(techs: string[], civId: CivId, commonId: string): boolean {
+  return techs.includes(civTechId(civId, commonId)) || techs.includes(commonId);
+}

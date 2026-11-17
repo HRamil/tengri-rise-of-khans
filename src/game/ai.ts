@@ -1,0 +1,111 @@
+import { ALL_TECHS, techCost } from './techs';
+import {
+  BUILDING_COST,
+  UNIT_COST,
+  armyCount,
+  availableTechs,
+  buildableHere,
+  canAfford,
+  citiesOf,
+  dist,
+  player,
+  previewCombat,
+  reachable,
+  trainableUnits,
+  unitCap,
+  unitStats,
+  unitsOf,
+} from './rules';
+import { applyOrder, clone } from './turn';
+import type { GameEvent, GameState, Order, UnitType } from './types';
+
+/**
+ * Simple computer opponent. It plans against a private copy of the state and
+ * keeps only orders that succeed there, so its plan is always self-consistent.
+ */
+export function planAI(state: GameState, pid: string): Order[] {
+  const s = clone(state);
+  for (const u of Object.values(s.units)) {
+    u.startX = u.x;
+    u.startY = u.y;
+    u.moved = false;
+    u.attacked = false;
+  }
+  const p = player(s, pid);
+  if (!p.alive || p.rebellion > 0) return [];
+  const orders: Order[] = [];
+  const tryOrder = (o: Order) => {
+    const ev: GameEvent[] = [];
+    applyOrder(s, p, o, ev);
+    if (!ev.some((e) => e.kind === 'fail')) orders.push(o);
+  };
+
+  // 1. research the cheapest useful tech
+  const techs = availableTechs(p)
+    .map((id) => ALL_TECHS[id])
+    .sort((a, b) => a.tier - b.tier);
+  for (const t of techs) {
+    if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId)) {
+      tryOrder({ kind: 'research', techId: t.id });
+      break;
+    }
+  }
+
+  // 2. build economy on own tiles
+  for (const t of s.tiles) {
+    if (t.owner !== pid) continue;
+    for (const b of buildableHere(s, p, t)) {
+      if (b === 'road' || b === 'walls') continue;
+      if (canAfford(p.resources, BUILDING_COST[b])) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
+      break;
+    }
+  }
+
+  // 3. units: capture, attack, advance
+  for (const u of unitsOf(s, pid)) {
+    if (u.fresh) continue;
+    const st = unitStats(s, u);
+    const here = s.tiles[u.y * s.width + u.x];
+    if (here.cityId && s.cities[here.cityId].owner !== pid) {
+      tryOrder({ kind: 'capture', unitId: u.id });
+      continue;
+    }
+    const enemies = Object.values(s.units).filter((e) => e.owner !== pid);
+    const inRange = enemies
+      .filter((e) => dist(u.x, u.y, e.x, e.y) <= st.range)
+      .sort((a, b) => previewCombat(s, u, b).damage - b.hp - (previewCombat(s, u, a).damage - a.hp));
+    if (inRange.length) {
+      const target = inRange[0];
+      const c = previewCombat(s, u, target);
+      if (c.damage >= target.hp || c.retaliation < u.hp - 2) {
+        tryOrder({ kind: 'attack', unitId: u.id, targetId: target.id });
+        continue;
+      }
+    }
+    if (u.type === 'king') continue; // the king guards the capital
+    const goals = Object.values(s.cities).filter((c) => c.owner !== pid);
+    if (!goals.length) continue;
+    const goal = goals.sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
+    let best: [number, number] | undefined;
+    let bd = dist(u.x, u.y, goal.x, goal.y);
+    for (const k of reachable(s, u).keys()) {
+      const [x, y] = k.split(',').map(Number);
+      const d = dist(x, y, goal.x, goal.y);
+      if (d < bd) {
+        bd = d;
+        best = [x, y];
+      }
+    }
+    if (best) tryOrder({ kind: 'move', unitId: u.id, x: best[0], y: best[1] });
+  }
+
+  // 4. train an army
+  const pref: UnitType[] = ['qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
+  for (const c of citiesOf(s, pid)) {
+    if (armyCount(s, pid) >= unitCap(s, pid)) break;
+    const can = trainableUnits(s, p, c);
+    const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, UNIT_COST[t]));
+    if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });
+  }
+  return orders;
+}
