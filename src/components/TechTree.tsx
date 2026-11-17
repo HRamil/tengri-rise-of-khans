@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -85,7 +85,7 @@ export function TechTree({
 }) {
   const { nodes, width, height } = useMemo(() => layout(tree), [tree]);
   const [picked, setPicked] = useState<Tech | null>(null);
-  const hScroll = useRef<ScrollView>(null);
+  const hScroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   return (
     <View style={{ flex: 1 }}>
