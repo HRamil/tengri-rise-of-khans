@@ -76,14 +76,28 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return json as T;
 }
 
-export async function checkServer(url: string): Promise<boolean> {
+/** Is the server up, and does it log in with e-mail codes? */
+export async function checkServer(url: string): Promise<{ ok: boolean; emailAuth: boolean }> {
   try {
     const r = await fetch(url.trim().replace(/\/+$/, '') + '/api/health');
     const j = await r.json();
-    return !!j.ok;
+    return { ok: !!j.ok, emailAuth: !!j.emailAuth };
   } catch {
-    return false;
+    return { ok: false, emailAuth: false };
   }
+}
+
+/** Step 1 of e-mail login: the server mails a 6-digit code */
+export async function sendEmailCode(email: string) {
+  return call<{ ok: true; isNew: boolean; devCode?: string }>('POST', '/api/auth/start', { email });
+}
+
+/** Step 2: check the code (a new account also gives a name) and remember the login */
+export async function verifyEmailCode(email: string, code: string, name: string) {
+  const r = await call<{ token: string; user: { id: string; name: string } }>('POST', '/api/auth/verify', { email, code, name });
+  await setItem(KEYS.token, r.token);
+  await setItem(KEYS.name, r.user.name);
+  return r.user;
 }
 
 export async function register(name: string) {

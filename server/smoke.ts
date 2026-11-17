@@ -7,7 +7,7 @@ import path from 'node:path';
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tengri-'));
-const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir }, stdio: 'inherit' });
+const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1' }, stdio: 'inherit' });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function call(method: string, p: string, token?: string, body?: unknown) {
@@ -19,8 +19,17 @@ async function call(method: string, p: string, token?: string, body?: unknown) {
 
 try {
   for (let i = 0; i < 40; i++) { try { await fetch(base + '/api/health'); break; } catch { await sleep(250); } }
-  const a = await call('POST', '/api/register', undefined, { name: 'Ramil' });
-  const b = await call('POST', '/api/register', undefined, { name: 'Dost' });
+  const login = async (email: string, name: string) => {
+    const st = await call('POST', '/api/auth/start', undefined, { email });
+    let wrong = '';
+    try { await call('POST', '/api/auth/verify', undefined, { email, code: '000000', name }); } catch (e) { wrong = String(e); }
+    if (!wrong.includes('Kod səhvdir')) throw new Error('wrong code accepted');
+    return call('POST', '/api/auth/verify', undefined, { email, code: st.devCode, name });
+  };
+  const a = await login('ramil@example.com', 'Ramil');
+  const b = await login('dost@example.com', 'Dost');
+  const again = await login('ramil@example.com', 'ignored');
+  console.log('same account on second login:', again.user.id === a.user.id, again.user.name);
   const g = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
   console.log('code', g.code);
   let err = '';

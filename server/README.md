@@ -13,6 +13,10 @@ curl -fsSL https://get.docker.com | sh
 git clone https://github.com/HRamil/tengri-rise-of-khans.git
 cd tengri-rise-of-khans
 
+# e-mail login settings (Gmail app password) — this file stays only on the server
+cp server/.env.example server/.env
+nano server/.env        # fill SMTP_USER, SMTP_PASS, MAIL_FROM
+
 # build and start (data is kept in server/data)
 docker compose -f server/docker-compose.yml up -d --build
 
@@ -52,11 +56,20 @@ tengri.example.com {
 `apt install caddy`, then use `https://tengri.example.com` in the app. Caddy gets the
 certificate by itself and also proxies the WebSocket (`/ws`).
 
+## E-mail login
+
+Players log in with their e-mail: the server mails a 6-digit code (valid 10 minutes,
+max 5 tries, one code per minute). Set `SMTP_USER` / `SMTP_PASS` in `server/.env`
+(for Gmail use an **App Password**). Without them the server falls back to name-only
+accounts. `DEV_SHOW_CODE=1` returns the code in the API response — only for local tests.
+
 ## API
 
 | Method | Path | |
 |---|---|---|
-| POST | /api/register `{name}` | new account → `{token}` |
+| POST | /api/auth/start `{email}` | mail a 6-digit code |
+| POST | /api/auth/verify `{email,code,name}` | check code → `{token}` (name only for new accounts) |
+| POST | /api/register `{name}` | name-only account (only when e-mail is not set up) |
 | POST | /api/games `{civId,sizeId,aiCount,maxHumans,turnSeconds}` | create, returns 6-digit `code` |
 | POST | /api/games/join `{code,civId}` | join a lobby |
 | GET | /api/games | my games |

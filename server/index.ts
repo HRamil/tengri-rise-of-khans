@@ -12,6 +12,7 @@ import http from 'node:http';
 import path from 'node:path';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
+import nodemailer from 'nodemailer';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { planAI } from '../src/game/ai';
@@ -25,6 +26,33 @@ const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'games'), { recursive: true });
 
+// ---------- e-mail (verification codes) ----------
+// Credentials come only from the environment (server/.env), never from the repository.
+const SMTP = {
+  host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+  port: Number(process.env.SMTP_PORT ?? 465),
+  user: process.env.SMTP_USER ?? '',
+  pass: (process.env.SMTP_PASS ?? '').replace(/\s+/g, ''), // Gmail shows app passwords with spaces
+  from: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? '',
+};
+const EMAIL_AUTH = !!(SMTP.user && SMTP.pass);
+/** Only for local tests: return the code in the API response instead of mailing it */
+const DEV_SHOW_CODE = process.env.DEV_SHOW_CODE === '1';
+const mailer = EMAIL_AUTH
+  ? nodemailer.createTransport({ host: SMTP.host, port: SMTP.port, secure: SMTP.port === 465, auth: { user: SMTP.user, pass: SMTP.pass } })
+  : null;
+
+interface PendingCode {
+  hash: string;
+  expires: number;
+  sentAt: number;
+  tries: number;
+}
+const codes = new Map<string, PendingCode>(); // email -> code
+const hashCode = (email: string, code: string) => crypto.createHash('sha256').update(`${email}:${code}`).digest('hex');
+const normEmail = (e: unknown) => String(e ?? '').trim().toLowerCase();
+const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 120;
+
 // ---------- data ----------
 
 interface User {
@@ -32,6 +60,7 @@ interface User {
   name: string;
   token: string;
   createdAt: number;
+  email?: string;
 }
 
 interface Seat {
@@ -60,6 +89,7 @@ interface Game {
 const users = new Map<string, User>();
 const byToken = new Map<string, User>();
 const games = new Map<string, Game>();
+const byEmail = new Map<string, User>();
 
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
@@ -68,6 +98,7 @@ function load() {
     for (const u of JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')) as User[]) {
       users.set(u.id, u);
       byToken.set(u.token, u);
+      if (u.email) byEmail.set(u.email, u);
     }
   }
   for (const f of fs.readdirSync(path.join(DATA_DIR, 'games'))) {
@@ -209,9 +240,66 @@ function auth(req: Request, res: Response, next: NextFunction) {
 
 const bad = (res: Response, msg: string, code = 400) => void res.status(code).json({ error: msg });
 
-app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size }));
+app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
 
+// Step 1: send a 6-digit code to the e-mail address
+app.post('/api/auth/start', async (req, res) => {
+  const email = normEmail(req.body?.email);
+  if (!validEmail(email)) return bad(res, 'E-poçt ünvanı düzgün deyil');
+  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return bad(res, 'Serverdə e-poçt qurulmayıb (SMTP_USER / SMTP_PASS)', 503);
+  const old = codes.get(email);
+  if (old && Date.now() - old.sentAt < 60_000) return bad(res, 'Kod artıq göndərilib, 1 dəqiqə sonra yenidən yoxla', 429);
+  const code = String(crypto.randomInt(100000, 1000000));
+  codes.set(email, { hash: hashCode(email, code), expires: Date.now() + 10 * 60_000, sentAt: Date.now(), tries: 0 });
+  if (DEV_SHOW_CODE) return void res.json({ ok: true, isNew: !byEmail.has(email), devCode: code });
+  try {
+    await mailer!.sendMail({
+      from: `"Tengri: Rise of Khans" <${SMTP.from}>`,
+      to: email,
+      subject: `Tengri təsdiq kodu: ${code}`,
+      text: `Salam!\n\nTengri: Rise of Khans oyununa giriş kodun: ${code}\n\nKod 10 dəqiqə etibarlıdır. Bu kodu sən istəməmisənsə, məktubu sadəcə sil.`,
+      html: `<div style="font-family:sans-serif;max-width:420px;margin:auto;text-align:center">
+        <h2 style="color:#b8860b">🐺 Tengri: Rise of Khans</h2>
+        <p>Giriş kodun:</p>
+        <p style="font-size:36px;font-weight:900;letter-spacing:8px">${code}</p>
+        <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bu kodu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
+    });
+    res.json({ ok: true, isNew: !byEmail.has(email) });
+  } catch (e) {
+    codes.delete(email);
+    console.error('mail error', e);
+    bad(res, 'Məktub göndərilmədi — serverin e-poçt ayarlarını yoxla', 502);
+  }
+});
+
+// Step 2: check the code; a new address also gives a name. Returns the login token.
+app.post('/api/auth/verify', (req, res) => {
+  const email = normEmail(req.body?.email);
+  const code = String(req.body?.code ?? '').trim();
+  const p = codes.get(email);
+  if (!p || Date.now() > p.expires) return bad(res, 'Kodun vaxtı bitib, yenisini istə');
+  if (++p.tries > 5) {
+    codes.delete(email);
+    return bad(res, 'Çox səhv cəhd oldu, yeni kod istə', 429);
+  }
+  if (hashCode(email, code) !== p.hash) return bad(res, 'Kod səhvdir');
+  let u = byEmail.get(email);
+  if (!u) {
+    const name = String(req.body?.name ?? '').trim().slice(0, 20);
+    if (name.length < 2) return bad(res, 'Ad ən azı 2 hərf olmalıdır');
+    u = { id: newId(), name, token: crypto.randomBytes(24).toString('base64url'), createdAt: Date.now(), email };
+    users.set(u.id, u);
+    byToken.set(u.token, u);
+    byEmail.set(email, u);
+    saveUsers();
+  }
+  codes.delete(email);
+  res.json({ token: u.token, user: { id: u.id, name: u.name } });
+});
+
+// Name-only accounts are allowed only when the server has no e-mail set up
 app.post('/api/register', (req, res) => {
+  if (EMAIL_AUTH) return bad(res, 'Bu serverdə giriş e-poçt kodu ilədir', 403);
   const name = String(req.body?.name ?? '').trim().slice(0, 20);
   if (name.length < 2) return bad(res, 'Ad ən azı 2 hərf olmalıdır');
   const u: User = { id: newId(), name, token: crypto.randomBytes(24).toString('base64url'), createdAt: Date.now() };
@@ -349,4 +437,6 @@ wss.on('connection', (ws, req) => {
 // keep connections alive through proxies
 setInterval(() => wss.clients.forEach((c) => c.readyState === WebSocket.OPEN && c.ping()), 25000);
 
-server.listen(PORT, () => console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}`));
+server.listen(PORT, () =>
+  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'off (name only)'}`),
+);
