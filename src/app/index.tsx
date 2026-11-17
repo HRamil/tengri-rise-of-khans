@@ -18,7 +18,7 @@ export default function Menu() {
         <Pressable style={styles.button2} onPress={() => router.push('/units')}>
           <Text style={styles.button2Text}>Vahidlər</Text>
         </Pressable>
-        <Text style={styles.note}>Kompüterə qarşı · 13 xalq · 30 tur</Text>
+        <Text style={styles.note}>Kompüterə qarşı · 22 xalq · 30 tur</Text>
       </View>
     </SafeAreaView>
   );

@@ -7,7 +7,7 @@ import { ALL_TECHS, BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs'
 import type { CivId, UnitStats, UnitType } from '@/game/types';
 
 const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'ship'];
-const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher'];
+const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
   ['attack', 'Hücum'],

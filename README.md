@@ -16,7 +16,8 @@ npm run typecheck
 
 - **8 xalq:** Avropa Hunları (Atilla), Böyük Hun (Mete Xan), Osmanlı (Fatih), Səfəvi (Şah İsmayıl), Göytürk (Bilgə Xaqan), Səlcuqlu (Alp Arslan), Teymurilər (Əmir Teymur), Qızıl Orda (Batu Xan) — hər birinin öz vahid göstəriciləri, başlanğıc və xüsusi araşdırmaları, xüsusi vahidi (Yeniçəri, Qızılbaş, Börü atlısı, Qulam, Döyüş fili, Qıpçaq atlısı)
 - **Dünya imperiyaları:** Massagetlər (Tomris), Əhəmənilər (Kir II), Makedoniya (İsgəndər), Roma (Yuli Sezar), Fransa (Napoleon) — xüsusi vahidlər: Saka atlı oxçusu, Ölümsüzlər, Falanqa, Legioner, İmperator qvardiyası
-- Hər hökmdarın öz SVG portreti var
+- **Yeni imperiyalar:** Böyük Moğol (Babur), Maratha (Şivaji), Rusiya (I Pyotr), İspaniya (V Karl), Prussiya (Böyük Fridrix), İngiltərə (I Elizabet), Çin (Qin Şi Huanq), Monqollar (Çingiz Xan), Yaponiya (Oda Nobunaqa) — xüsusi vahidlər: Kazak, Konkistador, Qrenadir, Bargir, Uzun yaylı oxçu, Çukonu, Keşik, Samuray
+- Hər hökmdarın öz SVG portreti var (cəmi 22 xalq)
 - Hər oyunda 3 təsadüfi rəqib
 - **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
@@ -49,7 +50,7 @@ src/components izometrik xəritə
 
 ## Növbəti addımlar
 
-- Qalan xalqlar (Babur, Nadir Şah, Ağqoyunlu, Qaraqoyunlu, Çingiz Xan, Hannibal, Səlahəddin)
+- Qalan xalqlar (Nadir Şah, Ağqoyunlu, Qaraqoyunlu, Hannibal, Səlahəddin, Osmanlıdan əvvəlki bəyliklər)
 - Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
 - Onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
 - Animasiyalar (vahid hərəkəti, döyüş effektləri), səs və musiqi

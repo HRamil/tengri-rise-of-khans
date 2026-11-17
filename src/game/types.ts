@@ -76,6 +76,14 @@ export type UnitType =
   | 'phalanx' // Falanqa (Makedoniya)
   | 'immortal' // Ölümsüzlər (Əhəmənilər)
   | 'sakaArcher' // Saka atlı oxçusu (Massagetlər)
+  | 'cossack' // Kazak (Rusiya)
+  | 'conquistador' // Konkistador (İspaniya)
+  | 'grenadier' // Qrenadir (Prussiya)
+  | 'bargir' // Bargir atlısı (Maratha)
+  | 'longbowman' // Uzun yaylı oxçu (İngiltərə)
+  | 'chukonu' // Çukonu arbaletçisi (Çin)
+  | 'keshik' // Keşik mühafizəsi (Monqollar)
+  | 'samurai' // Samuray (Yaponiya)
   | 'king' // kral
   | 'commander'; // sərkərdə
 
@@ -137,7 +145,16 @@ export type CivId =
   | 'france'
   | 'macedon'
   | 'persia'
-  | 'massagetae';
+  | 'massagetae'
+  | 'mughal'
+  | 'maratha'
+  | 'russia'
+  | 'spain'
+  | 'prussia'
+  | 'england'
+  | 'china'
+  | 'mongols'
+  | 'japan';
 
 export type Order =
   | { kind: 'move'; unitId: string; x: number; y: number }

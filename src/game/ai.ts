@@ -143,8 +143,8 @@ export function planAI(state: GameState, pid: string): Order[] {
   // early on, cheap and fast units grab villages; later the elite units fight
   const expanding = citiesOf(s, pid).length < 4 && Object.values(s.cities).some((c) => c.owner === null && p.explored[c.y * s.width + c.x]);
   const pref: UnitType[] = expanding
-    ? ['kipchak', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
-    : ['legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
+    ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
+    : ['samurai', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   for (const c of citiesOf(s, pid)) {
     if (population(s, pid) >= popCap(s, pid)) break;
     const can = trainableUnits(s, p, c);

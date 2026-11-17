@@ -15,8 +15,8 @@ export const MAP_SIZES: MapSize[] = [
   { id: 'small', name: 'Kiçik', size: 12, maxRivals: 3, defaultRivals: 1 },
   { id: 'medium', name: 'Orta', size: 16, maxRivals: 5, defaultRivals: 3 },
   { id: 'large', name: 'Böyük', size: 20, maxRivals: 7, defaultRivals: 4 },
-  { id: 'huge', name: 'Nəhəng', size: 26, maxRivals: 10, defaultRivals: 6 },
-  { id: 'massive', name: 'Massiv', size: 32, maxRivals: 12, defaultRivals: 8 },
+  { id: 'huge', name: 'Nəhəng', size: 26, maxRivals: 11, defaultRivals: 6 },
+  { id: 'massive', name: 'Massiv', size: 32, maxRivals: 15, defaultRivals: 8 },
 ];
 
 export interface NewGameOptions {

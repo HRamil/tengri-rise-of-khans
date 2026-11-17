@@ -33,6 +33,14 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
   phalanx: { food: 3, gold: 2 },
   immortal: { food: 3, gold: 2 },
   sakaArcher: { food: 3, gold: 2 },
+  cossack: { food: 3, gold: 2 },
+  conquistador: { food: 3, gold: 3 },
+  grenadier: { food: 3, gold: 3 },
+  bargir: { food: 2, gold: 1 },
+  longbowman: { food: 2, wood: 2, gold: 1 },
+  chukonu: { food: 2, wood: 2, gold: 1 },
+  keshik: { food: 3, gold: 3 },
+  samurai: { food: 3, gold: 3 },
   king: {},
   commander: {},
 };
@@ -168,13 +176,24 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
   if ((u.type === 'king' || u.type === 'commander') && t.includes('orkhonOath')) st.hp += 5;
   if (t.includes('goldenArmor') && ['rider', 'horseArcher', 'sakaArcher'].includes(u.type)) st.hp += 2;
   if (u.type === 'catapult') {
-    if (t.includes('shahiCannon') || t.includes('artilleryCorps')) st.attack += 3;
-    else if (t.includes('gunpowder')) st.attack += 2;
+    if (t.includes('shahiCannon') || t.includes('artilleryCorps') || t.includes('mughalArtillery')) st.attack += 3;
+    else if (t.includes('gunpowder') || t.includes('tanegashima')) st.attack += 2;
+    if (t.includes('siegeEngineers')) st.attack += 2;
   }
   if (st.naval) {
     if (t.includes('navigation')) st.move += 1;
     if (t.includes('cannonShips')) st.attack += 1;
+    if (t.includes('balticFleet')) st.hp += 2;
+    if (t.includes('armada')) {
+      st.attack += 1;
+      st.hp += 1;
+    }
+    if (t.includes('royalNavy')) {
+      st.move += 1;
+      st.attack += 1;
+    }
   }
+  if (u.type === 'grenadier' && t.includes('obliqueOrder')) st.attack += 1;
   return st;
 }
 
@@ -326,10 +345,10 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
 
 // ---------- combat (Polytopia formula) ----------
 
-const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher'];
-const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak'];
-const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard'];
-const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal'];
+const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik'];
+const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'cossack', 'conquistador', 'bargir'];
+const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard', 'grenadier', 'samurai'];
+const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal', 'longbowman', 'chukonu', 'keshik'];
 const PIKES: UnitType[] = ['spearman', 'janissary', 'phalanx', 'guard'];
 
 function typeBonus(att: UnitType, def: UnitType): number {
@@ -345,7 +364,11 @@ function defenseBonus(s: GameState, d: Unit, attacker: Unit): number {
   let b = 1;
   if (t.cityId) {
     const c = s.cities[t.cityId];
-    if (c.owner === d.owner) b = c.walls ? 3 : 1.5;
+    if (c.owner === d.owner) {
+      const owner = player(s, d.owner);
+      b = c.walls ? (owner.techs.includes('greatWall') ? 4 : 3) : 1.5;
+      if (owner.techs.includes('hillForts')) b += 0.5;
+    }
     if (attacker.type === 'catapult') b /= player(s, attacker.owner).techs.includes('shahiCannon') ? 3 : 2;
   } else if (t.terrain === 'mountain' || t.terrain === 'forest') b = 1.25;
   return Math.max(b, 0.5);

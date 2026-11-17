@@ -480,6 +480,202 @@ const LOOKS: Record<CivId, Look> = {
       </G>
     ),
   },
+  // Babur — Timurid-Mughal: white turban with jewel and plume, dark beard, green robe
+  mughal: {
+    face: { skin: OLIVE, jaw: 'oval', eyes: 'almond', nose: 'roman', brows: 'thick', cheekbones: true },
+    robe: '#1e7d4f',
+    robeDark: '#135536',
+    trim: '#f1c40f',
+    collar: <Path d="M40 72 Q50 80 60 72 L58 88 Q50 92 42 88 Z" fill="#e8d9a8" />,
+    beard: <Path d="M38 55 Q39 74 50 76 Q61 74 62 55 Q58 64 50 64.5 Q42 64 38 55 Z M42.5 60.5 Q50 57.6 57.5 60.5 Q50 62 42.5 60.5 Z" fill="#1b1410" />,
+    hat: (
+      <G>
+        <Path d="M30 40 Q30 22 50 20 Q70 22 70 40 Q50 33 30 40 Z" fill="#fbfaf4" />
+        <Path d="M31 36 Q50 27 69 36 M32 31 Q50 23 68 31" stroke="#dedbd0" strokeWidth={1.5} fill="none" />
+        <Circle cx={50} cy={30} r={3} fill="#c0392b" stroke="#f1c40f" strokeWidth={1} />
+        <Path d="M50 27 Q46 14 52 6 Q53 16 50 27" fill="#fafafa" stroke="#d4ac0d" strokeWidth={0.8} />
+      </G>
+    ),
+  },
+  // Şivaji — saffron pagdi with jewel, pointed beard, long moustache, earrings
+  maratha: {
+    face: { skin: '#c98e5e', jaw: 'long', eyes: 'almond', nose: 'roman', brows: 'thick' },
+    robe: '#f5f5f0',
+    robeDark: '#d8d4c8',
+    trim: '#ff9933',
+    collar: (
+      <G>
+        <Path d="M40 74 Q50 84 60 74" stroke="#c0392b" strokeWidth={2} fill="none" />
+        <Circle cx={33.6} cy={57} r={1.8} fill="#f1c40f" />
+        <Circle cx={66.4} cy={57} r={1.8} fill="#f1c40f" />
+      </G>
+    ),
+    beard: (
+      <G>
+        <Path d="M43 63 Q50 66 57 63 L50 80 Z" fill="#1b1410" />
+        <Path d="M40 60.5 Q45 56.5 50 59 Q55 56.5 60 60.5 Q64 59 66 56 Q63 62.5 50 61.4 Q37 62.5 34 56 Q36 59 40 60.5 Z" fill="#1b1410" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Path d="M31 40 Q31 22 50 21 Q69 22 69 40 Q50 34 31 40 Z" fill="#ff9933" />
+        <Path d="M32 35 Q50 26 68 35 M33 30 Q50 22 67 30" stroke="#e67e22" strokeWidth={1.6} fill="none" />
+        <Circle cx={50} cy={29} r={2.6} fill="#2e86c1" stroke="#f1c40f" strokeWidth={1} />
+        <Path d="M53 25 Q60 16 58 9" stroke="#f1c40f" strokeWidth={1.6} fill="none" />
+      </G>
+    ),
+  },
+  // I Pyotr — long dark curls, thin moustache, green Preobrazhensky coat with blue sash
+  russia: {
+    face: { skin: PALE, jaw: 'oval', eyes: 'round', nose: 'straight', brows: 'thick' },
+    robe: '#1b5e20',
+    robeDark: '#103d14',
+    trim: '#c62828',
+    hairBack: (
+      <G>
+        <Path d="M30 40 Q24 60 32 74 Q36 70 36 62 Q34 52 36 44 Z" fill="#2b1a10" />
+        <Path d="M70 40 Q76 60 68 74 Q64 70 64 62 Q66 52 64 44 Z" fill="#2b1a10" />
+      </G>
+    ),
+    hairFront: <Path d="M33 46 Q32 30 50 29 Q68 30 67 46 Q62 37 50 37 Q38 37 33 46 Z" fill="#2b1a10" />,
+    collar: <Path d="M28 92 L72 76 L74 82 L30 98 Z" fill="#1e88e5" />,
+    beard: <Path d="M43.5 60.4 Q47 58.6 50 59.8 Q53 58.6 56.5 60.4" stroke="#2b1a10" strokeWidth={1.4} fill="none" strokeLinecap="round" />,
+  },
+  // V Karl — Habsburg jaw, short beard, black cap, Golden Fleece chain
+  spain: {
+    face: { skin: PALE, jaw: 'long', eyes: 'almond', nose: 'roman', brows: 'thin', age: 1 },
+    robe: '#1c1c1c',
+    robeDark: '#000000',
+    trim: '#d4ac0d',
+    collar: (
+      <G>
+        <Path d="M34 76 Q50 88 66 76" stroke="#d4ac0d" strokeWidth={2.2} fill="none" strokeDasharray="3 1.5" />
+        <Path d="M47 86 L53 86 L50 92 Z" fill="#d4ac0d" />
+      </G>
+    ),
+    beard: <Path d="M38 56 Q39 72 50 75 Q61 72 62 56 Q58 65 50 66 Q42 65 38 56 Z M43 60.5 Q50 58 57 60.5 Q50 62 43 60.5 Z" fill="#7a5a3a" />,
+    hairFront: <Path d="M34 45 Q34 36 50 35 Q66 36 66 45 Q60 40 50 40 Q40 40 34 45 Z" fill="#8a6440" />,
+    hat: (
+      <G>
+        <Ellipse cx={50} cy={34} rx={19} ry={6} fill="#1c1c1c" />
+        <Path d="M36 34 Q38 24 50 23 Q62 24 64 34 Z" fill="#262626" />
+      </G>
+    ),
+  },
+  // Böyük Fridrix — black tricorne, white powdered wig, blue Prussian coat, older
+  prussia: {
+    face: { skin: PALE, jaw: 'long', eyes: 'round', nose: 'roman', brows: 'thin', age: 2 },
+    robe: '#1a237e',
+    robeDark: '#0f1550',
+    trim: '#c62828',
+    hairBack: <Path d="M32 44 Q30 56 34 62 Q38 58 37 50 Z M68 44 Q70 56 66 62 Q62 58 63 50 Z" fill="#eceff1" />,
+    collar: (
+      <G>
+        <Path d="M40 72 L50 80 L60 72 L60 76 L50 84 L40 76 Z" fill="#c62828" />
+        <Path d="M60 84 L68 80 L70 86 L62 90 Z" fill="#f1c40f" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Path d="M22 36 Q34 20 50 24 Q66 20 78 36 Q64 32 50 34 Q36 32 22 36 Z" fill="#1c1c1c" />
+        <Path d="M24 35 Q50 28 76 35" stroke="#eceff1" strokeWidth={1.2} fill="none" />
+      </G>
+    ),
+  },
+  // I Elizabet — red curls, pale face, crown, white ruff collar and pearls
+  england: {
+    face: { skin: '#f6dcc4', jaw: 'oval', eyes: 'almond', nose: 'roman', brows: 'thin', female: true },
+    robe: '#5b1a1a',
+    robeDark: '#3d1010',
+    trim: '#f1c40f',
+    hairBack: <Path d="M31 40 Q27 54 32 62 Q36 56 36 48 Z M69 40 Q73 54 68 62 Q64 56 64 48 Z" fill="#c0562a" />,
+    hairFront: (
+      <G>
+        <Path d="M33 44 Q32 30 50 29 Q68 30 67 44 Q62 36 50 36 Q38 36 33 44 Z" fill="#c0562a" />
+        <Path d="M38 36 q2 -3 4 0 q2 -3 4 0 q2 -3 4 0 q2 -3 4 0 q2 -3 4 0" stroke="#9c4220" strokeWidth={1} fill="none" />
+      </G>
+    ),
+    collar: (
+      <G>
+        <Path d="M24 74 Q37 64 50 72 Q63 64 76 74 Q63 80 50 76 Q37 80 24 74 Z" fill="#fafafa" stroke="#e0e0e0" strokeWidth={1} />
+        <Path d="M38 82 Q50 90 62 82" stroke="#fdfdfd" strokeWidth={2} fill="none" strokeDasharray="1.6 1.6" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Path d="M38 31 L38 23 L42 27 L46 20 L50 26 L54 20 L58 27 L62 23 L62 31 Z" fill="#f1c40f" stroke="#a67c00" strokeWidth={1} />
+        <Circle cx={50} cy={28} r={1.8} fill="#c0392b" />
+      </G>
+    ),
+  },
+  // Qin Şi Huanq — mianguan crown with bead strings, black robe, moustache and goatee
+  china: {
+    face: { skin: '#eac8a0', jaw: 'oval', eyes: 'narrow', nose: 'straight', brows: 'thick' },
+    robe: '#1c1c1c',
+    robeDark: '#050505',
+    trim: '#c62828',
+    hairFront: <Path d="M34 44 Q34 32 50 31 Q66 32 66 44 Q60 38 50 38 Q40 38 34 44 Z" fill="#1b1410" />,
+    collar: <Path d="M40 72 L56 90 M60 72 L50 82" stroke="#c62828" strokeWidth={3} fill="none" />,
+    beard: (
+      <G>
+        <Path d="M42 60.5 Q46 58 50 59.6 Q54 58 58 60.5 Q61 63 62 66 Q58 62 50 61.6 Q42 62 38 66 Q39 63 42 60.5 Z" fill="#1b1410" />
+        <Path d="M48 65 L50 73 L52 65 Z" fill="#1b1410" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Rect x={44} y={22} width={12} height={10} fill="#1c1c1c" />
+        <Path d="M24 22 L76 18 L76 22 L24 26 Z" fill="#1c1c1c" />
+        {[28, 33, 38, 62, 67, 72].map((x) => (
+          <Path key={x} d={`M${x} ${x < 50 ? 25 : 21} L${x} ${x < 50 ? 37 : 33}`} stroke="#f1c40f" strokeWidth={1.2} strokeDasharray="1.6 1.4" />
+        ))}
+      </G>
+    ),
+  },
+  // Çingiz Xan — after the Yuan court portrait: white hat with fur rim, grey sparse beard, braids
+  mongols: {
+    face: { skin: STEPPE, jaw: 'round', eyes: 'narrow', nose: 'broad', brows: 'grey', cheekbones: true, age: 2 },
+    robe: '#f5f5f0',
+    robeDark: '#d6d3c6',
+    trim: '#5d4037',
+    hairBack: <Path d="M33 47 Q29 58 33 68 M67 47 Q71 58 67 68" stroke="#bdbdbd" strokeWidth={4} fill="none" strokeLinecap="round" />,
+    collar: <Path d="M40 72 Q50 78 60 72 L64 100 M40 72 L36 100" stroke="#5d4037" strokeWidth={3} fill="none" />,
+    beard: (
+      <G>
+        <Path d="M41.5 60 Q46 57.4 50 59.2 Q54 57.4 58.5 60" stroke="#d0d0d0" strokeWidth={1.8} fill="none" strokeLinecap="round" />
+        <Path d="M44 64 Q50 66 56 64 L52 78 L50 80 L48 78 Z" fill="#d0d0d0" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Path d="M34 36 Q35 18 50 16 Q65 18 66 36 Z" fill="#fafafa" />
+        <Path d="M50 16 Q65 18 66 36 L58 36 Q58 20 50 16 Z" fill="#e0e0e0" />
+        <Path d="M31 38 Q50 30 69 38 Q70 43 65 43 Q50 37 35 43 Q30 43 31 38 Z" fill="#6d4c41" />
+      </G>
+    ),
+  },
+  // Oda Nobunaqa — after his portrait: black eboshi cap, thin moustache, kamishimo with wide shoulders
+  japan: {
+    face: { skin: '#eac8a0', jaw: 'long', eyes: 'narrow', nose: 'straight', brows: 'thin' },
+    robe: '#5d4037',
+    robeDark: '#3e2a24',
+    trim: '#eceff1',
+    behind: <Path d="M14 80 L36 70 L64 70 L86 80 L80 90 L20 90 Z" fill="#8d6e63" />,
+    collar: <Path d="M42 72 L50 86 L58 72" stroke="#eceff1" strokeWidth={3} fill="none" />,
+    beard: (
+      <G>
+        <Path d="M42.5 60.4 Q46.5 58.4 50 59.6 Q53.5 58.4 57.5 60.4" stroke="#1b1410" strokeWidth={1.3} fill="none" strokeLinecap="round" />
+        <Path d="M48.6 66 L50 70 L51.4 66 Z" fill="#1b1410" />
+      </G>
+    ),
+    hat: (
+      <G>
+        <Path d="M38 36 Q38 22 48 14 Q58 16 62 36 Z" fill="#1c1c1c" />
+        <Path d="M48 14 Q58 16 62 36 L55 36 Q55 20 48 14 Z" fill="#000" />
+        <Path d="M36 36 L64 36" stroke="#1c1c1c" strokeWidth={2.4} />
+      </G>
+    ),
+  },
 };
 
 export const KingPortrait = memo(function KingPortrait({ civ, size = 64 }: { civ: CivId; size?: number }) {

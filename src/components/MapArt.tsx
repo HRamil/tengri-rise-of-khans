@@ -394,11 +394,22 @@ export const UNIT_EMBLEM: Record<Unit['type'], Emblem> = {
   phalanx: 'spear',
   immortal: 'bow',
   sakaArcher: 'horsebow',
+  cossack: 'horse',
+  conquistador: 'horse',
+  grenadier: 'musket',
+  bargir: 'horse',
+  longbowman: 'bow',
+  chukonu: 'bow',
+  keshik: 'horsebow',
+  samurai: 'sword',
   king: 'star',
   commander: 'star',
 };
 
-export const ELITE: Unit['type'][] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'commander'];
+export const ELITE: Unit['type'][] = [
+  'janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher',
+  'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai', 'commander',
+];
 
 /** White emblem drawn in a 24x24 box centred at 0,0 */
 export function EmblemArt({ e }: { e: Emblem }) {
@@ -500,7 +511,13 @@ type Hat =
   | 'tiara'
   | 'plume'
   | 'crown'
-  | 'straw';
+  | 'straw'
+  | 'morion'
+  | 'mitre'
+  | 'turban'
+  | 'kasa'
+  | 'kabuto'
+  | 'papakha';
 type Weapon = 'sword' | 'spear' | 'bow' | 'musket' | 'hoe' | 'banner' | 'none';
 
 function HatArt({ hat, color }: { hat: Hat; color: string }) {
@@ -590,6 +607,47 @@ function HatArt({ hat, color }: { hat: Hat; color: string }) {
         <G>
           <Path d="M-5.5 -28 L-5.5 -34 L-3 -31 L0 -36 L3 -31 L5.5 -34 L5.5 -28 Z" fill="#f1c40f" stroke="#b7950b" strokeWidth={0.8} />
           <Circle cx={0} cy={-30} r={1.1} fill="#c62828" />
+        </G>
+      );
+    case 'morion':
+      return (
+        <G>
+          <Path d="M-8 -26 Q0 -24 8 -26 Q6 -29 4 -29 Q2 -36 0 -36 Q-2 -36 -4 -29 Q-6 -29 -8 -26 Z" fill="#b0bec5" />
+          <Path d="M0 -36 L0 -29" stroke="#78909c" strokeWidth={1.2} />
+        </G>
+      );
+    case 'mitre':
+      return (
+        <G>
+          <Path d="M-5 -28 L-3 -42 Q0 -44 3 -42 L5 -28 Z" fill={color} />
+          <Path d="M-3.6 -38 L3.6 -38 L4.4 -32 L-4.4 -32 Z" fill="#f1c40f" />
+          <Rect x={-5.5} y={-29} width={11} height={2.4} fill="#f5f5f0" />
+        </G>
+      );
+    case 'turban':
+      return (
+        <G>
+          <Ellipse cx={0} cy={-29} rx={6.5} ry={4} fill="#ff9933" />
+          <Path d="M-6 -29 Q0 -32 6 -29 M-5.5 -27 Q0 -30 5.5 -27" stroke="#e67e22" strokeWidth={0.8} fill="none" />
+          <Circle cx={0} cy={-31} r={1.2} fill="#f1c40f" />
+        </G>
+      );
+    case 'kasa':
+      return <Path d="M-10 -26 L0 -34 L10 -26 Z" fill="#d7b46a" stroke="#a88a4a" strokeWidth={0.6} />;
+    case 'kabuto':
+      return (
+        <G>
+          <Path d="M-6 -25 Q-6 -33 0 -33 Q6 -33 6 -25 Z" fill="#263238" />
+          <Path d="M-9 -24 Q0 -21 9 -24 L7 -26 L-7 -26 Z" fill="#37474f" />
+          <Path d="M-4 -33 L-7 -39 M4 -33 L7 -39" stroke="#f1c40f" strokeWidth={1.6} strokeLinecap="round" />
+        </G>
+      );
+    case 'papakha':
+      return (
+        <G>
+          <Rect x={-5.5} y={-34} width={11} height={8} rx={2} fill="#3e2723" />
+          <Path d="M-5 -33 h10 M-5 -30.5 h10 M-5 -28 h10" stroke="#5d4037" strokeWidth={0.8} />
+          <Rect x={-3} y={-35} width={6} height={2} rx={1} fill={color} />
         </G>
       );
     case 'straw':
@@ -771,6 +829,14 @@ export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
   phalanx: { hat: 'crest', weapon: 'spear', shield: 'round' },
   immortal: { hat: 'tiara', weapon: 'bow' },
   sakaArcher: { mount: 'horse', hat: 'fur', weapon: 'bow' },
+  cossack: { mount: 'horse', hat: 'papakha', weapon: 'sword' },
+  conquistador: { mount: 'horse', hat: 'morion', weapon: 'spear' },
+  grenadier: { hat: 'mitre', weapon: 'musket' },
+  bargir: { mount: 'horse', hat: 'turban', weapon: 'spear' },
+  longbowman: { hat: 'hood', weapon: 'bow' },
+  chukonu: { hat: 'kasa', weapon: 'bow' },
+  keshik: { mount: 'horse', hat: 'spike', weapon: 'bow' },
+  samurai: { hat: 'kabuto', weapon: 'sword' },
   king: { hat: 'crown', weapon: 'banner', cape: true },
   commander: { hat: 'plume', weapon: 'banner', cape: true },
   villager: { hat: 'straw', weapon: 'hoe' },
