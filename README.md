@@ -12,6 +12,12 @@ npm run simulate      # kompüter vs kompüter oyunlar: xəta yoxlaması və xal
 npm run typecheck
 ```
 
+## Oyun rejimləri
+
+- **Kompüterə qarşı**
+- **Bir telefonda (hotseat):** 2-8 oyunçu bir telefonda; hər oyunçu öz növbəsində telefonu götürür, ancaq öz dumanını və öz tur nəticəsini görür
+- **Online:** öz serverində (bax [`server/`](server/README.md)) — oyun yarat, 6 rəqəmli kodu dostlarına göndər, tur vaxtı (1 dəq … 24 saat, limitsiz), turu server həll edir, hər kəs ancaq gördüyünü alır
+
 ## Versiya 0.1-də olanlar
 
 - **8 xalq:** Avropa Hunları (Atilla), Böyük Hun (Mete Xan), Osmanlı (Fatih), Səfəvi (Şah İsmayıl), Göytürk (Bilgə Xaqan), Səlcuqlu (Alp Arslan), Teymurilər (Əmir Teymur), Qızıl Orda (Batu Xan) — hər birinin öz vahid göstəriciləri, başlanğıc və xüsusi araşdırmaları, xüsusi vahidi (Yeniçəri, Qızılbaş, Börü atlısı, Qulam, Döyüş fili, Qıpçaq atlısı)
@@ -52,5 +58,5 @@ src/components izometrik xəritə
 
 - Qalan xalqlar (Nadir Şah, Ağqoyunlu, Qaraqoyunlu, Hannibal, Səlahəddin, Osmanlıdan əvvəlki bəyliklər)
 - Səviyyələr (2-ci və 3-cü səviyyə qəhrəmanları, pullu açılış)
-- Onlayn oyun, kampaniyalar (Çaldıran, Ankara, Malazgird)
+- Reytinqli online oyunlar, bildirişlər, kampaniyalar (Çaldıran, Ankara, Malazgird)
 - Animasiyalar (vahid hərəkəti, döyüş effektləri), səs və musiqi

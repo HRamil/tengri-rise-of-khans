@@ -1,0 +1,165 @@
+/**
+ * Client for the Tengri online server (see /server). The server address,
+ * the account token and the player's name are kept on the device.
+ */
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+import type { CompactFrame } from '@/game/view';
+import type { CivId, GameState, Order } from '@/game/types';
+
+const KEYS = { server: 'tengri_server', token: 'tengri_token', name: 'tengri_name' } as const;
+
+async function getItem(k: string): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') return globalThis.localStorage?.getItem(k) ?? null;
+    return await SecureStore.getItemAsync(k);
+  } catch {
+    return null;
+  }
+}
+
+async function setItem(k: string, v: string | null): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (v === null) globalThis.localStorage?.removeItem(k);
+      else globalThis.localStorage?.setItem(k, v);
+      return;
+    }
+    if (v === null) await SecureStore.deleteItemAsync(k);
+    else await SecureStore.setItemAsync(k, v);
+  } catch {
+    // storage is a convenience: the app still works for this session
+  }
+}
+
+export interface Session {
+  server: string;
+  token: string | null;
+  name: string | null;
+}
+
+export async function loadSession(): Promise<Session> {
+  return {
+    server: (await getItem(KEYS.server)) ?? '',
+    token: await getItem(KEYS.token),
+    name: await getItem(KEYS.name),
+  };
+}
+
+export async function saveServer(url: string) {
+  await setItem(KEYS.server, url.trim().replace(/\/+$/, ''));
+}
+
+export async function logout() {
+  await setItem(KEYS.token, null);
+  await setItem(KEYS.name, null);
+}
+
+export class ApiError extends Error {}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const s = await loadSession();
+  if (!s.server) throw new ApiError('Əvvəl server ünvanını yaz');
+  let res: Response;
+  try {
+    res = await fetch(s.server + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(s.token ? { Authorization: `Bearer ${s.token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Serverə qoşulmaq olmadı — ünvanı və interneti yoxla');
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError((json as { error?: string }).error ?? `Server xətası (${res.status})`);
+  return json as T;
+}
+
+export async function checkServer(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url.trim().replace(/\/+$/, '') + '/api/health');
+    const j = await r.json();
+    return !!j.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function register(name: string) {
+  const r = await call<{ token: string; user: { id: string; name: string } }>('POST', '/api/register', { name });
+  await setItem(KEYS.token, r.token);
+  await setItem(KEYS.name, r.user.name);
+  return r.user;
+}
+
+export interface GameSummary {
+  id: string;
+  code: string;
+  status: 'lobby' | 'playing' | 'over';
+  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number };
+  seats: { name: string; civId: CivId; isYou: boolean }[];
+  round?: number;
+  maxRounds?: number;
+  yourTurn: boolean;
+  deadline?: number;
+  hostId: string;
+}
+
+export interface StateResponse {
+  me: string;
+  view: GameState;
+  status: 'playing' | 'over';
+  submitted: boolean;
+  waitingFor: string[];
+  deadline?: number;
+  replay?: { round: number; frames: CompactFrame[]; before: GameState };
+}
+
+export const api = {
+  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number }) =>
+    call<GameSummary>('POST', '/api/games', b),
+  joinGame: (code: string, civId: CivId) => call<GameSummary>('POST', '/api/games/join', { code, civId }),
+  myGames: () => call<GameSummary[]>('GET', '/api/games'),
+  game: (id: string) => call<GameSummary>('GET', `/api/games/${id}`),
+  start: (id: string) => call<GameSummary>('POST', `/api/games/${id}/start`),
+  state: (id: string, since?: number) => call<StateResponse>('GET', `/api/games/${id}/state${since ? `?since=${since}` : ''}`),
+  sendOrders: (id: string, round: number, orders: Order[]) => call<{ ok: true; round: number }>('POST', `/api/games/${id}/orders`, { round, orders }),
+};
+
+/** Live "something changed" pings; reconnects by itself. Returns a stop function. */
+export function subscribe(onGame: (id: string) => void): () => void {
+  let ws: WebSocket | null = null;
+  let stopped = false;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  const connect = async () => {
+    const s = await loadSession();
+    if (stopped || !s.server || !s.token) return;
+    ws = new WebSocket(`${s.server.replace(/^http/, 'ws')}/ws?token=${encodeURIComponent(s.token)}`);
+    ws.onmessage = (m) => {
+      try {
+        const d = JSON.parse(String(m.data));
+        if (d.type === 'game') onGame(d.id);
+      } catch {
+        // ignore malformed pings
+      }
+    };
+    ws.onclose = () => {
+      if (!stopped) retry = setTimeout(connect, 3000);
+    };
+  };
+  connect();
+  return () => {
+    stopped = true;
+    if (retry) clearTimeout(retry);
+    ws?.close();
+  };
+}
+
+export const TURN_TIMES: { seconds: number; label: string }[] = [
+  { seconds: 60, label: '1 dəq' },
+  { seconds: 180, label: '3 dəq' },
+  { seconds: 600, label: '10 dəq' },
+  { seconds: 86400, label: '24 saat' },
+  { seconds: 0, label: 'Limitsiz' },
+];
