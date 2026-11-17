@@ -60,7 +60,6 @@ function maxTrainable(state: GameState, cost: Partial<Resources>): number {
 
 /** Summary line under the panel: villagers and soldiers across the empire */
 function EmpireStatus({ state }: { state: GameState }) {
-  const cities = citiesOf(state, ME);
   const total = totalVillagers(state, ME);
   const free = freeVillagers(state, ME);
   const army = armyCount(state, ME);
