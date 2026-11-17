@@ -76,6 +76,41 @@ function EmpireStatus({ state }: { state: GameState }) {
   );
 }
 
+/**
+ * Population on the side of the map: villagers + soldiers out of the room
+ * the cities give. The room grows as cities level up or villages are taken.
+ */
+function PopulationCard({ state }: { state: GameState }) {
+  const villagersAll = totalVillagers(state, ME);
+  const free = freeVillagers(state, ME);
+  const working = villagersAll - free;
+  const army = armyCount(state, ME);
+  const armyCap = unitCap(state, ME);
+  const pop = villagersAll + army;
+  const room = villagersAll + armyCap;
+  const fill = room ? pop / room : 0;
+  return (
+    <View style={styles.popCard}>
+      <Text style={styles.popTitle}>👥 Nüfus</Text>
+      <Text style={styles.popBig}>
+        {pop}
+        <Text style={styles.popSmall}>/{room}</Text>
+      </Text>
+      <View style={styles.popBar}>
+        <View style={[styles.popFill, { width: `${Math.round(fill * 100)}%`, backgroundColor: fill >= 1 ? theme.danger : theme.ok }]} />
+      </View>
+      <Text style={styles.popLine}>👨‍🌾 {villagersAll} kəndli</Text>
+      <Text style={styles.popSub}>
+        {working} işləyir · {free} boş
+      </Text>
+      <Text style={styles.popLine}>
+        ⚔️ {army}/{armyCap} əsgər
+      </Text>
+      <Text style={styles.popSub}>{Math.round(fill * 100)}% dolu</Text>
+    </View>
+  );
+}
+
 type Selection = { kind: 'unit'; id: string } | { kind: 'tile'; x: number; y: number } | null;
 
 interface Replay {
@@ -249,15 +284,18 @@ export default function Game() {
         </View>
       ) : null}
 
-      <IsoMap
-        state={shown}
-        maxHp={(u) => unitStats(shown, u).hp}
-        highlights={highlights}
-        me={ME}
-        fog={params.reveal ? undefined : fog}
-        onTap={onTap}
-        focus={capital ? [capital.x, capital.y] : [0, 0]}
-      />
+      <View style={{ flex: 1 }}>
+        <IsoMap
+          state={shown}
+          maxHp={(u) => unitStats(shown, u).hp}
+          highlights={highlights}
+          me={ME}
+          fog={params.reveal ? undefined : fog}
+          onTap={onTap}
+          focus={capital ? [capital.x, capital.y] : [0, 0]}
+        />
+        <PopulationCard state={shown} />
+      </View>
 
       {toast ? (
         <View style={styles.toast}>
@@ -535,6 +573,24 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   chip: { backgroundColor: theme.panel2, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 8 },
   chipText: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  popCard: {
+    position: 'absolute',
+    left: 8,
+    top: 8,
+    width: 112,
+    backgroundColor: 'rgba(27,20,16,0.82)',
+    borderRadius: 12,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(232,182,76,0.4)',
+  },
+  popTitle: { color: theme.dim, fontSize: 11, fontWeight: '700' },
+  popBig: { color: theme.gold, fontSize: 22, fontWeight: '900' },
+  popSmall: { color: theme.dim, fontSize: 14, fontWeight: '700' },
+  popBar: { height: 6, borderRadius: 3, backgroundColor: theme.panel2, marginVertical: 4, overflow: 'hidden' },
+  popFill: { height: 6, borderRadius: 3 },
+  popLine: { color: theme.text, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  popSub: { color: theme.dim, fontSize: 10 },
   chipCount: { color: theme.gold, fontSize: 10, fontWeight: '800' },
   status: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.panel2 },
   statusText: { color: theme.dim, fontSize: 12 },
