@@ -30,7 +30,7 @@ export function CivDetails({ civId }: { civId: CivId }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.civName, { color: civ.color }]}>{civ.name}</Text>
-            <Text style={styles.king}>👑 Kral: {civ.king}</Text>
+            <Text style={styles.king}>👑 {civ.title}: {civ.king}</Text>
           </View>
         </View>
 

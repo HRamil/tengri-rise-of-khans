@@ -1,4 +1,4 @@
-import { UNIT_NAMES } from './civs';
+import { CIVS, UNIT_NAMES } from './civs';
 import { BUILDING_NAMES } from './rules';
 import { ALL_TECHS } from './techs';
 import type { GameEvent, GameState, Unit } from './types';
@@ -12,6 +12,11 @@ function unitLabel(u: Unit | undefined): string {
 export function describeEvent(e: GameEvent, before: GameState, after: GameState): string {
   const pname = (id: string) => after.players.find((p) => p.id === id)?.name ?? before.players.find((p) => p.id === id)?.name ?? id;
   const findUnit = (id: string) => after.units[id] ?? before.units[id];
+  const ruler = (id: string) => {
+    const p = after.players.find((pp) => pp.id === id) ?? before.players.find((pp) => pp.id === id);
+    const c = p ? CIVS[p.civId] : undefined;
+    return c ? `${c.title} ${c.king}` : 'Hökmdar';
+  };
   switch (e.kind) {
     case 'phase':
       return `▶ ${e.text}`;
@@ -43,9 +48,9 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     case 'commander':
       return `🎖️ ${pname(e.playerId)}: sərkərdə ${e.name} ordaya qoşuldu`;
     case 'kingDied':
-      return `👑💀 ${pname(e.playerId)} kralını itirdi! İmperiyada üsyan başladı`;
+      return `👑💀 ${pname(e.playerId)}: ${ruler(e.playerId)} həlak oldu! İmperiyada üsyan başladı`;
     case 'kingReturns':
-      return `👑 ${pname(e.playerId)}: kral ${after.cities[e.cityId]?.name} şəhərində qayıtdı`;
+      return `👑 ${pname(e.playerId)}: ${ruler(e.playerId)} ${after.cities[e.cityId]?.name} şəhərinə qayıtdı`;
     case 'rebellion':
       return `🔥 ${pname(e.playerId)}: üsyan davam edir`;
     case 'eliminated':

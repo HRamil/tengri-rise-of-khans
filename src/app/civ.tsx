@@ -55,6 +55,7 @@ export default function CivSelect() {
                     <Text style={styles.cardKing} numberOfLines={2}>
                       {c.king}
                     </Text>
+                    <Text style={styles.cardTitle}>👑 {c.title}</Text>
                     <Text style={[styles.cardCiv, { color: c.color }]} numberOfLines={1}>
                       {c.short}
                     </Text>
@@ -142,6 +143,7 @@ const styles = StyleSheet.create({
   cardOn: { backgroundColor: theme.panel2 },
   portrait: { width: 76, height: 76, borderRadius: 38, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cardKing: { color: theme.text, fontWeight: '800', fontSize: 11, marginTop: 4, paddingHorizontal: 4, textAlign: 'center' },
+  cardTitle: { color: theme.gold, fontSize: 10, fontWeight: '700' },
   cardCiv: { fontSize: 10, fontWeight: '700' },
   help: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   helpText: { color: theme.gold, fontWeight: '900', fontSize: 14 },

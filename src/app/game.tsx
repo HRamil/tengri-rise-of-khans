@@ -158,13 +158,13 @@ export default function Game() {
 
   const addOrder = useCallback(
     (o: Order) => {
-      if (rebel) return flash('Kral öldü — imperiya üsyandadır');
+      if (rebel) return flash(`${CIVS[realMe.civId].title} həlak olub — imperiya üsyandadır`);
       const next = [...orders, o];
       const err = firstFailText(game, ME, next);
       if (err) return flash(err);
       setOrders(next);
     },
-    [orders, game, rebel],
+    [orders, game, rebel, realMe.civId],
   );
 
   // fog of war from my point of view (preview while planning, frame during replay)
@@ -280,7 +280,7 @@ export default function Game() {
       {rebel && !replay ? (
         <View style={styles.rebel}>
           <Text style={styles.rebelText}>
-            👑💀 Kral öldü! İmperiya üsyandadır: {realMe.rebellion} tur heç nə idarə edə bilməzsən, qazanc yoxdur.
+            👑💀 {CIVS[realMe.civId].title} {CIVS[realMe.civId].king} həlak oldu! İmperiya üsyandadır: {realMe.rebellion} tur heç nə idarə edə bilməzsən, qazanc yoxdur.
           </Text>
         </View>
       ) : null}
@@ -385,14 +385,16 @@ function Panel({ state, sel, addOrder }: { state: GameState; sel: Selection; add
         <View style={{ flex: 1 }}>
         <Text style={styles.panelTitle}>
           {u.name ? `${u.name} · ` : ''}
-          {u.type === 'ship' ? CIVS[owner.civId].shipName : UNIT_NAMES[u.type]}{' '}
+          {u.type === 'ship' ? CIVS[owner.civId].shipName : u.type === 'king' ? CIVS[owner.civId].title : UNIT_NAMES[u.type]}{' '}
           <Text style={{ color: owner.color }}>({owner.name})</Text>
         </Text>
         <Text style={styles.log}>
           ❤️ {u.hp}/{st.hp} · ⚔️ {st.attack} · 🛡 {st.defense} · 👣 {st.move} · 🎯 {st.range}
           {u.owner === ME ? (u.fresh ? ' · yeni hazırlanıb' : u.moved ? ' · hərəkət edib' : ' · hazırdır') : ''}
         </Text>
-        {u.type === 'king' ? <Text style={styles.small}>Kral ölsə, 3 tur üsyan olur və heç nə idarə edə bilməzsən.</Text> : null}
+        {u.type === 'king' ? (
+          <Text style={styles.small}>{CIVS[owner.civId].title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.</Text>
+        ) : null}
         {u.type === 'commander' ? <Text style={styles.small}>Sərkərdə ölsə, geri qayıtmır.</Text> : null}
         {city && city.owner === ME ? <Text style={styles.small}>Şəhəri açmaq üçün yenidən toxun. Əsgər hazırlamaq üçün şəhər xanası boş olmalıdır.</Text> : null}
         {canCapture ? (

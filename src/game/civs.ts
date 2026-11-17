@@ -59,7 +59,7 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   chukonu: 'Çukonu arbaletçisi',
   keshik: 'Keşik',
   samurai: 'Samuray',
-  king: 'Kral',
+  king: 'Hökmdar',
   commander: 'Sərkərdə',
 };
 
@@ -77,6 +77,8 @@ export interface Civ {
   short: string;
   color: string;
   king: string;
+  /** How the ruler is addressed: Sultan, Şah, Xan, Kraliça, Çar... */
+  title: string;
   startTech: string;
   /** commonTechId -> uniqueTechId */
   uniqueTechs: Record<string, string>;
@@ -107,6 +109,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Hunlar',
     color: '#c0392b',
     king: 'Atilla',
+    title: 'Hökmdar',
     startTech: 'horsemanship',
     uniqueTechs: { archery: 'compositeBow', roads: 'nomadMarch' },
     units: {
@@ -137,6 +140,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Böyük Hun',
     color: '#8e44ad',
     king: 'Mete Xan',
+    title: 'Tanhu',
     startTech: 'mining',
     uniqueTechs: { armor: 'decimalArmy', archery: 'whistlingArrow' },
     units: {
@@ -163,6 +167,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Osmanlı',
     color: '#27ae60',
     king: 'Fatih Sultan Mehmet',
+    title: 'Sultan',
     startTech: 'fishing',
     uniqueTechs: { smithing: 'janissaryCorps', gunpowder: 'shahiCannon' },
     units: {
@@ -193,6 +198,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Səfəvi',
     color: '#d35400',
     king: 'Şah İsmayıl',
+    title: 'Şah',
     startTech: 'qizilbashOrder',
     uniqueTechs: { trade: 'silkRoad', horsemanship: 'qizilbashOrder' },
     units: {
@@ -223,6 +229,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Göytürk',
     color: '#2980b9',
     king: 'Bilgə Xaqan',
+    title: 'Xaqan',
     startTech: 'mining',
     uniqueTechs: { smithing: 'ironForge', armor: 'orkhonOath' },
     units: {
@@ -248,6 +255,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Səlcuqlu',
     color: '#16a085',
     king: 'Alp Arslan',
+    title: 'Sultan',
     startTech: 'turkmenRaid',
     uniqueTechs: { horsemanship: 'turkmenRaid', armor: 'ghulamGuard' },
     units: {
@@ -274,6 +282,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Teymuri',
     color: '#7f8c8d',
     king: 'Əmir Teymur',
+    title: 'Əmir',
     startTech: 'forestry',
     uniqueTechs: { mounted: 'warElephants', walls: 'registan' },
     units: {
@@ -299,6 +308,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Qızıl Orda',
     color: '#f1c40f',
     king: 'Batu Xan',
+    title: 'Xan',
     startTech: 'kipchakHost',
     uniqueTechs: { horsemanship: 'kipchakHost', trade: 'yam' },
     units: {
@@ -327,6 +337,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Massaget',
     color: '#a04000',
     king: 'Tomris',
+    title: 'Kraliça',
     startTech: 'sakaHorse',
     uniqueTechs: { horsemanship: 'sakaHorse', armor: 'goldenArmor' },
     units: {
@@ -336,7 +347,7 @@ export const CIVS: Record<CivId, Civ> = {
       catapult: { attack: 3 },
     },
     shipName: 'Araz qayığı',
-    strengths: ['Saka atlı oxçusu dərhal açıq, atlılar güclü (hücum 3)', 'Kirin qisası: krallara qarşı +2 hücum', 'Kəndlərdən +4 qızıl'],
+    strengths: ['Saka atlı oxçusu dərhal açıq, atlılar güclü (hücum 3)', 'Kirin qisası: hökmdarlara qarşı +2 hücum', 'Kəndlərdən +4 qızıl'],
     weakness: 'Zəif donanma və mühasirə',
     kingHunter: true,
     villageReward: 4,
@@ -344,7 +355,7 @@ export const CIVS: Record<CivId, Civ> = {
     cityNames: ['Yaksart', 'Aral', 'Oks', 'Kanqa', 'Çaç', 'Uzboy', 'Saka', 'Tamqa'],
     levels: [
       { level: 1, title: 'Çöl kraliçası', hero: 'Tomris', text: 'Atlı oxçu ordusu, sürətli basqınlar' },
-      { level: 2, title: 'Spargapisin qisası', hero: 'Tomris', text: 'Krallara və sərkərdələrə qarşı daha güclü' },
+      { level: 2, title: 'Spargapisin qisası', hero: 'Tomris', text: 'Hökmdarlara və sərkərdələrə qarşı daha güclü' },
       { level: 3, title: 'Şirakın hiyləsi', hero: 'Şirak', text: 'Düşməni səhraya çəkmək: düşmən hərəkəti azalır' },
     ],
   },
@@ -355,6 +366,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Persiya',
     color: '#5b2c6f',
     king: 'Kir II',
+    title: 'Şahənşah',
     startTech: 'farming',
     uniqueTechs: { archery: 'immortals', trade: 'royalRoad' },
     units: {
@@ -382,6 +394,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Makedoniya',
     color: '#b9770e',
     king: 'Makedoniyalı İsgəndər',
+    title: 'Kral',
     startTech: 'companions',
     uniqueTechs: { horsemanship: 'companions', smithing: 'sarissa' },
     units: {
@@ -407,6 +420,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Roma',
     color: '#922b21',
     king: 'Yuli Sezar',
+    title: 'Diktator',
     startTech: 'mining',
     uniqueTechs: { roads: 'romanRoads', smithing: 'legion' },
     units: {
@@ -434,6 +448,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Fransa',
     color: '#1f3a93',
     king: 'Napoleon Bonapart',
+    title: 'İmperator',
     startTech: 'farming',
     uniqueTechs: { smithing: 'imperialGuard', gunpowder: 'artilleryCorps' },
     units: {
@@ -462,6 +477,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Moğol (Babur)',
     color: '#00acc1',
     king: 'Babur',
+    title: 'Padşah',
     startTech: 'mansabdari',
     uniqueTechs: { horsemanship: 'mansabdari', gunpowder: 'mughalArtillery' },
     units: {
@@ -486,6 +502,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Maratha',
     color: '#ff9933',
     king: 'Şivaji',
+    title: 'Çatrapati',
     startTech: 'bargiri',
     uniqueTechs: { horsemanship: 'bargiri', walls: 'hillForts' },
     units: {
@@ -510,6 +527,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Rusiya',
     color: '#6d4c41',
     king: 'I Pyotr',
+    title: 'Çar',
     startTech: 'cossackHost',
     uniqueTechs: { horsemanship: 'cossackHost', sailing: 'balticFleet' },
     units: {
@@ -535,6 +553,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'İspaniya',
     color: '#c2185b',
     king: 'V Karl',
+    title: 'İmperator',
     startTech: 'fishing',
     uniqueTechs: { smithing: 'tercio', sailing: 'armada' },
     units: {
@@ -559,6 +578,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Prussiya',
     color: '#37474f',
     king: 'Böyük Fridrix',
+    title: 'Kral',
     startTech: 'mining',
     uniqueTechs: { smithing: 'prussianDrill', armor: 'obliqueOrder' },
     units: {
@@ -583,6 +603,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'İngiltərə',
     color: '#7cb342',
     king: 'I Elizabet',
+    title: 'Kraliça',
     startTech: 'forestry',
     uniqueTechs: { archery: 'longbow', sailing: 'royalNavy' },
     units: {
@@ -607,6 +628,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Çin',
     color: '#f06292',
     king: 'Qin Şi Huanq',
+    title: 'İmperator',
     startTech: 'farming',
     uniqueTechs: { archery: 'chukonuTech', walls: 'greatWall' },
     units: {
@@ -631,6 +653,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Monqollar',
     color: '#1565c0',
     king: 'Çingiz Xan',
+    title: 'Böyük Xan',
     startTech: 'keshikGuard',
     uniqueTechs: { horsemanship: 'keshikGuard', siege: 'siegeEngineers' },
     units: {
@@ -656,6 +679,7 @@ export const CIVS: Record<CivId, Civ> = {
     short: 'Yaponiya',
     color: '#9e9e9e',
     king: 'Oda Nobunaqa',
+    title: 'Daymyo',
     startTech: 'mining',
     uniqueTechs: { smithing: 'bushido', gunpowder: 'tanegashima' },
     units: {
