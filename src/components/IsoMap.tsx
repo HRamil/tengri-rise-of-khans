@@ -1,131 +1,75 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Line, Polygon } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Line, Path, Polygon } from 'react-native-svg';
 
 import type { CivId, GameState, Tile, Unit } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
-import { theme } from './theme';
 
-export const TW = 72; // tile width on screen
-export const TH = 36; // tile height on screen (2:1 isometric)
+import { CityArt, Cloud, DEPTH, ELITE, EmblemArt, TH, TileBlock, TileDecor, TW, UNIT_EMBLEM, diamond, shade } from './MapArt';
+
+export { TH, TW };
+const PAD = 44; // room above the first row for trees, towers and units
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 1.8;
 
-const TERRAIN_COLOR: Record<Tile['terrain'], string> = {
-  field: '#8fbf5a',
-  forest: '#5c9a45',
-  mountain: '#a39888',
-  water: '#4aa3d8',
-  ocean: '#2a6fa8',
-};
-const TERRAIN_EDGE: Record<Tile['terrain'], string> = {
-  field: '#7aa84b',
-  forest: '#4b833a',
-  mountain: '#8c8273',
-  water: '#3f92c4',
-  ocean: '#24619a',
-};
-const TERRAIN_ICON: Partial<Record<Tile['terrain'], string>> = { forest: '🌲', mountain: '⛰️' };
-const RESOURCE_ICON: Record<NonNullable<Tile['resource']>, string> = { fruit: '🍎', animal: '🦌', fish: '🐟', gold: '✨' };
-const BUILDING_ICON: Record<string, string> = {
-  hunter: '🏕️',
-  gatherer: '🧺',
-  farm: '🌾',
-  lumber: '🪓',
-  quarry: '⛏️',
-  goldmine: '💰',
-  fishery: '🎣',
-};
-const UNIT_ICON: Record<Unit['type'], string> = {
-  warrior: '🗡️',
-  spearman: '🔱',
-  archer: '🏹',
-  rider: '🐎',
-  horseArcher: '🏇',
-  catapult: '💣',
-  ship: '⛵',
-  janissary: '💂',
-  qizilbash: '🐎',
-  boru: '🐺',
-  ghulam: '🛡️',
-  elephant: '🐘',
-  kipchak: '🐎',
-  legionary: '🛡️',
-  guard: '💂',
-  phalanx: '🔱',
-  immortal: '🏹',
-  sakaArcher: '🏇',
-  king: '👑',
-  commander: '🎖️',
-};
-
 export function isoPos(x: number, y: number, h: number) {
-  return { left: (x - y + h - 1) * (TW / 2), top: (x + y) * (TH / 2) };
+  return { left: (x - y + h - 1) * (TW / 2), top: (x + y) * (TH / 2) + PAD };
 }
 
 export function screenToTile(px: number, py: number, w: number, h: number): [number, number] | null {
   // inverse of isoPos (pointer measured from board origin, unscaled)
   const a = (px - (h - 1) * (TW / 2) - TW / 2) / (TW / 2);
-  const b = (py - TH / 2) / (TH / 2);
+  const b = (py - PAD - TH / 2) / (TH / 2);
   const x = Math.round((a + b) / 2);
   const y = Math.round((b - a) / 2);
   if (x < 0 || y < 0 || x >= w || y >= h) return null;
   return [x, y];
 }
 
-function diamond(cx: number, cy: number, inset = 0) {
-  const hw = TW / 2 - inset;
-  const hh = TH / 2 - inset / 2;
-  return `${cx},${cy - hh} ${cx + hw},${cy} ${cx},${cy + hh} ${cx - hw},${cy}`;
-}
-
 type Sight = 0 | 1 | 2;
 
-/** Ground layer: every tile as an SVG diamond (works the same on Android, iOS and web) */
-const Ground = memo(function Ground({
-  state,
-  sight,
-  highlights,
-}: {
-  state: GameState;
-  sight: (t: Tile) => Sight;
-  highlights: Map<string, 'move' | 'attack' | 'select'>;
-}) {
+/** Terrain, decorations and cities, drawn back to front in one SVG */
+const Ground = memo(function Ground({ state, sight, me }: { state: GameState; sight: (t: Tile) => Sight; me: string }) {
   const { width: w, height: h } = state;
   const bw = (w + h) * (TW / 2);
-  const bh = (w + h) * (TH / 2);
-  const colorOf = (pid?: string) => state.players.find((p) => p.id === pid)?.color;
+  const bh = (w + h) * (TH / 2) + PAD + DEPTH;
+  const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? state.tiles[y * w + x] : undefined);
+  const ordered = [...state.tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
 
-  const polys: ReactNode[] = [];
-  const lines: ReactNode[] = [];
-  for (const t of state.tiles) {
+  const items: ReactNode[] = [];
+  const borders: ReactNode[] = [];
+  for (const t of ordered) {
     const p = isoPos(t.x, t.y, h);
     const cx = p.left + TW / 2;
     const cy = p.top + TH / 2;
-    const sg = sight(t);
     const k = `${t.x},${t.y}`;
+    const sg = sight(t);
     if (sg === 0) {
-      polys.push(<Polygon key={k} points={diamond(cx, cy)} fill="#ebe7df" stroke="#d9d3c7" strokeWidth={1} />);
+      items.push(<Cloud key={`c${k}`} cx={cx} cy={cy} k={`c${k}`} />);
       continue;
     }
-    polys.push(<Polygon key={k} points={diamond(cx, cy)} fill={TERRAIN_COLOR[t.terrain]} stroke={TERRAIN_EDGE[t.terrain]} strokeWidth={1} />);
-    // roads: from the centre towards neighbouring road/city tiles
+    items.push(<TileBlock key={`t${k}`} k={`t${k}`} t={t} cx={cx} cy={cy} ownerColor={colorOf(t.owner) ?? undefined} />);
+    // roads
     if ((t.road || t.cityId) && t.terrain !== 'water' && t.terrain !== 'ocean') {
       for (const [dx, dy] of [
         [1, 0],
         [0, 1],
-        [1, 1],
-        [1, -1],
+        [-1, 0],
+        [0, -1],
       ]) {
         const n = at(t.x + dx, t.y + dy);
         if (!n || !(n.road || n.cityId) || !(t.road || n.road)) continue;
         const np = isoPos(n.x, n.y, h);
-        lines.push(
-          <Line key={`r${k}-${dx}${dy}`} x1={cx} y1={cy} x2={np.left + TW / 2} y2={np.top + TH / 2} stroke="#9b7a4c" strokeWidth={5} strokeLinecap="round" />,
-        );
+        const mx = (cx + np.left + TW / 2) / 2;
+        const my = (cy + np.top + TH / 2) / 2;
+        items.push(<Line key={`r${k}${dx}${dy}`} x1={cx} y1={cy} x2={mx} y2={my} stroke="#c7a46d" strokeWidth={6} strokeLinecap="round" />);
       }
     }
+    if (sg === 1) items.push(<Polygon key={`d${k}`} points={diamond(cx, cy)} fill="#140f0a" opacity={0.28} />);
+    const c = t.cityId ? state.cities[t.cityId] : undefined;
+    if (c) items.push(<CityArt key={`city${k}`} c={c} cx={cx} cy={cy} color={colorOf(c.owner) ?? undefined} />);
+    else items.push(<TileDecor key={`dec${k}`} t={t} cx={cx} cy={cy} me={me} />);
     // territory border on edges where the owner changes
     if (t.owner) {
       const col = colorOf(t.owner) ?? '#000';
@@ -138,51 +82,84 @@ const Ground = memo(function Ground({
       for (const [dx, dy, x1, y1, x2, y2] of edges) {
         const n = at(t.x + dx, t.y + dy);
         if (n && n.owner === t.owner) continue;
-        lines.push(<Line key={`b${k}${dx}${dy}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={3} strokeLinecap="round" />);
+        borders.push(<Line key={`b${k}${dx}${dy}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={shade(col, 0.1)} strokeWidth={3} strokeLinecap="round" opacity={0.9} />);
       }
     }
-    if (sg === 1) polys.push(<Polygon key={`d${k}`} points={diamond(cx, cy)} fill="#140f0a" opacity={0.35} />);
-    const hl = highlights.get(k);
-    if (hl)
-      polys.push(
-        <Polygon
-          key={`h${k}`}
-          points={diamond(cx, cy, 3)}
-          fill={hl === 'move' ? '#ffffff' : hl === 'attack' ? '#e74c3c' : '#ffd700'}
-          opacity={hl === 'move' ? 0.35 : 0.55}
-        />,
-      );
   }
   return (
     <Svg width={bw} height={bh} style={StyleSheet.absoluteFill}>
-      {polys}
-      {lines}
+      {items}
+      {borders}
     </Svg>
   );
 });
 
+/** Selection, movement dots and attack targets */
+const Overlay = memo(function Overlay({ state, highlights }: { state: GameState; highlights: Map<string, 'move' | 'attack' | 'select'> }) {
+  const { width: w, height: h } = state;
+  const els: ReactNode[] = [];
+  for (const [k, kind] of highlights) {
+    const [x, y] = k.split(',').map(Number);
+    const p = isoPos(x, y, h);
+    const cx = p.left + TW / 2;
+    const cy = p.top + TH / 2;
+    if (kind === 'move') {
+      els.push(<Circle key={k} cx={cx} cy={cy} r={6} fill="#ffffff" opacity={0.85} stroke="#2b2b2b" strokeWidth={1} strokeOpacity={0.25} />);
+    } else if (kind === 'attack') {
+      els.push(<Polygon key={k} points={diamond(cx, cy, 4)} fill="#e53935" opacity={0.25} stroke="#e53935" strokeWidth={3} />);
+    } else {
+      els.push(<Polygon key={k} points={diamond(cx, cy, 2)} fill="#ffd54f" opacity={0.25} stroke="#ffd54f" strokeWidth={3} />);
+    }
+  }
+  return (
+    <Svg width={(w + h) * (TW / 2)} height={(w + h) * (TH / 2) + PAD + DEPTH} style={StyleSheet.absoluteFill}>
+      {els}
+    </Svg>
+  );
+});
+
+function HpBar({ hp, max, width }: { hp: number; max: number; width: number }) {
+  const r = Math.max(0, Math.min(1, hp / max));
+  const col = r > 0.6 ? '#43a047' : r > 0.3 ? '#fbc02d' : '#e53935';
+  return (
+    <View style={[styles.hpBar, { width }]}>
+      <View style={{ width: Math.max(2, (width - 2) * r), height: 4, borderRadius: 2, backgroundColor: col }} />
+    </View>
+  );
+}
+
 const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId }) {
   const pos = isoPos(unit.x, unit.y, h);
+  const cx = pos.left + TW / 2;
+  const cy = pos.top + TH / 2;
   if (unit.type === 'king') {
     return (
-      <View style={[styles.unitWrap, { left: pos.left + TW / 2 - 19, top: pos.top - 24, width: 38 }]}>
+      <View style={[styles.unitWrap, { left: cx - 21, top: cy - 44, width: 42 }]}>
         <View style={[styles.king, { borderColor: color }]}>
-          <KingPortrait civ={civ} size={36} />
+          <KingPortrait civ={civ} size={38} />
         </View>
-        <Text style={[styles.hp, { backgroundColor: color }]}>
-          {unit.hp}/{maxHp}
-        </Text>
+        <HpBar hp={unit.hp} max={maxHp} width={30} />
       </View>
     );
   }
+  const elite = ELITE.includes(unit.type);
   return (
-    <View style={[styles.unitWrap, { left: pos.left + TW / 2 - 16, top: pos.top - 16 }]}>
-      <View style={[styles.unit, { borderColor: color }]}>
-        <Text style={styles.unitIcon}>{UNIT_ICON[unit.type]}</Text>
-      </View>
-      <Text style={[styles.hp, { backgroundColor: color }]}>
-        {unit.hp}/{maxHp}
-      </Text>
+    <View style={[styles.unitWrap, { left: cx - 18, top: cy - 38, width: 36 }]}>
+      <Svg width={36} height={40} viewBox="-18 -18 36 40">
+        <Ellipse cx={0} cy={19} rx={11} ry={3.5} fill="#000" opacity={0.25} />
+        <Path d="M0 17 L-6 11 L6 11 Z" fill={shade(color, 0.3)} />
+        <Circle cx={0} cy={0} r={14} fill={shade(color, 0.3)} />
+        <Circle cx={0} cy={-1} r={13} fill={color} stroke={elite ? '#f7c948' : '#ffffff'} strokeWidth={elite ? 2.5 : 1.5} />
+        <G transform="translate(0 -1)">
+          <EmblemArt e={UNIT_EMBLEM[unit.type]} />
+        </G>
+      </Svg>
+      <HpBar hp={unit.hp} max={maxHp} width={26} />
+      {unit.name ? (
+        <Text style={[styles.unitName, { backgroundColor: shade(color, 0.2) }]} numberOfLines={1}>
+          {unit.name}
+        </Text>
+      ) : null}
     </View>
   );
 });
@@ -230,7 +207,7 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
     setView({ w: width, h: height });
     if (!placed.current) {
       placed.current = true;
-      centerOn(focus[0], focus[1], 1);
+      centerOn(focus[0], focus[1], 1.3);
     }
   };
 
@@ -299,7 +276,10 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
     };
   }, [fog, w]);
 
-  const ordered = useMemo(() => [...state.tiles].sort((a, b) => a.x + a.y - (b.x + b.y)), [state.tiles]);
+  const cities = useMemo(
+    () => Object.values(state.cities).filter((c) => !fog || fog.explored[c.y * w + c.x]),
+    [state.cities, fog, w],
+  );
   const units = useMemo(
     () =>
       Object.values(state.units)
@@ -309,7 +289,7 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
   );
   const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const bw = (w + h) * (TW / 2);
-  const bh = (w + h) * (TH / 2);
+  const bh = (w + h) * (TH / 2) + PAD + DEPTH;
 
   return (
     <View style={styles.container} onLayout={onLayout}>
@@ -327,40 +307,20 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
               transform: [{ scale: cam.z }],
             }}
           >
-            <Ground state={state} sight={sight} highlights={highlights} />
-            {ordered.map((t) => {
-              const sg = sight(t);
-              if (sg === 0) return null;
-              const pos = isoPos(t.x, t.y, h);
-              const c = t.cityId ? state.cities[t.cityId] : undefined;
-              const b = t.building;
-              const icon = c
-                ? undefined
-                : b
-                  ? b.type === 'farm' && b.growIn > 0
-                    ? '🌱'
-                    : BUILDING_ICON[b.type]
-                  : t.resource
-                    ? RESOURCE_ICON[t.resource]
-                    : TERRAIN_ICON[t.terrain];
-              if (!icon && !c) return null;
-              const showWorker = b && BUILDING_ICON[b.type] && t.owner === me;
+            <Ground state={state} sight={sight} me={me} />
+            <Overlay state={state} highlights={highlights} />
+            {cities.map((c) => {
+              const pos = isoPos(c.x, c.y, h);
+              const col = c.owner ? colorOf(c.owner) ?? '#555' : '#6d5c45';
               return (
-                <View key={`${t.x},${t.y}`} style={[styles.tile, pos]}>
-                  {icon ? <Text style={styles.icon}>{icon}</Text> : null}
-                  {showWorker ? (
-                    <Text style={[styles.worker, !b!.worked && styles.workerIdle]}>{b!.worked ? '👨‍🌾' : '💤'}</Text>
-                  ) : null}
-                  {c ? (
-                    <>
-                      <Text style={styles.city}>{c.owner ? (c.isCapital ? '🏰' : '🏠') : '🛖'}</Text>
-                      <Text style={[styles.cityLabel, { backgroundColor: c.owner ? colorOf(c.owner) : '#666' }]} numberOfLines={1}>
-                        {c.name}
-                        {c.owner ? ` ·${c.level}` : ''}
-                        {c.walls ? ' 🧱' : ''}
-                      </Text>
-                    </>
-                  ) : null}
+                <View key={c.id} style={[styles.labelWrap, { left: pos.left - 14, top: pos.top + TH - 2 }]}>
+                  <View style={[styles.cityLabel, { backgroundColor: col }]}>
+                    {c.isCapital ? <Text style={styles.crown}>★</Text> : null}
+                    <Text style={styles.cityName} numberOfLines={1}>
+                      {c.name}
+                    </Text>
+                    {c.owner ? <Text style={styles.cityLevel}>{c.level}</Text> : null}
+                  </View>
                 </View>
               );
             })}
@@ -393,34 +353,33 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, overflow: 'hidden', backgroundColor: theme.sea },
-  tile: { position: 'absolute', width: TW, height: TH, alignItems: 'center', justifyContent: 'center' },
-  icon: { fontSize: 17, marginTop: -8 },
-  worker: { position: 'absolute', right: 10, bottom: -4, fontSize: 11 },
-  workerIdle: { opacity: 0.8 },
-  city: { fontSize: 24, marginTop: -14 },
+  container: { flex: 1, overflow: 'hidden', backgroundColor: '#2c6fae' },
+  labelWrap: { position: 'absolute', width: TW + 28, alignItems: 'center' },
   cityLabel: {
-    position: 'absolute',
-    top: TH - 4,
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#fff',
-    paddingHorizontal: 4,
-    borderRadius: 4,
-    overflow: 'hidden',
-    maxWidth: TW + 24,
-  },
-  unitWrap: { position: 'absolute', width: 32, alignItems: 'center' },
-  unit: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 3,
-    backgroundColor: '#fdf6e3',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    maxWidth: TW + 28,
   },
-  unitIcon: { fontSize: 15 },
+  crown: { color: '#ffe082', fontSize: 9, fontWeight: '900' },
+  cityName: { color: '#fff', fontSize: 9, fontWeight: '800', flexShrink: 1 },
+  cityLevel: {
+    color: '#1b1410',
+    backgroundColor: '#ffe082',
+    fontSize: 8,
+    fontWeight: '900',
+    paddingHorizontal: 3,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  hpBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1, marginTop: -4 },
+  unitName: { fontSize: 7, color: '#fff', fontWeight: '800', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1, maxWidth: 70 },
+  unitWrap: { position: 'absolute', width: 32, alignItems: 'center' },
   king: {
     width: 38,
     height: 38,
@@ -431,7 +390,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
-  hp: { fontSize: 8, fontWeight: '700', color: '#fff', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1 },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
   camBtn: {
     width: 40,

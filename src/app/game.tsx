@@ -56,7 +56,7 @@ interface Replay {
 }
 
 export default function Game() {
-  const params = useLocalSearchParams<{ civ?: string; seed?: string }>();
+  const params = useLocalSearchParams<{ civ?: string; seed?: string; reveal?: string }>();
   const myCiv = (params.civ && params.civ in CIVS ? params.civ : 'europeanHuns') as CivId;
 
   const [game, setGame] = useState<GameState>(() =>
@@ -224,7 +224,7 @@ export default function Game() {
         maxHp={(u) => unitStats(shown, u).hp}
         highlights={highlights}
         me={ME}
-        fog={fog}
+        fog={params.reveal ? undefined : fog}
         onTap={onTap}
         focus={capital ? [capital.x, capital.y] : [0, 0]}
       />
