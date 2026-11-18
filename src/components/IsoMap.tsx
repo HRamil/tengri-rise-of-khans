@@ -5,6 +5,7 @@ import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import type { CivId, GameState, Tile, Unit } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 
+import { FACES } from './faces';
 import { CityArt, Cloud, DEPTH, ELITE, TH, TileBlock, TileDecor, TW, UnitFigure, diamond, shade } from './MapArt';
 
 export { TH, TW };
@@ -137,7 +138,7 @@ const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: 
   return (
     <View style={[styles.unitWrap, { left: cx - 26, top: cy - 52, width: 52 }]}>
       <Svg width={52} height={58} viewBox="-26 -52 52 58">
-        <UnitFigure type={unit.type} color={color} elite={elite} />
+        <UnitFigure type={unit.type} color={color} elite={elite} face={FACES[civ]} />
       </Svg>
       <View style={styles.unitInfo}>
         {king ? (

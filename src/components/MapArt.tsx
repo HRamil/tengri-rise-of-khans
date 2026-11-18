@@ -4,7 +4,8 @@
  * react-native-svg so it looks the same on Android, iOS and web.
  */
 import type { ReactNode } from 'react';
-import { Circle, Ellipse, G, Image as SvgImage, Line, Path, Polygon, Rect } from 'react-native-svg';
+import type { ImageSourcePropType } from 'react-native';
+import { Circle, ClipPath, Defs, Ellipse, G, Image as SvgImage, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import type { BuildingType, City, Tile, Unit } from '@/game/types';
 
@@ -687,7 +688,22 @@ function WeaponArt({ w }: { w: Weapon }) {
 }
 
 /** A little person: legs, tunic shaded left/right, arms, head, hat and weapon */
-function Person({ color, hat, weapon, shield, cape }: { color: string; hat: Hat; weapon: Weapon; shield?: 'round' | 'rect'; cape?: boolean }) {
+function Person({
+  color,
+  hat,
+  weapon,
+  shield,
+  cape,
+  face,
+}: {
+  color: string;
+  hat: Hat;
+  weapon: Weapon;
+  shield?: 'round' | 'rect';
+  cape?: boolean;
+  /** the ruler's painted face instead of the drawn one */
+  face?: ImageSourcePropType;
+}) {
   return (
     <G>
       {cape ? <Path d="M-6 -21 L-9 -4 L9 -4 L6 -21 Z" fill={shade(color, 0.35)} /> : null}
@@ -700,10 +716,25 @@ function Person({ color, hat, weapon, shield, cape }: { color: string; hat: Hat;
       <Rect x={-7} y={-10} width={14} height={2} fill={shade(color, 0.45)} />
       <Rect x={-9} y={-19} width={3} height={9} rx={1.5} fill={tint(color, 0.05)} />
       <Rect x={6} y={-19} width={3} height={9} rx={1.5} fill={shade(color, 0.25)} />
-      <Circle cx={0} cy={-25} r={5} fill={SKIN_F} stroke="#7a4b2a" strokeOpacity={0.35} strokeWidth={0.6} />
-      <Path d="M0 -30 A5 5 0 0 1 0 -20 Z" fill="#dba77c" />
-      <Circle cx={-1.8} cy={-25.5} r={0.7} fill={DARK} />
-      <Circle cx={1.8} cy={-25.5} r={0.7} fill={DARK} />
+      {face ? (
+        <G>
+          <Defs>
+            <ClipPath id="face">
+              <Circle cx={0} cy={-25} r={6} />
+            </ClipPath>
+          </Defs>
+          <Circle cx={0} cy={-25} r={6} fill={SKIN_F} />
+          <SvgImage href={face} x={-6} y={-31} width={12} height={12} clipPath="url(#face)" preserveAspectRatio="xMidYMid slice" />
+          <Circle cx={0} cy={-25} r={6} fill="none" stroke="#7a4b2a" strokeOpacity={0.45} strokeWidth={0.6} />
+        </G>
+      ) : (
+        <G>
+          <Circle cx={0} cy={-25} r={5} fill={SKIN_F} stroke="#7a4b2a" strokeOpacity={0.35} strokeWidth={0.6} />
+          <Path d="M0 -30 A5 5 0 0 1 0 -20 Z" fill="#dba77c" />
+          <Circle cx={-1.8} cy={-25.5} r={0.7} fill={DARK} />
+          <Circle cx={1.8} cy={-25.5} r={0.7} fill={DARK} />
+        </G>
+      )}
       <HatArt hat={hat} color={color} />
       <WeaponArt w={weapon} />
       {shield === 'round' ? (
@@ -820,9 +851,19 @@ export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
 };
 
 /** A unit standing on its tile, feet at (0,0). Draws inside an SVG <G>. */
-export function UnitFigure({ type, color, elite }: { type: Unit['type'] | 'villager'; color: string; elite?: boolean }) {
+export function UnitFigure({
+  type,
+  color,
+  elite,
+  face,
+}: {
+  type: Unit['type'] | 'villager';
+  color: string;
+  elite?: boolean;
+  face?: ImageSourcePropType;
+}) {
   const f = FIGURES[type];
-  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} />;
+  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} face={face} />;
   return (
     <G>
       <Ellipse cx={0} cy={0} rx={13} ry={4.5} fill="#000" opacity={0.22} />
