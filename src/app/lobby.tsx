@@ -6,11 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
-import { MAP_SIZES, MAP_TYPES } from '@/game/mapgen';
+import { DIFFICULTIES, MAP_SIZES, MAP_TYPES } from '@/game/mapgen';
+import { t, useLang } from '@/i18n';
+import { civKing, civShort, civTitle } from '@/i18n/data';
 import { api, subscribe, TURN_TIMES, type GameSummary } from '@/net/api';
 
 /** Waiting room: shows the invite code and who has joined; the host starts the game */
 export default function Lobby() {
+  useLang();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [g, setG] = useState<GameSummary | null>(null);
   const [isHost, setIsHost] = useState(false);
@@ -47,7 +50,8 @@ export default function Lobby() {
   }
 
   const size = MAP_SIZES.find((m) => m.id === g.settings.sizeId);
-  const time = TURN_TIMES.find((t) => t.seconds === g.settings.turnSeconds)?.label ?? `${g.settings.turnSeconds} san`;
+  const tt = TURN_TIMES.find((x) => x.seconds === g.settings.turnSeconds);
+  const time = tt ? t(tt.label) : `${g.settings.turnSeconds}s`;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
@@ -55,22 +59,28 @@ export default function Lobby() {
         <Pressable onPress={() => router.replace('/online')} hitSlop={10}>
           <Text style={styles.back}>‹</Text>
         </Pressable>
-        <Text style={styles.header}>Gözləmə otağı</Text>
+        <Text style={styles.header}>{t('Gözləmə otağı')}</Text>
       </View>
       <View style={styles.body}>
-        <Text style={styles.label}>Dəvət kodu — dostlarına göndər</Text>
+        <Text style={styles.label}>{t('Dəvət kodu — dostlarına göndər')}</Text>
         <Text style={styles.code}>{g.code}</Text>
         <Text style={styles.dim}>
-          {size?.name} xəritə ({size?.size}×{size?.size}) · tur vaxtı: {time} · {g.settings.aiCount} kompüter rəqib
+          {t('{size} xəritə ({n}×{n}) · tur vaxtı: {time} · {ai} kompüter rəqib', { size: t(size?.name ?? ''), n: size?.size ?? 0, time, ai: g.settings.aiCount })}
         </Text>
         <Text style={styles.dim}>
-          {MAP_TYPES.find((m) => m.id === g.settings.mapType)?.name ?? 'Pangeya'} ·{' '}
-          {g.settings.winMode === 'conquest' ? 'Qələbə: fəth' : `Qələbə: 🏆 ${g.settings.scoreLimit ?? 5000} xal`}
+          {t(MAP_TYPES.find((m) => m.id === g.settings.mapType)?.name ?? 'Pangeya')} ·{' '}
+          {g.settings.winMode === 'conquest' ? t('Qələbə: fəth') : t('Qələbə: 🏆 {n} xal', { n: g.settings.scoreLimit ?? 5000 })}
+          {g.settings.aiCount > 0 ? ` · ${t('Çətinlik: {name}', { name: t(DIFFICULTIES.find((d) => d.id === g.settings.difficulty)?.name ?? 'Normal') })}` : ''}
         </Text>
 
         <Text style={styles.section}>
-          Oyunçular {g.seats.length}/{g.settings.maxHumans}
+          {t('Oyunçular')} {g.seats.length}/{g.settings.maxHumans}
         </Text>
+        {g.seats.length < g.settings.maxHumans ? (
+          <Pressable style={styles.invite} onPress={() => router.push({ pathname: '/friends', params: { invite: id } })}>
+            <Text style={styles.inviteText}>👥 {t('Dostu oyuna dəvət et')}</Text>
+          </Pressable>
+        ) : null}
         {g.seats.map((s, i) => (
           <View key={i} style={styles.seat}>
             <View style={[styles.mini, { backgroundColor: CIVS[s.civId].color }]}>
@@ -78,17 +88,17 @@ export default function Lobby() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>
-                {s.name} {s.isYou ? '(sən)' : ''} {i === 0 ? '👑' : ''}
+                {s.name} {s.isYou ? `(${t('sən')})` : ''} {i === 0 ? '👑' : ''}
               </Text>
               <Text style={styles.dim}>
-                {CIVS[s.civId].title} {CIVS[s.civId].king} · {CIVS[s.civId].short}
+                {civTitle(s.civId)} {civKing(s.civId)} · {civShort(s.civId)}
               </Text>
             </View>
           </View>
         ))}
         {Array.from({ length: g.settings.maxHumans - g.seats.length }, (_, i) => (
           <View key={`e${i}`} style={[styles.seat, { opacity: 0.4 }]}>
-            <Text style={styles.dim}>Boş yer — kodla qoşulmağı gözləyir…</Text>
+            <Text style={styles.dim}>{t('Boş yer — kodla qoşulmağı gözləyir…')}</Text>
           </View>
         ))}
       </View>
@@ -104,10 +114,10 @@ export default function Lobby() {
             }
           }}
         >
-          <Text style={styles.startText}>Oyunu başlat ({g.seats.length} oyunçu)</Text>
+          <Text style={styles.startText}>{t('Oyunu başlat ({n} oyunçu)', { n: g.seats.length })}</Text>
         </Pressable>
       ) : (
-        <Text style={[styles.dim, { textAlign: 'center', marginBottom: 16 }]}>Oyunu yaradan başladanda oyun avtomatik açılacaq</Text>
+        <Text style={[styles.dim, { textAlign: 'center', marginBottom: 16 }]}>{t('Oyunu yaradan başladanda oyun avtomatik açılacaq')}</Text>
       )}
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </SafeAreaView>
@@ -123,6 +133,8 @@ const styles = StyleSheet.create({
   label: { color: theme.dim, textAlign: 'center' },
   code: { color: theme.gold, fontSize: 46, fontWeight: '900', letterSpacing: 10, textAlign: 'center', marginVertical: 6 },
   section: { color: theme.text, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 8 },
+  invite: { borderWidth: 2, borderColor: theme.gold, borderRadius: 12, padding: 10, alignItems: 'center', marginBottom: 10 },
+  inviteText: { color: theme.gold, fontWeight: '900' },
   seat: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 8, minHeight: 60 },
   mini: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   name: { color: theme.text, fontWeight: '800' },

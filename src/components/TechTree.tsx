@@ -2,7 +2,9 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { BRANCH_NAMES, type Tech } from '@/game/techs';
+import { type Tech } from '@/game/techs';
+import { t as tr } from '@/i18n';
+import { branchName, techName, techText } from '@/i18n/data';
 import type { CivId } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 import { theme } from './theme';
@@ -202,7 +204,7 @@ export function TechTree({
                 >
                   <Text style={styles.icon}>{t.unique ? '⭐' : BRANCH_ICON[t.branch]}</Text>
                   <Text style={styles.name} numberOfLines={2}>
-                    {t.name}
+                    {techName(t)}
                   </Text>
                   {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
                 </Pressable>
@@ -216,11 +218,11 @@ export function TechTree({
           <>
             <Text style={styles.infoTitle}>
               {picked.unique ? '⭐ ' : ''}
-              {picked.name} <Text style={styles.infoBranch}>· {BRANCH_NAMES[picked.branch]}</Text>
+              {techName(picked)} <Text style={styles.infoBranch}>· {branchName(picked.branch)}</Text>
             </Text>
-            <Text style={styles.infoText}>{picked.text}</Text>
+            <Text style={styles.infoText}>{techText(picked)}</Text>
             {known.includes(picked.id) ? (
-              <Text style={styles.infoState}>✅ Öyrənilib</Text>
+              <Text style={styles.infoState}>✅ {tr('Öyrənilib')}</Text>
             ) : available.includes(picked.id) ? (
               <Pressable
                 style={[styles.learn, gold < cost(picked) && { opacity: 0.4 }]}
@@ -229,14 +231,14 @@ export function TechTree({
                   setPicked(null);
                 }}
               >
-                <Text style={styles.learnText}>Öyrən · 🪙{cost(picked)}</Text>
+                <Text style={styles.learnText}>{tr('Öyrən')} · 🪙{cost(picked)}</Text>
               </Pressable>
             ) : (
-              <Text style={styles.infoState}>🔒 Əvvəl {tree.find((x) => x.id === picked.requires)?.name ?? 'əvvəlki'} öyrənilməlidir</Text>
+              <Text style={styles.infoState}>🔒 {tr('Əvvəl "{tech}" öyrənilməlidir', { tech: (() => { const r = tree.find((x) => x.id === picked.requires); return r ? techName(r) : '…'; })() })}</Text>
             )}
           </>
         ) : (
-          <Text style={styles.infoText}>Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, toxun, öyrən.</Text>
+          <Text style={styles.infoText}>{tr('Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, toxun, öyrən.')}</Text>
         )}
       </View>
     </View>

@@ -86,6 +86,9 @@ export function planAI(state: GameState, pid: string): Order[] {
     return seed / 4294967296;
   };
   for (const o of aiDiplomacy(s, pid, rnd)) tryOrder(o);
+  const diff = p.isAI ? (state.difficulty ?? 'normal') : 'normal';
+  // easy rivals are slower and more careful; hard ones take more risks
+  const lazy = () => diff === 'easy' && rnd() < 0.5;
 
   // 1. research the cheapest useful tech
   const techs = availableTechs(p)
@@ -93,7 +96,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     .sort((a, b) => a.tier - b.tier);
   for (const t of techs) {
     if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId, p.techs)) {
-      tryOrder({ kind: 'research', techId: t.id });
+      if (!lazy()) tryOrder({ kind: 'research', techId: t.id });
       break;
     }
   }
@@ -195,7 +198,10 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (inRange.length && !(naval && u.cargo?.length)) {
       const target = inRange[0];
       const c = previewCombat(s, u, target);
-      if (c.damage >= target.hp || c.retaliation < u.hp - 2) {
+      // how much risk a rival takes before it strikes
+      const margin = diff === 'easy' ? 5 : diff === 'normal' ? 2 : diff === 'hard' ? 0 : -2;
+      const bold = diff === 'easy' ? rnd() < 0.45 : true;
+      if (c.damage >= target.hp || (bold && c.retaliation < u.hp - margin)) {
         tryOrder({ kind: 'attack', unitId: u.id, targetId: target.id });
         continue;
       }
@@ -279,7 +285,7 @@ export function planAI(state: GameState, pid: string): Order[] {
       const ship = (['bigShip', 'ship', 'boat'] as UnitType[]).find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
       if (ship) tryOrder({ kind: 'train', cityId: c.id, unitType: ship });
     }
-    if (!canTrainSoldier(s, pid)) continue;
+    if (!canTrainSoldier(s, pid) || lazy()) continue;
     const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
     if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });
   }

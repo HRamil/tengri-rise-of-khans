@@ -6,10 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
-import { api, loadSession, logout, subscribe, type GameSummary } from '@/net/api';
+import { t, useLang } from '@/i18n';
+import { ApiError, api, loadSession, logout, subscribe, type GameSummary } from '@/net/api';
 
 /** Online home: server address, player name, create / join by code, my games */
 export default function Online() {
+  useLang();
   const [me, setMe] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [games, setGames] = useState<GameSummary[]>([]);
@@ -26,7 +28,7 @@ export default function Online() {
       setError(undefined);
     } catch (e) {
       const msg = (e as Error).message;
-      if (msg.startsWith('Qeydiyyat')) {
+      if ((e as ApiError).status === 401) {
         await logout();
         return void router.replace('/register');
       }
@@ -43,7 +45,7 @@ export default function Online() {
   useEffect(() => subscribe(() => refresh()), [refresh]);
 
   const status = (g: GameSummary) =>
-    g.status === 'lobby' ? 'Oyunçular gözlənilir' : g.status === 'over' ? 'Bitib' : g.yourTurn ? '⚔️ Sənin növbən!' : `Tur ${g.round} · rəqiblər oynayır`;
+    g.status === 'lobby' ? t('Oyunçular gözlənilir') : g.status === 'over' ? t('Bitib') : g.yourTurn ? '⚔️ ' + t('Sənin növbən!') : t('Tur {n} · rəqiblər oynayır', { n: g.round ?? 1 });
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
@@ -51,26 +53,21 @@ export default function Online() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Text style={styles.back}>‹</Text>
         </Pressable>
-        <Text style={styles.header}>Online</Text>
+        <Text style={styles.header}>{t('Online')}</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {me ? (
           <>
             <View style={[styles.row, { marginTop: 10 }]}>
               <Text style={styles.hello}>👋 {me}</Text>
-              <Pressable
-                onPress={async () => {
-                  await logout();
-                  router.replace('/register');
-                }}
-              >
-                <Text style={styles.link}>Çıxış</Text>
+              <Pressable onPress={() => router.push('/friends')}>
+                <Text style={styles.link}>👥 {t('Dostlar')}</Text>
               </Pressable>
             </View>
             <Pressable style={styles.big} onPress={() => router.push({ pathname: '/civ', params: { mode: 'create' } })}>
-              <Text style={styles.bigText}>➕ Oyun yarat</Text>
+              <Text style={styles.bigText}>➕ {t('Oyun yarat')}</Text>
             </Pressable>
-            <Text style={styles.section}>Dostunun kodu ilə qoşul</Text>
+            <Text style={styles.section}>{t('Dostunun kodu ilə qoşul')}</Text>
             <View style={styles.row}>
               <TextInput
                 style={[styles.input, { flex: 1, letterSpacing: 6, fontSize: 20, textAlign: 'center' }]}
@@ -85,12 +82,12 @@ export default function Online() {
                 disabled={code.length !== 6}
                 onPress={() => router.push({ pathname: '/civ', params: { mode: 'join', code } })}
               >
-                <Text style={styles.btnText}>Qoşul</Text>
+                <Text style={styles.btnText}>{t('Qoşul')}</Text>
               </Pressable>
             </View>
 
-            <Text style={styles.section}>Oyunlarım</Text>
-            {games.length === 0 ? <Text style={styles.dim}>Hələ oyun yoxdur.</Text> : null}
+            <Text style={styles.section}>{t('Oyunlarım')}</Text>
+            {games.length === 0 ? <Text style={styles.dim}>{t('Hələ oyun yoxdur.')}</Text> : null}
             {games.map((g) => {
               const mine = g.seats.find((s) => s.isYou);
               return (

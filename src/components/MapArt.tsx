@@ -150,48 +150,378 @@ const SPRITE = {
 } as const;
 
 /** A sprite standing with its bottom centre at (x, y) */
-function Sprite({ k, x, y }: { k: keyof typeof SPRITE; x: number; y: number }) {
+function Sprite({ k, x, y, s = 1 }: { k: keyof typeof SPRITE; x: number; y: number; s?: number }) {
   const sp = SPRITE[k];
+  const w = sp.w * s;
+  const h = sp.h * s;
   return (
     <G>
-      <Ellipse cx={x} cy={y} rx={sp.w * 0.4} ry={sp.w * 0.12} fill="#000" opacity={0.18} />
-      <SvgImage href={sp.src} x={x - sp.w / 2} y={y - sp.h} width={sp.w} height={sp.h} preserveAspectRatio="xMidYMax meet" />
+      <Ellipse cx={x} cy={y} rx={w * 0.4} ry={w * 0.12} fill="#000" opacity={0.18} />
+      <SvgImage href={sp.src} x={x - w / 2} y={y - h} width={w} height={h} preserveAspectRatio="xMidYMax meet" />
+    </G>
+  );
+}
+
+// ---------- building parts (added as a building levels up) ----------
+
+const Shadow = ({ x, y, r }: { x: number; y: number; r: number }) => <Ellipse cx={x} cy={y} rx={r} ry={r * 0.32} fill="#000" opacity={0.18} />;
+
+function Haystack({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={6} />
+      <Path d="M-6 1 Q-6 -9 0 -10 Q6 -9 6 1 Z" fill="#e2b545" />
+      <Path d="M0 -10 Q6 -9 6 1 L1 1 Z" fill="#c9962e" />
+      <Path d="M-4 -3 Q0 -5 4 -3 M-5 -6 Q0 -8 5 -6" stroke="#a87b22" strokeWidth={0.8} fill="none" />
+    </G>
+  );
+}
+
+function Windmill({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={7} />
+      <Polygon points="-5,0 -3,-18 0,-18 0,0" fill="#efe4cf" />
+      <Polygon points="0,0 0,-18 3,-18 5,0" fill="#cfc2a6" />
+      <Polygon points="-4,-18 0,-23 4,-18" fill="#a0522d" />
+      <Rect x={-1.5} y={-5} width={3} height={5} fill="#6d4c2f" />
+      <G transform="translate(0 -19)">
+        <Polygon points="0,0 -2,-13 2,-13" fill="#f5f0e6" stroke="#8d6e4a" strokeWidth={0.6} />
+        <Polygon points="0,0 13,-2 13,2" fill="#f5f0e6" stroke="#8d6e4a" strokeWidth={0.6} />
+        <Polygon points="0,0 2,13 -2,13" fill="#f5f0e6" stroke="#8d6e4a" strokeWidth={0.6} />
+        <Polygon points="0,0 -13,2 -13,-2" fill="#f5f0e6" stroke="#8d6e4a" strokeWidth={0.6} />
+        <Circle cx={0} cy={0} r={1.6} fill="#5d4037" />
+      </G>
+    </G>
+  );
+}
+
+function Fence({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+  const posts = [0, 0.25, 0.5, 0.75, 1].map((f) => [x1 + (x2 - x1) * f, y1 + (y2 - y1) * f]);
+  return (
+    <G>
+      <Line x1={x1} y1={y1 - 3} x2={x2} y2={y2 - 3} stroke="#8d6e4a" strokeWidth={1.2} />
+      <Line x1={x1} y1={y1 - 1} x2={x2} y2={y2 - 1} stroke="#8d6e4a" strokeWidth={1.2} />
+      {posts.map(([px, py], i) => (
+        <Line key={i} x1={px} y1={py} x2={px} y2={py - 5} stroke="#6d4c2f" strokeWidth={1.6} />
+      ))}
+    </G>
+  );
+}
+
+function FruitTree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Shadow x={0} y={1} r={6} />
+      <Rect x={-1.2} y={-6} width={2.4} height={7} fill="#6d4c2f" />
+      <Circle cx={0} cy={-11} r={6.5} fill="#43a047" />
+      <Circle cx={2.5} cy={-12} r={4.5} fill="#4caf50" />
+      <Circle cx={-2.5} cy={-12} r={1.4} fill="#e53935" />
+      <Circle cx={2} cy={-9} r={1.4} fill="#e53935" />
+      <Circle cx={3} cy={-14} r={1.3} fill="#fbc02d" />
+    </G>
+  );
+}
+
+function Basket({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Path d="M-4 -3 L4 -3 L3 1 L-3 1 Z" fill="#b07a45" />
+      <Circle cx={-1.5} cy={-4} r={1.5} fill="#e53935" />
+      <Circle cx={1.5} cy={-4} r={1.5} fill="#fbc02d" />
+    </G>
+  );
+}
+
+function Shed({ x, y, roof = '#a0522d', s = 1 }: { x: number; y: number; roof?: string; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Shadow x={0} y={1} r={9} />
+      <Polygon points="-8,0 -8,-8 0,-4 0,4" fill="#d9b98c" />
+      <Polygon points="0,4 0,-4 8,-8 8,0" fill="#b8956a" />
+      <Polygon points="-9,-7 -1,-15 1,-3" fill={roof} />
+      <Polygon points="-1,-15 9,-9 1,-3" fill={shade(roof, 0.25)} />
+      <Rect x={2} y={-4} width={3} height={5} fill="#5d4037" transform="skewY(-26)" />
+    </G>
+  );
+}
+
+function Rack({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={7} />
+      <Line x1={-6} y1={0} x2={-6} y2={-12} stroke="#6d4c2f" strokeWidth={1.6} />
+      <Line x1={6} y1={0} x2={6} y2={-12} stroke="#6d4c2f" strokeWidth={1.6} />
+      <Line x1={-7} y1={-11} x2={7} y2={-11} stroke="#6d4c2f" strokeWidth={1.4} />
+      <Path d="M-5 -11 L-5 -4 L-1 -3 L-1 -11 Z" fill="#a1683a" />
+      <Path d="M1 -11 L1 -5 L5 -4 L5 -11 Z" fill="#c08a52" />
+    </G>
+  );
+}
+
+function Watchtower({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={7} />
+      <Line x1={-5} y1={0} x2={-3} y2={-18} stroke="#6d4c2f" strokeWidth={1.8} />
+      <Line x1={5} y1={0} x2={3} y2={-18} stroke="#6d4c2f" strokeWidth={1.8} />
+      <Line x1={-4} y1={-6} x2={4} y2={-12} stroke="#8d6e4a" strokeWidth={1} />
+      <Line x1={4} y1={-6} x2={-4} y2={-12} stroke="#8d6e4a" strokeWidth={1} />
+      <Rect x={-6} y={-21} width={12} height={4} fill="#a1785a" />
+      <Polygon points="-7,-21 0,-28 7,-21" fill="#7b4a2a" />
+    </G>
+  );
+}
+
+function Hound({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={5} />
+      <Path d="M-5 -3 Q0 -5 4 -3 L4 0 M-4 -3 L-4 0 M3 -3 L3 0" stroke="#5d5047" strokeWidth={1.4} fill="none" />
+      <Ellipse cx={-0.5} cy={-3.5} rx={4.5} ry={2} fill="#8a7a6d" />
+      <Circle cx={5} cy={-5} r={2} fill="#8a7a6d" />
+      <Path d="M-5 -4 L-7 -7" stroke="#8a7a6d" strokeWidth={1.2} />
+    </G>
+  );
+}
+
+function LogPile({ x, y }: { x: number; y: number }) {
+  const logs: [number, number][] = [
+    [-4, 0],
+    [0, 0],
+    [4, 0],
+    [-2, -3.6],
+    [2, -3.6],
+    [0, -7.2],
+  ];
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={2} r={7} />
+      {logs.map(([lx, ly], i) => (
+        <G key={i}>
+          <Circle cx={lx} cy={ly} r={2.1} fill="#a1683a" stroke="#6d4c2f" strokeWidth={0.7} />
+          <Circle cx={lx} cy={ly} r={0.8} fill="#d7a76b" />
+        </G>
+      ))}
+    </G>
+  );
+}
+
+function SawShed({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={9} />
+      <Line x1={-8} y1={0} x2={-8} y2={-10} stroke="#6d4c2f" strokeWidth={1.6} />
+      <Line x1={8} y1={0} x2={8} y2={-10} stroke="#6d4c2f" strokeWidth={1.6} />
+      <Polygon points="-10,-9 0,-15 10,-9 0,-5" fill="#8d5a3a" />
+      <Rect x={-6} y={-3} width={12} height={2.5} fill="#c08a52" />
+      <Circle cx={0} cy={-4.5} r={3.4} fill="#cfd8dc" stroke="#78909c" strokeWidth={0.8} />
+      <Circle cx={0} cy={-4.5} r={0.9} fill="#546e7a" />
+    </G>
+  );
+}
+
+function Blocks({ x, y, n = 3 }: { x: number; y: number; n?: number }) {
+  const spots: [number, number][] = [
+    [-4, 0],
+    [4, 0],
+    [0, -5],
+    [8, -4],
+    [-8, -4],
+  ];
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={2} r={8} />
+      {spots.slice(0, n).map(([bx, by], i) => (
+        <G key={i} transform={`translate(${bx} ${by})`}>
+          <Polygon points="-3.5,-2 0,-4 3.5,-2 0,0" fill="#d6d2c8" />
+          <Polygon points="-3.5,-2 0,0 0,4 -3.5,2" fill="#b2ada2" />
+          <Polygon points="0,0 3.5,-2 3.5,2 0,4" fill="#97928a" />
+        </G>
+      ))}
+    </G>
+  );
+}
+
+function Crane({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={7} />
+      <Line x1={-5} y1={0} x2={0} y2={-20} stroke="#6d4c2f" strokeWidth={1.8} />
+      <Line x1={5} y1={0} x2={0} y2={-20} stroke="#6d4c2f" strokeWidth={1.8} />
+      <Line x1={0} y1={-20} x2={13} y2={-16} stroke="#8d6e4a" strokeWidth={1.6} />
+      <Line x1={12} y1={-16} x2={12} y2={-7} stroke="#4e4e4e" strokeWidth={0.7} />
+      <Polygon points="9.5,-7 12,-8.5 14.5,-7 12,-5.5" fill="#d6d2c8" />
+      <Polygon points="9.5,-7 12,-5.5 12,-3 9.5,-4.5" fill="#b2ada2" />
+      <Polygon points="12,-5.5 14.5,-7 14.5,-4.5 12,-3" fill="#97928a" />
+    </G>
+  );
+}
+
+function Cart({ x, y, rails }: { x: number; y: number; rails?: boolean }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      {rails ? (
+        <G>
+          <Line x1={-14} y1={4} x2={10} y2={-8} stroke="#5d5047" strokeWidth={1} />
+          <Line x1={-10} y1={6} x2={14} y2={-6} stroke="#5d5047" strokeWidth={1} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Line key={i} x1={-13 + i * 6} y1={6 - i * 3} x2={-9 + i * 6} y2={7.5 - i * 3} stroke="#7b5a3a" strokeWidth={1.4} />
+          ))}
+        </G>
+      ) : null}
+      <Shadow x={0} y={2} r={6} />
+      <Polygon points="-6,-6 6,-6 5,0 -5,0" fill="#6d5b4b" />
+      <Circle cx={-3.5} cy={0.8} r={1.8} fill="#3e3a36" />
+      <Circle cx={3.5} cy={0.8} r={1.8} fill="#3e3a36" />
+      <Polygon points="-4,-6 -2,-9 0,-6" fill="#f7c948" />
+      <Polygon points="0,-6 2.5,-10 4.5,-6" fill="#ffd95a" />
+      <Circle cx={-0.5} cy={-8} r={1.2} fill="#fff3b0" />
+    </G>
+  );
+}
+
+function Headframe({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Shadow x={0} y={1} r={8} />
+      <Line x1={-7} y1={0} x2={-1} y2={-22} stroke="#5d4037" strokeWidth={2} />
+      <Line x1={7} y1={0} x2={1} y2={-22} stroke="#5d4037" strokeWidth={2} />
+      <Line x1={-5} y1={-7} x2={5} y2={-7} stroke="#795548" strokeWidth={1.2} />
+      <Line x1={-3.5} y1={-14} x2={3.5} y2={-14} stroke="#795548" strokeWidth={1.2} />
+      <Circle cx={0} cy={-23} r={4} fill="none" stroke="#3e2723" strokeWidth={1.4} />
+      <Line x1={-4} y1={-23} x2={4} y2={-23} stroke="#3e2723" strokeWidth={0.8} />
+      <Line x1={0} y1={-27} x2={0} y2={-19} stroke="#3e2723" strokeWidth={0.8} />
+      <Circle cx={6} cy={-10} r={1.6} fill="#ffcc4d" />
+      <Circle cx={6} cy={-10} r={3.4} fill="#ffcc4d" opacity={0.25} />
+    </G>
+  );
+}
+
+function FishBoat({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Path d="M-7 0 Q0 4 7 0 L5 -2 L-5 -2 Z" fill="#a1887f" />
+      <Path d="M0 -2 L0 -12 L6 -4 Z" fill="#fafafa" />
+    </G>
+  );
+}
+
+function Pier({ x, y, len }: { x: number; y: number; len: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Polygon points={`0,0 ${len},${-len / 2} ${len + 4},${-len / 2 + 2} 4,2`} fill="#a1785a" />
+      {Array.from({ length: Math.floor(len / 5) + 1 }, (_, i) => (
+        <Line key={i} x1={i * 5 + 2} y1={-i * 2.5 + 1} x2={i * 5 + 2} y2={-i * 2.5 + 5} stroke="#5d4037" strokeWidth={1.2} />
+      ))}
+    </G>
+  );
+}
+
+function NetRack({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Line x1={-5} y1={0} x2={-5} y2={-9} stroke="#5d4037" strokeWidth={1.3} />
+      <Line x1={5} y1={0} x2={5} y2={-9} stroke="#5d4037" strokeWidth={1.3} />
+      <Path d="M-5 -9 Q0 -3 5 -9 M-5 -6 Q0 0 5 -6 M-3 -8 L-2 -2 M0 -7 L0 -1 M3 -8 L2 -2" stroke="#e0d6c0" strokeWidth={0.7} fill="none" />
     </G>
   );
 }
 
 // ---------- buildings ----------
 
-function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: number; y: number }) {
-  if (type === 'hunter' || type === 'gatherer' || type === 'lumber' || type === 'quarry' || type === 'goldmine') {
-    return <Sprite k={type} x={x + 8} y={y + 6} />;
-  }
+/**
+ * Economic buildings look different at every level: level 1 is the plain
+ * building, level 2 adds a workshop or store, level 3 is a full estate.
+ */
+function Building({ type, grow, level = 1, x, y }: { type: BuildingType; grow: boolean; level?: number; x: number; y: number }) {
+  const lv = Math.max(1, Math.min(3, level));
   switch (type) {
     case 'farm': {
-      // a golden (or sprouting) field patch with furrows inside the tile
-      const hw = TW / 2 - 12;
-      const hh = TH / 2 - 6;
+      // a golden (or sprouting) field: bigger every level, a haystack, then a windmill
+      const inset = lv === 1 ? 12 : lv === 2 ? 7 : 3;
+      const hw = TW / 2 - inset;
+      const hh = TH / 2 - inset / 2;
       const L = [x - hw, y];
       const T = [x, y - hh];
       const R = [x + hw, y];
       const B = [x, y + hh];
-      const rows = [0.2, 0.4, 0.6, 0.8].map((f) => [L[0] + (T[0] - L[0]) * f, L[1] + (T[1] - L[1]) * f, B[0] + (R[0] - B[0]) * f, B[1] + (R[1] - B[1]) * f]);
+      const n = lv === 1 ? 4 : lv === 2 ? 6 : 8;
+      const rows = Array.from({ length: n }, (_, i) => (i + 1) / (n + 1)).map((f) => [L[0] + (T[0] - L[0]) * f, L[1] + (T[1] - L[1]) * f, B[0] + (R[0] - B[0]) * f, B[1] + (R[1] - B[1]) * f]);
+      const field = grow ? '#8d6e4a' : lv === 3 ? '#f0cc5a' : '#e9c46a';
       return (
         <G>
-          <Polygon points={diamond(x, y, 12)} fill={grow ? '#8d6e4a' : '#e9c46a'} />
+          <Polygon points={diamond(x, y, inset)} fill={field} />
+          {lv === 3 && !grow ? <Polygon points={diamond(x + 8, y + 4, 22)} fill="#d9a93a" opacity={0.6} /> : null}
           {rows.map(([x1, y1, x2, y2], i) => (
             <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={grow ? '#7cb342' : '#c99a2e'} strokeWidth={grow ? 2 : 1.6} strokeDasharray={grow ? '2 3' : undefined} />
           ))}
+          {lv >= 2 ? <Fence x1={x - hw} y1={y} x2={x} y2={y + hh} /> : null}
+          {lv === 3 ? <Windmill x={x - 8} y={y - 2} /> : null}
+          {lv >= 2 && !grow ? <Haystack x={x + (lv === 3 ? 12 : -12)} y={y + (lv === 3 ? -2 : 2)} /> : null}
+          {lv === 3 && !grow ? <Haystack x={x + 18} y={y + 3} /> : null}
         </G>
       );
     }
-    case 'fishery':
+    case 'gatherer':
+      // a fruit bush → an orchard row with a basket → a fenced orchard with a barn
       return (
-        <G transform={`translate(${x + 4} ${y + 6})`}>
-          <Rect x={-12} y={-4} width={14} height={3} fill="#8d6e63" />
-          <Path d="M-10 -1 L-10 3 M-2 -1 L-2 3" stroke="#5d4037" strokeWidth={1.4} />
-          <Path d="M4 0 Q10 3 16 0 L14 -2 L6 -2 Z" fill="#a1887f" />
-          <Path d="M10 -2 L10 -12 L15 -4 Z" fill="#fafafa" />
+        <G>
+          {lv === 3 ? <Shed x={x - 16} y={y - 4} roof="#8e2f2f" s={0.9} /> : null}
+          {lv >= 2 ? <FruitTree x={x - (lv === 3 ? 2 : 12)} y={y - (lv === 3 ? 8 : 1)} /> : null}
+          {lv === 3 ? <FruitTree x={x - 14} y={y + 6} s={0.9} /> : null}
+          <Sprite k="gatherer" x={x + (lv === 1 ? 8 : 10)} y={y + 6} s={lv === 3 ? 1.1 : 1} />
+          {lv >= 2 ? <Basket x={x - 2} y={y + 9} /> : null}
+          {lv === 3 ? <Fence x1={x - 26} y1={y + 2} x2={x - 8} y2={y + 12} /> : null}
+        </G>
+      );
+    case 'hunter':
+      // a hut → a hut with hides drying → a hunting lodge with a lookout and hounds
+      return (
+        <G>
+          {lv === 3 ? <Watchtower x={x - 12} y={y - 4} /> : null}
+          {lv >= 2 ? <Rack x={x - (lv === 3 ? 20 : 14)} y={y + 4} /> : null}
+          <Sprite k="hunter" x={x + 8} y={y + 6} s={lv === 3 ? 1.15 : 1} />
+          {lv === 3 ? <Hound x={x - 4} y={y + 11} /> : null}
+        </G>
+      );
+    case 'lumber':
+      // a camp → logs stacked → a saw shed with more logs
+      return (
+        <G>
+          {lv === 3 ? <SawShed x={x - 14} y={y - 2} /> : null}
+          <Sprite k="lumber" x={x + 8} y={y + 6} s={lv === 3 ? 1.1 : 1} />
+          {lv >= 2 ? <LogPile x={x - (lv === 3 ? 4 : 12)} y={y + 9} /> : null}
+          {lv === 3 ? <LogPile x={x - 20} y={y + 6} /> : null}
+        </G>
+      );
+    case 'quarry':
+      // a pit → cut blocks → a crane over a big stack
+      return (
+        <G>
+          {lv === 3 ? <Crane x={x - 16} y={y} /> : null}
+          <Sprite k="quarry" x={x + 8} y={y + 6} s={lv === 3 ? 1.1 : 1} />
+          {lv >= 2 ? <Blocks x={x - (lv === 3 ? 4 : 12)} y={y + 8} n={lv === 3 ? 5 : 3} /> : null}
+        </G>
+      );
+    case 'goldmine':
+      // a mine → rails and a loaded cart → a shaft headframe with lanterns
+      return (
+        <G>
+          {lv === 3 ? <Headframe x={x - 14} y={y - 2} /> : null}
+          <Sprite k="goldmine" x={x + 8} y={y + 6} s={lv === 3 ? 1.1 : 1} />
+          {lv >= 2 ? <Cart x={x - (lv === 3 ? 2 : 10)} y={y + 8} rails={lv === 3} /> : null}
+        </G>
+      );
+    case 'fishery':
+      // a boat at a jetty → a longer pier with nets → a fishing harbour with a hut and two boats
+      return (
+        <G transform={`translate(${x} ${y})`}>
+          <Pier x={-14} y={6} len={lv === 1 ? 10 : lv === 2 ? 16 : 22} />
+          {lv >= 2 ? <NetRack x={-8} y={1} /> : null}
+          {lv === 3 ? <Shed x={-16} y={2} roof="#455a64" s={0.75} /> : null}
+          <FishBoat x={8} y={6} s={lv === 3 ? 1.1 : 1} />
+          {lv === 3 ? <FishBoat x={-2} y={12} s={0.85} /> : null}
         </G>
       );
     case 'port':
@@ -209,17 +539,6 @@ function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: 
     default:
       return null;
   }
-}
-
-/** Gold pips under an upgraded building: one per level */
-function LevelPips({ x, y, level }: { x: number; y: number; level: number }) {
-  return (
-    <G transform={`translate(${x} ${y})`}>
-      {Array.from({ length: level }, (_, i) => (
-        <Polygon key={i} points={`${i * 7},-3.5 ${i * 7 + 3.5},0 ${i * 7},3.5 ${i * 7 - 3.5},0`} fill="#f7c948" stroke="#7a5414" strokeWidth={0.8} />
-      ))}
-    </G>
-  );
 }
 
 /** Little villager badge: worked (green) or idle (grey, "z") */
@@ -328,8 +647,8 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   if (t.resource === 'fish' && !b) out.push(<Fish key="fi" x={cx} y={cy + 4} />);
   if (b && b.type === 'port') out.push(<Building key="b" type="port" grow={false} x={cx} y={cy} />);
   if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
-    out.push(<Building key="b" type={b.type} grow={b.growIn > 0} x={cx} y={cy} />);
-    if ((b.level ?? 1) > 1) out.push(<LevelPips key="lv" x={cx - 20} y={cy + 9} level={b.level ?? 1} />);
+    // the level shows in the building itself (no stars under it)
+    out.push(<Building key="b" type={b.type} grow={b.growIn > 0} level={b.level ?? 1} x={cx} y={cy} />);
     if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
     else if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={false} />);
   }

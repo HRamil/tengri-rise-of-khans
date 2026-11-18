@@ -4,7 +4,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { LangPicker } from '@/components/LangPicker';
 import { theme } from '@/components/theme';
+import { t, useLang } from '@/i18n';
 import { DEFAULT_SERVER, finishReset, finishSignup, loadSession, login, saveServer, startReset, startSignup } from '@/net/api';
 
 type Mode = 'login' | 'signup' | 'signupCode' | 'reset' | 'resetCode';
@@ -14,6 +16,7 @@ type Mode = 'login' | 'signup' | 'signupCode' | 'reset' | 'resetCode';
  * Nobody plays without an account — the menu sends here until the device is logged in.
  */
 export default function Register() {
+  useLang();
   const [mode, setMode] = useState<Mode>('login');
   const [loginName, setLoginName] = useState('');
   const [username, setUsername] = useState('');
@@ -46,7 +49,7 @@ export default function Register() {
       if (showServer) await saveServer(server);
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      setError(t((e as Error).message));
     }
     setBusy(false);
   };
@@ -63,10 +66,10 @@ export default function Register() {
 
   const doSignup = () =>
     run(async () => {
-      if (password !== password2) throw new Error('Şifrələr eyni deyil');
+      if (password !== password2) throw new Error(t('Şifrələr eyni deyil'));
       const r = await startSignup(username.trim(), email.trim(), password);
       go('signupCode');
-      setInfo(`${email.trim()} ünvanına 6 rəqəmli kod göndərdik. Görmürsənsə, Spam qovluğuna bax.`);
+      setInfo(t('{email} ünvanına 6 rəqəmli kod göndərdik. Görmürsənsə, Spam qovluğuna bax.', { email: email.trim() }));
       if (r.devCode) setCode(r.devCode);
     });
 
@@ -82,13 +85,13 @@ export default function Register() {
       go('resetCode');
       setPassword('');
       setPassword2('');
-      setInfo(`${email.trim()} ünvanına kod göndərdik. Kodu və yeni şifrəni yaz.`);
+      setInfo(t('{email} ünvanına kod göndərdik. Kodu və yeni şifrəni yaz.', { email: email.trim() }));
       if (r.devCode) setCode(r.devCode);
     });
 
   const doResetCode = () =>
     run(async () => {
-      if (password !== password2) throw new Error('Şifrələr eyni deyil');
+      if (password !== password2) throw new Error(t('Şifrələr eyni deyil'));
       await finishReset(email.trim(), code, password);
       router.replace('/');
     });
@@ -97,13 +100,14 @@ export default function Register() {
     run(async () => {
       if (mode === 'signupCode') await startSignup(username.trim(), email.trim(), password);
       else await startReset(email.trim());
-      setInfo('Yeni kod göndərildi.');
+      setInfo(t('Yeni kod göndərildi.'));
     });
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <LangPicker compact />
           <Emblem />
           <Pressable onLongPress={() => setShowServer((v) => !v)} delayLongPress={1500}>
             <Text style={styles.title}>TENGRI</Text>
@@ -113,51 +117,51 @@ export default function Register() {
           <View style={styles.card}>
             {mode === 'login' || mode === 'signup' ? (
               <View style={styles.tabs}>
-                <Tab label="Daxil ol" on={mode === 'login'} onPress={() => go('login')} />
-                <Tab label="Qeydiyyat" on={mode === 'signup'} onPress={() => go('signup')} />
+                <Tab label={t('Daxil ol')} on={mode === 'login'} onPress={() => go('login')} />
+                <Tab label={t('Qeydiyyat')} on={mode === 'signup'} onPress={() => go('signup')} />
               </View>
             ) : (
               <View style={styles.backRow}>
                 <Pressable hitSlop={10} onPress={() => go(mode === 'signupCode' ? 'signup' : 'login')}>
-                  <Text style={styles.back}>‹ Geri</Text>
+                  <Text style={styles.back}>‹ {t('Geri')}</Text>
                 </Pressable>
-                <Text style={styles.cardTitle}>{mode === 'signupCode' ? 'E-poçtu təsdiqlə' : 'Şifrəni yenilə'}</Text>
+                <Text style={styles.cardTitle}>{mode === 'signupCode' ? t('E-poçtu təsdiqlə') : t('Şifrəni yenilə')}</Text>
               </View>
             )}
 
             {mode === 'login' ? (
               <>
-                <Field label="İstifadəçi adı və ya e-poçt" value={loginName} onChangeText={setLoginName} placeholder="ramil və ya ad@gmail.com" autoCapitalize="none" autoComplete="username" />
-                <PasswordField label="Şifrə" value={password} onChangeText={setPassword} autoComplete="current-password" />
+                <Field label={t('İstifadəçi adı və ya e-poçt')} value={loginName} onChangeText={setLoginName} placeholder={t('ramil və ya ad@gmail.com')} autoCapitalize="none" autoComplete="username" />
+                <PasswordField label={t('Şifrə')} value={password} onChangeText={setPassword} autoComplete="current-password" />
                 <Pressable onPress={() => go('reset')} style={styles.forgot} hitSlop={8}>
-                  <Text style={styles.link}>Şifrəni unutmusan?</Text>
+                  <Text style={styles.link}>{t('Şifrəni unutmusan?')}</Text>
                 </Pressable>
-                <Big label="Daxil ol" disabled={!loginName.trim() || !password || busy} onPress={doLogin} />
+                <Big label={t('Daxil ol')} disabled={!loginName.trim() || !password || busy} onPress={doLogin} />
               </>
             ) : null}
 
             {mode === 'signup' ? (
               <>
-                <Field label="İstifadəçi adı" value={username} onChangeText={setUsername} placeholder="Məsələn: Ramil" autoCapitalize="none" maxLength={20} autoComplete="username-new" hint={username && !userOk ? '3–20 simvol: hərf, rəqəm, _ və ya .' : 'Oyunda bu ad görünəcək'} bad={!!username && !userOk} />
-                <Field label="E-poçt" value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" bad={!!email && !emailOk} />
-                <PasswordField label="Şifrə" value={password} onChangeText={setPassword} autoComplete="new-password" hint="Ən azı 6 simvol" bad={!!password && !passOk} />
-                <PasswordField label="Şifrəni təkrarla" value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} hint={password2 && password2 !== password ? 'Şifrələr eyni deyil' : undefined} />
-                <Big label="Davam et" disabled={!userOk || !emailOk || !passOk || password !== password2 || busy} onPress={doSignup} />
+                <Field label={t('İstifadəçi adı')} value={username} onChangeText={setUsername} placeholder={t('Məsələn: Ramil')} autoCapitalize="none" maxLength={20} autoComplete="username-new" hint={username && !userOk ? t('3–20 simvol: hərf, rəqəm, _ və ya .') : t('Oyunda bu ad görünəcək')} bad={!!username && !userOk} />
+                <Field label={t('E-poçt')} value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" bad={!!email && !emailOk} />
+                <PasswordField label={t('Şifrə')} value={password} onChangeText={setPassword} autoComplete="new-password" hint={t('Ən azı 6 simvol')} bad={!!password && !passOk} />
+                <PasswordField label={t('Şifrəni təkrarla')} value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} hint={password2 && password2 !== password ? t('Şifrələr eyni deyil') : undefined} />
+                <Big label={t('Davam et')} disabled={!userOk || !emailOk || !passOk || password !== password2 || busy} onPress={doSignup} />
               </>
             ) : null}
 
             {mode === 'reset' ? (
               <>
-                <Text style={styles.info}>Hesabının e-poçtunu yaz, sənə şifrəni yeniləmək üçün kod göndərək.</Text>
-                <Field label="E-poçt" value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-                <Big label="Kod göndər" disabled={!emailOk || busy} onPress={doReset} />
+                <Text style={styles.info}>{t('Hesabının e-poçtunu yaz, sənə şifrəni yeniləmək üçün kod göndərək.')}</Text>
+                <Field label={t('E-poçt')} value={email} onChangeText={setEmail} placeholder="ad@gmail.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                <Big label={t('Kod göndər')} disabled={!emailOk || busy} onPress={doReset} />
               </>
             ) : null}
 
             {mode === 'signupCode' || mode === 'resetCode' ? (
               <>
                 {info ? <Text style={styles.info}>{info}</Text> : null}
-                <Text style={styles.label}>Təsdiq kodu</Text>
+                <Text style={styles.label}>{t('Təsdiq kodu')}</Text>
                 <TextInput
                   style={[styles.input, styles.code]}
                   value={code}
@@ -170,17 +174,17 @@ export default function Register() {
                 />
                 {mode === 'resetCode' ? (
                   <>
-                    <PasswordField label="Yeni şifrə" value={password} onChangeText={setPassword} autoComplete="new-password" hint="Ən azı 6 simvol" bad={!!password && !passOk} />
-                    <PasswordField label="Yeni şifrəni təkrarla" value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} />
+                    <PasswordField label={t('Yeni şifrə')} value={password} onChangeText={setPassword} autoComplete="new-password" hint={t('Ən azı 6 simvol')} bad={!!password && !passOk} />
+                    <PasswordField label={t('Yeni şifrəni təkrarla')} value={password2} onChangeText={setPassword2} autoComplete="new-password" bad={!!password2 && password2 !== password} />
                   </>
                 ) : null}
                 <Big
-                  label={mode === 'signupCode' ? 'Qeydiyyatı tamamla' : 'Şifrəni yenilə'}
+                  label={mode === 'signupCode' ? t('Qeydiyyatı tamamla') : t('Şifrəni yenilə')}
                   disabled={code.length !== 6 || busy || (mode === 'resetCode' && (!passOk || password !== password2))}
                   onPress={mode === 'signupCode' ? doSignupCode : doResetCode}
                 />
                 <Pressable onPress={resend} style={{ alignSelf: 'center', marginTop: 14 }} hitSlop={8} disabled={busy}>
-                  <Text style={styles.link}>Kodu yenidən göndər</Text>
+                  <Text style={styles.link}>{t('Kodu yenidən göndər')}</Text>
                 </Pressable>
               </>
             ) : null}
@@ -191,7 +195,7 @@ export default function Register() {
 
           {showServer ? (
             <View style={{ width: '100%', marginTop: 18 }}>
-              <Text style={styles.label}>Server (test üçün)</Text>
+              <Text style={styles.label}>{t('Server (test üçün)')}</Text>
               <TextInput style={styles.input} value={server} onChangeText={setServer} placeholder={DEFAULT_SERVER} placeholderTextColor={theme.dim} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             </View>
           ) : null}
@@ -229,7 +233,7 @@ function PasswordField({ label, hint, bad, ...rest }: InputProps) {
       <View style={[styles.input, styles.passRow, bad && styles.inputBad]}>
         <TextInput style={styles.passInput} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} placeholder="••••••" placeholderTextColor={theme.dim} {...rest} />
         <Pressable onPress={() => setShow((v) => !v)} hitSlop={10}>
-          <Text style={styles.show}>{show ? 'Gizlət' : 'Göstər'}</Text>
+          <Text style={styles.show}>{show ? t('Gizlət') : t('Göstər')}</Text>
         </Pressable>
       </View>
       {hint ? <Text style={[styles.hint, bad && { color: '#ff8a80' }]}>{hint}</Text> : null}

@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { CIVS } from '@/game/civs';
-import { RES_ICON, TREATY_TEXT, dealEmpty, dealText, offerText, relation, treatyAge } from '@/game/diplomacy';
+import { RES_ICON, dealEmpty, relation, treatyAge } from '@/game/diplomacy';
+import { t, useLang } from '@/i18n';
+import { civKing, civShort, civTitle, dealTextT, playerName } from '@/i18n/data';
+import { Sheet } from './Sheet';
 import { hasMet, score } from '@/game/rules';
-import type { Deal, GameState, Order, Resources } from '@/game/types';
+import type { Deal, GameState, Order, Resources, Treaty } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 import { theme } from './theme';
 
+const treatyText = (r: Treaty) => (r === 'war' ? '⚔️ ' + t('Müharibə') : r === 'peace' ? '🕊️ ' + t('Sülh') : '🤝 ' + t('İttifaq'));
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
 
 /** + / − counter for one resource */
@@ -45,6 +48,7 @@ export function DiplomacyModal({
   me: string;
   addOrder: (o: Order) => void;
 }) {
+  useLang();
   const [target, setTarget] = useState<string | null>(null);
   const [give, setGive] = useState<Deal>({});
   const [want, setWant] = useState<Deal>({});
@@ -53,16 +57,16 @@ export function DiplomacyModal({
   const incoming = (state.diplomacy?.offers ?? []).filter((o) => o.to === me);
   const outgoing = (state.diplomacy?.offers ?? []).filter((o) => o.from === me);
   const others = state.players.filter((p) => p.id !== me && (hasMet(state, me, p.id) || !p.alive));
-  const t = target ? state.players.find((p) => p.id === target) : undefined;
-  const rel = t ? relation(state, me, t.id) : 'war';
+  const tg = target ? state.players.find((p) => p.id === target) : undefined;
+  const rel = tg ? relation(state, me, tg.id) : 'war';
 
   const reset = () => {
     setGive({});
     setWant({});
   };
   const send = (treaty?: 'peace' | 'alliance') => {
-    if (!t) return;
-    addOrder({ kind: 'offer', to: t.id, give, want, treaty });
+    if (!tg) return;
+    addOrder({ kind: 'offer', to: tg.id, give, want, treaty });
     reset();
   };
   const toggleCity = (side: 'give' | 'want', id: string) => {
@@ -73,49 +77,49 @@ export function DiplomacyModal({
     });
   };
   const myCities = Object.values(state.cities).filter((c) => c.owner === me && !c.isCapital);
-  const theirCities = t
-    ? Object.values(state.cities).filter((c) => c.owner === t.id && !c.isCapital && mine.explored[c.y * state.width + c.x])
+  const theirCities = tg
+    ? Object.values(state.cities).filter((c) => c.owner === tg.id && !c.isCapital && mine.explored[c.y * state.width + c.x])
     : [];
   const emptyDeal = dealEmpty(give) && dealEmpty(want);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.bg}>
+    <Sheet visible={visible} onClose={onClose}>
+      <View style={{ flexShrink: 1 }}>
         <View style={styles.box}>
-          <Text style={styles.title}>🤝 Diplomatiya</Text>
+          <Text style={styles.title}>🤝 {t('Diplomatiya')}</Text>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 8 }}>
             {incoming.length ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>📨 Sənə gələn təkliflər</Text>
+                <Text style={styles.sectionTitle}>📨 {t('Sənə gələn təkliflər')}</Text>
                 {incoming.map((o) => {
                   const from = state.players.find((p) => p.id === o.from)!;
                   return (
                     <View key={o.id} style={[styles.offer, { borderColor: from.color }]}>
                       <Text style={styles.offerText}>
-                        {o.treaty === 'peace' ? '🕊️ Sülh təklifi' : o.treaty === 'alliance' ? '🤝 İttifaq təklifi' : '⚖️ Ticarət təklifi'} —{' '}
+                        {o.treaty === 'peace' ? '🕊️ ' + t('Sülh təklifi') : o.treaty === 'alliance' ? '🤝 ' + t('İttifaq təklifi') : '⚖️ ' + t('Ticarət təklifi')} —{' '}
                         <Text style={{ color: from.color, fontWeight: '900' }}>
-                          {CIVS[from.civId].title} {CIVS[from.civId].king}
+                          {civTitle(from.civId)} {civKing(from.civId)}
                         </Text>
                       </Text>
-                      {!dealEmpty(o.give) ? <Text style={styles.small}>Sənə verir: {dealText(state, o.give)}</Text> : null}
-                      {!dealEmpty(o.want) ? <Text style={styles.small}>Səndən istəyir: {dealText(state, o.want)}</Text> : null}
+                      {!dealEmpty(o.give) ? <Text style={styles.small}>{t('Sənə verir:')} {dealTextT(o.give, state)}</Text> : null}
+                      {!dealEmpty(o.want) ? <Text style={styles.small}>{t('Səndən istəyir:')} {dealTextT(o.want, state)}</Text> : null}
                       <View style={styles.row}>
                         <Pressable style={[styles.btn, styles.yes]} onPress={() => addOrder({ kind: 'respond', offerId: o.id, accept: true })}>
-                          <Text style={styles.btnTextDark}>✓ Qəbul et</Text>
+                          <Text style={styles.btnTextDark}>✓ {t('Qəbul et')}</Text>
                         </Pressable>
                         <Pressable style={styles.btn} onPress={() => addOrder({ kind: 'respond', offerId: o.id, accept: false })}>
-                          <Text style={styles.btnText}>✕ Rədd et</Text>
+                          <Text style={styles.btnText}>✕ {t('Rədd et')}</Text>
                         </Pressable>
                       </View>
                     </View>
                   );
                 })}
-                <Text style={styles.hint}>Cavabın tur bitəndə yerinə yetirilir.</Text>
+                <Text style={styles.hint}>{t('Cavabın tur bitəndə yerinə yetirilir.')}</Text>
               </View>
             ) : null}
 
-            <Text style={styles.sectionTitle}>Xalqlar</Text>
-            {others.length === 0 ? <Text style={styles.hint}>Hələ heç bir xalqla qarşılaşmamısan. Kəşf et!</Text> : null}
+            <Text style={styles.sectionTitle}>{t('Xalqlar')}</Text>
+            {others.length === 0 ? <Text style={styles.hint}>{t('Hələ heç bir xalqla qarşılaşmamısan. Kəşf et!')}</Text> : null}
             {others.map((p) => {
               const r = relation(state, me, p.id);
               const on = p.id === target;
@@ -134,10 +138,12 @@ export function DiplomacyModal({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.civName} numberOfLines={1}>
-                      {CIVS[p.civId].short} · {CIVS[p.civId].king}
+                      {civShort(p.civId)} · {civKing(p.civId)}{p.isAI ? '' : ` (${playerName(p)})`}
                     </Text>
                     <Text style={styles.small}>
-                      {p.alive ? `${TREATY_TEXT[r]}${r !== 'war' ? ` (${treatyAge(state, me, p.id)} tur)` : ''} · ${score(state, p.id)} xal` : '☠️ Məğlub olub'}
+                      {p.alive
+                        ? `${treatyText(r)}${r !== 'war' ? ` (${t('{n} tur', { n: treatyAge(state, me, p.id) })})` : ''} · ${t('{n} xal', { n: score(state, p.id) })}`
+                        : '☠️ ' + t('Məğlub olub')}
                     </Text>
                   </View>
                   {p.alive ? <Text style={styles.chev}>{on ? '▾' : '▸'}</Text> : null}
@@ -145,33 +151,33 @@ export function DiplomacyModal({
               );
             })}
 
-            {t && t.alive ? (
-              <View style={[styles.section, { borderColor: t.color }]}>
+            {tg && tg.alive ? (
+              <View style={[styles.section, { borderColor: tg.color }]}>
                 <Text style={styles.sectionTitle}>
-                  {CIVS[t.civId].short} ilə: {TREATY_TEXT[rel]}
+                  {civShort(tg.civId)}: {treatyText(rel)}
                 </Text>
                 <View style={styles.row}>
                   {rel === 'war' ? (
                     <Pressable style={[styles.btn, styles.peace]} onPress={() => send('peace')}>
-                      <Text style={styles.btnTextDark}>🕊️ Sülh təklif et{emptyDeal ? '' : ' (+ aşağıdakı)'}</Text>
+                      <Text style={styles.btnTextDark}>🕊️ {t('Sülh təklif et')}{emptyDeal ? '' : ' ' + t('(+ aşağıdakı)')}</Text>
                     </Pressable>
                   ) : null}
                   {rel === 'peace' ? (
                     <Pressable style={[styles.btn, styles.peace]} onPress={() => send('alliance')}>
-                      <Text style={styles.btnTextDark}>🤝 İttifaq təklif et</Text>
+                      <Text style={styles.btnTextDark}>🤝 {t('İttifaq təklif et')}</Text>
                     </Pressable>
                   ) : null}
                   {rel !== 'war' ? (
-                    <Pressable style={[styles.btn, styles.war]} onPress={() => addOrder({ kind: 'declareWar', target: t.id })}>
-                      <Text style={styles.btnText}>⚔️ {rel === 'alliance' ? 'İttifaqı poz, müharibə' : 'Müharibə elan et'}</Text>
+                    <Pressable style={[styles.btn, styles.war]} onPress={() => addOrder({ kind: 'declareWar', target: tg.id })}>
+                      <Text style={styles.btnText}>⚔️ {rel === 'alliance' ? t('İttifaqı poz, müharibə') : t('Müharibə elan et')}</Text>
                     </Pressable>
                   ) : null}
                 </View>
                 <Text style={styles.hint}>
-                  Sülhdə bir-birinizə hücum edə və şəhər tuta bilməzsiniz. Müttəfiqlər həm də bir-birinin gördüyünü görür və birlikdə qalib gəlir.
+                  {t('Sülhdə bir-birinizə hücum edə və şəhər tuta bilməzsiniz. Müttəfiqlər həm də bir-birinin gördüyünü görür və birlikdə qalib gəlir.')}
                 </Text>
 
-                <Text style={styles.sub}>⚖️ Ticarət — sən verirsən</Text>
+                <Text style={styles.sub}>⚖️ {t('Ticarət — sən verirsən')}</Text>
                 <View style={styles.steps}>
                   {RES.map((k) => (
                     <Stepper key={k} k={k} value={give[k] ?? 0} max={mine.resources[k]} onChange={(n) => setGive((d) => ({ ...d, [k]: n }))} />
@@ -186,7 +192,7 @@ export function DiplomacyModal({
                     ))}
                   </View>
                 ) : null}
-                <Text style={styles.sub}>Sən istəyirsən</Text>
+                <Text style={styles.sub}>{t('Sən istəyirsən')}</Text>
                 <View style={styles.steps}>
                   {RES.map((k) => (
                     <Stepper key={k} k={k} value={want[k] ?? 0} max={999} onChange={(n) => setWant((d) => ({ ...d, [k]: n }))} />
@@ -201,36 +207,44 @@ export function DiplomacyModal({
                     ))}
                   </View>
                 ) : null}
-                <Text style={styles.hint}>Torpaq = şəhər və onun ərazisi. Paytaxtı vermək olmaz.</Text>
+                <Text style={styles.hint}>{t('Torpaq = şəhər və onun ərazisi. Paytaxtı vermək olmaz.')}</Text>
                 <Pressable style={[styles.btn, styles.yes, emptyDeal && { opacity: 0.4 }]} disabled={emptyDeal} onPress={() => send()}>
-                  <Text style={styles.btnTextDark}>📨 Ticarət təklifi göndər</Text>
+                  <Text style={styles.btnTextDark}>📨 {t('Ticarət təklifi göndər')}</Text>
                 </Pressable>
               </View>
             ) : null}
 
             {outgoing.length ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>📤 Göndərdiyin təkliflər</Text>
-                {outgoing.map((o) => (
-                  <Text key={o.id} style={styles.small}>
-                    • {offerText(state, o)} — cavab gözlənilir
-                  </Text>
-                ))}
+                <Text style={styles.sectionTitle}>📤 {t('Göndərdiyin təkliflər')}</Text>
+                {outgoing.map((o) => {
+                  const to = state.players.find((p) => p.id === o.to);
+                  const bits = [
+                    o.treaty === 'peace' ? '🕊️' : o.treaty === 'alliance' ? '🤝' : '⚖️',
+                    !dealEmpty(o.give) ? `${t('verirsən:')} ${dealTextT(o.give, state)}` : '',
+                    !dealEmpty(o.want) ? `${t('istəyirsən:')} ${dealTextT(o.want, state)}` : '',
+                  ].filter(Boolean);
+                  return (
+                    <Text key={o.id} style={styles.small}>
+                      • {to ? civShort(to.civId) : '?'} — {bits.join(' · ')} — {t('cavab gözlənilir')}
+                    </Text>
+                  );
+                })}
               </View>
             ) : null}
           </ScrollView>
           <Pressable style={styles.close} onPress={onClose}>
-            <Text style={styles.closeText}>Bağla</Text>
+            <Text style={styles.closeText}>{t('Bağla')}</Text>
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 12 },
-  box: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, maxHeight: '92%' },
+  box: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, flexShrink: 1 },
   title: { color: theme.gold, fontSize: 18, fontWeight: '900', marginBottom: 8 },
   section: { borderWidth: 1, borderColor: theme.panel2, borderRadius: 12, padding: 10, marginVertical: 6 },
   sectionTitle: { color: theme.text, fontWeight: '900', fontSize: 14, marginBottom: 6, marginTop: 4 },

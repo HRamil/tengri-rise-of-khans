@@ -1,6 +1,6 @@
 import { CIVS } from './civs';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
-import type { CivId, GameState, MapType, Player, Tile, WinMode } from './types';
+import type { CivId, Difficulty, GameState, MapType, Player, Tile, WinMode } from './types';
 
 export interface MapSize {
   id: string;
@@ -35,6 +35,18 @@ export const WIN_MODES: { id: WinMode; name: string; text: string }[] = [
   { id: 'conquest', name: 'Fəth', text: 'Bütün rəqib şəhərləri alan qalib gəlir' },
 ];
 export const SCORE_LIMITS = [3000, 5000, 8000, 12000];
+
+/**
+ * Computer rivals' strength. The computer never cheats with what it sees;
+ * it gets more (or less) income and plays more (or less) boldly.
+ */
+export const DIFFICULTIES: { id: Difficulty; name: string; text: string; income: number; start: { food: number; wood: number; stone: number; gold: number } }[] = [
+  { id: 'easy', name: 'Asan', text: 'Kompüter az qazanır, ehtiyatla döyüşür və sülhə tez razı olur', income: 0.55, start: { food: 0, wood: 0, stone: 0, gold: 0 } },
+  { id: 'normal', name: 'Normal', text: 'Kompüter səninlə eyni şərtlərdə oynayır', income: 1, start: { food: 0, wood: 0, stone: 0, gold: 0 } },
+  { id: 'hard', name: 'Çətin', text: 'Kompüter 30% çox qazanır, əlavə resursla başlayır və cəsarətlə hücum edir', income: 1.3, start: { food: 4, wood: 3, stone: 1, gold: 4 } },
+  { id: 'khagan', name: 'Xaqan', text: 'Kompüter 50% çox qazanır, böyük ehtiyatla başlayır, aqressiv oynayır və asan barışmır', income: 1.5, start: { food: 6, wood: 4, stone: 2, gold: 6 } },
+];
+export const difficultyOf = (s: Pick<GameState, 'difficulty'>) => DIFFICULTIES.find((d) => d.id === (s.difficulty ?? 'normal')) ?? DIFFICULTIES[1];
 export const DEFAULT_SCORE_LIMIT = 5000;
 /** Safety net so a game can't go on forever */
 export const MAX_ROUNDS_OPEN = 200;
@@ -46,6 +58,7 @@ export interface NewGameOptions {
   mapType?: MapType;
   winMode?: WinMode;
   scoreLimit?: number;
+  difficulty?: Difficulty;
   players: { civId: CivId; isAI: boolean; name?: string }[];
 }
 
@@ -142,6 +155,7 @@ export function newGame(opts: NewGameOptions): GameState {
     winMode: opts.winMode ?? 'score',
     scoreLimit: opts.scoreLimit ?? DEFAULT_SCORE_LIMIT,
     mapType: opts.mapType ?? 'pangea',
+    difficulty: opts.difficulty ?? 'normal',
     diplomacy: { relations: {}, since: {}, offers: [] },
   };
 
@@ -203,6 +217,10 @@ export function newGame(opts: NewGameOptions): GameState {
       explored: [],
       villagers: 0,
     };
+    if (po.isAI) {
+      const bonus = DIFFICULTIES.find((d) => d.id === s.difficulty)?.start;
+      if (bonus) for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] += bonus[k];
+    }
     s.players.push(p);
     const spot = spots[i];
     spot.terrain = 'field';

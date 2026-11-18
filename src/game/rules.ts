@@ -140,15 +140,22 @@ export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined 
   return cheaper(p, UPGRADE_COST[b.type as Workplace][lvl - 1]);
 }
 
-/** Why the building can't be raised (or undefined if it can — resources aside) */
-export function upgradeBlocker(p: Player, t: Tile): string | undefined {
+/**
+ * Why the building can't be raised (or undefined if it can — resources aside).
+ * Messages are Azerbaijani templates; params starting with "@tech:" are translated by the app.
+ */
+export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?: Record<string, string> } | undefined {
   const b = t.building;
-  if (!b || !isWorkplace(b.type) || t.owner !== p.id) return 'Burada yüksəldiləcək bina yoxdur';
+  if (!b || !isWorkplace(b.type) || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
   const lvl = b.level ?? 1;
-  if (lvl >= MAX_BUILDING_LEVEL) return 'Bina ən yüksək səviyyədədir';
+  if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
   const tech = LEVEL_TECH[b.type as Workplace][lvl - 1];
-  if (!hasTech(p.techs, p.civId, tech)) return `Əvvəl "${ALL_TECHS[tech]?.name ?? tech}" araşdırılmalıdır`;
+  if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${tech}` } };
   return undefined;
+}
+
+export function upgradeBlocker(p: Player, t: Tile): string | undefined {
+  return upgradeBlockerInfo(p, t)?.text;
 }
 
 /** Turns a farm needs to grow before the first harvest */

@@ -1,83 +1,87 @@
-import { CIVS, UNIT_NAMES } from './civs';
-import { BUILDING_NAMES } from './rules';
-import { ALL_TECHS } from './techs';
+// Replay lines for the app, in the chosen language (the server never uses this file).
+import { ordinalAz, t } from '@/i18n';
+import { buildingName, civKing, civTitle, engineText, playerName, techNameById, unitName } from '@/i18n/data';
 import type { GameEvent, GameState, Unit } from './types';
 
 function unitLabel(u: Unit | undefined): string {
-  if (!u) return 'vahid';
-  return u.name ? `${u.name}` : UNIT_NAMES[u.type];
+  if (!u) return t('vahid');
+  return u.name ? `${u.name}` : unitName(u.type);
 }
 
-/** Human-readable (Azerbaijani) line for a replay event. `before` = state before the round. */
+/** Human-readable line for a replay event. `before` = state before the round. */
 export function describeEvent(e: GameEvent, before: GameState, after: GameState): string {
-  const pname = (id: string) => after.players.find((p) => p.id === id)?.name ?? before.players.find((p) => p.id === id)?.name ?? id;
+  const pl = (id: string) => after.players.find((p) => p.id === id) ?? before.players.find((p) => p.id === id);
+  const pname = (id: string) => {
+    const p = pl(id);
+    return p ? playerName(p) : id;
+  };
   const inCargo = (st: GameState, id: string) => {
     for (const u of Object.values(st.units)) for (const c of u.cargo ?? []) if (c.id === id) return c;
     return undefined;
   };
   const findUnit = (id: string) => after.units[id] ?? before.units[id] ?? inCargo(after, id) ?? inCargo(before, id);
   const ruler = (id: string) => {
-    const p = after.players.find((pp) => pp.id === id) ?? before.players.find((pp) => pp.id === id);
-    const c = p ? CIVS[p.civId] : undefined;
-    return c ? `${c.title} ${c.king}` : 'Hökmdar';
+    const p = pl(id);
+    return p ? `${civTitle(p.civId)} ${civKing(p.civId)}` : t('Hökmdar');
   };
+  const p = pname(e.playerId);
   switch (e.kind) {
     case 'phase':
-      return `▶ ${e.text}`;
+      return `▶ ${t('{name} hərəkət edir', { name: p })}`;
     case 'move':
-      return `${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} hərəkət etdi`;
+      return t('{p}: {u} hərəkət etdi', { p, u: unitLabel(findUnit(e.unitId)) });
     case 'attack': {
       const a = unitLabel(findUnit(e.unitId));
       const d = unitLabel(findUnit(e.targetId));
-      let t = `⚔️ ${pname(e.playerId)}: ${a} → ${d} (−${e.damage})`;
-      if (e.killed) t += `, ${d} öldü`;
-      else if (e.retaliation) t += `, cavab −${e.retaliation}`;
-      if (e.attackerDied) t += `, ${a} həlak oldu`;
-      return t;
+      let s = `⚔️ ${p}: ${a} → ${d} (−${e.damage})`;
+      if (e.killed) s += ', ' + t('{u} öldü', { u: d });
+      else if (e.retaliation) s += ', ' + t('cavab −{n}', { n: e.retaliation });
+      if (e.attackerDied) s += ', ' + t('{u} həlak oldu', { u: a });
+      return s;
     }
     case 'capture':
-      return `🏳️ ${pname(e.playerId)} ${after.cities[e.cityId]?.name ?? 'kəndi'} tutdu`;
+      return `🏳️ ${t('{p} {city} tutdu', { p, city: after.cities[e.cityId]?.name ?? '?' })}`;
     case 'trainVillager':
-      return `👨‍🌾 ${pname(e.playerId)}: yeni kəndli hazırlandı`;
+      return `👨‍🌾 ${t('{p}: yeni kəndli hazırlandı', { p })}`;
     case 'train':
-      return `${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} hazırlandı`;
+      return t('{p}: {u} hazırlandı', { p, u: unitLabel(findUnit(e.unitId)) });
     case 'build':
-      return `${pname(e.playerId)}: ${BUILDING_NAMES[e.building]} tikildi`;
+      return t('{p}: {b} tikildi', { p, b: buildingName(e.building) });
     case 'assign':
-      return `👨‍🌾 ${pname(e.playerId)}: kəndli ${e.on ? 'işə göndərildi' : 'geri çağırıldı'}`;
+      return `👨‍🌾 ${e.on ? t('{p}: kəndli işə göndərildi', { p }) : t('{p}: kəndli geri çağırıldı', { p })}`;
     case 'upgrade': {
       const b = after.tiles[e.y * after.width + e.x]?.building;
-      return `⏫ ${pname(e.playerId)}: ${b ? BUILDING_NAMES[b.type] : 'bina'} ${e.level}-ci səviyyəyə yüksəldi`;
+      return `⏫ ${t('{p}: {b} {ord} səviyyəyə yüksəldi', { p, b: b ? buildingName(b.type) : t('bina'), ord: ordinalAz(e.level), n: e.level })}`;
     }
     case 'research':
-      return `📜 ${pname(e.playerId)}: ${ALL_TECHS[e.techId]?.name} öyrənildi`;
+      return `📜 ${t('{p}: {tech} öyrənildi', { p, tech: techNameById(e.techId) })}`;
     case 'levelUp':
-      return `⬆️ ${after.cities[e.cityId]?.name} ${e.level}-ci səviyyəyə çatdı`;
+      return `⬆️ ${t('{city} {ord} səviyyəyə çatdı', { city: after.cities[e.cityId]?.name ?? '?', ord: ordinalAz(e.level), n: e.level })}`;
     case 'commander':
-      return `🎖️ ${pname(e.playerId)}: sərkərdə ${e.name} ordaya qoşuldu`;
+      return `🎖️ ${t('{p}: sərkərdə {name} ordaya qoşuldu', { p, name: e.name })}`;
     case 'kingDied':
-      return `👑💀 ${pname(e.playerId)}: ${ruler(e.playerId)} həlak oldu! İmperiyada üsyan başladı`;
+      return `👑💀 ${t('{p}: {ruler} həlak oldu! İmperiyada üsyan başladı', { p, ruler: ruler(e.playerId) })}`;
     case 'kingReturns':
-      return `👑 ${pname(e.playerId)}: ${ruler(e.playerId)} ${after.cities[e.cityId]?.name} şəhərinə qayıtdı`;
+      return `👑 ${t('{p}: {ruler} {city} şəhərinə qayıtdı', { p, ruler: ruler(e.playerId), city: after.cities[e.cityId]?.name ?? '?' })}`;
     case 'rebellion':
-      return `🔥 ${pname(e.playerId)}: üsyan davam edir`;
+      return `🔥 ${t('{p}: üsyan davam edir', { p })}`;
     case 'eliminated':
-      return e.by ? `☠️ ${pname(e.playerId)} məğlub oldu — onu ${pname(e.by)} yıxdı` : `☠️ ${pname(e.playerId)} məğlub oldu`;
+      return e.by ? `☠️ ${t('{a} məğlub oldu — onu {b} öldürdü', { a: p, b: pname(e.by) })}` : `☠️ ${t('{a} məğlub oldu', { a: p })}`;
     case 'embark':
-      return `⛵ ${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} gəmiyə mindi`;
+      return `⛵ ${t('{p}: {u} gəmiyə mindi', { p, u: unitLabel(findUnit(e.unitId)) })}`;
     case 'disembark':
-      return `⚓ ${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} sahilə düşdü`;
+      return `⚓ ${t('{p}: {u} sahilə düşdü', { p, u: unitLabel(findUnit(e.unitId)) })}`;
     case 'offer':
-      return `📨 ${pname(e.playerId)} → ${pname(e.to)}: təklif göndərildi`;
+      return `📨 ${t('{a} → {b}: təklif göndərildi', { a: p, b: pname(e.to) })}`;
     case 'deal': {
-      const what = e.treaty === 'peace' ? 'sülh təklifini' : e.treaty === 'alliance' ? 'ittifaq təklifini' : 'ticarət təklifini';
+      const what = e.treaty === 'peace' ? t('sülh təklifini') : e.treaty === 'alliance' ? t('ittifaq təklifini') : t('ticarət təklifini');
       return e.accepted
-        ? `🤝 ${pname(e.playerId)} ${pname(e.from)}-in ${what} qəbul etdi (${e.text})`
-        : `✋ ${pname(e.playerId)} ${pname(e.from)}-in ${what} rədd etdi`;
+        ? `🤝 ${t('{a} {b} tərəfindən gələn {what} qəbul etdi', { a: p, b: pname(e.from), what })} (${e.text})`
+        : `✋ ${t('{a} {b} tərəfindən gələn {what} rədd etdi', { a: p, b: pname(e.from), what })}`;
     }
     case 'war':
-      return `⚔️ ${pname(e.playerId)} ${pname(e.target)}-ə müharibə elan etdi!`;
+      return `⚔️ ${t('{a} → {b}: müharibə elan olundu', { a: p, b: pname(e.target) })}`;
     case 'fail':
-      return `✖ ${pname(e.playerId)}: ${e.text}`;
+      return `✖ ${p}: ${engineText(e.text, e.params)}`;
   }
 }

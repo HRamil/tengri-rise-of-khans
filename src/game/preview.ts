@@ -24,10 +24,11 @@ export function planPreview(state: GameState, pid: string, orders: Order[]): { s
   return { state: s, failed };
 }
 
-export function firstFailText(state: GameState, pid: string, orders: Order[]): string | undefined {
+/** Why the last order would fail: an Azerbaijani template and its params (the app translates) */
+export function firstFail(state: GameState, pid: string, orders: Order[]): { text: string; params?: Record<string, string | number> } | undefined {
   const s = planPreview(state, pid, orders.slice(0, -1)).state;
   const ev: GameEvent[] = [];
   applyOrder(s, player(s, pid), orders[orders.length - 1], ev);
   const f = ev.find((e) => e.kind === 'fail');
-  return f && f.kind === 'fail' ? f.text : undefined;
+  return f && f.kind === 'fail' ? { text: f.text, params: f.params } : undefined;
 }

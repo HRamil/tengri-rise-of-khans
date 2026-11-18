@@ -5,7 +5,9 @@ import Svg from "react-native-svg";
 
 import { ELITE, UnitFigure } from "@/components/MapArt";
 import { theme } from "@/components/theme";
-import { BASE_UNITS, UNIT_NAMES } from "@/game/civs";
+import { BASE_UNITS } from "@/game/civs";
+import { t, useLang } from "@/i18n";
+import { unitName } from "@/i18n/data";
 import type { UnitType } from "@/game/types";
 
 const ORDER: (UnitType | "villager")[] = [
@@ -16,7 +18,9 @@ const ORDER: (UnitType | "villager")[] = [
   "rider",
   "horseArcher",
   "catapult",
+  "boat",
   "ship",
+  "bigShip",
   "janissary",
   "qizilbash",
   "boru",
@@ -42,33 +46,34 @@ const ORDER: (UnitType | "villager")[] = [
 
 /** All unit figures with their base stats */
 export default function Units() {
+  useLang();
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.head}>
         <Pressable onPress={() => router.back()}>
-          <Text style={styles.back}>‹ Geri</Text>
+          <Text style={styles.back}>‹ {t("Geri")}</Text>
         </Pressable>
-        <Text style={styles.title}>Vahidlər</Text>
+        <Text style={styles.title}>{t("Vahidlər")}</Text>
       </View>
       <ScrollView contentContainerStyle={styles.grid}>
-        {ORDER.map((t) => {
-          const st = t === "villager" ? undefined : BASE_UNITS[t];
+        {ORDER.map((u) => {
+          const st = u === "villager" ? undefined : BASE_UNITS[u];
           return (
-            <View key={t} style={styles.card}>
+            <View key={u} style={styles.card}>
               <Svg width={84} height={84} viewBox="-30 -58 60 64">
                 <UnitFigure
-                  type={t}
+                  type={u}
                   color="#c0392b"
-                  elite={t !== "villager" && ELITE.includes(t)}
+                  elite={u !== "villager" && ELITE.includes(u)}
                 />
               </Svg>
               <Text style={styles.name}>
-                {t === "villager" ? "Kəndli" : UNIT_NAMES[t]}
+                {unitName(u)}
               </Text>
               <Text style={styles.stats}>
                 {st
                   ? `❤️${st.hp} ⚔️${st.attack} 🛡${st.defense} 👣${st.move} 🎯${st.range}`
-                  : "Binalarda işləyir"}
+                  : t("Binalarda işləyir")}
               </Text>
             </View>
           );

@@ -18,11 +18,11 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
-import { MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, newGame } from '../src/game/mapgen';
+import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
 import { resolveRound, type Frame } from '../src/game/turn';
-import type { CivId, GameState, MapType, Order, WinMode } from '../src/game/types';
-import { compactFrames, viewFor } from '../src/game/view';
+import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
+import { compactFrames, remember, viewFor, type FogMemory } from '../src/game/view';
 
 // Load server/.env when running without Docker (Docker passes it via env_file).
 // Values already set in the environment win.
@@ -81,6 +81,14 @@ interface User {
   lastSeen?: number;
   /** blocked by an admin: cannot log in or play */
   banned?: boolean;
+  /** friends (user ids) */
+  friends?: string[];
+  /** friend requests waiting for this user's answer (from user ids) */
+  friendIn?: string[];
+  /** requests this user sent and nobody answered yet */
+  friendOut?: string[];
+  /** invitations to online games waiting in the lobby */
+  invites?: { gameId: string; from: string; at: number }[];
 }
 
 interface Seat {
@@ -95,7 +103,7 @@ interface Game {
   hostId: string;
   status: 'lobby' | 'playing' | 'over';
   createdAt: number;
-  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: MapType; winMode?: WinMode; scoreLimit?: number };
+  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: MapType; winMode?: WinMode; scoreLimit?: number; difficulty?: Difficulty };
   seats: Seat[];
   state?: GameState;
   /** orders submitted for the current round, by player id */
@@ -104,6 +112,17 @@ interface Game {
   /** frames of the last resolved round, for replays */
   lastFrames?: Frame[];
   lastRound?: number;
+  /** per player: what they last saw of places now out of sight */
+  memory?: Record<string, FogMemory>;
+  /** the same, as it was before the last round (for the replay's first frame) */
+  memoryBefore?: Record<string, FogMemory>;
+}
+
+/** Update every player's fog memory with what they see now */
+function rememberAll(g: Game) {
+  const s = g.state!;
+  g.memory ??= {};
+  for (const p of s.players) remember(s, p.id, (g.memory[p.id] ??= { tiles: {}, cities: {} }));
 }
 
 const users = new Map<string, User>();
@@ -160,6 +179,12 @@ const newCode = () => {
 
 const sockets = new Map<string, Set<WebSocket>>(); // userId -> sockets
 
+/** Tell one user that something about friends/invites changed */
+function pingUser(userId: string, type = 'friends') {
+  const msg = JSON.stringify({ type });
+  for (const ws of sockets.get(userId) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+}
+
 function ping(g: Game) {
   const msg = JSON.stringify({ type: 'game', id: g.id });
   for (const s of g.seats) for (const ws of sockets.get(s.userId) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
@@ -183,6 +208,7 @@ function startGame(g: Game) {
     mapType: g.settings.mapType,
     winMode: g.settings.winMode,
     scoreLimit: g.settings.scoreLimit,
+    difficulty: g.settings.difficulty,
     players: [
       ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name })),
       ...aiCivs.map((c) => ({ civId: c.id, isAI: true })),
@@ -190,6 +216,7 @@ function startGame(g: Game) {
   });
   g.status = 'playing';
   g.orders = {};
+  rememberAll(g);
   armDeadline(g);
 }
 
@@ -211,8 +238,12 @@ function resolve(g: Game) {
     all[p.id] = p.isAI ? planAI(s, p.id) : (g.orders[p.id] ?? []);
   }
   const frames: Frame[] = [{ state: s, events: 0 }];
+  g.memoryBefore = JSON.parse(JSON.stringify(g.memory ?? {}));
   g.state = resolveRound(s, all, frames);
   g.lastFrames = frames;
+  // what each player saw during the round's steps
+  g.memory ??= {};
+  for (const p of s.players) for (const f of frames) remember(f.state, p.id, (g.memory[p.id] ??= { tiles: {}, cities: {} }));
   g.lastRound = s.round;
   g.orders = {};
   if (g.state.over) {
@@ -472,6 +503,15 @@ function deleteUser(u: User) {
     ping(g);
     maybeResolve(g);
   }
+  // forget the account in everyone's friend lists
+  for (const o of users.values()) {
+    const had = [o.friends, o.friendIn, o.friendOut].some((l) => l?.includes(u.id));
+    o.friends = o.friends?.filter((x) => x !== u.id);
+    o.friendIn = o.friendIn?.filter((x) => x !== u.id);
+    o.friendOut = o.friendOut?.filter((x) => x !== u.id);
+    o.invites = o.invites?.filter((x) => x.from !== u.id);
+    if (had) pingUser(o.id);
+  }
   users.delete(u.id);
   byToken.delete(u.token);
   if (u.email) byEmail.delete(u.email);
@@ -532,12 +572,130 @@ app.get('/privacy', (_req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  res.json({ id: u.id, name: u.name });
+  // profile numbers from the online games this account sat in
+  let played = 0;
+  let won = 0;
+  let playing = 0;
+  for (const g of games.values()) {
+    const i = g.seats.findIndex((s) => s.userId === u.id);
+    if (i < 0) continue;
+    if (g.status === 'playing') playing++;
+    if (g.status !== 'over' || !g.state) continue;
+    played++;
+    const pid = `p${i}`;
+    if (g.state.winner === pid || g.state.winners?.includes(pid)) won++;
+  }
+  res.json({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, stats: { played, won, playing, friends: u.friends?.length ?? 0 } });
+});
+
+// ---------- friends ----------
+
+const ONLINE_MS = 3 * 60_000;
+const isOnline = (o: User) => (sockets.get(o.id)?.size ?? 0) > 0 || Date.now() - (o.lastSeen ?? 0) < ONLINE_MS;
+const brief = (id: string) => {
+  const o = users.get(id);
+  return o ? { id: o.id, name: o.name, online: isOnline(o), lastSeen: o.lastSeen } : undefined;
+};
+const without = (list: string[] | undefined, id: string) => (list ?? []).filter((x) => x !== id);
+
+app.get('/api/friends', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const invites = (u.invites ?? [])
+    .map((iv) => {
+      const g = games.get(iv.gameId);
+      if (!g || g.status !== 'lobby' || g.seats.some((s) => s.userId === u.id)) return undefined;
+      return { gameId: g.id, code: g.code, from: users.get(iv.from)?.name ?? '?', at: iv.at, seats: g.seats.length, maxHumans: g.settings.maxHumans };
+    })
+    .filter(Boolean);
+  res.json({
+    friends: (u.friends ?? []).map(brief).filter(Boolean).sort((a, b) => Number(b!.online) - Number(a!.online) || a!.name.localeCompare(b!.name)),
+    incoming: (u.friendIn ?? []).map(brief).filter(Boolean),
+    outgoing: (u.friendOut ?? []).map(brief).filter(Boolean),
+    invites,
+  });
+});
+
+app.post('/api/friends/request', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const name = String(req.body?.name ?? '').trim().toLowerCase();
+  const o = byUsername.get(name) ?? [...users.values()].find((x) => x.name.toLowerCase() === name);
+  if (!o || !o.email) return bad(res, 'Bu adda oyunçu tapılmadı', 404);
+  if (o.id === u.id) return bad(res, 'Özünü dost əlavə edə bilməzsən');
+  if (u.friends?.includes(o.id)) return bad(res, 'Artıq dostsunuz');
+  if (u.friendIn?.includes(o.id)) {
+    // they asked first: this is a yes
+    u.friendIn = without(u.friendIn, o.id);
+    o.friendOut = without(o.friendOut, u.id);
+    u.friends = [...(u.friends ?? []), o.id];
+    o.friends = [...(o.friends ?? []), u.id];
+  } else {
+    if (u.friendOut?.includes(o.id)) return bad(res, 'İstək artıq göndərilib');
+    if ((u.friendOut?.length ?? 0) >= 100) return bad(res, 'Çox istək göndərmisən');
+    u.friendOut = [...(u.friendOut ?? []), o.id];
+    o.friendIn = [...(o.friendIn ?? []), u.id];
+  }
+  saveUsers();
+  pingUser(o.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/friends/accept', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const o = users.get(String(req.body?.id ?? ''));
+  if (!o || !u.friendIn?.includes(o.id)) return bad(res, 'İstək tapılmadı', 404);
+  u.friendIn = without(u.friendIn, o.id);
+  o.friendOut = without(o.friendOut, u.id);
+  if (!u.friends?.includes(o.id)) u.friends = [...(u.friends ?? []), o.id];
+  if (!o.friends?.includes(u.id)) o.friends = [...(o.friends ?? []), u.id];
+  saveUsers();
+  pingUser(o.id);
+  res.json({ ok: true });
+});
+
+/** decline a request, cancel your own, or remove a friend */
+app.post('/api/friends/remove', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const id = String(req.body?.id ?? '');
+  const o = users.get(id);
+  u.friends = without(u.friends, id);
+  u.friendIn = without(u.friendIn, id);
+  u.friendOut = without(u.friendOut, id);
+  u.invites = (u.invites ?? []).filter((x) => x.from !== id);
+  if (o) {
+    o.friends = without(o.friends, u.id);
+    o.friendIn = without(o.friendIn, u.id);
+    o.friendOut = without(o.friendOut, u.id);
+    o.invites = (o.invites ?? []).filter((x) => x.from !== u.id);
+    pingUser(o.id);
+  }
+  saveUsers();
+  res.json({ ok: true });
+});
+
+app.post('/api/games/:id/invite', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  if (!g || !g.seats.some((s) => s.userId === u.id)) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'lobby') return bad(res, 'Oyun artıq başlayıb');
+  const o = users.get(String(req.body?.friendId ?? ''));
+  if (!o || !u.friends?.includes(o.id)) return bad(res, 'Yalnız dostlarını dəvət edə bilərsən');
+  if (g.seats.some((s) => s.userId === o.id)) return bad(res, 'Bu dost artıq oyundadır');
+  o.invites = [...(o.invites ?? []).filter((x) => x.gameId !== g.id), { gameId: g.id, from: u.id, at: Date.now() }].slice(-20);
+  saveUsers();
+  pingUser(o.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/invites/dismiss', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  u.invites = (u.invites ?? []).filter((x) => x.gameId !== String(req.body?.gameId ?? ''));
+  saveUsers();
+  res.json({ ok: true });
 });
 
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit } = req.body ?? {};
+  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const size = MAP_SIZES.find((m) => m.id === sizeId);
   if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
@@ -557,6 +715,7 @@ app.post('/api/games', auth, (req, res) => {
       mapType: MAP_TYPES.some((m) => m.id === mapType) ? mapType : 'pangea',
       winMode: WIN_MODES.some((m) => m.id === winMode) ? winMode : 'score',
       scoreLimit: SCORE_LIMITS.includes(Number(scoreLimit)) ? Number(scoreLimit) : 5000,
+      difficulty: DIFFICULTIES.some((d) => d.id === difficulty) ? difficulty : 'normal',
     },
     seats: [{ userId: u.id, name: u.name, civId }],
     orders: {},
@@ -577,6 +736,7 @@ app.post('/api/games/join', auth, (req, res) => {
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   if (g.seats.some((s) => s.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);
   g.seats.push({ userId: u.id, name: u.name, civId });
+  u.invites = u.invites?.filter((x) => x.gameId !== g.id);
   saveGame(g);
   ping(g);
   res.json(summary(g, u.id));
@@ -621,7 +781,7 @@ app.get('/api/games/:id/state', auth, (req, res) => {
   const sinceRound = Number(req.query.since ?? 0);
   res.json({
     me: pid,
-    view: viewFor(g.state, pid),
+    view: viewFor(g.state, pid, g.memory?.[pid]),
     status: g.status,
     submitted: pid in g.orders,
     waitingFor: waitingFor(g).map((id) => g.state!.players.find((p) => p.id === id)?.name ?? id),
@@ -629,7 +789,7 @@ app.get('/api/games/:id/state', auth, (req, res) => {
     // replay of the last round, only if the client hasn't seen it yet
     replay:
       g.lastFrames && g.lastRound && g.lastRound >= sinceRound
-        ? { round: g.lastRound, frames: compactFrames(g.lastFrames, pid), before: viewFor(g.lastFrames[0].state, pid) }
+        ? { round: g.lastRound, frames: compactFrames(g.lastFrames, pid, g.memoryBefore?.[pid]), before: viewFor(g.lastFrames[0].state, pid, g.memoryBefore?.[pid]) }
         : undefined,
   });
 });

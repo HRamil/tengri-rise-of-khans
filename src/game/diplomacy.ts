@@ -1,5 +1,4 @@
 // Diplomacy: war / peace / alliance, offers (resources, cities, treaties) and the computer's choices.
-import { CIVS } from './civs';
 import type { Deal, Diplomacy, GameEvent, GameState, Offer, Player, Resources, Treaty } from './types';
 
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
@@ -42,7 +41,6 @@ export function allies(s: GameState, pid: string): string[] {
   return s.players.filter((p) => p.alive && p.id !== pid && relation(s, pid, p.id) === 'alliance').map((p) => p.id);
 }
 
-export const TREATY_TEXT: Record<Treaty, string> = { war: '⚔️ Müharibə', peace: '🕊️ Sülh', alliance: '🤝 İttifaq' };
 
 export function dealEmpty(d: Deal): boolean {
   return !RES.some((k) => (d[k] ?? 0) > 0) && !(d.cities?.length);
@@ -51,28 +49,21 @@ export function dealEmpty(d: Deal): boolean {
 export function dealText(s: GameState, d: Deal): string {
   const parts = RES.filter((k) => (d[k] ?? 0) > 0).map((k) => `${RES_ICON[k]}${d[k]}`);
   for (const id of d.cities ?? []) parts.push(`🏠${s.cities[id]?.name ?? '?'}`);
-  return parts.join(' ') || 'heç nə';
+  return parts.join(' ') || '—';
 }
 
-export function offerText(s: GameState, o: Offer): string {
-  const name = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
-  const bits: string[] = [];
-  if (o.treaty === 'peace') bits.push('🕊️ sülh');
-  if (o.treaty === 'alliance') bits.push('🤝 ittifaq');
-  if (!dealEmpty(o.give)) bits.push(`verir: ${dealText(s, o.give)}`);
-  if (!dealEmpty(o.want)) bits.push(`istəyir: ${dealText(s, o.want)}`);
-  return `${name(o.from)} → ${name(o.to)}: ${bits.join(' · ') || 'boş təklif'}`;
-}
 
-/** Why this player can't hand over this deal right now (undefined = can) */
-export function dealBlocker(s: GameState, pid: string, d: Deal): string | undefined {
+export type Why = { text: string; params?: Record<string, string> };
+
+/** Why this player can't hand over this deal right now (undefined = can). Texts are templates. */
+export function dealBlocker(s: GameState, pid: string, d: Deal): Why | undefined {
   const p = s.players.find((pp) => pp.id === pid);
-  if (!p || !p.alive) return 'Oyunçu artıq yoxdur';
-  for (const k of RES) if ((d[k] ?? 0) < 0 || (d[k] ?? 0) > p.resources[k]) return `${p.name}: ${RES_ICON[k]} çatmır`;
+  if (!p || !p.alive) return { text: 'Oyunçu artıq yoxdur' };
+  for (const k of RES) if ((d[k] ?? 0) < 0 || (d[k] ?? 0) > p.resources[k]) return { text: '{player}: {res} çatmır', params: { player: `@player:${pid}`, res: RES_ICON[k] } };
   for (const id of d.cities ?? []) {
     const c = s.cities[id];
-    if (!c || c.owner !== pid) return `${c?.name ?? 'Şəhər'} artıq ${p.name}-in deyil`;
-    if (c.isCapital) return 'Paytaxtı vermək olmaz';
+    if (!c || c.owner !== pid) return { text: '{city} artıq bu oyunçunun deyil', params: { city: c?.name ?? '?' } };
+    if (c.isCapital) return { text: 'Paytaxtı vermək olmaz' };
   }
   return undefined;
 }
@@ -86,11 +77,11 @@ function hand(s: GameState, from: Player, to: Player, d: Deal, setOwner: (cityId
   for (const id of d.cities ?? []) setOwner(id, to.id);
 }
 
-/** Carry out an accepted offer. Returns a failure text if it can't be done any more. */
-export function executeOffer(s: GameState, o: Offer, setOwner: (cityId: string, owner: string) => void): string | undefined {
+/** Carry out an accepted offer. Returns why it failed if it can't be done any more. */
+export function executeOffer(s: GameState, o: Offer, setOwner: (cityId: string, owner: string) => void): Why | undefined {
   const from = s.players.find((p) => p.id === o.from);
   const to = s.players.find((p) => p.id === o.to);
-  if (!from?.alive || !to?.alive) return 'Oyunçu artıq yoxdur';
+  if (!from?.alive || !to?.alive) return { text: 'Oyunçu artıq yoxdur' };
   const why = dealBlocker(s, o.from, o.give) ?? dealBlocker(s, o.to, o.want);
   if (why) return why;
   hand(s, from, to, o.give, setOwner);
@@ -156,9 +147,13 @@ export function aiAccepts(s: GameState, o: Offer): boolean {
   const mine = power(s, me.id);
   const theirs = power(s, o.from);
   const rel = relation(s, me.id, o.from);
+  const diff = s.difficulty ?? 'normal';
   if (o.treaty === 'peace' && rel === 'war') {
     // a weaker or equal side is happy to stop; a much stronger one wants a payment
-    const need = mine > theirs * 1.4 ? 6 + (mine - theirs) : 0;
+    // (easy rivals make peace gladly, a Khagan-level rival only for a real price)
+    const strong = diff === 'easy' ? 2 : diff === 'khagan' ? 1.1 : diff === 'hard' ? 1.25 : 1.4;
+    const extra = diff === 'khagan' ? 6 : diff === 'hard' ? 3 : 0;
+    const need = mine > theirs * strong ? 6 + extra + (mine - theirs) : extra;
     return get - give >= need;
   }
   if (o.treaty === 'alliance') {
@@ -212,7 +207,12 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
       const age = treatyAge(s, pid, other.id);
       // once there is nothing left to research, a strong ruler grows restless
       const bored = me.techs.length >= 40;
-      if (age >= 10 && mine > theirs * (bored ? 1.3 : 2.2) && rnd() < (bored ? 0.3 : 0.12)) out.push({ kind: 'declareWar', target: other.id });
+      const diff = s.difficulty ?? 'normal';
+      // easy rivals never break a peace; hard ones do it sooner
+      const ratio = diff === 'khagan' ? 1.3 : diff === 'hard' ? 1.7 : bored ? 1.3 : 2.2;
+      const minAge = diff === 'khagan' ? 5 : diff === 'hard' ? 7 : 10;
+      const chance = diff === 'khagan' ? 0.35 : diff === 'hard' ? 0.2 : bored ? 0.3 : 0.12;
+      if (diff !== 'easy' && age >= minAge && mine > theirs * ratio && rnd() < chance) out.push({ kind: 'declareWar', target: other.id });
       else if (age >= 4 && canOffer(other.id, 8) && rnd() < 0.15) {
         out.push({ kind: 'offer', to: other.id, give: {}, want: {}, treaty: 'alliance' });
       }
@@ -229,9 +229,5 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
   return out;
 }
 
-export function rulerName(s: GameState, pid: string): string {
-  const p = s.players.find((pp) => pp.id === pid);
-  return p ? `${CIVS[p.civId].short} (${CIVS[p.civId].king})` : pid;
-}
 
 export type { GameEvent };

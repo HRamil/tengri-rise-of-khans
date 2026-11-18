@@ -1,15 +1,23 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/components/theme';
-import { api, checkLogin, loadSession, logout } from '@/net/api';
+import { t, useLang } from '@/i18n';
+import { api, checkLogin, loadSession, subscribe } from '@/net/api';
 
 export default function Menu() {
+  useLang();
   // nobody plays without a login confirmed by an e-mail code
   const [me, setMe] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [badge, setBadge] = useState(0);
+  const refreshBadge = useCallback(() => {
+    api
+      .friends()
+      .then((f) => setBadge(f.incoming.length + f.invites.length))
+      .catch(() => {});
+  }, []);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -19,13 +27,15 @@ export default function Menu() {
         setMe(s.name ?? '');
         checkLogin().then((r) => {
           if (live && r === 'invalid') router.replace('/register');
+          if (live && r === 'ok') refreshBadge();
         });
       });
       return () => {
         live = false;
       };
-    }, []),
+    }, [refreshBadge]),
   );
+  useEffect(() => subscribe(() => {}, refreshBadge), [refreshBadge]);
 
   if (me === null)
     return (
@@ -38,120 +48,56 @@ export default function Menu() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <View style={styles.user}>
-        <Text style={styles.userName}>👋 {me}</Text>
-        <Pressable
-          hitSlop={10}
-          onPress={async () => {
-            await logout();
-            router.replace('/register');
-          }}
-        >
-          <Text style={styles.userOut}>Çıxış</Text>
+      <View style={styles.top}>
+        <Pressable style={styles.chip} onPress={() => router.push('/friends')} hitSlop={6}>
+          <Text style={styles.chipText}>👥 {t('Dostlar')}</Text>
+          {badge ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          ) : null}
         </Pressable>
-        <Pressable hitSlop={10} onPress={() => setDeleting(true)}>
-          <Text style={styles.userOut}>Hesabı sil</Text>
+        <Pressable style={styles.chip} onPress={() => router.push('/profile')} hitSlop={6}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(me[0] ?? '?').toUpperCase()}</Text>
+          </View>
+          <Text style={styles.chipText} numberOfLines={1}>
+            {me}
+          </Text>
         </Pressable>
       </View>
-      <DeleteAccount visible={deleting} onClose={() => setDeleting(false)} />
       <View style={styles.center}>
         <Text style={styles.wolf}>🐺</Text>
         <Text style={styles.title}>TENGRI</Text>
         <Text style={styles.subtitle}>Rise of Khans</Text>
-        <Text style={styles.az}>Xaqanların Yüksəlişi</Text>
+        <Text style={styles.az}>{t('Xaqanların Yüksəlişi')}</Text>
         <Pressable style={styles.button} onPress={() => router.push('/civ')}>
-          <Text style={styles.buttonText}>Kompüterə qarşı</Text>
+          <Text style={styles.buttonText}>{t('Kompüterə qarşı')}</Text>
         </Pressable>
         <Pressable style={[styles.button, styles.buttonGap]} onPress={() => router.push({ pathname: '/civ', params: { mode: 'hotseat' } })}>
-          <Text style={styles.buttonText}>Bir telefonda</Text>
+          <Text style={styles.buttonText}>{t('Bir telefonda')}</Text>
         </Pressable>
         <Pressable style={[styles.button, styles.buttonGap]} onPress={() => router.push('/online')}>
-          <Text style={styles.buttonText}>Online</Text>
+          <Text style={styles.buttonText}>{t('Online')}</Text>
         </Pressable>
         <Pressable style={styles.button2} onPress={() => router.push('/units')}>
-          <Text style={styles.button2Text}>Vahidlər</Text>
+          <Text style={styles.button2Text}>{t('Vahidlər')}</Text>
         </Pressable>
-        <Text style={styles.note}>22 xalq · kompüter, bir telefonda və ya online</Text>
+        <Text style={styles.note}>{t('22 xalq · kompüter, bir telefonda və ya online')}</Text>
       </View>
     </SafeAreaView>
   );
 }
 
-/** Google Play: an account made in the app must be deletable from the app */
-function DeleteAccount({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const close = () => {
-    setPassword('');
-    setError('');
-    onClose();
-  };
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.modalBg}>
-        <View style={styles.modal}>
-          <Text style={styles.modalTitle}>Hesabı həmişəlik sil</Text>
-          <Text style={styles.modalText}>
-            İstifadəçi adın, e-poçtun və şifrən serverdən silinəcək. Davam edən online oyunlarda imperiyan kompüterə veriləcək. Bu geri qaytarılmır.
-          </Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Şifrə"
-            placeholderTextColor={theme.dim}
-            secureTextEntry
-            value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              setError('');
-            }}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <View style={styles.modalRow}>
-            <Pressable style={styles.cancel} onPress={close}>
-              <Text style={styles.button2Text}>İmtina</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.danger, (busy || !password) && { opacity: 0.5 }]}
-              disabled={busy || !password}
-              onPress={async () => {
-                setBusy(true);
-                try {
-                  await api.deleteAccount(password);
-                  await logout();
-                  close();
-                  router.replace('/register');
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : 'Xəta');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Text style={styles.dangerText}>{busy ? '…' : 'Sil'}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
-  modal: { backgroundColor: theme.panel, borderRadius: 14, padding: 18 },
-  modalTitle: { color: theme.danger, fontSize: 18, fontWeight: '900' },
-  modalText: { color: theme.text, marginTop: 8, fontSize: 13 },
-  input: { backgroundColor: theme.panel2, color: theme.text, borderRadius: 10, padding: 12, marginTop: 14 },
-  error: { color: theme.danger, marginTop: 6, fontSize: 13 },
-  modalRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  cancel: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10, borderWidth: 2, borderColor: theme.gold },
-  danger: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10, backgroundColor: theme.danger },
-  dangerText: { color: '#fff', fontWeight: '900' },
   root: { flex: 1, backgroundColor: theme.bg },
-  user: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 8 },
-  userName: { color: theme.text, fontWeight: '800' },
-  userOut: { color: theme.dim, textDecorationLine: 'underline' },
+  top: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.panel, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 200 },
+  chipText: { color: theme.text, fontWeight: '800', flexShrink: 1 },
+  avatar: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.gold, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: theme.bg, fontWeight: '900' },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '900' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   wolf: { fontSize: 72 },
   title: { fontSize: 48, fontWeight: '900', color: theme.gold, letterSpacing: 8 },

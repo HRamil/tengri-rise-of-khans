@@ -1,0 +1,63 @@
+// Every text the app translates must exist in all languages with the same {placeholders}.
+// npx tsx scripts/i18n-check.ts
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { EN } from '../src/i18n/en';
+import { RU } from '../src/i18n/ru';
+import { TR } from '../src/i18n/tr';
+
+const root = path.join(__dirname, '..');
+const files: string[] = [];
+const walk = (d: string) => {
+  for (const f of fs.readdirSync(d)) {
+    const p = path.join(d, f);
+    if (fs.statSync(p).isDirectory()) {
+      if (!p.includes(`${path.sep}i18n`)) walk(p);
+    } else if (/\.tsx?$/.test(f)) files.push(p);
+  }
+};
+walk(path.join(root, 'src'));
+
+const keys = new Map<string, string>();
+const add = (k: string, from: string) => {
+  if (/[A-Za-zəğıöüçşƏĞİÖÜÇŞ]/.test(k)) keys.set(k, from);
+};
+const unq = (s: string) => s.replace(/\\'/g, "'").replace(/\\"/g, '"');
+for (const f of files) {
+  const s = fs.readFileSync(f, 'utf8');
+  const rel = path.relative(root, f);
+  for (const m of s.matchAll(/(?<![\w.])(?:t|tr)\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) add(unq(m[2]), rel);
+  if (/game[/\\](turn|rules|diplomacy)\.ts$/.test(f)) {
+    for (const m of s.matchAll(/fail\(ev, p, (?:naval \? )?'((?:\\.|[^'])*)'(?: : '((?:\\.|[^'])*)')?/g)) {
+      add(unq(m[1]), rel);
+      if (m[2]) add(unq(m[2]), rel);
+    }
+    for (const m of s.matchAll(/text: '((?:\\.|[^'])*)'/g)) add(unq(m[1]), rel);
+  }
+  if (f.endsWith('mapgen.ts')) for (const m of s.matchAll(/(?:name|text): '([^']*)'/g)) add(m[1], rel);
+  if (f.endsWith('api.ts')) for (const m of s.matchAll(/label: '([^']*)'/g)) add(m[1], rel);
+  if (f.endsWith('CivDetails.tsx')) for (const m of s.matchAll(/\['\w+', '([^']*)'\]/g)) add(m[1], rel);
+}
+const server = fs.readFileSync(path.join(root, 'server/index.ts'), 'utf8');
+for (const m of server.matchAll(/(?:bad\(res, |error: )'((?:\\.|[^'])*)'/g)) add(unq(m[1]), 'server');
+
+const ph = (s: string) => new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => (m[1] === 'ord' ? 'n' : m[1])));
+let bad = 0;
+for (const [name, dict] of [['en', EN], ['ru', RU], ['tr', TR]] as const) {
+  for (const [k, from] of keys) {
+    const v = dict[k];
+    if (v === undefined) {
+      console.log(`missing ${name}: "${k}" (${from})`);
+      bad++;
+      continue;
+    }
+    const a = ph(k);
+    for (const p of ph(v)) if (!a.has(p) && p !== 'n') {
+      console.log(`placeholder ${name}: {${p}} not in "${k}"`);
+      bad++;
+    }
+  }
+}
+console.log(bad ? `${bad} problems` : `all ${keys.size} texts translated in en, ru, tr`);
+process.exit(bad ? 1 : 0);

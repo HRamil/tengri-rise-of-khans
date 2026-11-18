@@ -1,4 +1,5 @@
 import { CIVS } from './civs';
+import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
 import { ALL_TECHS, techCost } from './techs';
 import {
@@ -8,7 +9,7 @@ import {
   buildingCost,
   rebellionRounds,
   unitCost,
-  upgradeBlocker,
+  upgradeBlockerInfo,
   upgradeCost,
   availableTechs,
   buildableHere,
@@ -131,8 +132,9 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   return s;
 }
 
-function fail(ev: GameEvent[], p: Player, text: string) {
-  ev.push({ kind: 'fail', playerId: p.id, text });
+/** `text` is an Azerbaijani template; the app translates it and fills in `params` */
+function fail(ev: GameEvent[], p: Player, text: string, params?: Record<string, string | number>) {
+  ev.push(params ? { kind: 'fail', playerId: p.id, text, params } : { kind: 'fail', playerId: p.id, text });
 }
 
 export function applyOrder(s: GameState, p: Player, o: Order, ev: GameEvent[]): void {
@@ -197,8 +199,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
       const naval = isNaval(o.unitType);
       const port = naval ? freePort(s, c) : undefined;
-      if (naval && !port) return fail(ev, p, `${c.name}: boş liman yoxdur — dəniz kənarında liman tik`);
-      if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
+      if (naval && !port) return fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
+      if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
         return fail(ev, p, naval ? 'Gəmi limiti doludur — hər liman 1 gəmi yeri verir' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
@@ -249,8 +251,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'upgrade': {
       const t = tileAt(s, o.x, o.y);
       if (!t) return fail(ev, p, 'Burada bina yoxdur');
-      const why = upgradeBlocker(p, t);
-      if (why) return fail(ev, p, why);
+      const why = upgradeBlockerInfo(p, t);
+      if (why) return fail(ev, p, why.text, why.params);
       const cost = upgradeCost(p, t)!;
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
@@ -312,7 +314,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.treaty === 'alliance' && rel === 'alliance') return fail(ev, p, 'Onsuz da müttəfiqsiniz');
       if (o.treaty === 'alliance' && rel === 'war') return fail(ev, p, 'İttifaqdan əvvəl sülh bağlamaq lazımdır');
       const why = dealBlocker(s, p.id, give);
-      if (why) return fail(ev, p, why);
+      if (why) return fail(ev, p, why.text, why.params);
       for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
       if (!hasOfferRoom(s, p.id, to.id)) return fail(ev, p, 'Bu oyunçuya artıq təklif göndərmisən — cavab gözlə');
       const offerId = newId(s, 'o');
@@ -370,7 +372,7 @@ function answerOffer(s: GameState, offer: import('./types').Offer, accept: boole
   }
   const why = executeOffer(s, offer, (id, owner) => setCityOwner(s, s.cities[id], owner));
   if (why) {
-    ev.push({ kind: 'fail', playerId: offer.to, text: `Razılaşma baş tutmadı: ${why}` });
+    ev.push({ kind: 'fail', playerId: offer.to, text: 'Razılaşma baş tutmadı: {why}', params: { ...why.params, why: `@t:${why.text}` } });
     return;
   }
   ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: true, treaty: offer.treaty, text });
@@ -556,10 +558,12 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       continue;
     }
     const inc = playerIncome(s, p);
-    p.resources.food += inc.food;
-    p.resources.wood += inc.wood;
-    p.resources.stone += inc.stone;
-    p.resources.gold += inc.gold;
+    // difficulty: computer rivals earn less (easy) or more (hard, khagan)
+    const mult = p.isAI ? difficultyOf(s).income : 1;
+    p.resources.food += Math.round(inc.food * mult);
+    p.resources.wood += Math.round(inc.wood * mult);
+    p.resources.stone += Math.round(inc.stone * mult);
+    p.resources.gold += Math.round(inc.gold * mult);
   }
   // crops grow only for loyal players
   for (const t of s.tiles) {

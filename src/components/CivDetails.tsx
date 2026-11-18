@@ -2,11 +2,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
-import { BASE_UNITS, CIVS, UNIT_NAMES } from '@/game/civs';
-import { ALL_TECHS, BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
+import { BASE_UNITS, CIVS } from '@/game/civs';
+import { BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
 import type { CivId, UnitStats, UnitType } from '@/game/types';
+import { ordinalAz, t, useLang } from '@/i18n';
+import { branchName, civKing, civLevels, civName, civStrengths, civTitle, civWeakness, techName, techNameById, techText, unitName } from '@/i18n/data';
 
-const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'ship'];
+const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'boat', 'ship', 'bigShip'];
 const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
@@ -18,10 +20,11 @@ const STAT_LABEL: [keyof UnitStats, string][] = [
 
 /** Everything about one civ: ruler, strengths, army stats, research, levels, commanders */
 export function CivDetails({ civId }: { civId: CivId }) {
+  useLang();
   const civ = CIVS[civId];
   const sel = civId;
   const tree = techTreeFor(sel);
-  const uniqueUnits = UNIQUE_UNITS.filter((u) => tree.some((t) => t.unlocksUnits?.includes(u)));
+  const uniqueUnits = UNIQUE_UNITS.filter((u) => tree.some((x) => x.unlocksUnits?.includes(u)));
   return (
     <View>
         <View style={styles.heroRow}>
@@ -29,18 +32,18 @@ export function CivDetails({ civId }: { civId: CivId }) {
             <KingPortrait civ={civ.id} size={110} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.civName, { color: civ.color }]}>{civ.name}</Text>
-            <Text style={styles.king}>👑 {civ.title}: {civ.king}</Text>
+            <Text style={[styles.civName, { color: civ.color }]}>{civName(civ.id)}</Text>
+            <Text style={styles.king}>👑 {civTitle(civ.id)}: {civKing(civ.id)}</Text>
           </View>
         </View>
 
-        <Text style={styles.section}>Güclü tərəflər</Text>
-        {civ.strengths.map((s) => (
+        <Text style={styles.section}>{t('Güclü tərəflər')}</Text>
+        {civStrengths(civ.id).map((s) => (
           <Text key={s} style={styles.line}>✅ {s}</Text>
         ))}
-        <Text style={styles.line}>❌ {civ.weakness}</Text>
+        <Text style={styles.line}>❌ {civWeakness(civ.id)}</Text>
 
-        <Text style={styles.section}>Ordu (normal ilə müqayisə)</Text>
+        <Text style={styles.section}>{t('Ordu (normal ilə müqayisə)')}</Text>
         {[...uniqueUnits, ...SHOWN].map((ut) => {
           const over = civ.units[ut] ?? {};
           const st = { ...BASE_UNITS[ut], ...over };
@@ -48,7 +51,7 @@ export function CivDetails({ civId }: { civId: CivId }) {
             <View key={ut} style={styles.statRow}>
               <Text style={styles.statName}>
                 {uniqueUnits.includes(ut) ? '⭐ ' : ''}
-                {ut === 'ship' ? civ.shipName : UNIT_NAMES[ut]}
+                {unitName(ut, civ.id)}
               </Text>
               <View style={styles.stats}>
                 {STAT_LABEL.map(([k, label]) => {
@@ -57,7 +60,7 @@ export function CivDetails({ civId }: { civId: CivId }) {
                   const color = v > base ? '#7ddc7d' : v < base ? '#ff8a80' : theme.dim;
                   return (
                     <Text key={k} style={[styles.stat, { color }]}>
-                      {label} {v}
+                      {t(label)} {v}
                     </Text>
                   );
                 })}
@@ -66,32 +69,32 @@ export function CivDetails({ civId }: { civId: CivId }) {
           );
         })}
 
-        <Text style={styles.section}>Araşdırma ağacı</Text>
-        <Text style={styles.small}>Başlanğıc: {ALL_TECHS[civ.startTech].name}. ⭐ — bu xalqın öz araşdırması</Text>
+        <Text style={styles.section}>{t('Araşdırma ağacı')}</Text>
+        <Text style={styles.small}>{t('Başlanğıc: {tech}. ⭐ — bu xalqın öz araşdırması', { tech: techNameById(civ.startTech) })}</Text>
         {(Object.keys(BRANCH_NAMES) as Branch[]).map((b) => (
           <View key={b} style={styles.branch}>
-            <Text style={styles.branchName}>{BRANCH_NAMES[b]}</Text>
+            <Text style={styles.branchName}>{branchName(b)}</Text>
             <View style={styles.techs}>
               {tree
-                .filter((t) => t.branch === b)
-                .map((t) => (
-                  <View key={t.id} style={[styles.tech, t.unique && { borderColor: theme.gold }]}>
+                .filter((x) => x.branch === b)
+                .map((x) => (
+                  <View key={x.id} style={[styles.tech, x.unique && { borderColor: theme.gold }]}>
                     <Text style={styles.techName}>
-                      {t.unique ? '⭐ ' : ''}
-                      {t.name}
+                      {x.unique ? '⭐ ' : ''}
+                      {techName(x)}
                     </Text>
-                    <Text style={styles.techText}>{t.text}</Text>
+                    <Text style={styles.techText}>{techText(x)}</Text>
                   </View>
                 ))}
             </View>
           </View>
         ))}
 
-        <Text style={styles.section}>Səviyyələr</Text>
-        {civ.levels.map((l) => (
+        <Text style={styles.section}>{t('Səviyyələr')}</Text>
+        {civLevels(civ.id).map((l) => (
           <View key={l.level} style={styles.level}>
             <Text style={styles.levelTitle}>
-              {l.level}-ci səviyyə: {l.title} {l.level > 1 ? '🔒' : ''}
+              {t('{ord} səviyyə: {title}', { ord: ordinalAz(l.level), n: l.level, title: l.title })} {l.level > 1 ? '🔒' : ''}
             </Text>
             <Text style={styles.small}>
               {l.hero} — {l.text}
@@ -99,9 +102,9 @@ export function CivDetails({ civId }: { civId: CivId }) {
           </View>
         ))}
 
-        <Text style={styles.section}>Sərkərdələr ({civ.commanders.length})</Text>
+        <Text style={styles.section}>{t('Sərkərdələr ({n})', { n: civ.commanders.length })}</Text>
         <Text style={styles.small}>{civ.commanders.join(', ')}</Text>
-        <Text style={styles.small}>Şəhər 4-cü səviyyəyə çatanda bir sərkərdə gəlir. Ölən sərkərdə geri qayıtmır.</Text>
+        <Text style={styles.small}>{t('Şəhər 4-cü səviyyədən sonra hər yeni səviyyədə bir sərkərdə gəlir. Ölən sərkərdə geri qayıtmır.')}</Text>
     </View>
   );
 }

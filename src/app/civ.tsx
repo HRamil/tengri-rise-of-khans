@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,8 +14,11 @@ import { CivDetails } from "@/components/CivDetails";
 import { KingPortrait } from "@/components/KingPortrait";
 import { theme } from "@/components/theme";
 import { CIV_LIST, CIVS } from "@/game/civs";
-import { MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
-import type { CivId, MapType, WinMode } from "@/game/types";
+import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
+import type { CivId, Difficulty, MapType, WinMode } from "@/game/types";
+import { t as tr, useLang } from "@/i18n";
+import { civKing, civShort, civTitle } from "@/i18n/data";
+import { Sheet } from "@/components/Sheet";
 import { api, TURN_TIMES } from "@/net/api";
 
 type Mode = "ai" | "hotseat" | "create" | "join";
@@ -26,6 +28,7 @@ type Mode = "ai" | "hotseat" | "create" | "join";
  * Modes: vs computer, several players on one phone (hotseat), create or join an online game.
  */
 export default function CivSelect() {
+  useLang();
   const params = useLocalSearchParams<{ mode?: string; code?: string }>();
   const mode = (
     ["hotseat", "create", "join"].includes(params.mode ?? "")
@@ -43,6 +46,7 @@ export default function CivSelect() {
   const [mapType, setMapType] = useState<MapType>("pangea");
   const [winMode, setWinMode] = useState<WinMode>("score");
   const [scoreLimit, setScoreLimit] = useState(5000);
+  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const size = MAP_SIZES.find((m) => m.id === sizeId)!;
   const [rivals, setRivals] = useState(mode === "ai" ? size.defaultRivals : 0);
   const civ = CIVS[sel];
@@ -80,11 +84,11 @@ export default function CivSelect() {
     if (mode === "ai") {
       router.push({
         pathname: "/game",
-        params: { civ: sel, size: String(size.size), rivals: String(rivals), mapType, winMode, scoreLimit: String(scoreLimit) },
+        params: { civ: sel, size: String(size.size), rivals: String(rivals), mapType, winMode, scoreLimit: String(scoreLimit), difficulty },
       });
     } else if (mode === "hotseat") {
       if (picked.length < 2)
-        return setError("Ən azı 2 oyunçu seç (hökmdarlara toxun)");
+        return setError(tr("Ən azı 2 oyunçu seç (hökmdarlara toxun)"));
       router.push({
         pathname: "/game",
         params: {
@@ -95,6 +99,7 @@ export default function CivSelect() {
           mapType,
           winMode,
           scoreLimit: String(scoreLimit),
+          difficulty,
         },
       });
     } else {
@@ -111,11 +116,12 @@ export default function CivSelect() {
                 mapType,
                 winMode,
                 scoreLimit,
+                difficulty,
               })
             : await api.joinGame(params.code ?? "", sel);
         router.replace({ pathname: "/lobby", params: { id: g.id } });
       } catch (e) {
-        setError((e as Error).message);
+        setError(tr((e as Error).message));
       } finally {
         setBusy(false);
       }
@@ -123,25 +129,25 @@ export default function CivSelect() {
   };
 
   const titles: Record<Mode, string> = {
-    ai: "Oyunu qur",
-    hotseat: "Bir telefonda",
-    create: "Online oyun yarat",
-    join: "Oyuna qoşul",
+    ai: tr("Oyunu qur"),
+    hotseat: tr("Bir telefonda"),
+    create: tr("Online oyun yarat"),
+    join: tr("Oyuna qoşul"),
   };
   const startText: Record<Mode, string> = {
-    ai: `${civ.king} ilə başla`,
-    hotseat: `${picked.length} oyunçu ilə başla`,
-    create: "Oyunu yarat",
-    join: `${civ.king} ilə qoşul`,
+    ai: tr("{king} ilə başla", { king: civKing(civ.id) }),
+    hotseat: tr("{n} oyunçu ilə başla", { n: picked.length }),
+    create: tr("Oyunu yarat"),
+    join: tr("{king} ilə qoşul", { king: civKing(civ.id) }),
   };
 
   const groups: { title: string; ids: CivId[] }[] = [
     {
-      title: "Türk xaqanlıqları",
+      title: tr("Türk xaqanlıqları"),
       ids: CIV_LIST.filter((c) => c.group === "turk").map((c) => c.id),
     },
     {
-      title: "Dünya imperiyaları",
+      title: tr("Dünya imperiyaları"),
       ids: CIV_LIST.filter((c) => c.group === "world").map((c) => c.id),
     },
   ];
@@ -160,11 +166,11 @@ export default function CivSelect() {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.section}>
           {mode === "hotseat"
-            ? "Oyunçuların hökmdarlarına ardıcıllıqla toxun"
-            : "Hökmdarını seç"}
+            ? tr("Oyunçuların hökmdarlarına ardıcıllıqla toxun")
+            : tr("Hökmdarını seç")}
         </Text>
         {mode === "join" ? (
-          <Text style={styles.summary}>Kod: {params.code}</Text>
+          <Text style={styles.summary}>{tr("Kod: {code}", { code: params.code ?? "" })}</Text>
         ) : null}
         {groups.map((g) => (
           <View key={g.title}>
@@ -197,14 +203,14 @@ export default function CivSelect() {
                       <KingPortrait civ={id} size={72} />
                     </View>
                     <Text style={styles.cardKing} numberOfLines={2}>
-                      {c.king}
+                      {civKing(id)}
                     </Text>
-                    <Text style={styles.cardTitle}>👑 {c.title}</Text>
+                    <Text style={styles.cardTitle}>👑 {civTitle(id)}</Text>
                     <Text
                       style={[styles.cardCiv, { color: c.color }]}
                       numberOfLines={1}
                     >
-                      {c.short}
+                      {civShort(id)}
                     </Text>
                     <Pressable
                       style={styles.help}
@@ -224,7 +230,7 @@ export default function CivSelect() {
           <>
             {mode === "create" ? (
               <>
-                <Text style={styles.section}>Neçə nəfər oynayacaq (insan)</Text>
+                <Text style={styles.section}>{tr("Neçə nəfər oynayacaq (insan)")}</Text>
                 <View style={styles.pills}>
                   {[2, 3, 4, 5, 6, 7, 8].map((n) => (
                     <Pressable
@@ -248,7 +254,7 @@ export default function CivSelect() {
                     </Pressable>
                   ))}
                 </View>
-                <Text style={styles.section}>Tur vaxtı</Text>
+                <Text style={styles.section}>{tr("Tur vaxtı")}</Text>
                 <View style={styles.pills}>
                   {TURN_TIMES.map((t) => (
                     <Pressable
@@ -265,14 +271,14 @@ export default function CivSelect() {
                           t.seconds === turnSeconds && styles.pillTextOn,
                         ]}
                       >
-                        {t.label}
+                        {tr(t.label)}
                       </Text>
                     </Pressable>
                   ))}
                 </View>
               </>
             ) : null}
-            <Text style={styles.section}>Xəritə ölçüsü</Text>
+            <Text style={styles.section}>{tr("Xəritə ölçüsü")}</Text>
             <View style={styles.pills}>
               {MAP_SIZES.map((m) => (
                 <Pressable
@@ -286,7 +292,7 @@ export default function CivSelect() {
                       m.id === sizeId && styles.pillTextOn,
                     ]}
                   >
-                    {m.name}
+                    {tr(m.name)}
                   </Text>
                   <Text
                     style={[
@@ -300,7 +306,7 @@ export default function CivSelect() {
               ))}
             </View>
 
-            <Text style={styles.section}>Xəritə tipi</Text>
+            <Text style={styles.section}>{tr("Xəritə tipi")}</Text>
             <View style={styles.pills}>
               {MAP_TYPES.map((m) => (
                 <Pressable
@@ -308,13 +314,13 @@ export default function CivSelect() {
                   onPress={() => setMapType(m.id)}
                   style={[styles.pill, m.id === mapType && styles.pillOn]}
                 >
-                  <Text style={[styles.pillText, m.id === mapType && styles.pillTextOn]}>{m.name}</Text>
+                  <Text style={[styles.pillText, m.id === mapType && styles.pillTextOn]}>{tr(m.name)}</Text>
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.summary}>{MAP_TYPES.find((m) => m.id === mapType)?.text}</Text>
+            <Text style={styles.summary}>{tr(MAP_TYPES.find((m) => m.id === mapType)?.text ?? "")}</Text>
 
-            <Text style={styles.section}>Qələbə</Text>
+            <Text style={styles.section}>{tr("Qələbə")}</Text>
             <View style={styles.pills}>
               {WIN_MODES.map((m) => (
                 <Pressable
@@ -322,7 +328,7 @@ export default function CivSelect() {
                   onPress={() => setWinMode(m.id)}
                   style={[styles.pill, m.id === winMode && styles.pillOn]}
                 >
-                  <Text style={[styles.pillText, m.id === winMode && styles.pillTextOn]}>{m.name}</Text>
+                  <Text style={[styles.pillText, m.id === winMode && styles.pillTextOn]}>{tr(m.name)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -340,11 +346,11 @@ export default function CivSelect() {
               </View>
             ) : null}
             <Text style={styles.summary}>
-              {WIN_MODES.find((m) => m.id === winMode)?.text}. Müttəfiqlər birlikdə qalib gəlir.
+              {tr(WIN_MODES.find((m) => m.id === winMode)?.text ?? "")}. {tr("Müttəfiqlər birlikdə qalib gəlir.")}
             </Text>
 
             <Text style={styles.section}>
-              {mode === "ai" ? "Rəqiblər" : "Kompüter rəqiblər"}
+              {mode === "ai" ? tr("Rəqiblər") : tr("Kompüter rəqiblər")}
             </Text>
             <View style={styles.pills}>
               {Array.from(
@@ -364,11 +370,30 @@ export default function CivSelect() {
                 </Pressable>
               ))}
             </View>
+            {rivals > 0 ? (
+              <>
+                <Text style={styles.section}>{tr("Kompüterin çətinliyi")}</Text>
+                <View style={styles.pills}>
+                  {DIFFICULTIES.map((d) => (
+                    <Pressable
+                      key={d.id}
+                      onPress={() => setDifficulty(d.id)}
+                      style={[styles.pill, d.id === difficulty && styles.pillOn]}
+                    >
+                      <Text style={[styles.pillText, d.id === difficulty && styles.pillTextOn]}>
+                        {{ easy: "🙂", normal: "⚔️", hard: "🔥", khagan: "👑" }[d.id]} {tr(d.name)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.summary}>{tr(DIFFICULTIES.find((d) => d.id === difficulty)?.text ?? "")}</Text>
+              </>
+            ) : null}
             <Text style={styles.summary}>
               {mode === "ai"
-                ? `${rivals} rəqib`
-                : `${seats} oyunçu + ${rivals} kompüter`}{" "}
-              · {size.size * size.size} xanalı xəritə
+                ? tr("{n} rəqib", { n: rivals })
+                : tr("{a} oyunçu + {b} kompüter", { a: seats, b: rivals })}{" "}
+              · {tr("{n} xanalı xəritə", { n: size.size * size.size })}
             </Text>
           </>
         )}
@@ -390,14 +415,8 @@ export default function CivSelect() {
         )}
       </Pressable>
 
-      <Modal
-        visible={!!info}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setInfo(null)}
-      >
-        <View style={styles.modalBg}>
-          <View style={styles.modal}>
+      <Sheet visible={!!info} onClose={() => setInfo(null)} center={false} style={{ justifyContent: "flex-end" }}>
+        <View style={styles.modal}>
             <ScrollView contentContainerStyle={{ padding: 14 }}>
               {info ? <CivDetails civId={info} /> : null}
             </ScrollView>
@@ -406,7 +425,7 @@ export default function CivSelect() {
                 style={[styles.modalBtn, { backgroundColor: theme.panel2 }]}
                 onPress={() => setInfo(null)}
               >
-                <Text style={styles.startText}>Bağla</Text>
+                <Text style={styles.startText}>{tr("Bağla")}</Text>
               </Pressable>
               {info ? (
                 <Pressable
@@ -419,13 +438,12 @@ export default function CivSelect() {
                     setInfo(null);
                   }}
                 >
-                  <Text style={styles.startText}>Seç</Text>
+                  <Text style={styles.startText}>{tr("Seç")}</Text>
                 </Pressable>
               ) : null}
             </View>
-          </View>
         </View>
-      </Modal>
+      </Sheet>
     </SafeAreaView>
   );
 }
@@ -546,9 +564,10 @@ const styles = StyleSheet.create({
   },
   modal: {
     backgroundColor: theme.bg,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    maxHeight: "88%",
+    borderRadius: 18,
+    flexShrink: 1,
+    maxHeight: "100%",
+    overflow: "hidden",
   },
   modalBtns: { flexDirection: "row", gap: 10, padding: 12 },
   modalBtn: { flex: 1, padding: 12, borderRadius: 12, alignItems: "center" },

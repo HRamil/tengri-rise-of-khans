@@ -181,6 +181,8 @@ export interface Diplomacy {
 }
 
 export type WinMode = 'score' | 'conquest' | 'rounds';
+/** How strong the computer rivals are */
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'khagan';
 export type MapType = 'drylands' | 'lakes' | 'pangea' | 'continents' | 'archipelago' | 'waterWorld';
 
 export type CivId =
@@ -263,7 +265,8 @@ export type GameEvent =
   | { kind: 'offer'; playerId: string; to: string; offerId: string }
   | { kind: 'deal'; playerId: string; from: string; accepted: boolean; treaty?: 'peace' | 'alliance'; text: string }
   | { kind: 'war'; playerId: string; target: string }
-  | { kind: 'fail'; playerId: string; text: string };
+  /** text = Azerbaijani template ("{city}: …"); the app translates it and fills in params */
+  | { kind: 'fail'; playerId: string; text: string; params?: Record<string, string | number> };
 
 export interface GameState {
   seed: number;
@@ -286,6 +289,8 @@ export interface GameState {
   /** First to this score wins (winMode 'score') */
   scoreLimit?: number;
   mapType?: MapType;
+  /** computer rivals' strength; missing = normal */
+  difficulty?: Difficulty;
   diplomacy?: Diplomacy;
   /** Events of the last resolved round (for replay) */
   lastEvents: GameEvent[];

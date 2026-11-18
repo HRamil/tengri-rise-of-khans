@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,18 +19,20 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DiplomacyModal } from "@/components/DiplomacyModal";
+import { Sheet } from "@/components/Sheet";
+import { ordinalAz, t, t as tr, useLang } from "@/i18n";
+import { buildingName, civKing, civShort, civTitle, engineText, playerName, setMessageState, techNameById, unitName } from "@/i18n/data";
 import { IsoMap } from "@/components/IsoMap";
 import { KingPortrait } from "@/components/KingPortrait";
 import { TechTree } from "@/components/TechTree";
 import { theme } from "@/components/theme";
 import { planAI } from "@/game/ai";
-import { CIV_LIST, CIVS, UNIT_NAMES } from "@/game/civs";
+import { CIV_LIST, CIVS } from "@/game/civs";
 import { describeEvent } from "@/game/describe";
 import { relation } from "@/game/diplomacy";
-import { newGame } from "@/game/mapgen";
-import { firstFailText, planPreview } from "@/game/preview";
+import { DIFFICULTIES, newGame } from "@/game/mapgen";
+import { firstFail, planPreview } from "@/game/preview";
 import {
-  BUILDING_NAMES,
   LEVEL_TECH,
   MAX_BUILDING_LEVEL,
   armyCount,
@@ -73,9 +74,10 @@ import {
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
+import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
-import type { CivId, GameEvent, GameState, MapType, Order, Resources, Unit, WinMode } from "@/game/types";
+import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
 
 /** The player whose eyes we look through (changes between players in hotseat) */
 const MeCtx = createContext("p0");
@@ -127,11 +129,10 @@ function EmpireStatus({ state }: { state: GameState }) {
   return (
     <View style={styles.status}>
       <Text style={styles.statusText}>
-        👨‍🌾 Kəndli: <Text style={styles.statusStrong}>{free}</Text> boş / {total}
+        👨‍🌾 {t("Kəndli: {free} boş / {total}", { free, total })}
       </Text>
       <Text style={styles.statusText}>
-        👥 Daha <Text style={styles.statusStrong}>{vRoom}</Text> kəndli və{" "}
-        <Text style={styles.statusStrong}>{aRoom}</Text> əsgər çıxarmaq olar
+        👥 {t("Daha {v} kəndli və {a} əsgər çıxarmaq olar", { v: vRoom, a: aRoom })}
       </Text>
     </View>
   );
@@ -165,15 +166,15 @@ function PopulationCard({ state }: { state: GameState }) {
   return (
     <View style={styles.popCard}>
       <Text style={styles.popLine}>
-        👨‍🌾 Kəndli {villagersAll}
+        👨‍🌾 {t("Kəndli")} {villagersAll}
         <Text style={styles.popSmall}>/{vCap}</Text>
       </Text>
       {bar(villagersAll, vCap)}
       <Text style={styles.popSub}>
-        {working} işləyir · {free} boş
+        {t("{w} işləyir · {f} boş", { w: working, f: free })}
       </Text>
       <Text style={[styles.popLine, { marginTop: 6 }]}>
-        ⚔️ Əsgər {army}
+        ⚔️ {t("Əsgər")} {army}
         <Text style={styles.popSmall}>/{aCap}</Text>
       </Text>
       {bar(army, aCap)}
@@ -195,7 +196,7 @@ function RankCard({ state }: { state: GameState }) {
       <Text style={styles.popLine}>
         🏆 {mine?.place ?? "-"}
         <Text style={styles.popSmall}>/{rows.length}</Text>
-        <Text style={styles.popSub}> · {mine?.score ?? 0} xal</Text>
+        <Text style={styles.popSub}> · {t("{n} xal", { n: mine?.score ?? 0 })}</Text>
       </Text>
       {open
         ? rows.map((r) => {
@@ -212,15 +213,15 @@ function RankCard({ state }: { state: GameState }) {
                   style={[styles.rankName, r.id === ME && { color: theme.gold }]}
                   numberOfLines={1}
                 >
-                  {r.id === ME ? "Sən" : known ? CIVS[pl.civId].short : "❓ Naməlum"}
+                  {r.id === ME ? t("Sən") : known ? civShort(pl.civId) : t("❓ Naməlum")}
                   {pl.alive ? "" : " ☠️"}
                 </Text>
                 <Text style={styles.rankInfo}>
                   {pl.alive
                     ? `🏠${cities} · ${r.score}`
                     : killer
-                      ? `🗡 ${killer.id === ME ? "Sən" : CIVS[killer.civId].short}`
-                      : "məğlub"}
+                      ? `🗡 ${killer.id === ME ? t("Sən") : civShort(killer.civId)}`
+                      : t("məğlub")}
                 </Text>
               </View>
             );
@@ -228,8 +229,9 @@ function RankCard({ state }: { state: GameState }) {
         : null}
       {open ? (
         <Text style={styles.popSub}>
-          {state.winMode === "score" && state.scoreLimit ? `Hədəf: ${state.scoreLimit} xal. ` : state.winMode === "conquest" ? "Hədəf: bütün şəhərləri fəth et. " : ""}
-          Qarşılaşmadığın xalqların adı gizlidir
+          {state.winMode === "score" && state.scoreLimit ? t("Hədəf: {n} xal.", { n: state.scoreLimit }) + " " : state.winMode === "conquest" ? t("Hədəf: bütün şəhərləri fəth et.") + " " : ""}
+          {state.difficulty && state.players.some((p) => p.isAI) ? t("Çətinlik: {name}", { name: t(DIFFICULTIES.find((d) => d.id === state.difficulty)?.name ?? "Normal") }) + ". " : ""}
+          {t("Qarşılaşmadığın xalqların adı gizlidir")}
         </Text>
       ) : null}
     </Pressable>
@@ -276,66 +278,34 @@ interface Replay {
   index: number;
   before: GameState;
   after: GameState;
-}
-
-/** News everyone hears about, wherever it happens */
-const NEWS: GameEvent["kind"][] = ["attack", "capture", "kingDied", "kingReturns", "rebellion", "eliminated", "phase", "war"];
-
-function eventVisible(e: GameEvent, me: string, f: Frame, prev: Frame): boolean {
-  if (e.playerId === me) return true;
-  if (e.kind === "offer") return e.to === me;
-  if (e.kind === "deal") return e.from === me;
-  if (NEWS.includes(e.kind) && e.kind !== "phase") return true;
-  if (e.kind === "move") {
-    const vis = visibleTiles(f.state, me);
-    const pv = visibleTiles(prev.state, me);
-    const w = f.state.width;
-    return vis.has(e.to[1] * w + e.to[0]) || pv.has(e.from[1] * w + e.from[0]);
-  }
-  return false;
-}
-
-/**
- * Keep only the replay steps this player can actually see: rivals' quiet
- * building and research behind the fog used to make the replay crawl for a minute.
- */
-function framesFor(frames: Frame[], events: GameEvent[], me: string): Frame[] {
-  if (frames.length <= 2) return frames;
-  const out: Frame[] = [frames[0]];
-  for (let i = 1; i < frames.length - 1; i++) {
-    const f = frames[i];
-    const from = frames[i - 1].events;
-    const evs = events.slice(from, f.events);
-    if (evs.some((e) => eventVisible(e, me, f, frames[i - 1]))) out.push(f);
-  }
-  out.push(frames[frames.length - 1]);
-  return out;
+  /** indices of the events this player could see */
+  seen: Set<number>;
 }
 
 /** Short notices after a round: fallen kingdoms, wars, answers to my offers */
 function roundNotices(s: GameState, me: string): string[] {
   const name = (id?: string) => {
     if (!id) return "?";
-    if (id === me) return "Sən";
+    if (id === me) return t("Sən");
     const p = s.players.find((pp) => pp.id === id);
-    return p ? `${CIVS[p.civId].short} (${CIVS[p.civId].king})` : id;
+    return p ? `${civShort(p.civId)} (${civKing(p.civId)})` : id;
   };
   const out: string[] = [];
   for (const e of s.lastEvents) {
     if (e.kind === "eliminated")
       out.push(
         e.by
-          ? `☠️ ${name(e.playerId)} məğlub oldu — onu ${name(e.by)} öldürdü`
-          : `☠️ ${name(e.playerId)} məğlub oldu`,
+          ? "☠️ " + t("{a} məğlub oldu — onu {b} öldürdü", { a: name(e.playerId), b: name(e.by) })
+          : "☠️ " + t("{a} məğlub oldu", { a: name(e.playerId) }),
       );
-    if (e.kind === "war" && (e.target === me || e.playerId === me)) out.push(`⚔️ ${name(e.playerId)} ${name(e.target)}-ə müharibə elan etdi`);
+    if (e.kind === "war" && (e.target === me || e.playerId === me)) out.push("⚔️ " + t("{a} → {b}: müharibə elan olundu", { a: name(e.playerId), b: name(e.target) }));
     if (e.kind === "deal" && e.from === me)
       out.push(
         e.accepted
-          ? `🤝 ${name(e.playerId)} təklifini qəbul etdi${e.treaty === "peace" ? " — sülh bağlandı" : e.treaty === "alliance" ? " — indi müttəfiqsiniz" : ""}`
-          : `✋ ${name(e.playerId)} təklifini rədd etdi`,
+          ? "🤝 " + t("{a} təklifini qəbul etdi", { a: name(e.playerId) }) + (e.treaty === "peace" ? " — " + t("sülh bağlandı") : e.treaty === "alliance" ? " — " + t("indi müttəfiqsiniz") : "")
+          : "✋ " + t("{a} təklifini rədd etdi", { a: name(e.playerId) }),
       );
-    if (e.kind === "commander" && e.playerId === me) out.push(`🎖️ Yeni sərkərdə: ${e.name}`);
+    if (e.kind === "commander" && e.playerId === me) out.push("🎖️ " + t("Yeni sərkərdə: {name}", { name: e.name }));
   }
   return out;
 }
@@ -360,11 +330,12 @@ function localGame(
     mapType: (params.mapType as MapType) || undefined,
     winMode: (params.winMode as WinMode) || undefined,
     scoreLimit: params.scoreLimit ? Number(params.scoreLimit) : undefined,
+    difficulty: (params.difficulty as Difficulty) || undefined,
     players: [
       ...humans.map((c, i) => ({
         civId: c,
         isAI: false,
-        name: humans.length > 1 ? `Oyunçu ${i + 1}` : "Sən",
+        name: humans.length > 1 ? `Oyunçu ${i + 1}` : "Sən", // shown translated by playerName()
       })),
       ...CIV_LIST.filter((c) => !humans.includes(c.id))
         .sort(() => Math.random() - 0.5)
@@ -375,6 +346,7 @@ function localGame(
 }
 
 export default function Game() {
+  useLang();
   const params = useLocalSearchParams<{
     mode?: string;
     civ?: string;
@@ -387,6 +359,7 @@ export default function Game() {
     mapType?: string;
     winMode?: string;
     scoreLimit?: string;
+    difficulty?: string;
   }>();
   const mode: Mode =
     params.mode === "hotseat"
@@ -457,9 +430,10 @@ export default function Game() {
           (!old || old.round < r.view.round)
         ) {
           seenRound.current = r.replay.round;
-          const frames = framesFor(expandFrames(r.view, r.replay.frames), r.view.lastEvents, r.me);
+          const fs = framesFor(expandFrames(r.view, r.replay.frames), r.view.lastEvents, r.me);
           setReplay({
-            frames,
+            frames: fs.frames,
+            seen: fs.seen,
             index: 0,
             before: r.replay.before,
             after: r.view,
@@ -510,13 +484,13 @@ export default function Game() {
       if (!game) return;
       if (rebel)
         return flash(
-          `${CIVS[realMe.civId].title} həlak olub — imperiya üsyandadır`,
+          t("{title} həlak olub — imperiya üsyandadır", { title: civTitle(realMe.civId) }),
         );
       if (online?.submitted)
-        return flash("Əmrlər artıq göndərilib — rəqiblər gözlənilir");
+        return flash(t("Əmrlər artıq göndərilib — rəqiblər gözlənilir"));
       const next = [...orders, o];
-      const err = firstFailText(game, ME, next);
-      if (err) return flash(err);
+      const err = firstFail(game, ME, next);
+      if (err) return flash(engineText(err.text, err.params));
       setOrders(next);
     },
     [orders, game, rebel, realMe.civId, ME, online?.submitted],
@@ -530,6 +504,33 @@ export default function Game() {
       explored: p?.explored ?? [],
     };
   }, [shown, ME]);
+  // Fog memory: tiles and cities out of sight look the way this player last saw them
+  // (a rival's new farm or a captured town far away stays unknown until you go and look).
+  const memory = useRef(new Map<string, { tiles: Map<number, Tile>; cities: Map<string, City> }>());
+  const display = useMemo(() => {
+    if (params.reveal) return shown;
+    let mem = memory.current.get(ME);
+    if (!mem) memory.current.set(ME, (mem = { tiles: new Map(), cities: new Map() }));
+    const w = shown.width;
+    for (const i of fog.visible) mem.tiles.set(i, shown.tiles[i]);
+    for (const c of Object.values(shown.cities)) if (fog.visible.has(c.y * w + c.x)) mem.cities.set(c.id, c);
+    let changed = false;
+    const tiles = shown.tiles.map((t, i) => {
+      if (fog.visible.has(i)) return t;
+      const old = mem!.tiles.get(i);
+      if (old && old !== t) changed = true;
+      return old ?? t;
+    });
+    const cities: Record<string, City> = {};
+    for (const [id, c] of Object.entries(shown.cities)) {
+      const seen = fog.visible.has(c.y * w + c.x);
+      const old = mem.cities.get(id);
+      if (!seen && old && old !== c) changed = true;
+      cities[id] = seen ? c : (old ?? c);
+    }
+    return changed ? { ...shown, tiles, cities } : shown;
+  }, [shown, fog, ME, params.reveal]);
+
   const canSee = useCallback(
     (x: number, y: number) => fog.visible.has(y * preview.width + x),
     [fog, preview.width],
@@ -590,7 +591,7 @@ export default function Game() {
           ? seenUnit
           : undefined;
       if (!fog.explored[y * preview.width + x])
-        return flash("Bu yer hələ kəşf olunmayıb");
+        return flash(t("Bu yer hələ kəşf olunmayıb"));
       if (unload) {
         const ship = preview.units[unload.shipId];
         setUnload(null);
@@ -598,7 +599,7 @@ export default function Game() {
           addOrder({ kind: "disembark", shipId: unload.shipId, unitId: unload.unitId, x, y });
           return;
         }
-        return flash("Endirmə ləğv olundu");
+        return flash(t("Endirmə ləğv olundu"));
       }
       if (selUnit && selUnit.owner === ME && !selUnit.fresh) {
         if (
@@ -616,7 +617,7 @@ export default function Game() {
         }
         if (target && target.owner !== ME && relation(preview, ME, target.owner) !== "war") {
           setSel({ kind: "unit", id: target.id });
-          return flash("Bu xalqla sülh var — hücum üçün əvvəl müharibə elan et (🤝)");
+          return flash(t("Bu xalqla sülh var — hücum üçün əvvəl müharibə elan et (🤝)"));
         }
         if (target && target.owner !== ME && !selUnit.attacked) {
           addOrder({ kind: "attack", unitId: selUnit.id, targetId: target.id });
@@ -643,7 +644,8 @@ export default function Game() {
     const r = roundReplay.current;
     if (!r || seenReplay.current.has(pid)) return;
     seenReplay.current.add(pid);
-    setReplay({ frames: framesFor(r.frames, r.after.lastEvents, pid), index: 0, before: r.before, after: r.after });
+    const fs = framesFor(r.frames, r.after.lastEvents, pid);
+    setReplay({ frames: fs.frames, seen: fs.seen, index: 0, before: r.before, after: r.after });
   };
 
   // ---- end turn ----
@@ -662,7 +664,7 @@ export default function Game() {
         setOrders([]);
         loadOnline();
       } catch (e) {
-        flash((e as Error).message);
+        flash(t((e as Error).message));
         loadOnline();
       }
       return;
@@ -682,11 +684,11 @@ export default function Game() {
     const ais = game.players.filter((p) => p.isAI && p.alive);
     const tick = () => new Promise<void>((r) => setTimeout(r, 0));
     for (let i = 0; i < ais.length; i++) {
-      setBusy(`Rəqiblər düşünür… ${i + 1}/${ais.length}`);
+      setBusy(t("Rəqiblər düşünür… {i}/{n}", { i: i + 1, n: ais.length }));
       await tick();
       all[ais[i].id] = planAI(game, ais[i].id);
     }
-    setBusy("Tur hesablanır…");
+    setBusy(t("Tur hesablanır…"));
     await tick();
     pending.current = {};
     const frames: Frame[] = [{ state: game, events: 0 }];
@@ -728,6 +730,7 @@ export default function Game() {
   }, [replay?.after, finishReplay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const maxHp = useCallback((u: Unit) => unitStats(shown, u).hp, [shown]);
+  setMessageState(shown);
   const incoming = (preview.diplomacy?.offers ?? []).filter((o) => o.to === ME).length;
   // offers waiting for me: open diplomacy once per round when the board is mine
   useEffect(() => {
@@ -761,28 +764,18 @@ export default function Game() {
     citiesOf(game, ME).find((c) => c.isCapital) ?? citiesOf(game, ME)[0];
   const income = playerIncome(preview, me);
   const shownEvents = replay ? replay.after.lastEvents.slice(0, replay.frames[replay.index].events) : [];
-  const logLines = replay
-    ? shownEvents
-        // rivals' quiet actions stay hidden; battles, captures and rulers are news for everyone
-        .filter(
-          (e) =>
-            e.kind !== "phase" &&
-            (e.playerId === ME ||
-              (e.kind === "offer" && e.to === ME) ||
-              (e.kind === "deal" && e.from === ME) ||
-              NEWS.includes(e.kind)),
-        )
-        .slice(-3)
-        .map((e) => describeEvent(e, replay.before, replay.after))
-    : [];
-  // whose part of the round is playing now
-  const phaseEv = [...shownEvents].reverse().find((e) => e.kind === "phase" || e.kind === "rebellion");
+  // only what happened in this player's sight (and their own actions)
+  const seenEvents = replay ? shownEvents.filter((_, i) => replay.seen.has(i)) : [];
+  const logLines = replay ? seenEvents.slice(-3).map((e) => describeEvent(e, replay.before, replay.after)) : [];
+  // whose visible action is playing now (rivals out of sight are never named)
+  const lastSeen = seenEvents[seenEvents.length - 1];
+  const phaseEv = lastSeen ? ({ kind: lastSeen.playerId === ME ? "phase" : lastSeen.kind, playerId: lastSeen.playerId } as const) : undefined;
   const phasePlayer = phaseEv ? replay?.after.players.find((p) => p.id === phaseEv.playerId) : undefined;
   const phaseText = phasePlayer
     ? phasePlayer.id === ME
-      ? "Sənin əmrlərin icra olunur"
-      : `${CIVS[phasePlayer.civId].short} · ${CIVS[phasePlayer.civId].king} ${phaseEv?.kind === "rebellion" ? "— üsyan davam edir" : "hərəkət edir"}`
-    : "Tur başlayır";
+      ? t("Sənin əmrlərin icra olunur")
+      : `${civShort(phasePlayer.civId)} · ${civKing(phasePlayer.civId)} ${phaseEv?.kind === "rebellion" ? "— " + t("üsyan davam edir") : t("hərəkət edir")}`
+    : t("Tur başlayır");
   const coverPlayer = cover
     ? game.players.find((p) => p.id === cover)
     : undefined;
@@ -814,11 +807,11 @@ export default function Game() {
           </Text>
           <Text style={styles.round}>
             {mode === "hotseat"
-              ? `${me.name} (${CIVS[me.civId].short}) · `
+              ? `${playerName(me)} (${civShort(me.civId)}) · `
               : ""}
             {game.winMode && game.winMode !== "rounds"
-              ? `Tur ${game.round}${game.winMode === "score" && game.scoreLimit ? ` · 🏆 ${score(preview, ME)}/${game.scoreLimit}` : " · 🏰 fəth"}`
-              : `Tur ${Math.min(game.round, game.maxRounds)}/${game.maxRounds}`}{" "}
+              ? t("Tur {n}", { n: game.round }) + (game.winMode === "score" && game.scoreLimit ? ` · 🏆 ${score(preview, ME)}/${game.scoreLimit}` : " · 🏰 " + t("fəth"))
+              : t("Tur {n}", { n: `${Math.min(game.round, game.maxRounds)}/${game.maxRounds}` })}{" "}
             · 👨‍🌾{" "}
             {totalVillagers(preview, ME)}/{villagerCap(preview, ME)} · ⚔️{" "}
             {armyCount(preview, ME)}/{armyCap(preview, ME)}
@@ -829,16 +822,14 @@ export default function Game() {
         {rebel && !replay ? (
           <View style={styles.rebel}>
             <Text style={styles.rebelText}>
-              👑💀 {CIVS[realMe.civId].title} {CIVS[realMe.civId].king} həlak
-              oldu! İmperiya üsyandadır: {realMe.rebellion} tur heç nə idarə edə
-              bilməzsən, qazanc yoxdur.
+              👑💀 {t("{title} {king} həlak oldu! İmperiya üsyandadır: {n} tur heç nə idarə edə bilməzsən, qazanc yoxdur.", { title: civTitle(realMe.civId), king: civKing(realMe.civId), n: realMe.rebellion })}
             </Text>
           </View>
         ) : null}
 
         <View style={{ flex: 1 }}>
           <IsoMap
-            state={shown}
+            state={display}
             maxHp={maxHp}
             highlights={highlights}
             me={ME}
@@ -867,7 +858,7 @@ export default function Game() {
           {unload && !replay ? (
             <View style={styles.phaseWrap} pointerEvents="none">
               <View style={[styles.phase, { borderColor: theme.gold }]}>
-                <Text style={styles.phaseText}>⚓ Əsgəri endirmək üçün sahildə işarəli xanaya toxun</Text>
+                <Text style={styles.phaseText}>⚓ {t("Əsgəri endirmək üçün sahildə işarəli xanaya toxun")}</Text>
               </View>
             </View>
           ) : null}
@@ -900,7 +891,7 @@ export default function Game() {
             <View>
               <View style={styles.replayHead}>
                 <Text style={styles.panelTitle}>
-                  Tur {replay.after.round - 1} nəticəsi
+                  {t("Tur {n} nəticəsi", { n: replay.after.round - 1 })}
                 </Text>
                 <Text style={styles.replayCount}>
                   {replay.index + 1}/{replay.frames.length}
@@ -916,22 +907,22 @@ export default function Game() {
                   </Text>
                 ))
               ) : (
-                <Text style={styles.replayLog}>Gözə görünən hadisə yoxdur…</Text>
+                <Text style={styles.replayLog}>{t("Gözə görünən hadisə yoxdur…")}</Text>
               )}
               <Pressable style={styles.btnSmall} onPress={finishReplay}>
-                <Text style={styles.btnText}>Keç ⏭</Text>
+                <Text style={styles.btnText}>{t("Keç")} ⏭</Text>
               </Pressable>
             </View>
           ) : (
             <>
-              <Panel state={preview} sel={sel} addOrder={addOrder} onUnload={(shipId, unitId) => setUnload({ shipId, unitId })} />
+              <Panel state={replay ? preview : display} sel={sel} addOrder={addOrder} onUnload={(shipId, unitId) => setUnload({ shipId, unitId })} />
               <EmpireStatus state={preview} />
               <View style={styles.actions}>
                 <Pressable
                   style={styles.btnSmall}
                   onPress={() => setShowTech(true)}
                 >
-                  <Text style={styles.btnText}>📜 Araşdırma</Text>
+                  <Text style={styles.btnText}>📜 {t("Araşdırma")}</Text>
                 </Pressable>
                 <Pressable style={styles.btnSmall} onPress={() => setShowDip(true)}>
                   <Text style={styles.btnText}>🤝{incoming ? ` ${incoming}` : ""}</Text>
@@ -941,7 +932,7 @@ export default function Game() {
                   style={[styles.btnSmall, !orders.length && styles.disabled]}
                   onPress={() => setOrders(orders.slice(0, -1))}
                 >
-                  <Text style={styles.btnText}>↩ Geri ({orders.length})</Text>
+                  <Text style={styles.btnText}>↩ {t("Geri")} ({orders.length})</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.btnEnd, (online?.submitted || !!busy) && styles.disabled]}
@@ -951,9 +942,9 @@ export default function Game() {
                   <Text style={styles.btnEndText}>
                     {mode === "online"
                       ? online?.submitted
-                        ? "Göndərildi ✓"
-                        : "Göndər ✓"
-                      : "Turu bitir ✓"}
+                        ? t("Göndərildi") + " ✓"
+                        : t("Göndər") + " ✓"
+                      : t("Turu bitir") + " ✓"}
                   </Text>
                 </Pressable>
               </View>
@@ -976,33 +967,33 @@ export default function Game() {
           addOrder={addOrder}
         />
 
-        <Modal visible={game.over && !replay} transparent animationType="fade">
-          <View style={styles.modalBg}>
+        <Sheet visible={game.over && !replay} animation="fade">
+          <View>
             <View style={styles.modal}>
               <Text style={styles.panelTitle}>
                 {game.winner === ME
-                  ? "🏆 Qələbə! Sən xaqansan!"
+                  ? "🏆 " + t("Qələbə! Sən xaqansan!")
                   : game.winners?.includes(ME)
-                    ? "🤝 Müttəfiqlərinlə birlikdə qalib gəldin!"
+                    ? "🤝 " + t("Müttəfiqlərinlə birlikdə qalib gəldin!")
                     : mode === "hotseat" && winnerName
-                      ? `🏆 ${winnerName} qalib gəldi!`
-                      : "⚔️ Oyun bitdi"}
+                      ? "🏆 " + t("{name} qalib gəldi!", { name: winnerName })
+                      : "⚔️ " + t("Oyun bitdi")}
               </Text>
               <Text style={styles.small}>
                 {game.players.filter((p) => p.alive).length <= 1
-                  ? "Bütün rəqib şəhərlər fəth olundu."
+                  ? t("Bütün rəqib şəhərlər fəth olundu.")
                   : (game.winners?.length ?? 0) > 1 && game.players.filter((p) => p.alive).length === game.winners!.length
-                    ? "Qalan bütün xalqlar müttəfiqdir — birlikdə qələbə."
+                    ? t("Qalan bütün xalqlar müttəfiqdir — birlikdə qələbə.")
                     : game.winMode === "score" && game.scoreLimit && game.winner && score(game, game.winner) >= game.scoreLimit
-                      ? `${game.scoreLimit} xal limitinə çatıldı.`
-                      : "Tur limiti bitdi — ən çox xal qazanan qalibdir."}
+                      ? t("{n} xal limitinə çatıldı.", { n: game.scoreLimit })
+                      : t("Tur limiti bitdi — ən çox xal qazanan qalibdir.")}
               </Text>
               {game.players
                 .slice()
                 .sort((a, b) => score(game, b.id) - score(game, a.id))
                 .map((p) => (
                   <Text key={p.id} style={[styles.log, { color: p.color }]}>
-                    {p.name} ({CIVS[p.civId].short}) — {score(game, p.id)} xal{" "}
+                    {playerName(p)} ({civShort(p.civId)}) — {t("{n} xal", { n: score(game, p.id) })}{" "}
                     {p.alive ? "" : "☠️"}
                   </Text>
                 ))}
@@ -1010,23 +1001,23 @@ export default function Game() {
                 style={styles.btnEnd}
                 onPress={() => router.replace("/")}
               >
-                <Text style={styles.btnEndText}>Menyuya qayıt</Text>
+                <Text style={styles.btnEndText}>{t("Menyuya qayıt")}</Text>
               </Pressable>
             </View>
           </View>
-        </Modal>
+        </Sheet>
         {online?.submitted && !replay && !game.over ? (
           <View style={styles.waiting}>
             <ActivityIndicator color={theme.gold} />
             <Text style={styles.waitingText}>
-              Əmrlərin göndərildi. Gözlənilir:{" "}
-              {online.waitingFor.join(", ") || "tur həll olunur…"}
+              {t("Əmrlərin göndərildi. Gözlənilir:")}{" "}
+              {online.waitingFor.join(", ") || t("tur həll olunur…")}
               {leftText}
             </Text>
           </View>
         ) : null}
 
-        <Modal visible={!!coverPlayer && !game.over} animationType="fade">
+        <Sheet visible={!!coverPlayer && !game.over} animation="fade" full>
           {coverPlayer ? (
             <View style={styles.cover}>
               <View
@@ -1037,13 +1028,13 @@ export default function Game() {
               >
                 <KingPortrait civ={coverPlayer.civId} size={160} />
               </View>
-              <Text style={styles.coverTitle}>{coverPlayer.name}</Text>
+              <Text style={styles.coverTitle}>{playerName(coverPlayer)}</Text>
               <Text style={styles.coverSub}>
-                {CIVS[coverPlayer.civId].title} {CIVS[coverPlayer.civId].king} ·{" "}
-                {CIVS[coverPlayer.civId].short}
+                {civTitle(coverPlayer.civId)} {civKing(coverPlayer.civId)} ·{" "}
+                {civShort(coverPlayer.civId)}
               </Text>
               <Text style={styles.coverHint}>
-                Telefonu bu oyunçuya ver. Başqaları baxmasın 🙈
+                {t("Telefonu bu oyunçuya ver. Başqaları baxmasın")} 🙈
               </Text>
               <Pressable
                 style={[
@@ -1055,11 +1046,11 @@ export default function Game() {
                   showRoundReplay(coverPlayer.id);
                 }}
               >
-                <Text style={styles.btnEndText}>Hazıram</Text>
+                <Text style={styles.btnEndText}>{t("Hazıram")}</Text>
               </Pressable>
             </View>
           ) : null}
-        </Modal>
+        </Sheet>
       </SafeAreaView>
     </MeCtx.Provider>
   );
@@ -1083,7 +1074,7 @@ function Panel({
   if (!sel)
     return (
       <Text style={styles.hint}>
-        Vahidə və ya şəhərə toxun. Xəritəni barmaqla sürüşdür.
+        {tr("Vahidə və ya şəhərə toxun. Xəritəni barmaqla sürüşdür.")}
       </Text>
     );
 
@@ -1106,63 +1097,57 @@ function Panel({
         <View style={{ flex: 1 }}>
           <Text style={styles.panelTitle}>
             {u.name ? `${u.name} · ` : ""}
-            {u.type === "ship"
-              ? CIVS[owner.civId].shipName
-              : u.type === "king"
-                ? CIVS[owner.civId].title
-                : UNIT_NAMES[u.type]}{" "}
-            <Text style={{ color: owner.color }}>({owner.name})</Text>
+            {u.type === "king" ? civTitle(owner.civId) : unitName(u.type, owner.civId)}{" "}
+            <Text style={{ color: owner.color }}>({playerName(owner)})</Text>
           </Text>
           <Text style={styles.log}>
             ❤️ {u.hp}/{st.hp} · ⚔️ {st.attack} · 🛡 {st.defense} · 👣 {st.move} ·
             🎯 {st.range}
             {u.owner === ME
               ? u.fresh
-                ? " · yeni hazırlanıb"
+                ? " · " + tr("yeni hazırlanıb")
                 : u.moved
-                  ? " · hərəkət edib"
-                  : " · hazırdır"
+                  ? " · " + tr("hərəkət edib")
+                  : " · " + tr("hazırdır")
               : ""}
           </Text>
           {u.type === "king" ? (
             <Text style={styles.small}>
-              {CIVS[owner.civId].title} həlak olsa, 3 tur üsyan olur və heç nə
-              idarə edə bilməzsən.
+              {tr("{title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.", { title: civTitle(owner.civId) })}
             </Text>
           ) : null}
           {u.type === "commander" ? (
-            <Text style={styles.small}>Sərkərdə ölsə, geri qayıtmır.</Text>
+            <Text style={styles.small}>{tr("Sərkərdə ölsə, geri qayıtmır.")}</Text>
           ) : null}
           {isNaval(u.type) ? (
             <View>
               <Text style={styles.small}>
-                ⛵ Yük: {u.cargo?.length ?? 0}/{(u.cargo?.length ?? 0) + cargoRoom(u)} əsgər
-                {u.owner === ME && cargoRoom(u) > 0 ? " · əsgəri gəminin yanına gətir, seç və gəmiyə toxun" : ""}
+                ⛵ {tr("Yük: {a}/{b} əsgər", { a: u.cargo?.length ?? 0, b: (u.cargo?.length ?? 0) + cargoRoom(u) })}
+                {u.owner === ME && cargoRoom(u) > 0 ? " · " + tr("əsgəri gəminin yanına gətir, seç və gəmiyə toxun") : ""}
               </Text>
               {u.owner === ME ? (
                 <View style={styles.row}>
                   {(u.cargo ?? []).map((c) => (
                     <Pressable key={c.id} style={styles.chip} onPress={() => onUnload(u.id, c.id)}>
-                      <Text style={styles.chipText}>⬇ {c.name ?? UNIT_NAMES[c.type]} endir</Text>
+                      <Text style={styles.chipText}>⬇ {tr("{name} endir", { name: c.name ?? unitName(c.type) })}</Text>
                       <Text style={styles.chipCost}>❤️ {c.hp}</Text>
                     </Pressable>
                   ))}
                 </View>
               ) : null}
               {u.owner === ME && u.cargo?.length ? (
-                <Text style={styles.small}>Gəmini sahilə yaxınlaşdır, sonra əsgəri endir (o, bu tur hərəkət etməyəcək).</Text>
+                <Text style={styles.small}>{tr("Gəmini sahilə yaxınlaşdır, sonra əsgəri endir (o, bu tur hərəkət etməyəcək).")}</Text>
               ) : null}
             </View>
           ) : null}
           {u.owner !== ME ? (
             <Text style={styles.small}>
-              {relation(state, ME, u.owner) === "war" ? "⚔️ Müharibədəsiniz" : relation(state, ME, u.owner) === "peace" ? "🕊️ Sülh var — hücum etmək olmaz" : "🤝 Müttəfiqdir"}
+              {relation(state, ME, u.owner) === "war" ? "⚔️ " + tr("Müharibədəsiniz") : relation(state, ME, u.owner) === "peace" ? "🕊️ " + tr("Sülh var — hücum etmək olmaz") : "🤝 " + tr("Müttəfiqdir")}
             </Text>
           ) : null}
           {city && city.owner === ME ? (
             <Text style={styles.small}>
-              Şəhəri açmaq üçün yenidən toxun. Əsgər hazırlamaq üçün şəhər
-              xanası boş olmalıdır.
+              {tr("Şəhəri açmaq üçün yenidən toxun. Əsgər hazırlamaq üçün şəhər xanası boş olmalıdır.")}
             </Text>
           ) : null}
           {canCapture ? (
@@ -1170,7 +1155,7 @@ function Panel({
               style={styles.btnSmall}
               onPress={() => addOrder({ kind: "capture", unitId: u.id })}
             >
-              <Text style={styles.btnText}>🏳️ {city!.name} tut</Text>
+              <Text style={styles.btnText}>🏳️ {tr("{city} tut", { city: city!.name })}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1189,21 +1174,19 @@ function Panel({
       <ScrollView style={{ maxHeight: 170 }}>
         <Text style={styles.panelTitle}>
           {city.isCapital ? "🏰 " : "🏠 "}
-          {city.name} · səviyyə {city.level} ({city.pop}/{city.level + 1})
+          {city.name} · {tr("səviyyə {n}", { n: city.level })} ({city.pop}/{city.level + 1})
         </Text>
         <Text style={styles.small}>
-          👥 Bu şəhər {cityRoom(city)} kəndli və {cityRoom(city)} əsgər yeri
-          verir (səviyyə {city.level} + 1) · binalar: {blds.length}
-          {city.walls ? " · 🧱 divar" : ""}
+          👥 {tr("Bu şəhər {n} kəndli və {n} əsgər yeri verir (səviyyə {lvl} + 1) · binalar: {b}", { n: cityRoom(city), lvl: city.level, b: blds.length })}
+          {city.walls ? " · 🧱 " + tr("divar") : ""}
         </Text>
         <Text style={styles.small}>
-          Hər səviyyə +1 kəndli və +1 əsgər yeri verir. Kəndli binalardan az
-          olur — hansı binada işləyəcəyini sən seçirsən.
+          {tr("Hər səviyyə +1 kəndli və +1 əsgər yeri verir. Kəndli binalardan az olur — hansı binada işləyəcəyini sən seçirsən.")}
         </Text>
         {freeVillagers(state, ME) > 0 &&
         blds.some((b) => !b.building!.worked) ? (
           <Text style={styles.small}>
-            💤 Boş binalar var: binaya toxunub kəndli göndər.
+            💤 {tr("Boş binalar var: binaya toxunub kəndli göndər.")}
           </Text>
         ) : null}
         <View style={styles.row}>
@@ -1215,10 +1198,10 @@ function Panel({
             ]}
             onPress={() => addOrder({ kind: "trainVillager", cityId: city.id })}
           >
-            <Text style={styles.chipText}>👨‍🌾 Kəndli</Text>
+            <Text style={styles.chipText}>👨‍🌾 {tr("Kəndli")}</Text>
             <Text style={styles.chipCost}>{costText(VILLAGER_COST)}</Text>
             <Text style={styles.chipCount}>
-              ×{maxTrainable(state, VILLAGER_COST, ME, true)} mümkün
+              ×{maxTrainable(state, VILLAGER_COST, ME, true)} {tr("mümkün")}
             </Text>
           </Pressable>
           {units.map((ut) => {
@@ -1236,11 +1219,11 @@ function Panel({
                 }
               >
                 <Text style={styles.chipText}>
-                  {ut === "ship" ? CIVS[p.civId].shipName : UNIT_NAMES[ut]}
+                  {unitName(ut, p.civId)}
                 </Text>
                 <Text style={styles.chipCost}>{costText(unitCost(p, ut))}</Text>
                 <Text style={styles.chipCount}>
-                  ×{maxTrainable(state, unitCost(p, ut), ME, false, naval)} mümkün
+                  ×{maxTrainable(state, unitCost(p, ut), ME, false, naval)} {tr("mümkün")}
                   {naval ? ` · ⚔️${{ boat: 1, ship: 2, bigShip: 3 }[ut as "boat"] ?? 0}` : ""}
                 </Text>
               </Pressable>
@@ -1257,7 +1240,7 @@ function Panel({
                 addOrder({ kind: "build", x: t.x, y: t.y, building: b })
               }
             >
-              <Text style={styles.chipText}>{BUILDING_NAMES[b]}</Text>
+              <Text style={styles.chipText}>{buildingName(b)}</Text>
               <Text style={styles.chipCost}>{costText(buildingCost(p, b))}</Text>
             </Pressable>
           ))}
@@ -1265,22 +1248,21 @@ function Panel({
         {vFull || aFull ? (
           <Text style={styles.small}>
             {vFull && aFull
-              ? "Kəndli və əsgər limiti doludur"
+              ? tr("Kəndli və əsgər limiti doludur")
               : vFull
-                ? "Kəndli limiti doludur"
-                : "Əsgər limiti doludur"}{" "}
-            — şəhərləri böyüt və ya kənd tut.
+                ? tr("Kəndli limiti doludur")
+                : tr("Əsgər limiti doludur")}{" "}
+            — {tr("şəhərləri böyüt və ya kənd tut.")}
           </Text>
         ) : null}
         {units.some(isNaval) ? (
           <Text style={styles.small}>
-            ⛵ Gəmilər əsgər limitinə daxil deyil: hər liman 1 gəmi yeri verir ({navyCount(state, ME)}/{navyCap(state, ME)}). Kiçik qayıq 1, döyüş gəmisi 2, böyük gəmi 3 əsgər daşıyır.
+            ⛵ {tr("Gəmilər əsgər limitinə daxil deyil: hər liman 1 gəmi yeri verir ({a}/{b}). Kiçik qayıq 1, döyüş gəmisi 2, böyük gəmi 3 əsgər daşıyır.", { a: navyCount(state, ME), b: navyCap(state, ME) })}
           </Text>
         ) : null}
         {!aFull && unitAt(state, city.x, city.y) ? (
           <Text style={styles.small}>
-            ⚠️ Şəhər xanasında vahid dayanır — yeni əsgər üçün əvvəl onu çıxar
-            (kəndli hazırlamaq olar).
+            ⚠️ {tr("Şəhər xanasında vahid dayanır — yeni əsgər üçün əvvəl onu çıxar (kəndli hazırlamaq olar).")}
           </Text>
         ) : null}
       </ScrollView>
@@ -1291,24 +1273,24 @@ function Panel({
     return (
       <Text style={styles.hint}>
         {city.owner
-          ? `${city.name} (${owner?.name}) · səviyyə ${city.level}`
-          : `${city.name} — boş kənd. Əsgəri bura apar, növbəti tur "Tut" bas.`}
+          ? `${city.name} (${owner ? playerName(owner) : ""}) · ${tr("səviyyə {n}", { n: city.level })}`
+          : `${city.name} — ${tr('boş kənd. Əsgəri bura apar, növbəti tur "Tut" bas.')}`}
       </Text>
     );
   }
   const opts = buildableHere(state, p, t);
   const names: Record<string, string> = {
-    field: "Çöl",
-    forest: "Meşə",
-    mountain: "Dağ",
-    water: "Dayaz su",
-    ocean: "Okean",
+    field: tr("Çöl"),
+    forest: tr("Meşə"),
+    mountain: tr("Dağ"),
+    water: tr("Dayaz su"),
+    ocean: tr("Okean"),
   };
   const resNames: Record<string, string> = {
-    fruit: "meyvə",
-    animal: "heyvan",
-    fish: "balıq",
-    gold: "qızıl damarı",
+    fruit: tr("meyvə"),
+    animal: tr("heyvan"),
+    fish: tr("balıq"),
+    gold: tr("qızıl damarı"),
   };
   const b = t.building;
   const workCity = t.ownerCity ? state.cities[t.ownerCity] : undefined;
@@ -1328,26 +1310,25 @@ function Panel({
       <Text style={styles.panelTitle}>
         {names[t.terrain]}
         {t.building
-          ? ` · ${BUILDING_NAMES[t.building.type]}${producing ? ` ${"★".repeat(level)}` : ""}${t.building.growIn ? ` (${t.building.growIn} tura yetişir)` : ""}`
+          ? ` · ${buildingName(t.building.type)}${producing ? ` · ${tr("səviyyə {n}", { n: level })}` : ""}${t.building.growIn ? ` (${tr("{n} tura yetişir", { n: t.building.growIn })})` : ""}`
           : ""}
         {t.road ? " · yol" : ""}
       </Text>
       {t.resource && !b ? (
         <Text style={styles.small}>
-          Burada {resNames[t.resource]} var. Qazanc üçün bina tik və ora kəndli
-          göndər.
+          {tr("Burada {res} var. Qazanc üçün bina tik və ora kəndli göndər.", { res: resNames[t.resource] })}
         </Text>
       ) : null}
       {producing && t.owner === ME && workCity ? (
         <View>
           <Text style={styles.small}>
             {b!.worked
-              ? `👨‍🌾 Kəndli işləyir: hər tur +${yieldText}`
-              : `💤 Kəndli yoxdur — heç nə vermir (kəndli ilə: +${yieldText})`}
-            {b!.growIn ? ` · ${b!.growIn} tura yetişir` : ""}
+              ? "👨‍🌾 " + tr("Kəndli işləyir: hər tur +{y}", { y: yieldText })
+              : "💤 " + tr("Kəndli yoxdur — heç nə vermir (kəndli ilə: +{y})", { y: yieldText })}
+            {b!.growIn ? " · " + tr("{n} tura yetişir", { n: b!.growIn }) : ""}
           </Text>
           <Text style={styles.small}>
-            İmperiyada boş kəndli: {freeVillagers(state, ME)}/
+            {tr("İmperiyada boş kəndli:")} {freeVillagers(state, ME)}/
             {totalVillagers(state, ME)}
           </Text>
           <Pressable
@@ -1357,15 +1338,14 @@ function Panel({
             }
           >
             <Text style={styles.btnText}>
-              {b!.worked ? "↩ Kəndlini geri çağır" : "👨‍🌾 Kəndli göndər"}
+              {b!.worked ? "↩ " + tr("Kəndlini geri çağır") : "👨‍🌾 " + tr("Kəndli göndər")}
             </Text>
           </Pressable>
           {level < MAX_BUILDING_LEVEL ? (
             upWhy ? (
               <Text style={styles.small}>
-                ⏫ {level + 1}-ci səviyyə (+{nextYield}):{" "}
-                {ALL_TECHS[LEVEL_TECH[b!.type as Workplace][level - 1]]?.name}{" "}
-                araşdırması lazımdır
+                ⏫ {tr("{ord} səviyyə", { ord: ordinalAz(level + 1), n: level + 1 })} (+{nextYield}):{" "}
+                {tr("{tech} araşdırması lazımdır", { tech: techNameById(LEVEL_TECH[b!.type as Workplace][level - 1]) })}
               </Text>
             ) : (
               <Pressable
@@ -1376,30 +1356,29 @@ function Panel({
                 onPress={() => addOrder({ kind: "upgrade", x: t.x, y: t.y })}
               >
                 <Text style={styles.btnText}>
-                  ⏫ {level + 1}-ci səviyyə: hər tur +{nextYield} ·{" "}
+                  ⏫ {tr("{ord} səviyyə", { ord: ordinalAz(level + 1), n: level + 1 })}: {tr("hər tur +{y}", { y: nextYield })} ·{" "}
                   {upCost ? costText(upCost) : ""}
                 </Text>
               </Pressable>
             )
           ) : (
-            <Text style={styles.small}>⭐ Ən yüksək səviyyə</Text>
+            <Text style={styles.small}>⭐ {tr("Ən yüksək səviyyə")}</Text>
           )}
         </View>
       ) : null}
       {t.owner !== ME ? (
-        <Text style={styles.small}>Bu torpaq sənin deyil.</Text>
+        <Text style={styles.small}>{tr("Bu torpaq sənin deyil.")}</Text>
       ) : null}
       {t.owner === ME && !opts.length && !b && !t.cityId ? (
         <Text style={styles.small}>
           {t.terrain === "water"
-            ? "Liman (gəmi yeri) üçün Balıqçılıq, gəmi üçün Gəmiçilik araşdırması lazımdır."
-            : "Burada tikmək üçün araşdırma lazımdır."}
+            ? tr("Liman (gəmi yeri) üçün Balıqçılıq, gəmi üçün Gəmiçilik araşdırması lazımdır.")
+            : tr("Burada tikmək üçün araşdırma lazımdır.")}
         </Text>
       ) : null}
       {b?.type === "port" ? (
         <Text style={styles.small}>
-          ⚓ Liman: bu şəhərdə döyüş gəmisi hazırlamaq olar (Gəmiçilik
-          lazımdır).
+          ⚓ {tr("Liman: bu şəhərdə gəmi hazırlamaq olar (Balıqçılıq — qayıq, Gəmiçilik — döyüş gəmisi).")}
         </Text>
       ) : null}
       <View style={styles.row}>
@@ -1414,7 +1393,7 @@ function Panel({
               addOrder({ kind: "build", x: t.x, y: t.y, building: b })
             }
           >
-            <Text style={styles.chipText}>{BUILDING_NAMES[b]}</Text>
+            <Text style={styles.chipText}>{buildingName(b)}</Text>
             <Text style={styles.chipCost}>{costText(buildingCost(p, b))}</Text>
           </Pressable>
         ))}
@@ -1442,16 +1421,11 @@ function TechModal({
   const avail = availableTechs(p);
   const cities = citiesOf(state, ME).length;
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalBg}>
-        <View style={[styles.modal, { height: "88%" }]}>
+    <Sheet visible={visible} onClose={onClose}>
+      <View style={{ flex: 1 }}>
+        <View style={[styles.modal, { flex: 1 }]}>
           <Text style={styles.panelTitle}>
-            📜 Araşdırma · 🪙 {p.resources.gold}
+            📜 {t("Araşdırma")} · 🪙 {p.resources.gold}
           </Text>
           <TechTree
             tree={tree}
@@ -1459,15 +1433,15 @@ function TechModal({
             known={p.techs}
             available={avail}
             gold={p.resources.gold}
-            cost={(t) => techCost(ALL_TECHS[t.id], cities, p.civId, p.techs)}
-            onResearch={(t) => addOrder({ kind: "research", techId: t.id })}
+            cost={(x) => techCost(ALL_TECHS[x.id], cities, p.civId, p.techs)}
+            onResearch={(x) => addOrder({ kind: "research", techId: x.id })}
           />
           <Pressable style={styles.btnEnd} onPress={onClose}>
-            <Text style={styles.btnEndText}>Bağla</Text>
+            <Text style={styles.btnEndText}>{t("Bağla")}</Text>
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

@@ -1,13 +1,29 @@
 import { visibleTiles } from './rules';
 import type { Frame } from './turn';
-import type { City, GameState, Unit } from './types';
+import type { City, GameState, Tile, Unit } from './types';
+
+/** What one player last saw of tiles and cities now out of sight (kept by the server) */
+export interface FogMemory {
+  tiles: Record<number, Pick<Tile, 'building' | 'road' | 'owner' | 'ownerCity' | 'resource'>>;
+  cities: Record<string, City>;
+}
+
+/** Note everything the player sees right now */
+export function remember(s: GameState, pid: string, mem: FogMemory): void {
+  const vis = visibleTiles(s, pid);
+  for (const i of vis) {
+    const t = s.tiles[i];
+    mem.tiles[i] = { building: t.building ? { ...t.building } : undefined, road: t.road, owner: t.owner, ownerCity: t.ownerCity, resource: t.resource };
+  }
+  for (const c of Object.values(s.cities)) if (vis.has(c.y * s.width + c.x)) mem.cities[c.id] = { ...c };
+}
 
 /**
  * What one player is allowed to know (used by the online server):
  * enemy units out of sight are removed, rivals' stockpiles are hidden and
  * unexplored tiles don't reveal what is built on them.
  */
-export function viewFor(s: GameState, pid: string): GameState {
+export function viewFor(s: GameState, pid: string, mem?: FogMemory): GameState {
   const v: GameState = JSON.parse(JSON.stringify(s));
   const me = v.players.find((p) => p.id === pid);
   const vis = visibleTiles(s, pid);
@@ -29,11 +45,20 @@ export function viewFor(s: GameState, pid: string): GameState {
   }
   if (me) {
     for (const t of v.tiles) {
-      if (me.explored[t.y * v.width + t.x]) continue;
+      const i = t.y * v.width + t.x;
+      if (me.explored[i]) {
+        // explored but out of sight: show it the way this player last saw it
+        const old = mem && !vis.has(i) ? mem.tiles[i] : undefined;
+        if (old) Object.assign(t, { building: old.building, road: old.road, owner: old.owner, ownerCity: old.ownerCity, resource: old.resource });
+        continue;
+      }
       t.building = undefined;
       t.road = undefined;
       t.resource = undefined;
     }
+    if (mem)
+      for (const c of Object.values(v.cities))
+        if (!vis.has(c.y * v.width + c.x) && mem.cities[c.id]) v.cities[c.id] = { ...mem.cities[c.id] };
   }
   return v;
 }
@@ -45,12 +70,15 @@ export interface CompactFrame {
   events: number;
 }
 
-export function compactFrames(frames: Frame[], pid: string): CompactFrame[] {
+export function compactFrames(frames: Frame[], pid: string, mem?: FogMemory): CompactFrame[] {
   return frames.map((f) => {
     const vis = visibleTiles(f.state, pid);
     const units: Record<string, Unit> = {};
     for (const u of Object.values(f.state.units)) if (u.owner === pid || vis.has(u.y * f.state.width + u.x)) units[u.id] = u;
-    return { units, cities: f.state.cities, events: f.events };
+    // cities out of sight keep the look the player last knew
+    const cities: Record<string, City> = {};
+    for (const [id, c] of Object.entries(f.state.cities)) cities[id] = vis.has(c.y * f.state.width + c.x) || !mem?.cities[id] ? c : mem.cities[id];
+    return { units, cities, events: f.events };
   });
 }
 

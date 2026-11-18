@@ -4,7 +4,9 @@
 import { relation } from '../src/game/diplomacy';
 import { newGame } from '../src/game/mapgen';
 import { armyCount, citiesOf, score, tileAt, unitAt } from '../src/game/rules';
-import { resolveRound, spawnUnit } from '../src/game/turn';
+import { framesFor } from '../src/game/replay';
+import { viewFor, type FogMemory } from '../src/game/view';
+import { resolveRound, spawnUnit, type Frame } from '../src/game/turn';
 import type { GameState, Order } from '../src/game/types';
 
 let failed = 0;
@@ -133,6 +135,45 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   t.diplomacy!.relations['p0|p1'] = 'alliance';
   const r2 = round(t, {});
   check(r2.over && r2.winners?.length === 2, 'last allies win together');
+}
+
+// --- the round replay shows only what happened in sight ---
+{
+  const s = newGame({ seed: 5, size: 20, mapType: 'drylands', players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  for (const p of s.players) p.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const far = citiesOf(s, 'p1')[0];
+  const mine = citiesOf(s, 'p0')[0];
+  // a rival soldier near my capital (seen) and one far away (unseen)
+  const near = freeLand(s, mine.x + 1, mine.y + 1);
+  const nearU = spawnUnit(s, s.players[1], 'warrior', near.x, near.y);
+  const awaySpot = freeLand(s, far.x + 1, far.y);
+  const awayU = spawnUnit(s, s.players[1], 'warrior', awaySpot.x, awaySpot.y);
+  nearU.fresh = awayU.fresh = false;
+  const nearTo = freeLand(s, near.x + 1, near.y);
+  const awayTo = freeLand(s, awayU.x, awayU.y);
+  const frames: Frame[] = [{ state: s, events: 0 }];
+  const after = resolveRound(s, { p1: [{ kind: 'move', unitId: nearU.id, x: nearTo.x, y: nearTo.y }, { kind: 'move', unitId: awayU.id, x: awayTo.x, y: awayTo.y }, { kind: 'trainVillager', cityId: far.id }] }, frames);
+  const { seen } = framesFor(frames, after.lastEvents, 'p0');
+  const seenKinds = [...seen].map((i) => after.lastEvents[i]);
+  check(seenKinds.some((e) => e.kind === 'move' && e.unitId === nearU.id), 'replay shows a rival moving in sight');
+  check(!seenKinds.some((e) => e.kind === 'move' && e.unitId === awayU.id), 'replay hides a rival moving out of sight');
+  check(!seenKinds.some((e) => e.kind === 'trainVillager' || e.kind === 'phase'), 'replay hides rivals\' quiet work');
+}
+
+// --- online view: places out of sight look as you last saw them ---
+{
+  const s = newGame({ seed: 9, size: 16, mapType: 'drylands', players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const far = citiesOf(s, 'p1')[0];
+  const spot = s.tiles.find((t) => t.ownerCity === far.id && !t.cityId && t.terrain === 'field' && !t.building)!;
+  // p0 explored that land long ago (it's in fog now)
+  s.players[0].explored[spot.y * s.width + spot.x] = 1;
+  const mem: FogMemory = { tiles: {}, cities: {} };
+  mem.tiles[spot.y * s.width + spot.x] = { owner: spot.owner, ownerCity: spot.ownerCity };
+  spot.building = { type: 'farm', growIn: 0, worked: true, level: 2 };
+  const v = viewFor(s, 'p0', mem);
+  check(!v.tiles[spot.y * s.width + spot.x].building, 'a farm built out of sight stays unknown');
+  const v2 = viewFor(s, 'p1', { tiles: {}, cities: {} });
+  check(!!v2.tiles[spot.y * s.width + spot.x].building, 'its owner sees it');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

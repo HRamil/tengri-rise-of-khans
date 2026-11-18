@@ -73,6 +73,26 @@ try {
   }
   const list = await call('GET', '/api/games', b.token);
   console.log('B games', list.length, list[0].status, 'yourTurn', list[0].yourTurn);
+  // friends: request, accept, invite to a lobby game, profile numbers
+  await expectFail('unknown friend', () => call('POST', '/api/friends/request', a.token, { name: 'yoxdur' }), 'tapılmadı');
+  await expectFail('self friend', () => call('POST', '/api/friends/request', a.token, { name: 'ramil' }), 'Özünü');
+  await call('POST', '/api/friends/request', a.token, { name: 'dost' });
+  const fb = await call('GET', '/api/friends', b.token);
+  if (fb.incoming.length !== 1 || fb.incoming[0].name !== 'Ramil') throw new Error('request not delivered');
+  await call('POST', '/api/friends/accept', b.token, { id: fb.incoming[0].id });
+  const fa = await call('GET', '/api/friends', a.token);
+  if (fa.friends.length !== 1 || !fa.friends[0].online) throw new Error('friendship not made');
+  const lob = await call('POST', '/api/games', a.token, { civId: 'rome', sizeId: 'small', aiCount: 0, maxHumans: 2, turnSeconds: 0, mapType: 'archipelago', winMode: 'conquest' });
+  await call('POST', `/api/games/${lob.id}/invite`, a.token, { friendId: fa.friends[0].id });
+  const inv = await call('GET', '/api/friends', b.token);
+  if (inv.invites.length !== 1 || inv.invites[0].code !== lob.code) throw new Error('invite missing');
+  await call('POST', '/api/games/join', b.token, { code: lob.code, civId: 'china' });
+  if ((await call('GET', '/api/friends', b.token)).invites.length) throw new Error('invite not cleared after joining');
+  const me = await call('GET', '/api/me', a.token);
+  console.log('friends ok, profile', me.stats);
+  await call('POST', '/api/friends/remove', b.token, { id: fb.incoming[0].id });
+  if ((await call('GET', '/api/friends', a.token)).friends.length) throw new Error('friend not removed');
+  console.log('ok: friends + invites');
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED', e);
