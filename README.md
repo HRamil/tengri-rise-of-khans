@@ -9,6 +9,8 @@ Polytopia kimi növbəli xanalı xəritə, Age of Empires kimi iqtisadiyyat və 
 npm install
 npx expo start        # telefonda Expo Go ilə QR kodu oxut
 npm run simulate      # kompüter vs kompüter oyunlar: xəta yoxlaması və xalq balansı
+npx tsx scripts/rules-test.ts   # diplomatiya, gəmilər, şəhər böyüməsi, qələbə qaydalarının yoxlaması
+npx tsx scripts/bench.ts 32 9   # sürət ölçüsü: böyük xəritədə bir turun neçə ms çəkdiyi
 npm run typecheck
 ```
 
@@ -36,12 +38,18 @@ npm run typecheck
 - **Play Market:** bax [`store/PLAY_STORE.md`](store/PLAY_STORE.md)
 - **Yollar:** yolda hərəkət 2 qat sürətli; paytaxta yolla bağlı şəhər əlavə qızıl verir
 - **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
-- **Sərkərdələr:** şəhər 4-cü səviyyəyə çatanda tarixi sərkərdə gəlir (Bleda, Ellak, Barbaros, Allahverdi Xan...). Ölən sərkərdə qayıtmır
+- **Şəhər böyüməsi:** hər yeni bina və hər bina səviyyəsi yüksəlişi (tarla, bağ, mədən...) şəhərə +1 artım verir
+- **Sərkərdələr:** şəhər 4-cü səviyyədən sonra hər yeni səviyyədə tarixi sərkərdə gəlir (hər xalqın ən azı 15 sərkərdəsi var: Bleda, Barbaros, Allahverdi Xan, Subutay...). Ölən sərkərdə qayıtmır
+- **Diplomatiya (🤝):** müharibə / sülh / ittifaq. Sülhdə hücum və şəhər tutmaq olmur; müttəfiqlər bir-birinin gördüyünü görür və birlikdə qalib gəlir. Təkliflər: resurs ↔ resurs, şəhər (torpaq) ↔ qızıl, sülh və ittifaq təklifi, müharibə elanı. Məğlub olan kompüter hökmdarı qalibə xəracla barışıq təklif edir. İnsan cavabı növbəti turda verir, kompüter dərhal
+- **Gəmilər əsgər daşıyır:** kiçik qayıq (Balıqçılıq) 1, döyüş gəmisi (Gəmiçilik) 2, böyük gəmi (Naviqasiya) 3 əsgər. Gəmilər əsgər limitinə daxil deyil — hər liman 1 gəmi yeri verir. Gəmi batsa, içindəki əsgərlər də ölür. Kompüter də adalar arasında ordu daşıyır
+- **Xəritə tipləri (Polytopia kimi):** Quraqlıq, Göllər, Pangeya, Qitələr, Arxipelaq, Su dünyası
+- **Məğlubiyyət:** məğlub olan xalqın adı siyahıda açılır, kim tərəfindən yıxıldığı göstərilir və ekranda bildiriş çıxır
 - **Döyüş:** Polytopia düsturu, nizəçi atlıya, atlı oxçuya, oxçu piyadaya üstün; şəhərdə müdafiə bonusu, divar 3 qat
 - **Müharibə dumanı:** xəritə buludla örtülüdür, vahidlər və şəhərlər ətrafı görür. Görünməyən rəqib vahidləri və onların sakit hərəkətləri (tikinti, araşdırma) gizlidir; döyüş, şəhər tutma və kral ölümü hamıya bəlli olur. Kompüter də ancaq gördüyünü bilir və kəşf edir
 - Oyun ancaq kralla başlayır: kəndliləri (🍖2) və əsgərləri şəhərdə özün hazırlayırsan
 - Xəritə vektor qrafika ilə çəkilir (3D xana blokları, ağaclar, dağlar, heyvanlar, binalar, şəhərlər, bulud dumanı, hər vahid növü üçün Polytopia tərzli fiqurlar, binalarda işləyən kəndlilər və can zolaqları); barmaqla sürüşdürmə, iki barmaqla böyütmə, ＋/－ və 🎯 (paytaxta qayıt) düymələri
-- **Qələbə:** hamını məğlub et və ya 30 turdan sonra ən çox xal
+- **Qələbə:** xal limiti (3000 / 5000 / 8000 / 12000) — ilk çatan qalib; və ya **fəth** — bütün rəqib şəhərləri alan qalib. Hər iki rejimdə hamını fəth etmək və ya qalanların hamısının müttəfiq olması oyunu bitirir
+- **Sürət:** tur hissə-hissə hesablanır (ekran donmur), replay yalnız gördüyün hadisələri göstərir, xəritədə yalnız dəyişən xanalar yenidən çəkilir
 
 ## Struktur
 

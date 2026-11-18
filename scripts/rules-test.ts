@@ -1,0 +1,139 @@
+// Checks for the rules added in this version: diplomacy, ships that carry soldiers,
+// city growth from upgrades, commanders on every level from 4, win conditions.
+// npx tsx scripts/rules-test.ts
+import { relation } from '../src/game/diplomacy';
+import { newGame } from '../src/game/mapgen';
+import { armyCount, citiesOf, score, tileAt, unitAt } from '../src/game/rules';
+import { resolveRound, spawnUnit } from '../src/game/turn';
+import type { GameState, Order } from '../src/game/types';
+
+let failed = 0;
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!ok) failed++;
+};
+const round = (s: GameState, orders: Record<string, Order[]>) => resolveRound(s, orders);
+const fresh = () => {
+  const s = newGame({ seed: 77, size: 14, mapType: 'drylands', players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  for (const p of s.players) {
+    p.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+    p.met = [s.players.find((o) => o.id !== p.id)!.id];
+  }
+  return s;
+};
+const freeLand = (s: GameState, nearX: number, nearY: number) =>
+  s.tiles
+    .filter((t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !t.cityId && !unitAt(s, t.x, t.y))
+    .sort((a, b) => Math.hypot(a.x - nearX, a.y - nearY) - Math.hypot(b.x - nearX, b.y - nearY))[0];
+
+// --- peace stops fighting ---
+{
+  let s = fresh();
+  const a = freeLand(s, 6, 6);
+  const ua = spawnUnit(s, s.players[0], 'warrior', a.x, a.y);
+  const b = s.tiles.find((t) => Math.abs(t.x - a.x) <= 1 && Math.abs(t.y - a.y) <= 1 && t !== a && t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y) && !t.cityId)!;
+  const ub = spawnUnit(s, s.players[1], 'warrior', b.x, b.y);
+  ua.fresh = ub.fresh = false;
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: { gold: 5 }, want: {}, treaty: 'peace' }] });
+  check(s.diplomacy!.offers.length === 1, 'offer waits for a human answer');
+  const gold0 = s.players[0].resources.gold;
+  s = round(s, { p1: [{ kind: 'respond', offerId: s.diplomacy!.offers[0].id, accept: true }] });
+  check(relation(s, 'p0', 'p1') === 'peace', 'accepted offer makes peace');
+  check(s.players[0].resources.gold <= gold0 - 5 + 10, 'tribute was paid');
+  const hp = s.units[ub.id].hp;
+  s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
+  check(s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'fail'), 'no attack while at peace');
+  s = round(s, { p0: [{ kind: 'declareWar', target: 'p1' }, { kind: 'attack', unitId: ua.id, targetId: ub.id }] });
+  check(relation(s, 'p0', 'p1') === 'war' && (s.units[ub.id]?.hp ?? 0) < hp, 'war declared, attack works again');
+}
+
+// --- trade a city for gold ---
+{
+  let s = fresh();
+  const v = Object.values(s.cities).find((c) => !c.owner)!;
+  v.owner = 'p1';
+  const goldA = s.players[0].resources.gold;
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: { gold: 20 }, want: { cities: [v.id] } }] });
+  s = round(s, { p1: [{ kind: 'respond', offerId: s.diplomacy!.offers[0].id, accept: true }] });
+  check(s.cities[v.id].owner === 'p0', 'city (land) changed hands');
+  check(tileAt(s, v.x, v.y)!.owner === 'p0', 'its territory too');
+  check(s.players[0].resources.gold < goldA, 'gold was paid for it');
+}
+
+// --- ships carry soldiers ---
+{
+  let s = fresh();
+  const p = s.players[0];
+  const water = s.tiles.find((t) => t.terrain === 'water' && s.tiles.some((l) => Math.abs(l.x - t.x) <= 1 && Math.abs(l.y - t.y) <= 1 && l.terrain === 'field' && !l.cityId && !unitAt(s, l.x, l.y)))!;
+  const shore = s.tiles.find((l) => Math.abs(l.x - water.x) <= 1 && Math.abs(l.y - water.y) <= 1 && l.terrain === 'field' && !l.cityId && !unitAt(s, l.x, l.y))!;
+  const boat = spawnUnit(s, p, 'boat', water.x, water.y);
+  const w1 = spawnUnit(s, p, 'warrior', shore.x, shore.y);
+  boat.fresh = w1.fresh = false;
+  const army = armyCount(s, p.id);
+  s = round(s, { p0: [{ kind: 'embark', unitId: w1.id, shipId: boat.id }] });
+  check(!s.units[w1.id] && s.units[boat.id].cargo?.length === 1, 'soldier boarded the small boat');
+  check(armyCount(s, p.id) === army, 'ships do not take soldier room, soldiers on board still do');
+  const w2 = spawnUnit(s, p, 'warrior', shore.x, shore.y);
+  w2.fresh = false;
+  s = round(s, { p0: [{ kind: 'embark', unitId: w2.id, shipId: boat.id }] });
+  check(!!s.units[w2.id] && s.units[boat.id].cargo?.length === 1, 'small boat holds only one');
+  const land = s.tiles.find((l) => Math.abs(l.x - water.x) <= 1 && Math.abs(l.y - water.y) <= 1 && l.terrain !== 'water' && l.terrain !== 'ocean' && !unitAt(s, l.x, l.y))!;
+  s = round(s, { p0: [{ kind: 'disembark', shipId: boat.id, unitId: w1.id, x: land.x, y: land.y }] });
+  check(s.units[w1.id]?.x === land.x && !s.units[boat.id].cargo, 'soldier went ashore');
+  const big = spawnUnit(s, p, 'bigShip', water.x, water.y === 0 ? 1 : water.y);
+  check(big.type === 'bigShip', 'big ship exists');
+  // a sunk ship takes its soldiers down
+  s = round(s, { p0: [{ kind: 'embark', unitId: w1.id, shipId: boat.id }] });
+  const sunk = JSON.parse(JSON.stringify(s)) as GameState;
+  const enemy = spawnUnit(sunk, sunk.players[1], 'bigShip', 0, 0);
+  enemy.x = water.x + (water.x > 0 ? -1 : 1);
+  enemy.y = water.y;
+  enemy.fresh = false;
+  sunk.units[boat.id].hp = 1;
+  const after = round(sunk, { p1: [{ kind: 'attack', unitId: enemy.id, targetId: boat.id }] });
+  if (!after.units[boat.id]) check(!Object.values(after.units).some((u) => u.id === w1.id), 'soldiers sink with their ship');
+}
+
+// --- upgrades grow the city, every level from 4 gives a commander ---
+{
+  let s = fresh();
+  const p = s.players[0];
+  const cap = citiesOf(s, p.id)[0];
+  p.techs.push('agriculture', 'irrigation', 'plough');
+  const farm = s.tiles.find((t) => t.ownerCity === cap.id && t.terrain === 'field' && !t.cityId)!;
+  farm.terrain = 'field';
+  farm.building = { type: 'farm', growIn: 0, worked: false, level: 1 };
+  const pop = cap.pop + cap.level * 10;
+  s = round(s, { p0: [{ kind: 'upgrade', x: farm.x, y: farm.y }] });
+  const c2 = s.cities[cap.id];
+  check(c2.pop + c2.level * 10 > pop, 'raising a farm grew the city');
+  // jump the city to level 4 and grow it twice more
+  s.cities[cap.id].level = 3;
+  s.cities[cap.id].pop = 3;
+  s.cities[cap.id].commanderGiven = true;
+  const before = Object.values(s.units).filter((u) => u.type === 'commander').length;
+  const farm2 = s.tiles.find((t) => t.ownerCity === cap.id && t.terrain === 'field' && !t.cityId && !t.building)!;
+  farm2.building = { type: 'farm', growIn: 0, worked: false, level: 1 };
+  s = round(s, { p0: [{ kind: 'upgrade', x: farm2.x, y: farm2.y }] }); // -> level 4
+  s.cities[cap.id].pop = s.cities[cap.id].level; // one step from level 5
+  s = round(s, { p0: [{ kind: 'upgrade', x: farm2.x, y: farm2.y }] }); // -> level 5
+  const cmd = Object.values(s.units).filter((u) => u.type === 'commander').length;
+  check(s.cities[cap.id].level >= 5 && cmd - before >= 2, `commanders at level 4 and 5 (got ${cmd - before})`);
+}
+
+// --- win conditions ---
+{
+  const s = fresh();
+  s.winMode = 'score';
+  s.scoreLimit = 100;
+  const r = round(s, {});
+  check(r.over && score(r, r.winner!) >= 100, 'score limit ends the game');
+  const t = fresh();
+  t.winMode = 'conquest';
+  t.diplomacy!.relations['p0|p1'] = 'alliance';
+  const r2 = round(t, {});
+  check(r2.over && r2.winners?.length === 2, 'last allies win together');
+}
+
+console.log(failed ? `${failed} FAILED` : 'all rules ok');
+process.exit(failed ? 1 : 0);

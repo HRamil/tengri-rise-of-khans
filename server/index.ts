@@ -18,10 +18,10 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
-import { MAP_SIZES, newGame } from '../src/game/mapgen';
+import { MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
 import { resolveRound, type Frame } from '../src/game/turn';
-import type { CivId, GameState, Order } from '../src/game/types';
+import type { CivId, GameState, MapType, Order, WinMode } from '../src/game/types';
 import { compactFrames, viewFor } from '../src/game/view';
 
 // Load server/.env when running without Docker (Docker passes it via env_file).
@@ -95,7 +95,7 @@ interface Game {
   hostId: string;
   status: 'lobby' | 'playing' | 'over';
   createdAt: number;
-  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number };
+  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: MapType; winMode?: WinMode; scoreLimit?: number };
   seats: Seat[];
   state?: GameState;
   /** orders submitted for the current round, by player id */
@@ -180,6 +180,9 @@ function startGame(g: Game) {
     .slice(0, g.settings.aiCount);
   g.state = newGame({
     size: size.size,
+    mapType: g.settings.mapType,
+    winMode: g.settings.winMode,
+    scoreLimit: g.settings.scoreLimit,
     players: [
       ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name })),
       ...aiCivs.map((c) => ({ civId: c.id, isAI: true })),
@@ -534,7 +537,7 @@ app.get('/api/me', auth, (req, res) => {
 
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  const { civId, sizeId, aiCount, maxHumans, turnSeconds } = req.body ?? {};
+  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const size = MAP_SIZES.find((m) => m.id === sizeId);
   if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
@@ -546,7 +549,15 @@ app.post('/api/games', auth, (req, res) => {
     hostId: u.id,
     status: 'lobby',
     createdAt: Date.now(),
-    settings: { sizeId: size.id, aiCount: ai, maxHumans: humans, turnSeconds: Math.max(0, Number(turnSeconds) || 0) },
+    settings: {
+      sizeId: size.id,
+      aiCount: ai,
+      maxHumans: humans,
+      turnSeconds: Math.max(0, Number(turnSeconds) || 0),
+      mapType: MAP_TYPES.some((m) => m.id === mapType) ? mapType : 'pangea',
+      winMode: WIN_MODES.some((m) => m.id === winMode) ? winMode : 'score',
+      scoreLimit: SCORE_LIMITS.includes(Number(scoreLimit)) ? Number(scoreLimit) : 5000,
+    },
     seats: [{ userId: u.id, name: u.name, civId }],
     orders: {},
   };

@@ -1,4 +1,5 @@
 import { ALL_TECHS, techCost } from './techs';
+import { aiDiplomacy, hostile } from './diplomacy';
 import {
   armyCount,
   buildingCost,
@@ -8,8 +9,12 @@ import {
   availableTechs,
   buildableHere,
   canAfford,
+  cargoRoom,
   citiesOf,
   dist,
+  isLand,
+  isNaval,
+  neighbors,
   player,
   previewCombat,
   reachable,
@@ -17,13 +22,39 @@ import {
   freeVillagers,
   isWorkplace,
   canTrainSoldier,
+  canTrainShip,
   canTrainVillager,
+  unitAt,
   unitStats,
   unitsOf,
   visibleTiles,
 } from './rules';
 import { applyOrder, clone } from './turn';
-import type { GameEvent, GameState, Order, UnitType } from './types';
+import type { GameEvent, GameState, Order, Unit, UnitType } from './types';
+
+/** Land masses: tile index -> island number (water = -1) */
+function islands(s: GameState): Int32Array {
+  const id = new Int32Array(s.tiles.length).fill(-1);
+  let next = 0;
+  for (let i = 0; i < s.tiles.length; i++) {
+    if (id[i] !== -1 || !isLand(s.tiles[i])) continue;
+    const stack = [i];
+    id[i] = next;
+    while (stack.length) {
+      const j = stack.pop()!;
+      const t = s.tiles[j];
+      for (const n of neighbors(s, t.x, t.y)) {
+        const k = n.y * s.width + n.x;
+        if (id[k] === -1 && (isLand(n) || n.road)) {
+          id[k] = next;
+          stack.push(k);
+        }
+      }
+    }
+    next++;
+  }
+  return id;
+}
 
 /**
  * Simple computer opponent. It plans against a private copy of the state and
@@ -43,8 +74,18 @@ export function planAI(state: GameState, pid: string): Order[] {
   const tryOrder = (o: Order) => {
     const ev: GameEvent[] = [];
     applyOrder(s, p, o, ev);
-    if (!ev.some((e) => e.kind === 'fail')) orders.push(o);
+    const ok = !ev.some((e) => e.kind === 'fail');
+    if (ok) orders.push(o);
+    return ok;
   };
+
+  // 0. diplomacy: ask for peace when beaten, trade surplus, sometimes break an old peace
+  let seed = (state.seed ^ (state.round * 7919) ^ (Number(pid.slice(1)) * 104729)) >>> 0;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (const o of aiDiplomacy(s, pid, rnd)) tryOrder(o);
 
   // 1. research the cheapest useful tech
   const techs = availableTechs(p)
@@ -67,8 +108,21 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
-  // 2a. one port per coastal city once ships are known
-  if (p.techs.includes('sailing'))
+  // land masses and what lies beyond the sea
+  const isle = islands(s);
+  const seen = (x: number, y: number) => p.explored[y * s.width + x] === 1;
+  const targetCities = Object.values(s.cities).filter((c) => c.owner !== pid && hostile(s, pid, c.owner) && seen(c.x, c.y));
+  const homeIsles = new Set(citiesOf(s, pid).map((c) => isle[c.y * s.width + c.x]));
+  const overseas = targetCities.filter((c) => !homeIsles.has(isle[c.y * s.width + c.x]));
+  const nothingAtHome = !targetCities.some((c) => homeIsles.has(isle[c.y * s.width + c.x]));
+  const fogTiles = s.tiles.filter((t) => !seen(t.x, t.y) && t.terrain !== 'ocean');
+  const homeFog = fogTiles.some((t) => homeIsles.has(isle[t.y * s.width + t.x]));
+  // nothing left to find or take at home: the sea is the only way forward
+  const explore = nothingAtHome && overseas.length === 0 && !homeFog && fogTiles.length > 0;
+  const needFleet = nothingAtHome && (overseas.length > 0 || explore);
+
+  // 2a. one port per coastal city once boats are known (sooner when the sea is the only way out)
+  if (p.techs.includes('sailing') || (needFleet && p.techs.includes('fishing')))
     for (const c of citiesOf(s, pid)) {
       if (s.tiles.some((t) => t.ownerCity === c.id && t.building?.type === 'port')) continue;
       const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('port'));
@@ -84,9 +138,10 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (!canTrainVillager(s, pid) || p.resources.food - 2 < reserve) break;
     tryOrder({ kind: 'trainVillager', cityId: home.id });
   }
-  for (const c of citiesOf(s, pid)) {
-    const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && isWorkplace(t.building.type));
-    for (const t of idle) tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
+  for (const t of s.tiles) {
+    if (t.owner !== pid || !t.building || t.building.worked || !isWorkplace(t.building.type)) continue;
+    if (freeVillagers(s, pid) <= 0) break;
+    tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
   }
 
   // 2c. raise worked buildings when the tech is known and there is something to spare
@@ -97,21 +152,47 @@ export function planAI(state: GameState, pid: string): Order[] {
   }
 
   // 3. units: capture, attack, advance (the AI only knows what it has seen)
-  const seen = (x: number, y: number) => p.explored[y * s.width + x] === 1;
+  const vis = visibleTiles(s, pid);
+  const nearest = <T extends { x: number; y: number }>(u: Unit, list: T[]) => {
+    let best: T | undefined;
+    let bd = Infinity;
+    for (const g of list) {
+      const d = dist(u.x, u.y, g.x, g.y);
+      if (d < bd) {
+        bd = d;
+        best = g;
+      }
+    }
+    return best;
+  };
+  const stepToward = (u: Unit, goal: { x: number; y: number }) => {
+    let best: [number, number] | undefined;
+    let bd = dist(u.x, u.y, goal.x, goal.y);
+    for (const k of reachable(s, u).keys()) {
+      const [x, y] = k.split(',').map(Number);
+      const d = dist(x, y, goal.x, goal.y);
+      if (d < bd) {
+        bd = d;
+        best = [x, y];
+      }
+    }
+    if (best) tryOrder({ kind: 'move', unitId: u.id, x: best[0], y: best[1] });
+  };
+
   for (const u of unitsOf(s, pid)) {
-    const vis = visibleTiles(s, pid);
-    if (u.fresh) continue;
+    if (!s.units[u.id] || u.fresh) continue; // may have boarded a ship meanwhile
     const st = unitStats(s, u);
+    const naval = isNaval(u.type);
     const here = s.tiles[u.y * s.width + u.x];
-    if (here.cityId && s.cities[here.cityId].owner !== pid) {
+    if (!naval && here.cityId && s.cities[here.cityId].owner !== pid && hostile(s, pid, s.cities[here.cityId].owner)) {
       tryOrder({ kind: 'capture', unitId: u.id });
       continue;
     }
-    const enemies = Object.values(s.units).filter((e) => e.owner !== pid && vis.has(e.y * s.width + e.x));
+    const enemies = Object.values(s.units).filter((e) => e.owner !== pid && hostile(s, pid, e.owner) && vis.has(e.y * s.width + e.x));
     const inRange = enemies
       .filter((e) => dist(u.x, u.y, e.x, e.y) <= st.range)
       .sort((a, b) => previewCombat(s, u, b).damage - b.hp - (previewCombat(s, u, a).damage - a.hp));
-    if (inRange.length) {
+    if (inRange.length && !(naval && u.cargo?.length)) {
       const target = inRange[0];
       const c = previewCombat(s, u, target);
       if (c.damage >= target.hp || c.retaliation < u.hp - 2) {
@@ -127,25 +208,61 @@ export function planAI(state: GameState, pid: string): Order[] {
       }
       continue;
     }
-    const goals: { x: number; y: number }[] = Object.values(s.cities).filter((c) => c.owner !== pid && seen(c.x, c.y));
-    if (!goals.length) {
-      // nothing known yet: explore towards the nearest unexplored land
-      const fog = s.tiles.filter((t) => !seen(t.x, t.y) && t.terrain !== 'ocean');
-      if (!fog.length) continue;
-      goals.push(fog.sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0]);
-    }
-    const goal = goals.sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
-    let best: [number, number] | undefined;
-    let bd = dist(u.x, u.y, goal.x, goal.y);
-    for (const k of reachable(s, u).keys()) {
-      const [x, y] = k.split(',').map(Number);
-      const d = dist(x, y, goal.x, goal.y);
-      if (d < bd) {
-        bd = d;
-        best = [x, y];
+
+    if (naval) {
+      // transport: carry soldiers to the nearest city over the sea and put them ashore
+      if (u.cargo?.length) {
+        const goal = nearest<{ x: number; y: number }>(u, overseas.length ? overseas : targetCities.length ? targetCities : fogTiles.filter((t) => isLand(t)));
+        if (goal) {
+          if (!u.moved) stepToward(u, goal);
+          const ship = s.units[u.id];
+          if (ship) {
+            const shore = neighbors(s, ship.x, ship.y)
+              .filter((t) => isLand(t) && !unitAt(s, t.x, t.y) && isle[t.y * s.width + t.x] === isle[goal.y * s.width + goal.x])
+              .sort((a, b) => dist(a.x, a.y, goal.x, goal.y) - dist(b.x, b.y, goal.x, goal.y));
+            for (const c of [...(ship.cargo ?? [])]) {
+              const spot = shore.shift();
+              if (!spot) break;
+              tryOrder({ kind: 'disembark', shipId: ship.id, unitId: c.id, x: spot.x, y: spot.y });
+            }
+          }
+        }
+        continue;
       }
+      // empty ship: scout the unknown sea, hunt enemy ships, or wait by the coast for soldiers
+      const prey = nearest(u, enemies.filter((e) => isNaval(e.type)));
+      const fleetSize = unitsOf(s, pid).filter((x) => isNaval(x.type)).length;
+      if (explore && (fleetSize > 1 || !unitsOf(s, pid).some((x) => !isNaval(x.type) && x.type !== 'king'))) {
+        const fog = nearest(u, fogTiles);
+        if (fog) stepToward(u, fog);
+      } else if (prey && !needFleet) stepToward(u, prey);
+      continue;
     }
-    if (best) tryOrder({ kind: 'move', unitId: u.id, x: best[0], y: best[1] });
+
+    const myIsle = isle[u.y * s.width + u.x];
+    const goals: { x: number; y: number }[] = targetCities.filter((c) => isle[c.y * s.width + c.x] === myIsle);
+    if (!goals.length) {
+      // the sea is in the way: board a ship next to us, or walk to the coast where ships wait
+      if (needFleet) {
+        const ship = unitsOf(s, pid).find((sh) => isNaval(sh.type) && cargoRoom(sh) > 0 && dist(sh.x, sh.y, u.x, u.y) <= 1);
+        if (ship && tryOrder({ kind: 'embark', unitId: u.id, shipId: ship.id })) continue;
+        const fleet = unitsOf(s, pid).filter((sh) => isNaval(sh.type) && cargoRoom(sh) > 0);
+        const dock = nearest(u, fleet);
+        if (dock) {
+          stepToward(u, dock);
+          continue;
+        }
+      }
+      // nothing known yet: explore towards the nearest unexplored land on this island
+      const fog = nearest(
+        u,
+        fogTiles.filter((t) => isle[t.y * s.width + t.x] === myIsle || isle[t.y * s.width + t.x] === -1),
+      );
+      if (!fog) continue;
+      goals.push(fog);
+    }
+    const goal = nearest(u, goals);
+    if (goal) stepToward(u, goal);
   }
 
   // 4. train an army
@@ -154,9 +271,15 @@ export function planAI(state: GameState, pid: string): Order[] {
   const pref: UnitType[] = expanding
     ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
     : ['samurai', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
+  const fleetRoom = unitsOf(s, pid).filter((u) => isNaval(u.type)).reduce((a, u) => a + cargoRoom(u), 0);
   for (const c of citiesOf(s, pid)) {
-    if (!canTrainSoldier(s, pid)) break;
     const can = trainableUnits(s, p, c);
+    // an island empire needs transports (ships have their own room: one per port)
+    if ((needFleet || overseas.length) && fleetRoom < (needFleet ? 4 : 2) && canTrainShip(s, pid)) {
+      const ship = (['bigShip', 'ship', 'boat'] as UnitType[]).find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
+      if (ship) tryOrder({ kind: 'train', cityId: c.id, unitType: ship });
+    }
+    if (!canTrainSoldier(s, pid)) continue;
     const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
     if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });
   }

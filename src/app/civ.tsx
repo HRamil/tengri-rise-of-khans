@@ -15,8 +15,8 @@ import { CivDetails } from "@/components/CivDetails";
 import { KingPortrait } from "@/components/KingPortrait";
 import { theme } from "@/components/theme";
 import { CIV_LIST, CIVS } from "@/game/civs";
-import { MAP_SIZES } from "@/game/mapgen";
-import type { CivId } from "@/game/types";
+import { MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
+import type { CivId, MapType, WinMode } from "@/game/types";
 import { api, TURN_TIMES } from "@/net/api";
 
 type Mode = "ai" | "hotseat" | "create" | "join";
@@ -40,6 +40,9 @@ export default function CivSelect() {
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<CivId | null>(null);
   const [sizeId, setSizeId] = useState("medium");
+  const [mapType, setMapType] = useState<MapType>("pangea");
+  const [winMode, setWinMode] = useState<WinMode>("score");
+  const [scoreLimit, setScoreLimit] = useState(5000);
   const size = MAP_SIZES.find((m) => m.id === sizeId)!;
   const [rivals, setRivals] = useState(mode === "ai" ? size.defaultRivals : 0);
   const civ = CIVS[sel];
@@ -52,6 +55,8 @@ export default function CivSelect() {
   const pickSize = (id: string) => {
     const m = MAP_SIZES.find((x) => x.id === id)!;
     setSizeId(id);
+    // bigger maps hold more cities, so a higher score target fits them
+    setScoreLimit(m.size <= 12 ? 3000 : m.size <= 16 ? 5000 : m.size <= 20 ? 8000 : 12000);
     setRivals((r) => Math.min(r, Math.max(0, m.maxRivals + 1 - seats)));
   };
 
@@ -75,7 +80,7 @@ export default function CivSelect() {
     if (mode === "ai") {
       router.push({
         pathname: "/game",
-        params: { civ: sel, size: String(size.size), rivals: String(rivals) },
+        params: { civ: sel, size: String(size.size), rivals: String(rivals), mapType, winMode, scoreLimit: String(scoreLimit) },
       });
     } else if (mode === "hotseat") {
       if (picked.length < 2)
@@ -87,6 +92,9 @@ export default function CivSelect() {
           civs: picked.join(","),
           size: String(size.size),
           rivals: String(rivals),
+          mapType,
+          winMode,
+          scoreLimit: String(scoreLimit),
         },
       });
     } else {
@@ -100,6 +108,9 @@ export default function CivSelect() {
                 aiCount: rivals,
                 maxHumans: humans,
                 turnSeconds,
+                mapType,
+                winMode,
+                scoreLimit,
               })
             : await api.joinGame(params.code ?? "", sel);
         router.replace({ pathname: "/lobby", params: { id: g.id } });
@@ -288,6 +299,49 @@ export default function CivSelect() {
                 </Pressable>
               ))}
             </View>
+
+            <Text style={styles.section}>Xəritə tipi</Text>
+            <View style={styles.pills}>
+              {MAP_TYPES.map((m) => (
+                <Pressable
+                  key={m.id}
+                  onPress={() => setMapType(m.id)}
+                  style={[styles.pill, m.id === mapType && styles.pillOn]}
+                >
+                  <Text style={[styles.pillText, m.id === mapType && styles.pillTextOn]}>{m.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.summary}>{MAP_TYPES.find((m) => m.id === mapType)?.text}</Text>
+
+            <Text style={styles.section}>Qələbə</Text>
+            <View style={styles.pills}>
+              {WIN_MODES.map((m) => (
+                <Pressable
+                  key={m.id}
+                  onPress={() => setWinMode(m.id)}
+                  style={[styles.pill, m.id === winMode && styles.pillOn]}
+                >
+                  <Text style={[styles.pillText, m.id === winMode && styles.pillTextOn]}>{m.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {winMode === "score" ? (
+              <View style={[styles.pills, { marginTop: 6 }]}>
+                {SCORE_LIMITS.map((n) => (
+                  <Pressable
+                    key={n}
+                    onPress={() => setScoreLimit(n)}
+                    style={[styles.pill, n === scoreLimit && styles.pillOn]}
+                  >
+                    <Text style={[styles.pillText, n === scoreLimit && styles.pillTextOn]}>🏆 {n}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <Text style={styles.summary}>
+              {WIN_MODES.find((m) => m.id === winMode)?.text}. Müttəfiqlər birlikdə qalib gəlir.
+            </Text>
 
             <Text style={styles.section}>
               {mode === "ai" ? "Rəqiblər" : "Kompüter rəqiblər"}

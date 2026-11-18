@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Polygon } from 'react-native-svg';
+import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
 
-import type { CivId, GameState, Tile, Unit } from '@/game/types';
+import type { City, CivId, GameState, Tile, Unit } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 
 import { FACES } from './faces';
@@ -29,29 +29,99 @@ export function screenToTile(px: number, py: number, w: number, h: number): [num
 
 type Sight = 0 | 1 | 2;
 
+type Sightf = (t: Tile) => Sight;
+
+/**
+ * One tile: terrain block, roads, dimming, city or decorations.
+ * Memoised by a short signature, so after an order only the tiles that really
+ * changed are drawn again (redrawing a 32×32 map on every tap made the game lag).
+ */
+const TileCell = memo(
+  function TileCell({ t, sg, cx, cy, ownerColor, city, cityColor, roads, me }: {
+    t: Tile;
+    sig: string;
+    sg: Sight;
+    cx: number;
+    cy: number;
+    ownerColor?: string;
+    city?: City;
+    cityColor?: string;
+    roads: [number, number][];
+    me: string;
+  }) {
+    const k = `${t.x},${t.y}`;
+    if (sg === 0) return <Cloud cx={cx} cy={cy} k={`c${k}`} />;
+    return (
+      <G>
+        <TileBlock k={`t${k}`} t={t} cx={cx} cy={cy} ownerColor={ownerColor} />
+        {roads.map(([mx, my], i) => (
+          <Line key={i} x1={cx} y1={cy} x2={mx} y2={my} stroke="#c7a46d" strokeWidth={6} strokeLinecap="round" />
+        ))}
+        {sg === 1 ? <Polygon points={diamond(cx, cy)} fill="#140f0a" opacity={0.28} /> : null}
+        {city ? <CityArt c={city} cx={cx} cy={cy} color={cityColor} /> : <TileDecor t={t} cx={cx} cy={cy} me={me} />}
+      </G>
+    );
+  },
+  (a, b) => a.sig === b.sig,
+);
+
+/** Territory borders on edges where the owner changes — redrawn only when borders move */
+const Borders = memo(
+  function Borders({ state, sight }: { state: GameState; sight: Sightf; sig: string }) {
+    const { width: w, height: h } = state;
+    const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? state.tiles[y * w + x] : undefined);
+    const out: ReactNode[] = [];
+    for (const t of state.tiles) {
+      if (!t.owner || sight(t) === 0) continue; // no borders on unexplored land
+      const p = isoPos(t.x, t.y, h);
+      const cx = p.left + TW / 2;
+      const cy = p.top + TH / 2;
+      const col = shade(colorOf(t.owner) ?? '#000', 0.1);
+      const edges: [number, number, number, number, number, number][] = [
+        [0, -1, cx, cy - TH / 2, cx + TW / 2, cy],
+        [1, 0, cx + TW / 2, cy, cx, cy + TH / 2],
+        [0, 1, cx, cy + TH / 2, cx - TW / 2, cy],
+        [-1, 0, cx - TW / 2, cy, cx, cy - TH / 2],
+      ];
+      for (const [dx, dy, x1, y1, x2, y2] of edges) {
+        const n = at(t.x + dx, t.y + dy);
+        if (n && n.owner === t.owner) continue;
+        out.push(<Line key={`b${t.x},${t.y}${dx}${dy}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={3} strokeLinecap="round" opacity={0.9} />);
+      }
+    }
+    return <G>{out}</G>;
+  },
+  (a, b) => a.sig === b.sig,
+);
+
 /** Terrain, decorations and cities, drawn back to front in one SVG */
-const Ground = memo(function Ground({ state, sight, me }: { state: GameState; sight: (t: Tile) => Sight; me: string }) {
+const Ground = memo(function Ground({ state, sight, me }: { state: GameState; sight: Sightf; me: string }) {
   const { width: w, height: h } = state;
   const bw = (w + h) * (TW / 2);
   const bh = (w + h) * (TH / 2) + PAD + DEPTH;
   const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? state.tiles[y * w + x] : undefined);
-  const ordered = [...state.tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
+  // back-to-front order never changes for a map size
+  const order = useMemo(() => {
+    const idx = Array.from({ length: w * h }, (_, i) => i);
+    return idx.sort((a, b) => (a % w) + Math.floor(a / w) - ((b % w) + Math.floor(b / w)) || (a % w) - (b % w));
+  }, [w, h]);
 
-  const items: ReactNode[] = [];
-  const borders: ReactNode[] = [];
-  for (const t of ordered) {
+  const cells: ReactNode[] = [];
+  let borderSig = '';
+  for (const i of order) {
+    const t = state.tiles[i];
     const p = isoPos(t.x, t.y, h);
     const cx = p.left + TW / 2;
     const cy = p.top + TH / 2;
-    const k = `${t.x},${t.y}`;
     const sg = sight(t);
+    if (sg > 0 && t.owner) borderSig += `${i}${t.owner};`;
     if (sg === 0) {
-      items.push(<Cloud key={`c${k}`} cx={cx} cy={cy} k={`c${k}`} />);
+      cells.push(<TileCell key={i} t={t} sig="0" sg={0} cx={cx} cy={cy} roads={[]} me={me} />);
       continue;
     }
-    items.push(<TileBlock key={`t${k}`} k={`t${k}`} t={t} cx={cx} cy={cy} ownerColor={colorOf(t.owner) ?? undefined} />);
-    // roads
+    const roads: [number, number][] = [];
     if ((t.road || t.cityId) && t.terrain !== 'water' && t.terrain !== 'ocean') {
       for (const [dx, dy] of [
         [1, 0],
@@ -62,35 +132,30 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
         const n = at(t.x + dx, t.y + dy);
         if (!n || !(n.road || n.cityId) || !(t.road || n.road)) continue;
         const np = isoPos(n.x, n.y, h);
-        const mx = (cx + np.left + TW / 2) / 2;
-        const my = (cy + np.top + TH / 2) / 2;
-        items.push(<Line key={`r${k}${dx}${dy}`} x1={cx} y1={cy} x2={mx} y2={my} stroke="#c7a46d" strokeWidth={6} strokeLinecap="round" />);
+        roads.push([(cx + np.left + TW / 2) / 2, (cy + np.top + TH / 2) / 2]);
       }
     }
-    if (sg === 1) items.push(<Polygon key={`d${k}`} points={diamond(cx, cy)} fill="#140f0a" opacity={0.28} />);
     const c = t.cityId ? state.cities[t.cityId] : undefined;
-    if (c) items.push(<CityArt key={`city${k}`} c={c} cx={cx} cy={cy} color={colorOf(c.owner) ?? undefined} />);
-    else items.push(<TileDecor key={`dec${k}`} t={t} cx={cx} cy={cy} me={me} />);
-    // territory border on edges where the owner changes
-    if (t.owner) {
-      const col = colorOf(t.owner) ?? '#000';
-      const edges: [number, number, number, number, number, number][] = [
-        [0, -1, cx, cy - TH / 2, cx + TW / 2, cy],
-        [1, 0, cx + TW / 2, cy, cx, cy + TH / 2],
-        [0, 1, cx, cy + TH / 2, cx - TW / 2, cy],
-        [-1, 0, cx - TW / 2, cy, cx, cy - TH / 2],
-      ];
-      for (const [dx, dy, x1, y1, x2, y2] of edges) {
-        const n = at(t.x + dx, t.y + dy);
-        if (n && n.owner === t.owner) continue;
-        borders.push(<Line key={`b${k}${dx}${dy}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={shade(col, 0.1)} strokeWidth={3} strokeLinecap="round" opacity={0.9} />);
-      }
-    }
+    const b = t.building;
+    const ownerColor = colorOf(t.owner) ?? undefined;
+    const cityColor = c ? colorOf(c.owner) ?? undefined : undefined;
+    const sig = [
+      sg,
+      t.terrain,
+      t.resource ?? '',
+      ownerColor ?? '',
+      t.road ? 'r' : '',
+      roads.length ? roads.map((r) => r.join('/')).join('|') : '',
+      b ? `${b.type}${b.level ?? 1}${b.worked ? 'w' : ''}${b.growIn > 0 ? 'g' : ''}` : '',
+      t.owner === me ? 'm' : '',
+      c ? `${c.owner}${c.level}${c.walls ? 'W' : ''}${c.isCapital ? 'C' : ''}${cityColor}` : '',
+    ].join(':');
+    cells.push(<TileCell key={i} t={t} sig={sig} sg={sg} cx={cx} cy={cy} ownerColor={ownerColor} city={c} cityColor={cityColor} roads={roads} me={me} />);
   }
   return (
     <Svg width={bw} height={bh} style={StyleSheet.absoluteFill}>
-      {items}
-      {borders}
+      {cells}
+      <Borders state={state} sight={sight} sig={borderSig} />
     </Svg>
   );
 });
@@ -129,7 +194,8 @@ function HpBar({ hp, max, width }: { hp: number; max: number; width: number }) {
   );
 }
 
-const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId }) {
+const UnitView = memo(
+  function UnitView({ unit, h, color, maxHp, civ }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId }) {
   const pos = isoPos(unit.x, unit.y, h);
   const cx = pos.left + TW / 2;
   const cy = pos.top + TH / 2;
@@ -153,7 +219,69 @@ const UnitView = memo(function UnitView({ unit, h, color, maxHp, civ }: { unit: 
           {unit.name}
         </Text>
       ) : null}
+      {unit.cargo?.length ? (
+        <Text style={[styles.cargo, { backgroundColor: shade(color, 0.25) }]}>⚔️×{unit.cargo.length}</Text>
+      ) : null}
     </View>
+  );
+  },
+  (a, b) =>
+    a.unit.x === b.unit.x &&
+    a.unit.y === b.unit.y &&
+    a.unit.hp === b.unit.hp &&
+    a.unit.type === b.unit.type &&
+    a.unit.name === b.unit.name &&
+    (a.unit.cargo?.length ?? 0) === (b.unit.cargo?.length ?? 0) &&
+    a.h === b.h &&
+    a.color === b.color &&
+    a.maxHp === b.maxHp &&
+    a.civ === b.civ,
+);
+
+/** City name plates and units — memoised so panning the map doesn't redraw them */
+const Pieces = memo(function Pieces({
+  state,
+  fog,
+  maxHp,
+}: {
+  state: GameState;
+  fog?: { visible: Set<number>; explored: number[] };
+  maxHp: (u: Unit) => number;
+}) {
+  const { width: w, height: h } = state;
+  const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
+  const cities = Object.values(state.cities).filter((c) => !fog || fog.explored[c.y * w + c.x]);
+  const units = Object.values(state.units)
+    .filter((u) => !fog || fog.visible.has(u.y * w + u.x))
+    .sort((a, b) => a.x + a.y - (b.x + b.y));
+  return (
+    <>
+      {cities.map((c) => {
+        const pos = isoPos(c.x, c.y, h);
+        const col = c.owner ? colorOf(c.owner) ?? '#555' : '#6d5c45';
+        return (
+          <View key={c.id} style={[styles.labelWrap, { left: pos.left - 14, top: pos.top + TH - 2 }]}>
+            <View style={[styles.cityLabel, { backgroundColor: col }]}>
+              {c.isCapital ? <Text style={styles.crown}>★</Text> : null}
+              <Text style={styles.cityName} numberOfLines={1}>
+                {c.name}
+              </Text>
+              {c.owner ? <Text style={styles.cityLevel}>{c.level}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+      {units.map((u) => (
+        <UnitView
+          key={u.id}
+          unit={u}
+          h={h}
+          color={colorOf(u.owner) ?? '#000'}
+          maxHp={maxHp(u)}
+          civ={state.players.find((p) => p.id === u.owner)?.civId ?? 'europeanHuns'}
+        />
+      ))}
+    </>
   );
 });
 
@@ -269,18 +397,6 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
     };
   }, [fog, w]);
 
-  const cities = useMemo(
-    () => Object.values(state.cities).filter((c) => !fog || fog.explored[c.y * w + c.x]),
-    [state.cities, fog, w],
-  );
-  const units = useMemo(
-    () =>
-      Object.values(state.units)
-        .filter((u) => !fog || fog.visible.has(u.y * w + u.x))
-        .sort((a, b) => a.x + a.y - (b.x + b.y)),
-    [state.units, fog, w],
-  );
-  const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const bw = (w + h) * (TW / 2);
   const bh = (w + h) * (TH / 2) + PAD + DEPTH;
 
@@ -302,31 +418,7 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
           >
             <Ground state={state} sight={sight} me={me} />
             <Overlay state={state} highlights={highlights} />
-            {cities.map((c) => {
-              const pos = isoPos(c.x, c.y, h);
-              const col = c.owner ? colorOf(c.owner) ?? '#555' : '#6d5c45';
-              return (
-                <View key={c.id} style={[styles.labelWrap, { left: pos.left - 14, top: pos.top + TH - 2 }]}>
-                  <View style={[styles.cityLabel, { backgroundColor: col }]}>
-                    {c.isCapital ? <Text style={styles.crown}>★</Text> : null}
-                    <Text style={styles.cityName} numberOfLines={1}>
-                      {c.name}
-                    </Text>
-                    {c.owner ? <Text style={styles.cityLevel}>{c.level}</Text> : null}
-                  </View>
-                </View>
-              );
-            })}
-            {units.map((u) => (
-              <UnitView
-                key={u.id}
-                unit={u}
-                h={h}
-                color={colorOf(u.owner) ?? '#000'}
-                maxHp={maxHp(u)}
-                civ={state.players.find((p) => p.id === u.owner)?.civId ?? 'europeanHuns'}
-              />
-            ))}
+            <Pieces state={state} fog={fog} maxHp={maxHp} />
           </View>
         )}
       </View>
@@ -375,6 +467,7 @@ const styles = StyleSheet.create({
   hpBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1 },
   unitName: { fontSize: 7, color: '#fff', fontWeight: '800', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1, maxWidth: 70 },
   unitWrap: { position: 'absolute', width: 32, alignItems: 'center' },
+  cargo: { fontSize: 8, color: '#fff', fontWeight: '900', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1 },
   king: {
     width: 38,
     height: 38,

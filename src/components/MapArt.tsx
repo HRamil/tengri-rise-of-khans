@@ -360,7 +360,9 @@ export const UNIT_EMBLEM: Record<Unit['type'], Emblem> = {
   rider: 'horse',
   horseArcher: 'horsebow',
   catapult: 'cannon',
+  boat: 'ship',
   ship: 'ship',
+  bigShip: 'ship',
   janissary: 'musket',
   qizilbash: 'horse',
   boru: 'wolf',
@@ -812,6 +814,8 @@ function Boat({ color }: { color: string }) {
 interface FigureSpec {
   mount?: 'horse' | 'elephant';
   machine?: 'catapult' | 'boat';
+  /** size of the machine (small boat / big ship) */
+  scale?: number;
   hat: Hat;
   weapon: Weapon;
   shield?: 'round' | 'rect';
@@ -825,7 +829,9 @@ export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
   rider: { mount: 'horse', hat: 'fur', weapon: 'spear' },
   horseArcher: { mount: 'horse', hat: 'fur', weapon: 'bow' },
   catapult: { machine: 'catapult', hat: 'helmet', weapon: 'none' },
+  boat: { machine: 'boat', hat: 'helmet', weapon: 'none', scale: 0.75 },
   ship: { machine: 'boat', hat: 'helmet', weapon: 'none' },
+  bigShip: { machine: 'boat', hat: 'helmet', weapon: 'none', scale: 1.3 },
   janissary: { hat: 'bork', weapon: 'musket' },
   qizilbash: { mount: 'horse', hat: 'qizilbash', weapon: 'sword' },
   boru: { mount: 'horse', hat: 'wolf', weapon: 'spear' },
@@ -869,7 +875,15 @@ export function UnitFigure({
       <Ellipse cx={0} cy={0} rx={13} ry={4.5} fill="#000" opacity={0.22} />
       <Ellipse cx={0} cy={-0.5} rx={11} ry={3.6} fill={color} stroke={elite ? '#f7c948' : '#ffffff'} strokeWidth={elite ? 1.8 : 1} />
       {f.machine === 'catapult' ? <Catapult color={color} /> : null}
-      {f.machine === 'boat' ? <Boat color={color} /> : null}
+      {f.machine === 'boat' ? (
+        f.scale ? (
+          <G transform={`scale(${f.scale})`}>
+            <Boat color={color} />
+          </G>
+        ) : (
+          <Boat color={color} />
+        )
+      ) : null}
       {f.mount === 'horse' ? (
         <G>
           <G transform="translate(-1 -9) scale(0.85)">{person}</G>

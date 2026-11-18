@@ -159,7 +159,7 @@ export interface GameSummary {
   id: string;
   code: string;
   status: 'lobby' | 'playing' | 'over';
-  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number };
+  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number };
   seats: { name: string; civId: CivId; isYou: boolean }[];
   round?: number;
   maxRounds?: number;
@@ -180,7 +180,7 @@ export interface StateResponse {
 
 export const api = {
   deleteAccount: (password: string) => call<{ ok: true }>('POST', '/api/me/delete', { password }),
-  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number }) =>
+  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number }) =>
     call<GameSummary>('POST', '/api/games', b),
   joinGame: (code: string, civId: CivId) => call<GameSummary>('POST', '/api/games/join', { code, civId }),
   myGames: () => call<GameSummary[]>('GET', '/api/games'),

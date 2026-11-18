@@ -8,7 +8,9 @@ export const BASE_UNITS: Record<UnitType, UnitStats> = {
   rider: { hp: 10, attack: 2, defense: 1, move: 2, range: 1 },
   horseArcher: { hp: 10, attack: 2, defense: 1, move: 2, range: 2 },
   catapult: { hp: 8, attack: 4, defense: 0, move: 1, range: 3 },
+  boat: { hp: 6, attack: 1, defense: 1, move: 3, range: 1, naval: true },
   ship: { hp: 10, attack: 2, defense: 2, move: 2, range: 2, naval: true },
+  bigShip: { hp: 16, attack: 3, defense: 3, move: 2, range: 2, naval: true },
   janissary: { hp: 12, attack: 3, defense: 2, move: 1, range: 2 },
   qizilbash: { hp: 11, attack: 3, defense: 2, move: 2, range: 1 },
   boru: { hp: 14, attack: 3, defense: 3, move: 2, range: 1 },
@@ -39,7 +41,9 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   rider: 'Atlı',
   horseArcher: 'Atlı oxçu',
   catapult: 'Mancanaq / Top',
+  boat: 'Kiçik qayıq',
   ship: 'Döyüş gəmisi',
+  bigShip: 'Böyük gəmi',
   janissary: 'Yeniçəri',
   qizilbash: 'Qızılbaş',
   boru: 'Börü atlısı',
@@ -152,7 +156,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Çay gəmisi',
     strengths: ['Dözümlü atlılar (can 11)', 'Güclü oxçular (hücum 3)', 'Onluq sistem: yan-yana dəstələr güclənir'],
     weakness: 'Zəif donanma',
-    commanders: ['Tümən', 'Ki-ok', 'Gunçen', 'İçise', 'Uçulu', 'Huhanye', 'Çiçi'],
+    commanders: [
+      'Tümən', 'Ki-ok', 'Gunçen', 'İçise', 'Uçulu', 'Huhanye', 'Çiçi', 'Uvey Çanyu', 'Xuluqüan', 'Huyandi', 'Hulugu', 'Vuzuliu', 'Huduerşi', 'Panu', 'Bi Çanyu',
+    ],
     cityNames: ['Lunçen', 'Orxon', 'Selenqa', 'Ordos', 'Tula', 'Kerulen', 'Yinşan', 'Onqin', 'Xanqay'],
     levels: [
       { level: 1, title: 'Tümən Yabqu dövrü', hero: 'Tümən', text: 'İqtisadiyyat, kəndlər tez tutulur' },
@@ -211,9 +217,7 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Ən güclü atlı hücumu (hücum 3, can 11)', 'İpək yolu: yollu şəhərlər 2 qat qızıl', 'Səyyar top (hərəkət 2)'],
     weakness: 'Divar gec açılır',
     commanders: [
-      'Şah Təhmasib', 'Şah Abbas', 'Dev Sultan Rumlu', 'Durmuş Xan Şamlu', 'Hüseyn bəy Lələ',
-      'Abdal bəy Dədə', 'Ustaclu Məhəmməd Xan', 'Nur Əli Xəlifə', 'Bayram bəy Qaramanlı',
-      'Allahverdi Xan', 'İmamqulu Xan', 'Qarçaqay Xan',
+      'Şah Təhmasib', 'Şah Abbas', 'Dev Sultan Rumlu', 'Durmuş Xan Şamlu', 'Hüseyn bəy Lələ', 'Abdal bəy Dədə', 'Ustaclu Məhəmməd Xan', 'Nur Əli Xəlifə', 'Bayram bəy Qaramanlı', 'Allahverdi Xan', 'İmamqulu Xan', 'Qarçaqay Xan', 'Zülfüqar Xan Qaramanlı', 'Çuxa Sultan Təkəli', 'Hüseyn Xan Şamlu',
     ],
     cityNames: ['Ərdəbil', 'Təbriz', 'Qəzvin', 'İsfahan', 'Gəncə', 'Şamaxı', 'Naxçıvan', 'Həmədan', 'Məşhəd', 'Şirvan'],
     levels: [
@@ -240,7 +244,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Çay gəmisi',
     strengths: ['Dəmirçi xalq: güclü nizəçi (hücum 2, can 12)', 'Börü atlısı: ən zirehli atlı', 'Orxon andı: qəhrəmanlar +5 can'],
     weakness: 'Atlı oxçuları adi səviyyədə',
-    commanders: ['Bumın Xaqan', 'İstəmi Yabqu', 'Muxan Xaqan', 'Tardu', 'Kültigin', 'Tonyukuk', 'İltəriş Xaqan', 'Qapağan Xaqan', 'Taspar Xaqan', 'Kürşad'],
+    commanders: [
+      'Bumın Xaqan', 'İstəmi Yabqu', 'Muxan Xaqan', 'Tardu', 'Kültigin', 'Tonyukuk', 'İltəriş Xaqan', 'Qapağan Xaqan', 'Taspar Xaqan', 'Kürşad', 'Şibi Xaqan', 'Çuluo Xaqan', 'İllig Xaqan', 'Aşina Simo', 'İnel Xaqan',
+    ],
     cityNames: ['Ötükən', 'Suyab', 'Talas', 'Altay', 'Kögmen', 'Tamır', 'Çuy', 'İli', 'Balasaqun'],
     levels: [
       { level: 1, title: 'Bumın Xaqan', hero: 'Bumın Xaqan', text: 'Dövlətin qurucusu, kəndlər tez böyüyür' },
@@ -267,7 +273,9 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Ən güclü atlı oxçu (hücum 3)', 'Malazgird: düşmən torpağında +1 hücum', 'Qulam elit mühafizəsi'],
     weakness: 'Öz torpağında xüsusi bonusu yoxdur',
     enemyLandAttack: true,
-    commanders: ['Toğrul bəy', 'Çağrı bəy', 'Məlikşah', 'Sultan Səncər', 'Nizamülmülk', 'Artuk bəy', 'Afşin bəy', 'Sav Təkin', 'Kutalmış', 'Süleyman Şah', 'Porsuk'],
+    commanders: [
+      'Toğrul bəy', 'Çağrı bəy', 'Məlikşah', 'Sultan Səncər', 'Nizamülmülk', 'Artuk bəy', 'Afşin bəy', 'Sav Təkin', 'Kutalmış', 'Süleyman Şah', 'Porsuk', 'İbrahim Yınal', 'Qavurd bəy', 'Tutuş', 'Bərkyaruq',
+    ],
     cityNames: ['Mərv', 'Nişapur', 'Rey', 'Bağdad', 'Kirman', 'Malazgird', 'Ani', 'Ahlat', 'Urmiya'],
     levels: [
       { level: 1, title: 'Toğrul bəy', hero: 'Toğrul bəy', text: 'Dandanakan zəfəri, sürətli genişlənmə' },
@@ -293,7 +301,9 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Mühasirə ustası: mancanaq hücum 5', 'Döyüş filləri (can 18)', 'Fəth olunan şəhərdən +5 qızıl'],
     weakness: 'Atlılar adi səviyyədə',
     conquestLoot: 5,
-    commanders: ['Şahrux', 'Uluğ bəy', 'Miranşah', 'Ömər Şeyx Mirzə', 'Pir Məhəmməd', 'Xəlil Sultan', 'Məhəmməd Sultan', 'Hüseyn Bayqara', 'Babur'],
+    commanders: [
+      'Şahrux', 'Uluğ bəy', 'Miranşah', 'Ömər Şeyx Mirzə', 'Pir Məhəmməd', 'Xəlil Sultan', 'Məhəmməd Sultan', 'Hüseyn Bayqara', 'Babur', 'Çakü Barlas', 'Şeyx Nurəddin', 'Süleyman Şah Dulat', 'Cahanşah Barlas', 'Hacı Seyfəddin', 'Büründuq',
+    ],
     cityNames: ['Səmərqənd', 'Buxara', 'Herat', 'Kəş', 'Xocənd', 'Bəlx', 'Termiz', 'Daşkənd', 'Otrar'],
     levels: [
       { level: 1, title: 'Əmir Teymur', hero: 'Əmir Teymur', text: 'Ankara döyüşü, mühasirə və fəth' },
@@ -321,7 +331,9 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Ən sürətli ordu (atlılar hərəkət 3)', 'Qıpçaq atlısı dərhal açıq', 'Xərac: kənd tutanda +5 qızıl'],
     weakness: 'Zəif donanma və mühasirə',
     villageReward: 5,
-    commanders: ['Berke Xan', 'Özbək Xan', 'Toxtamış', 'Mamay', 'Nogay', 'Edigü', 'Canıbəy Xan', 'Möngke Teymur', 'Toqtoğa'],
+    commanders: [
+      'Berke Xan', 'Özbək Xan', 'Toxtamış', 'Mamay', 'Nogay', 'Edigü', 'Canıbəy Xan', 'Möngke Teymur', 'Toqtoğa', 'Sartaq', 'Tuda Möngke', 'Urus Xan', 'Qutluq Teymur', 'Bulad Teymur', 'Kutlu Buğa',
+    ],
     cityNames: ['Saray', 'Yeni Saray', 'Həştərxan', 'Azak', 'Bolqar', 'Ürgənc', 'Sığnaq', 'Ukek', 'Kazan'],
     levels: [
       { level: 1, title: 'Batu Xan', hero: 'Batu Xan', text: 'Böyük yürüş, sürətli ordu' },
@@ -351,7 +363,9 @@ export const CIVS: Record<CivId, Civ> = {
     weakness: 'Zəif donanma və mühasirə',
     kingHunter: true,
     villageReward: 4,
-    commanders: ['Spargapis', 'Şirak', 'Amorq', 'Skunxa', 'Zarina'],
+    commanders: [
+      'Spargapis', 'Şirak', 'Amorq', 'Skunxa', 'Zarina', 'İşpaqay', 'Partatua', 'Madiy', 'İdanfirs', 'Ateas', 'Skilur', 'Palak', 'Oktamasad', 'Taksak', 'Skopasis',
+    ],
     cityNames: ['Yaksart', 'Aral', 'Oks', 'Kanqa', 'Çaç', 'Uzboy', 'Saka', 'Tamqa'],
     levels: [
       { level: 1, title: 'Çöl kraliçası', hero: 'Tomris', text: 'Atlı oxçu ordusu, sürətli basqınlar' },
@@ -379,7 +393,9 @@ export const CIVS: Record<CivId, Civ> = {
     strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol + ticarət qızılı', 'Kəndlərdən +3 qızıl'],
     weakness: 'Atlılar zəif',
     villageReward: 3,
-    commanders: ['Harpaq', 'Mazares', 'Hidarn', 'Qobrias', 'Datis', 'Artafern', 'Mardoni', 'Otan'],
+    commanders: [
+      'Harpaq', 'Mazares', 'Hidarn', 'Qobrias', 'Datis', 'Artafern', 'Mardoni', 'Otan', 'Meqabiz', 'Artabaz', 'Tissafern', 'Farnabaz', 'Bess', 'Ariobarzan', 'Mazey',
+    ],
     cityNames: ['Pasarqad', 'Persepol', 'Suza', 'Ekbatan', 'Babil', 'Sard', 'Baktra', 'Memfis'],
     levels: [
       { level: 1, title: 'Kir II', hero: 'Kir II', text: 'İmperiyanın qurucusu, kəndlər tez tutulur' },
@@ -405,7 +421,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Trirem',
     strengths: ['Hetayr atlıları (hücum 3)', 'Falanqa: uzun nizəli piyada (müdafiə 3)', 'Nizəçilər güclü'],
     weakness: 'Oxçular adi səviyyədə',
-    commanders: ['Parmenion', 'Hefestion', 'Kleitos', 'Ptolemey', 'Selevk', 'Antiqon', 'Krater', 'Perdikka', 'Lisimax', 'Filota'],
+    commanders: [
+      'Parmenion', 'Hefestion', 'Kleitos', 'Ptolemey', 'Selevk', 'Antiqon', 'Krater', 'Perdikka', 'Lisimax', 'Filota', 'Antipatr', 'Koin', 'Neark', 'Peyton', 'Evmen',
+    ],
     cityNames: ['Pella', 'Ege', 'Amfipolis', 'Saloniki', 'İsgəndəriyyə', 'Filippi', 'Dion', 'Olint'],
     levels: [
       { level: 1, title: 'II Filipp', hero: 'II Filipp', text: 'Falanqa ordusunun qurucusu' },
@@ -433,7 +451,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Trirem',
     strengths: ['Legioner: ən dözümlü piyada', 'Roma yolları: yollu şəhərlər +1 qızıl', 'Güclü donanma (can 12)'],
     weakness: 'Atlılar zəif',
-    commanders: ['Mark Antoni', 'Tit Labien', 'Desim Brut', 'Qay Trebon', 'Kvint Siseron', 'Publi Kras', 'Lepid', 'Aqrippa'],
+    commanders: [
+      'Mark Antoni', 'Tit Labien', 'Desim Brut', 'Qay Trebon', 'Kvint Siseron', 'Publi Kras', 'Lepid', 'Aqrippa', 'Qay Mari', 'Silla', 'Pompey', 'Skipion Afrikan', 'Germanik', 'Trayan', 'Stilixon',
+    ],
     cityNames: ['Roma', 'Ravenna', 'Mediolanum', 'Kapua', 'Massiliya', 'Neapol', 'Brundizi', 'Akvileya'],
     levels: [
       { level: 1, title: 'Respublika', hero: 'Skipion', text: 'Legion ordusu, yollar' },
@@ -461,7 +481,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Linkor',
     strengths: ['Ən güclü top (hücum 5, məsafə 4)', 'İmperator qvardiyası: tüfəngli elit', 'Kirasir atlıları (can 11)'],
     weakness: 'Erkən dövrdə zəif: piyada və oxçu hücumu 1',
-    commanders: ['Ney', 'Mürat', 'Davu', 'Lann', 'Massena', 'Sult', 'Bernadot', 'Bertye', 'Kleber'],
+    commanders: [
+      'Ney', 'Mürat', 'Davu', 'Lann', 'Massena', 'Sult', 'Bernadot', 'Bertye', 'Kleber', 'Mortye', 'Oje', 'Makdonald', 'Jüno', 'Jurden', 'Brün',
+    ],
     cityNames: ['Paris', 'Lion', 'Marsel', 'Tuluza', 'Bordo', 'Strasburq', 'Lill', 'Nant'],
     levels: [
       { level: 1, title: 'Konsulluq', hero: 'Napoleon', text: 'İnqilab orduları, top' },
@@ -487,7 +509,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Qanq gəmisi',
     strengths: ['Döyüş filləri əvvəldən açıq', 'Güclü top (hücum 5, Moğol artilleriyası +3)', 'Teymuri nəslindən: türk-fars mədəniyyəti'],
     weakness: 'Fillər yavaşdır',
-    commanders: ['Humayun', 'Əkbər', 'Bayram Xan', 'Cahangir', 'Şah Cahan', 'Övrəngzeb', 'Mir Cumla', 'Man Sinqh'],
+    commanders: [
+      'Humayun', 'Əkbər', 'Bayram Xan', 'Cahangir', 'Şah Cahan', 'Övrəngzeb', 'Mir Cumla', 'Man Sinqh', 'Asaf Xan', 'Əbdürrəhim Xan-i Xanan', 'Mirzə Əziz Koka', 'Raca Todar Mal', 'Mahabat Xan', 'Şaista Xan', 'Zülfüqar Xan Nüsrət Cəng',
+    ],
     cityNames: ['Aqra', 'Dehli', 'Lahor', 'Kabil', 'Fətehpur Sikri', 'Əcmer', 'Allahabad', 'Dəkkə'],
     levels: [
       { level: 1, title: 'Babur', hero: 'Babur', text: 'Panipat zəfəri: top və fillər' },
@@ -512,7 +536,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Qrab gəmisi',
     strengths: ['Bargir atlıları: ən sürətli yüngül süvari', 'Dağ qalaları: divar tez açılır', 'Partizan müharibəsi: atlılar hərəkət 3'],
     weakness: 'Ağır piyada zəif',
-    commanders: ['Tanaci Malusare', 'Netaci Palkar', 'Baci Prabhu', 'Hambirrao Mohite', 'Sambhaci', 'I Baci Rao', 'Kanhoci Anqre', 'Mahadci Şinde'],
+    commanders: [
+      'Tanaci Malusare', 'Netaci Palkar', 'Baci Prabhu', 'Hambirrao Mohite', 'Sambhaci', 'I Baci Rao', 'Kanhoci Anqre', 'Mahadci Şinde', 'Santaci Qorpade', 'Dhanaci Cadhav', 'Malhar Rao Holkar', 'Ranoci Şinde', 'Sadaşiv Rao Bhau', 'Nana Fadnavis', 'Yaşvantrao Holkar',
+    ],
     cityNames: ['Rayqad', 'Pune', 'Satara', 'Kolhapur', 'Naqpur', 'Qvalior', 'Baroda', 'İndor'],
     levels: [
       { level: 1, title: 'Şivaji', hero: 'Şivaji', text: 'Dağ qalaları və partizan müharibəsi' },
@@ -538,7 +564,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Baltik freqatı',
     strengths: ['Kazaklar əvvəldən açıq', 'Dözümlü piyada (can 12)', 'Baltik donanması: gəmilər +2 can'],
     weakness: 'Oxçular adi səviyyədə',
-    commanders: ['Menşikov', 'Şeremetyev', 'Suvorov', 'Kutuzov', 'Potyomkin', 'Uşakov', 'Baqration', 'Rumyantsev'],
+    commanders: [
+      'Menşikov', 'Şeremetyev', 'Suvorov', 'Kutuzov', 'Potyomkin', 'Uşakov', 'Baqration', 'Rumyantsev', 'Aleksandr Nevski', 'Dmitri Donskoy', 'Lefort', 'Repnin', 'Apraksin', 'Saltıkov', 'Barklay de Tolli',
+    ],
     cityNames: ['Sankt-Peterburq', 'Moskva', 'Novqorod', 'Smolensk', 'Tver', 'Yaroslavl', 'Arxangelsk', 'Pskov'],
     levels: [
       { level: 1, title: 'IV İvan', hero: 'IV İvan', text: 'Kazaklar və genişlənmə' },
@@ -563,7 +591,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Qaleon',
     strengths: ['Konkistador: tüfəngli atlı', 'Tersio: güclü nizəçilər', 'Armada: gəmilər +1 hücum, +1 can'],
     weakness: 'Atlı oxçular zəif',
-    commanders: ['Ernan Kortes', 'Fransisko Pisarro', 'Alba hersoqu', 'Avstriyalı Xuan', 'Qonsalo de Kordova', 'Santa Kruz markizi', 'Ambrocio Spinola'],
+    commanders: [
+      'Ernan Kortes', 'Fransisko Pisarro', 'Alba hersoqu', 'Avstriyalı Xuan', 'Qonsalo de Kordova', 'Santa Kruz markizi', 'Ambrocio Spinola', 'Pedro de Alvarado', 'Ernando de Soto', 'Fransisko de Orellana', 'Pedro Navarro', 'Antonio de Leyva', 'Pedro de Valdivia', 'Xuan Sebastyan Elkano', 'Bernardo de Galves',
+    ],
     cityNames: ['Madrid', 'Toledo', 'Sevilya', 'Barselona', 'Valensiya', 'Qranada', 'Saraqosa', 'Kadis'],
     levels: [
       { level: 1, title: 'I İzabella', hero: 'I İzabella', text: 'Rekonkista və kəşflər' },
@@ -588,7 +618,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Prussiya korveti',
     strengths: ['Qrenadir: ən dözümlü tüfəngli piyada', 'Prussiya nizamı: nizəçilər müdafiə 3', 'Güclü top (hücum 5)'],
     weakness: 'Zəif donanma',
-    commanders: ['Zeydlits', 'Ziten', 'Blüxer', 'Şarnhorst', 'Qnayzenau', 'Moltke', 'Dessaulu Leopold'],
+    commanders: [
+      'Zeydlits', 'Ziten', 'Blüxer', 'Şarnhorst', 'Qnayzenau', 'Moltke', 'Dessaulu Leopold', 'Prins Henrix', 'Keyt', 'Şverin', 'Vinterfeldt', 'Yorq', 'Bülov', 'Klauzevits', 'Roon',
+    ],
     cityNames: ['Berlin', 'Potsdam', 'Kenigsberq', 'Breslau', 'Maqdeburq', 'Ştettin', 'Danziq', 'Köln'],
     levels: [
       { level: 1, title: 'Fridrix Vilhelm', hero: 'Fridrix Vilhelm', text: 'Nizami ordunun qurucusu' },
@@ -613,7 +645,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Kral donanması gəmisi',
     strengths: ['Uzun yaylı oxçu (məsafə 3)', 'Kral donanması: gəmilər +1 hərəkət, +1 hücum', 'Güclü donanma (can 12)'],
     weakness: 'Atlılar adi səviyyədə',
-    commanders: ['Frensis Dreyk', 'Uolter Roli', 'Con Hokins', 'Riçard Qrenvil', 'Marlboro hersoqu', 'Horatsio Nelson', 'Vellinqton hersoqu'],
+    commanders: [
+      'Frensis Dreyk', 'Uolter Roli', 'Con Hokins', 'Riçard Qrenvil', 'Marlboro hersoqu', 'Horatsio Nelson', 'Vellinqton hersoqu', 'Qara Şahzadə Eduard', 'V Henrix', 'Oliver Kromvel', 'Robert Klayv', 'Ceyms Vulf', 'Con Cervis', 'Ralf Ebercrombi', 'Corc Rodni',
+    ],
     cityNames: ['London', 'York', 'Bristol', 'Kenterberi', 'Oksford', 'Plimut', 'Mançester', 'Liverpul'],
     levels: [
       { level: 1, title: 'Aslan Ürəkli Riçard', hero: 'I Riçard', text: 'Cəngavərlər və uzun yaylar' },
@@ -638,7 +672,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Cunka',
     strengths: ['Çukonu: sürətli arbaletçi (hücum 3)', 'Böyük Çin səddi: divar müdafiəsi 4 qat', 'Güclü iqtisadiyyat'],
     weakness: 'Atlılar zəif',
-    commanders: ['Bay Çi', 'Van Tszyan', 'Men Tyan', 'Van Ben', 'Li Sin', 'Men İ', 'Çjan Xan'],
+    commanders: [
+      'Bay Çi', 'Van Tszyan', 'Men Tyan', 'Van Ben', 'Li Sin', 'Men İ', 'Çjan Xan', 'Vey Tsin', 'Huo Tszyubin', 'Xan Sin', 'Çjuqe Lyan', 'Yue Fey', 'Tsi Tszyquan', 'Ban Çao', 'Quo Tszi',
+    ],
     cityNames: ['Syanyan', 'Çanan', 'Loyan', 'Pekin', 'Nankin', 'Kayfın', 'Xançjou', 'Çendu'],
     levels: [
       { level: 1, title: 'Qin Şi Huanq', hero: 'Qin Şi Huanq', text: 'Çinin birləşməsi, Terrakota ordusu' },
@@ -664,7 +700,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Monqol qayığı',
     strengths: ['Keşik: elit atlı oxçu (hərəkət 3)', 'Ən sürətli ordu', 'Mühasirə mühəndisləri: toplar +2 hücum'],
     weakness: 'Zəif donanma',
-    commanders: ['Cebe', 'Subutay', 'Muxali', 'Cuçi', 'Çağatay', 'Ögedey', 'Tolu', 'Bayan'],
+    commanders: [
+      'Cebe', 'Subutay', 'Muxali', 'Cuçi', 'Çağatay', 'Ögedey', 'Tolu', 'Bayan', 'Boorçu', 'Cəlmə', 'Xubilay', 'Hülakü', 'Batu', 'Kitbuqa', 'Qasar',
+    ],
     cityNames: ['Qaraqorum', 'Avraqa', 'Şanqdu', 'Xanbalıq', 'Delün Boldaq', 'Onon', 'Xentey', 'Buir'],
     levels: [
       { level: 1, title: 'Çingiz Xan', hero: 'Çingiz Xan', text: 'Böyük Yasa, keşik mühafizəsi' },
@@ -689,7 +727,9 @@ export const CIVS: Record<CivId, Civ> = {
     shipName: 'Atakebune',
     strengths: ['Samuray: ən güclü piyada (hücum 4)', 'Döyüşçülər hücum 3', 'Tanegaşima tüfəngləri: toplar +2'],
     weakness: 'Atlılar zəif',
-    commanders: ['Toyotomi Hideyoşi', 'Tokuqava İeyasu', 'Takeda Şinqen', 'Uesuqi Kenşin', 'Akeçi Mitsuhide', 'Şibata Katsuie', 'Maeda Toşiie', 'Date Masamune'],
+    commanders: [
+      'Toyotomi Hideyoşi', 'Tokuqava İeyasu', 'Takeda Şinqen', 'Uesuqi Kenşin', 'Akeçi Mitsuhide', 'Şibata Katsuie', 'Maeda Toşiie', 'Date Masamune', 'Oda Nobutada', 'Kato Kiyomasa', 'Konişi Yukinaqa', 'Honda Tadakatsu', 'Sanada Yukimura', 'Şimazu Yoşihiro', 'İi Naomasa',
+    ],
     cityNames: ['Kioto', 'Edo', 'Osaka', 'Nara', 'Kamakura', 'Naqoya', 'Azuçi', 'Kiyosu'],
     levels: [
       { level: 1, title: 'Oda Nobunaqa', hero: 'Oda Nobunaqa', text: 'Nağaşino: tüfəngli ordu' },

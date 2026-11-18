@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KingPortrait } from '@/components/KingPortrait';
 import { theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
-import { MAP_SIZES } from '@/game/mapgen';
+import { MAP_SIZES, MAP_TYPES } from '@/game/mapgen';
 import { api, subscribe, TURN_TIMES, type GameSummary } from '@/net/api';
 
 /** Waiting room: shows the invite code and who has joined; the host starts the game */
@@ -62,6 +62,10 @@ export default function Lobby() {
         <Text style={styles.code}>{g.code}</Text>
         <Text style={styles.dim}>
           {size?.name} xəritə ({size?.size}×{size?.size}) · tur vaxtı: {time} · {g.settings.aiCount} kompüter rəqib
+        </Text>
+        <Text style={styles.dim}>
+          {MAP_TYPES.find((m) => m.id === g.settings.mapType)?.name ?? 'Pangeya'} ·{' '}
+          {g.settings.winMode === 'conquest' ? 'Qələbə: fəth' : `Qələbə: 🏆 ${g.settings.scoreLimit ?? 5000} xal`}
         </Text>
 
         <Text style={styles.section}>

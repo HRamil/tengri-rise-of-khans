@@ -11,7 +11,11 @@ function unitLabel(u: Unit | undefined): string {
 /** Human-readable (Azerbaijani) line for a replay event. `before` = state before the round. */
 export function describeEvent(e: GameEvent, before: GameState, after: GameState): string {
   const pname = (id: string) => after.players.find((p) => p.id === id)?.name ?? before.players.find((p) => p.id === id)?.name ?? id;
-  const findUnit = (id: string) => after.units[id] ?? before.units[id];
+  const inCargo = (st: GameState, id: string) => {
+    for (const u of Object.values(st.units)) for (const c of u.cargo ?? []) if (c.id === id) return c;
+    return undefined;
+  };
+  const findUnit = (id: string) => after.units[id] ?? before.units[id] ?? inCargo(after, id) ?? inCargo(before, id);
   const ruler = (id: string) => {
     const p = after.players.find((pp) => pp.id === id) ?? before.players.find((pp) => pp.id === id);
     const c = p ? CIVS[p.civId] : undefined;
@@ -58,7 +62,21 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     case 'rebellion':
       return `🔥 ${pname(e.playerId)}: üsyan davam edir`;
     case 'eliminated':
-      return `☠️ ${pname(e.playerId)} məğlub oldu`;
+      return e.by ? `☠️ ${pname(e.playerId)} məğlub oldu — onu ${pname(e.by)} yıxdı` : `☠️ ${pname(e.playerId)} məğlub oldu`;
+    case 'embark':
+      return `⛵ ${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} gəmiyə mindi`;
+    case 'disembark':
+      return `⚓ ${pname(e.playerId)}: ${unitLabel(findUnit(e.unitId))} sahilə düşdü`;
+    case 'offer':
+      return `📨 ${pname(e.playerId)} → ${pname(e.to)}: təklif göndərildi`;
+    case 'deal': {
+      const what = e.treaty === 'peace' ? 'sülh təklifini' : e.treaty === 'alliance' ? 'ittifaq təklifini' : 'ticarət təklifini';
+      return e.accepted
+        ? `🤝 ${pname(e.playerId)} ${pname(e.from)}-in ${what} qəbul etdi (${e.text})`
+        : `✋ ${pname(e.playerId)} ${pname(e.from)}-in ${what} rədd etdi`;
+    }
+    case 'war':
+      return `⚔️ ${pname(e.playerId)} ${pname(e.target)}-ə müharibə elan etdi!`;
     case 'fail':
       return `✖ ${pname(e.playerId)}: ${e.text}`;
   }

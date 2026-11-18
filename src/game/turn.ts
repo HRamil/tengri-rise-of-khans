@@ -1,4 +1,5 @@
 import { CIVS } from './civs';
+import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
 import { ALL_TECHS, techCost } from './techs';
 import {
   COMMANDER_LEVEL,
@@ -33,12 +34,16 @@ import {
   trainableUnits,
   unitAt,
   canTrainSoldier,
+  canTrainShip,
   canTrainVillager,
+  canEnter,
+  cargoRoom,
+  isNaval,
   unitStats,
   unitsOf,
   updateExplored,
 } from './rules';
-import type { City, GameEvent, GameState, Order, Player, Unit } from './types';
+import type { City, GameEvent, GameState, Order, Player, Tile, Unit } from './types';
 
 export function clone(s: GameState): GameState {
   return JSON.parse(JSON.stringify(s));
@@ -66,16 +71,41 @@ export interface Frame {
   events: number;
 }
 
+/** Events that change tiles (buildings, borders) — only then the replay copies the tiles again */
+const TILE_EVENTS = new Set<GameEvent['kind']>(['build', 'upgrade', 'capture', 'levelUp', 'assign', 'deal', 'eliminated']);
+
 export function resolveRound(prev: GameState, orders: Record<string, Order[]>, frames?: Frame[]): GameState {
   const s = clone(prev);
   const ev: GameEvent[] = [];
-  const snap = () => frames?.push({ state: clone(s), events: ev.length });
+  // Replay frames are light: units, cities and players are copied, tiles only when something was built.
+  // (A full copy of the whole state for every step froze phones for many seconds.)
+  let tiles: Tile[] | null = null;
+  let seen = 0;
+  const snap = () => {
+    if (!frames) return;
+    let dirty = !tiles;
+    for (; seen < ev.length; seen++) if (TILE_EVENTS.has(ev[seen].kind)) dirty = true;
+    if (dirty) tiles = s.tiles.map((t) => (t.building ? { ...t, building: { ...t.building } } : { ...t }));
+    frames.push({
+      state: {
+        ...s,
+        tiles: tiles!,
+        units: JSON.parse(JSON.stringify(s.units)),
+        cities: Object.fromEntries(Object.entries(s.cities).map(([k, c]) => [k, { ...c }])),
+        players: s.players.map((p) => ({ ...p, resources: { ...p.resources } })),
+        lastEvents: [],
+      },
+      events: ev.length,
+    });
+  };
 
   for (const u of Object.values(s.units)) {
-    u.startX = u.x;
-    u.startY = u.y;
-    u.moved = false;
-    u.attacked = false;
+    for (const x of [u, ...(u.cargo ?? [])]) {
+      x.startX = u.x;
+      x.startY = u.y;
+      x.moved = false;
+      x.attacked = false;
+    }
   }
 
   for (const p of turnOrder(s)) {
@@ -116,7 +146,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const u = s.units[o.unitId];
       if (!u || u.owner !== p.id || u.fresh || u.moved) return fail(ev, p, 'Vahid hərəkət edə bilmir');
       const occ = unitAt(s, o.x, o.y);
-      if (occ && occ.owner !== p.id) {
+      if (occ && occ.owner !== p.id && hostile(s, p.id, occ.owner)) {
         // the plan met an enemy who arrived first -> fight
         return doAttack(s, p, u, occ, ev, true);
       }
@@ -153,6 +183,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const t = tileAt(s, u.x, u.y)!;
       const c = t.cityId ? s.cities[t.cityId] : undefined;
       if (!c || c.owner === p.id) return fail(ev, p, 'Burada tutulacaq kənd yoxdur');
+      if (!hostile(s, p.id, c.owner)) return fail(ev, p, 'Bu xalqla sülh var — şəhərini tutmaq üçün əvvəl müharibə elan et');
       const stayed = u.startX === u.x && u.startY === u.y && !u.fresh;
       // like Polytopia: arrive this round, capture next round
       if (!stayed) return fail(ev, p, 'Kəndi tutmaq üçün bir tur orada qalmaq lazımdır');
@@ -164,11 +195,13 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'train': {
       const c = s.cities[o.cityId];
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
-      const port = o.unitType === 'ship' ? freePort(s, c) : undefined;
-      if (o.unitType === 'ship' && !port) return fail(ev, p, `${c.name}: boş liman yoxdur — dəniz kənarında liman tik`);
-      if (o.unitType !== 'ship' && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
+      const naval = isNaval(o.unitType);
+      const port = naval ? freePort(s, c) : undefined;
+      if (naval && !port) return fail(ev, p, `${c.name}: boş liman yoxdur — dəniz kənarında liman tik`);
+      if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
-      if (!canTrainSoldier(s, p.id)) return fail(ev, p, 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
+      if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
+        return fail(ev, p, naval ? 'Gəmi limiti doludur — hər liman 1 gəmi yeri verir' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
       const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
@@ -224,6 +257,85 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const b = t.building!;
       b.level = (b.level ?? 1) + 1;
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
+      // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building
+      const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
+      if (c && c.owner === p.id) growCity(s, p, c, 1, ev);
+      return;
+    }
+    case 'embark': {
+      const u = s.units[o.unitId];
+      const ship = s.units[o.shipId];
+      if (!u || u.owner !== p.id || u.fresh || u.moved) return fail(ev, p, 'Bu əsgər indi gəmiyə minə bilməz');
+      if (isNaval(u.type)) return fail(ev, p, 'Gəmi gəmiyə minmir');
+      if (!ship || ship.owner !== p.id || !isNaval(ship.type)) return fail(ev, p, 'Gəmi yoxdur');
+      if (dist(u.x, u.y, ship.x, ship.y) > 1) return fail(ev, p, 'Gəmi yanında deyil');
+      if (cargoRoom(ship) <= 0) return fail(ev, p, 'Gəmidə yer yoxdur');
+      delete s.units[u.id];
+      u.x = ship.x;
+      u.y = ship.y;
+      u.moved = true;
+      u.attacked = true;
+      (ship.cargo ??= []).push(u);
+      ev.push({ kind: 'embark', playerId: p.id, unitId: u.id, shipId: ship.id });
+      return;
+    }
+    case 'disembark': {
+      const ship = s.units[o.shipId];
+      if (!ship || ship.owner !== p.id) return fail(ev, p, 'Gəmi yoxdur');
+      const i = (ship.cargo ?? []).findIndex((c) => c.id === o.unitId);
+      if (i < 0) return fail(ev, p, 'Bu əsgər gəmidə deyil');
+      const t = tileAt(s, o.x, o.y);
+      const u = ship.cargo![i];
+      if (!t || dist(ship.x, ship.y, o.x, o.y) !== 1 || !canEnter(s, u, t)) return fail(ev, p, 'Əsgər yalnız gəminin yanındakı quruya düşə bilər');
+      if (unitAt(s, o.x, o.y)) return fail(ev, p, 'Sahildəki xana doludur');
+      ship.cargo!.splice(i, 1);
+      if (!ship.cargo!.length) delete ship.cargo;
+      u.x = t.x;
+      u.y = t.y;
+      u.startX = t.x;
+      u.startY = t.y;
+      u.moved = true;
+      u.attacked = true;
+      s.units[u.id] = u;
+      ev.push({ kind: 'disembark', playerId: p.id, unitId: u.id, shipId: ship.id, x: t.x, y: t.y });
+      return;
+    }
+    case 'offer': {
+      const to = s.players.find((pp) => pp.id === o.to);
+      if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya təklif göndərmək olmaz');
+      if (!(p.met ?? []).includes(to.id)) return fail(ev, p, 'Bu xalqla hələ qarşılaşmamısan');
+      const give = cleanDeal(o.give);
+      const want = cleanDeal(o.want);
+      if (!o.treaty && dealEmpty(give) && dealEmpty(want)) return fail(ev, p, 'Təklif boşdur');
+      const rel = relation(s, p.id, to.id);
+      if (o.treaty === 'peace' && rel !== 'war') return fail(ev, p, 'Bu xalqla onsuz da sülh var');
+      if (o.treaty === 'alliance' && rel === 'alliance') return fail(ev, p, 'Onsuz da müttəfiqsiniz');
+      if (o.treaty === 'alliance' && rel === 'war') return fail(ev, p, 'İttifaqdan əvvəl sülh bağlamaq lazımdır');
+      const why = dealBlocker(s, p.id, give);
+      if (why) return fail(ev, p, why);
+      for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
+      if (!hasOfferRoom(s, p.id, to.id)) return fail(ev, p, 'Bu oyunçuya artıq təklif göndərmisən — cavab gözlə');
+      const offerId = newId(s, 'o');
+      dip(s).offers.push({ id: offerId, from: p.id, to: to.id, give, want, treaty: o.treaty, round: s.round });
+      (dip(s).lastOffer ??= {})[`${p.id}>${to.id}`] = s.round;
+      ev.push({ kind: 'offer', playerId: p.id, to: to.id, offerId });
+      return;
+    }
+    case 'respond': {
+      const offer = s.diplomacy?.offers.find((x) => x.id === o.offerId && x.to === p.id);
+      if (!offer) return fail(ev, p, 'Bu təklif artıq yoxdur');
+      removeOffer(s, offer.id);
+      answerOffer(s, offer, o.accept, ev);
+      return;
+    }
+    case 'declareWar': {
+      const t = s.players.find((pp) => pp.id === o.target);
+      if (!t || !t.alive || t.id === p.id) return fail(ev, p, 'Belə oyunçu yoxdur');
+      if (relation(s, p.id, t.id) === 'war') return fail(ev, p, 'Onsuz da müharibədəsiniz');
+      setRelation(s, p.id, t.id, 'war');
+      const d = dip(s);
+      d.offers = d.offers.filter((x) => !((x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id)));
+      ev.push({ kind: 'war', playerId: p.id, target: t.id });
       return;
     }
     case 'research': {
@@ -238,6 +350,32 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
   }
 }
 
+function cleanDeal(d: import('./types').Deal | undefined): import('./types').Deal {
+  const out: import('./types').Deal = {};
+  for (const k of ['food', 'wood', 'stone', 'gold'] as const) {
+    const n = Math.floor(Number(d?.[k] ?? 0));
+    if (n > 0) out[k] = Math.min(n, 999);
+  }
+  const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))].slice(0, 5) : [];
+  if (cities.length) out.cities = cities;
+  return out;
+}
+
+/** Carry out (or turn down) an offer and record what happened */
+function answerOffer(s: GameState, offer: import('./types').Offer, accept: boolean, ev: GameEvent[]) {
+  const text = `${dealText(s, offer.give)} ⇄ ${dealText(s, offer.want)}`;
+  if (!accept) {
+    ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: false, treaty: offer.treaty, text });
+    return;
+  }
+  const why = executeOffer(s, offer, (id, owner) => setCityOwner(s, s.cities[id], owner));
+  if (why) {
+    ev.push({ kind: 'fail', playerId: offer.to, text: `Razılaşma baş tutmadı: ${why}` });
+    return;
+  }
+  ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: true, treaty: offer.treaty, text });
+}
+
 function moveUnit(s: GameState, p: Player, u: Unit, x: number, y: number, ev: GameEvent[]) {
   ev.push({ kind: 'move', playerId: p.id, unitId: u.id, from: [u.x, u.y], to: [x, y] });
   u.x = x;
@@ -247,6 +385,7 @@ function moveUnit(s: GameState, p: Player, u: Unit, x: number, y: number, ev: Ga
 
 function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[], allowApproach: boolean) {
   if (target.owner === p.id) return fail(ev, p, 'Öz vahidinə hücum olmaz');
+  if (!hostile(s, p.id, target.owner)) return fail(ev, p, 'Bu xalqla sülh/ittifaq var — əvvəl müharibə elan et');
   const range = unitStats(s, u).range;
   if (dist(u.x, u.y, target.x, target.y) > range) {
     if (!allowApproach || u.moved) return fail(ev, p, 'Hədəf uzaqdadır');
@@ -284,6 +423,7 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
     retaliation: killed ? 0 : retaliation,
     killed,
     attackerDied,
+    targetOwner: target.owner,
   });
   if (killed) {
     const tx = target.x;
@@ -306,6 +446,8 @@ function reachableOrAdjacent(s: GameState, u: Unit, x: number, y: number) {
 
 function killUnit(s: GameState, u: Unit, ev: GameEvent[]) {
   delete s.units[u.id];
+  // a sunk ship takes its soldiers down with it
+  for (const c of u.cargo ?? []) killUnit(s, c, ev);
   if (u.type === 'king') {
     const p = player(s, u.owner);
     // rest of this round + 3 full rounds of rebellion; king returns after them
@@ -331,6 +473,7 @@ function captureCity(s: GameState, p: Player, c: City, ev: GameEvent[]) {
     p.resources.gold += CIVS[p.civId].villageReward ?? 2; // village reward (Qızıl Orda: xərac)
   } else {
     p.resources.gold += CIVS[p.civId].conquestLoot ?? 0; // Teymurilər: fəth qəniməti
+    player(s, from).lastLostTo = p.id;
   }
   setCityOwner(s, c, p.id);
   ev.push({ kind: 'capture', playerId: p.id, cityId: c.id, from });
@@ -349,7 +492,8 @@ function growCity(s: GameState, p: Player, c: City, amount: number, ev: GameEven
     c.level += 1;
     claimTerritory(s, c);
     ev.push({ kind: 'levelUp', playerId: p.id, cityId: c.id, level: c.level });
-    if (c.level >= COMMANDER_LEVEL && !c.commanderGiven) {
+    // from level 4 on, every new level brings a commander
+    if (c.level >= COMMANDER_LEVEL) {
       c.commanderGiven = true;
       giveCommander(s, p, c, ev);
     }
@@ -380,6 +524,17 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman);
     }
     u.fresh = false;
+    for (const c of u.cargo ?? []) c.fresh = false;
+  }
+
+  // the computer answers the offers it got this round; people answer next round
+  if (s.diplomacy) {
+    for (const o of [...s.diplomacy.offers]) {
+      const to = s.players.find((pp) => pp.id === o.to);
+      if (!to?.isAI || o.round !== s.round) continue;
+      removeOffer(s, o.id);
+      answerOffer(s, o, aiAccepts(s, o), ev);
+    }
   }
 
   // a lost city takes its villagers with it: send home whoever has no place left
@@ -416,20 +571,49 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
     if (!p.alive) continue;
     if (citiesOf(s, p.id).length === 0) {
       p.alive = false;
+      p.eliminatedBy = p.lastLostTo;
+      p.eliminatedRound = s.round;
       for (const u of unitsOf(s, p.id)) delete s.units[u.id];
-      ev.push({ kind: 'eliminated', playerId: p.id });
+      ev.push({ kind: 'eliminated', playerId: p.id, by: p.lastLostTo });
     }
   }
-
-  const alive = s.players.filter((p) => p.alive);
-  if (alive.length <= 1) {
-    s.over = true;
-    s.winner = alive[0]?.id;
-  } else if (s.round >= s.maxRounds) {
-    s.over = true;
-    s.winner = alive.sort((a, b) => score(s, b.id) - score(s, a.id))[0].id;
-  }
+  expireOffers(s);
+  checkWin(s);
   s.round += 1;
+}
+
+/**
+ * Ways to win:
+ * - conquest: only you (or you and your allies) are left — every rival city is taken
+ * - score: someone reaches the score limit (winMode 'score')
+ * - rounds: the round limit is reached (classic games; a safety net for the others)
+ */
+function checkWin(s: GameState) {
+  const alive = s.players.filter((p) => p.alive);
+  const byScore = () => alive.slice().sort((a, b) => score(s, b.id) - score(s, a.id));
+  const withAllies = (id: string) => [id, ...alive.filter((p) => p.id !== id && relation(s, id, p.id) === 'alliance').map((p) => p.id)];
+  const oneBloc = alive.every((a) => alive.every((b) => a === b || relation(s, a.id, b.id) === 'alliance'));
+  if (alive.length <= 1 || oneBloc) {
+    s.over = true;
+    s.winner = byScore()[0]?.id;
+    s.winners = alive.map((p) => p.id);
+    return;
+  }
+  const limit = s.scoreLimit ?? 0;
+  if (s.winMode === 'score' && limit > 0) {
+    const top = byScore()[0];
+    if (score(s, top.id) >= limit) {
+      s.over = true;
+      s.winner = top.id;
+      s.winners = withAllies(top.id);
+      return;
+    }
+  }
+  if (s.round >= s.maxRounds) {
+    s.over = true;
+    s.winner = byScore()[0].id;
+    s.winners = withAllies(s.winner);
+  }
 }
 
 function respawnKing(s: GameState, p: Player, ev: GameEvent[]) {

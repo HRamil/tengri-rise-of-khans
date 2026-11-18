@@ -1,4 +1,5 @@
 import { BASE_UNITS, CIVS } from './civs';
+import { allies, hostile } from './diplomacy';
 import { ALL_TECHS, hasTech, techTreeFor } from './techs';
 import type {
   BuildingType,
@@ -21,7 +22,9 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
   rider: { food: 3, gold: 1 },
   horseArcher: { food: 3, wood: 1, gold: 2 },
   catapult: { wood: 4, stone: 2, gold: 2 },
+  boat: { wood: 3 },
   ship: { wood: 5, gold: 2 },
+  bigShip: { wood: 8, gold: 4 },
   janissary: { food: 3, gold: 3 },
   qizilbash: { food: 3, gold: 3 },
   boru: { food: 3, stone: 1, gold: 3 },
@@ -158,6 +161,17 @@ export function rebellionRounds(p: Player): number {
 }
 export const COMMANDER_LEVEL = 4;
 
+/** How many soldiers each ship size carries */
+export const CARGO: Partial<Record<UnitType, number>> = { boat: 1, ship: 2, bigShip: 3 };
+
+export function isNaval(type: UnitType): boolean {
+  return !!BASE_UNITS[type].naval;
+}
+
+export function cargoRoom(u: Unit): number {
+  return (CARGO[u.type] ?? 0) - (u.cargo?.length ?? 0);
+}
+
 // ---------- rng ----------
 
 export function rand(state: GameState): number {
@@ -234,9 +248,12 @@ export function visibleTiles(s: GameState, pid: string): Set<number> {
         if (t) vis.add(t.y * s.width + t.x);
       }
   };
-  const extra = s.players.find((p) => p.id === pid)?.techs.includes('courier') ? 1 : 0;
-  for (const u of unitsOf(s, pid)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1) + extra);
-  for (const c of citiesOf(s, pid)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
+  // allies share what they see
+  for (const id of [pid, ...allies(s, pid)]) {
+    const extra = s.players.find((p) => p.id === id)?.techs.includes('courier') ? 1 : 0;
+    for (const u of unitsOf(s, id)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1) + extra);
+    for (const c of citiesOf(s, id)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
+  }
   return vis;
 }
 
@@ -326,7 +343,8 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
     });
   }
   // ships are launched from a port in the city's land
-  return list.filter((ut) => (ut === 'ship' ? !!freePort(s, city) : true));
+  const port = !!freePort(s, city);
+  return list.filter((ut) => (isNaval(ut) ? port : true));
 }
 
 /** Buildings that need a villager to produce (roads, walls and ports don't) */
@@ -403,8 +421,27 @@ export function canTrainSoldier(s: GameState, pid: string): boolean {
   return armyCount(s, pid) < armyCap(s, pid);
 }
 
+/** Ships don't take soldier room: every port you own gives room for one ship */
+export function navyCap(s: GameState, pid: string): number {
+  return s.tiles.filter((t) => t.owner === pid && t.building?.type === 'port').length;
+}
+
+export function navyCount(s: GameState, pid: string): number {
+  return unitsOf(s, pid).filter((u) => isNaval(u.type)).length;
+}
+
+export function canTrainShip(s: GameState, pid: string): boolean {
+  return navyCount(s, pid) < navyCap(s, pid);
+}
+
+/** Soldiers (ships, the king and commanders don't count; soldiers on board do) */
 export function armyCount(s: GameState, pid: string): number {
-  return unitsOf(s, pid).filter((u) => u.type !== 'king' && u.type !== 'commander').length;
+  let n = 0;
+  for (const u of unitsOf(s, pid)) {
+    if (u.type !== 'king' && u.type !== 'commander' && !isNaval(u.type)) n++;
+    for (const c of u.cargo ?? []) if (c.type !== 'king' && c.type !== 'commander') n++;
+  }
+  return n;
 }
 
 // ---------- map ----------
@@ -420,17 +457,19 @@ export function neighbors(s: GameState, x: number, y: number): Tile[] {
   return out;
 }
 
-export function canEnter(s: GameState, u: Unit, t: Tile): boolean {
-  const st = unitStats(s, u);
+export function canEnter(s: GameState, u: Unit, t: Tile, st: UnitStats = unitStats(s, u)): boolean {
   if (st.naval) return !isLand(t) || (!!t.cityId && s.cities[t.cityId].owner === u.owner);
   return isLand(t) || (t.terrain === 'water' && !!t.road); // bridges
 }
 
-function enemyAdjacent(s: GameState, u: Unit, x: number, y: number): boolean {
-  return neighbors(s, x, y).some((t) => {
-    const o = unitAt(s, t.x, t.y);
-    return !!o && o.owner !== u.owner;
-  });
+/** Who stands where: tile index -> owner */
+function occupancy(s: GameState): Map<number, string> {
+  const m = new Map<number, string>();
+  for (const id in s.units) {
+    const u = s.units[id];
+    m.set(u.y * s.width + u.x, u.owner);
+  }
+  return m;
 }
 
 /**
@@ -439,6 +478,26 @@ function enemyAdjacent(s: GameState, u: Unit, x: number, y: number): boolean {
  */
 export function reachable(s: GameState, u: Unit): Map<string, number> {
   const st = unitStats(s, u);
+  const occ = occupancy(s);
+  // zone of control: only units we are at war with stop us
+  const foe = new Map<string, boolean>();
+  const isFoe = (owner: string) => {
+    let f = foe.get(owner);
+    if (f === undefined) foe.set(owner, (f = hostile(s, u.owner, owner)));
+    return f;
+  };
+  const enemyAdjacent = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= s.width || yy >= s.height) continue;
+        const o = occ.get(yy * s.width + xx);
+        if (o && o !== u.owner && isFoe(o)) return true;
+      }
+    return false;
+  };
   const p = player(s, u.owner);
   const nomad = p.techs.includes('nomadMarch');
   // Köçəri həyat: land units setting out from their own land move one tile farther
@@ -452,15 +511,14 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
     const [x, y, left] = queue.shift()!;
     const from = tileAt(s, x, y)!;
     for (const t of neighbors(s, x, y)) {
-      if (!canEnter(s, u, t)) continue;
-      const occ = unitAt(s, t.x, t.y);
-      if (occ) continue;
+      if (!canEnter(s, u, t, st)) continue;
+      if (occ.has(t.y * s.width + t.x)) continue;
       const roadish = (tt: Tile) => tt.road || !!tt.cityId || (nomad && tt.terrain === 'field' && !st.naval && (u.type === 'rider' || u.type === 'horseArcher'));
       let cost = roadish(from) && roadish(t) ? 0.5 : 1;
       let remain = left - cost;
       if (remain < 0) continue;
       if (!st.naval && (t.terrain === 'forest' || t.terrain === 'mountain') && !t.road) remain = 0;
-      if (enemyAdjacent(s, u, t.x, t.y)) remain = 0;
+      if (remain > 0 && enemyAdjacent(t.x, t.y)) remain = 0;
       const k = key(t.x, t.y);
       if ((best.get(k) ?? -1) >= remain) continue;
       best.set(k, remain);
@@ -664,7 +722,8 @@ export function score(s: GameState, pid: string): number {
     cs.reduce((a, c) => a + c.level * 40, 0) +
     p.villagers * 5 +
     p.techs.length * 30 +
-    unitsOf(s, pid).length * 10 +
+    Math.floor(p.resources.gold / 5) + // treasury
+    unitsOf(s, pid).reduce((a, u) => a + 1 + (u.cargo?.length ?? 0), 0) * 10 +
     s.tiles.filter((t) => t.owner === pid).length * 5
   );
 }

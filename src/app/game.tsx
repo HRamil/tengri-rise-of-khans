@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DiplomacyModal } from "@/components/DiplomacyModal";
 import { IsoMap } from "@/components/IsoMap";
 import { KingPortrait } from "@/components/KingPortrait";
 import { TechTree } from "@/components/TechTree";
@@ -26,6 +27,7 @@ import { theme } from "@/components/theme";
 import { planAI } from "@/game/ai";
 import { CIV_LIST, CIVS, UNIT_NAMES } from "@/game/civs";
 import { describeEvent } from "@/game/describe";
+import { relation } from "@/game/diplomacy";
 import { newGame } from "@/game/mapgen";
 import { firstFailText, planPreview } from "@/game/preview";
 import {
@@ -33,6 +35,12 @@ import {
   LEVEL_TECH,
   MAX_BUILDING_LEVEL,
   armyCount,
+  canTrainShip,
+  cargoRoom,
+  isLand,
+  isNaval,
+  navyCap,
+  navyCount,
   buildingCost,
   unitCost,
   upgradeBlocker,
@@ -67,7 +75,7 @@ import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
-import type { CivId, GameState, Order, Resources, Unit } from "@/game/types";
+import type { CivId, GameEvent, GameState, MapType, Order, Resources, Unit, WinMode } from "@/game/types";
 
 /** The player whose eyes we look through (changes between players in hotseat) */
 const MeCtx = createContext("p0");
@@ -93,11 +101,14 @@ function maxTrainable(
   cost: Partial<Resources>,
   ME: string,
   villager = false,
+  naval = false,
 ): number {
   const p = state.players.find((pp) => pp.id === ME)!;
   const slots = villager
     ? Math.max(0, villagerCap(state, ME) - totalVillagers(state, ME))
-    : Math.max(0, armyCap(state, ME) - armyCount(state, ME));
+    : naval
+      ? Math.max(0, navyCap(state, ME) - navyCount(state, ME))
+      : Math.max(0, armyCap(state, ME) - armyCount(state, ME));
   const byRes = (Object.keys(cost) as (keyof Resources)[]).reduce(
     (m, k) =>
       cost[k] ? Math.min(m, Math.floor(p.resources[k] / cost[k]!)) : m,
@@ -189,10 +200,12 @@ function RankCard({ state }: { state: GameState }) {
       {open
         ? rows.map((r) => {
             const pl = state.players.find((p) => p.id === r.id)!;
-            const known = hasMet(state, ME, r.id);
+            // a fallen kingdom's name is no secret any more
+            const known = hasMet(state, ME, r.id) || !pl.alive;
+            const killer = pl.eliminatedBy ? state.players.find((p) => p.id === pl.eliminatedBy) : undefined;
             const cities = citiesOf(state, r.id).length;
             return (
-              <View key={r.id} style={styles.rankRow}>
+              <View key={r.id} style={[styles.rankRow, !pl.alive && { opacity: 0.55 }]}>
                 <Text style={styles.rankPlace}>{r.place}.</Text>
                 <View style={[styles.rankDot, { backgroundColor: known ? pl.color : "#6b6158" }]} />
                 <Text
@@ -203,13 +216,22 @@ function RankCard({ state }: { state: GameState }) {
                   {pl.alive ? "" : " ☠️"}
                 </Text>
                 <Text style={styles.rankInfo}>
-                  🏠{cities} · {r.score}
+                  {pl.alive
+                    ? `🏠${cities} · ${r.score}`
+                    : killer
+                      ? `🗡 ${killer.id === ME ? "Sən" : CIVS[killer.civId].short}`
+                      : "məğlub"}
                 </Text>
               </View>
             );
           })
         : null}
-      {open ? <Text style={styles.popSub}>Qarşılaşmadığın xalqların adı gizlidir</Text> : null}
+      {open ? (
+        <Text style={styles.popSub}>
+          {state.winMode === "score" && state.scoreLimit ? `Hədəf: ${state.scoreLimit} xal. ` : state.winMode === "conquest" ? "Hədəf: bütün şəhərləri fəth et. " : ""}
+          Qarşılaşmadığın xalqların adı gizlidir
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -256,6 +278,68 @@ interface Replay {
   after: GameState;
 }
 
+/** News everyone hears about, wherever it happens */
+const NEWS: GameEvent["kind"][] = ["attack", "capture", "kingDied", "kingReturns", "rebellion", "eliminated", "phase", "war"];
+
+function eventVisible(e: GameEvent, me: string, f: Frame, prev: Frame): boolean {
+  if (e.playerId === me) return true;
+  if (e.kind === "offer") return e.to === me;
+  if (e.kind === "deal") return e.from === me;
+  if (NEWS.includes(e.kind) && e.kind !== "phase") return true;
+  if (e.kind === "move") {
+    const vis = visibleTiles(f.state, me);
+    const pv = visibleTiles(prev.state, me);
+    const w = f.state.width;
+    return vis.has(e.to[1] * w + e.to[0]) || pv.has(e.from[1] * w + e.from[0]);
+  }
+  return false;
+}
+
+/**
+ * Keep only the replay steps this player can actually see: rivals' quiet
+ * building and research behind the fog used to make the replay crawl for a minute.
+ */
+function framesFor(frames: Frame[], events: GameEvent[], me: string): Frame[] {
+  if (frames.length <= 2) return frames;
+  const out: Frame[] = [frames[0]];
+  for (let i = 1; i < frames.length - 1; i++) {
+    const f = frames[i];
+    const from = frames[i - 1].events;
+    const evs = events.slice(from, f.events);
+    if (evs.some((e) => eventVisible(e, me, f, frames[i - 1]))) out.push(f);
+  }
+  out.push(frames[frames.length - 1]);
+  return out;
+}
+
+/** Short notices after a round: fallen kingdoms, wars, answers to my offers */
+function roundNotices(s: GameState, me: string): string[] {
+  const name = (id?: string) => {
+    if (!id) return "?";
+    if (id === me) return "Sən";
+    const p = s.players.find((pp) => pp.id === id);
+    return p ? `${CIVS[p.civId].short} (${CIVS[p.civId].king})` : id;
+  };
+  const out: string[] = [];
+  for (const e of s.lastEvents) {
+    if (e.kind === "eliminated")
+      out.push(
+        e.by
+          ? `☠️ ${name(e.playerId)} məğlub oldu — onu ${name(e.by)} öldürdü`
+          : `☠️ ${name(e.playerId)} məğlub oldu`,
+      );
+    if (e.kind === "war" && (e.target === me || e.playerId === me)) out.push(`⚔️ ${name(e.playerId)} ${name(e.target)}-ə müharibə elan etdi`);
+    if (e.kind === "deal" && e.from === me)
+      out.push(
+        e.accepted
+          ? `🤝 ${name(e.playerId)} təklifini qəbul etdi${e.treaty === "peace" ? " — sülh bağlandı" : e.treaty === "alliance" ? " — indi müttəfiqsiniz" : ""}`
+          : `✋ ${name(e.playerId)} təklifini rədd etdi`,
+      );
+    if (e.kind === "commander" && e.playerId === me) out.push(`🎖️ Yeni sərkərdə: ${e.name}`);
+  }
+  return out;
+}
+
 type Mode = "ai" | "hotseat" | "online";
 
 function localGame(
@@ -273,6 +357,9 @@ function localGame(
   return newGame({
     seed: params.seed ? Number(params.seed) : undefined,
     size: params.size ? Number(params.size) : 16,
+    mapType: (params.mapType as MapType) || undefined,
+    winMode: (params.winMode as WinMode) || undefined,
+    scoreLimit: params.scoreLimit ? Number(params.scoreLimit) : undefined,
     players: [
       ...humans.map((c, i) => ({
         civId: c,
@@ -297,6 +384,9 @@ export default function Game() {
     size?: string;
     rivals?: string;
     id?: string;
+    mapType?: string;
+    winMode?: string;
+    scoreLimit?: string;
   }>();
   const mode: Mode =
     params.mode === "hotseat"
@@ -314,6 +404,11 @@ export default function Game() {
   const [toast, setToast] = useState<string>();
   const [showTech, setShowTech] = useState(false);
   const [replay, setReplay] = useState<Replay | null>(null);
+  const [showDip, setShowDip] = useState(false);
+  const [unload, setUnload] = useState<{ shipId: string; unitId: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string[]>([]);
+  const dipShown = useRef<Set<string>>(new Set());
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // hotseat: whose turn it is to take the phone, and orders collected so far this round
@@ -340,8 +435,13 @@ export default function Game() {
 
   const flash = (t: string) => {
     setToast(t);
-    setTimeout(() => setToast(undefined), 2200);
+    setTimeout(() => setToast(undefined), 2600);
   };
+  const notify = useCallback((list: string[]) => {
+    if (!list.length) return;
+    setNotices(list.slice(0, 4));
+    setTimeout(() => setNotices([]), 6000);
+  }, []);
 
   // ---- online: load the fogged view from the server ----
   const loadOnline = useCallback(async () => {
@@ -357,7 +457,7 @@ export default function Game() {
           (!old || old.round < r.view.round)
         ) {
           seenRound.current = r.replay.round;
-          const frames = expandFrames(r.view, r.replay.frames);
+          const frames = framesFor(expandFrames(r.view, r.replay.frames), r.view.lastEvents, r.me);
           setReplay({
             frames,
             index: 0,
@@ -446,14 +546,31 @@ export default function Game() {
   const highlights = useMemo(() => {
     const m = new Map<string, "move" | "attack" | "select">();
     if (replay) return m;
+    if (unload) {
+      const ship = preview.units[unload.shipId];
+      if (ship) {
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const t = tileAt(preview, ship.x + dx, ship.y + dy);
+            if (t && (dx || dy) && (isLand(t) || t.road) && !unitAt(preview, t.x, t.y)) m.set(`${t.x},${t.y}`, "move");
+          }
+        m.set(`${ship.x},${ship.y}`, "select");
+      }
+      return m;
+    }
     if (selUnit && selUnit.owner === ME && !selUnit.fresh) {
       if (!selUnit.moved)
         for (const k of reachable(preview, selUnit).keys()) m.set(k, "move");
+      // ships next to a soldier: tap to board
+      if (!selUnit.moved && !isNaval(selUnit.type))
+        for (const sh of Object.values(preview.units))
+          if (sh.owner === ME && isNaval(sh.type) && cargoRoom(sh) > 0 && dist(sh.x, sh.y, selUnit.x, selUnit.y) <= 1) m.set(`${sh.x},${sh.y}`, "move");
       if (!selUnit.attacked) {
         const r = unitStats(preview, selUnit).range;
         for (const e of Object.values(preview.units))
           if (
             e.owner !== ME &&
+            relation(preview, ME, e.owner) === "war" &&
             canSee(e.x, e.y) &&
             dist(e.x, e.y, selUnit.x, selUnit.y) <= r
           )
@@ -462,7 +579,7 @@ export default function Game() {
       m.set(`${selUnit.x},${selUnit.y}`, "select");
     } else if (sel?.kind === "tile") m.set(`${sel.x},${sel.y}`, "select");
     return m;
-  }, [sel, selUnit, preview, replay, canSee, ME]);
+  }, [sel, selUnit, preview, replay, canSee, ME, unload]);
 
   const onTap = useCallback(
     (x: number, y: number) => {
@@ -474,7 +591,33 @@ export default function Game() {
           : undefined;
       if (!fog.explored[y * preview.width + x])
         return flash("Bu yer hələ kəşf olunmayıb");
+      if (unload) {
+        const ship = preview.units[unload.shipId];
+        setUnload(null);
+        if (ship && dist(ship.x, ship.y, x, y) === 1) {
+          addOrder({ kind: "disembark", shipId: unload.shipId, unitId: unload.unitId, x, y });
+          return;
+        }
+        return flash("Endirmə ləğv olundu");
+      }
       if (selUnit && selUnit.owner === ME && !selUnit.fresh) {
+        if (
+          target &&
+          target.owner === ME &&
+          isNaval(target.type) &&
+          !isNaval(selUnit.type) &&
+          !selUnit.moved &&
+          cargoRoom(target) > 0 &&
+          dist(target.x, target.y, selUnit.x, selUnit.y) <= 1
+        ) {
+          addOrder({ kind: "embark", unitId: selUnit.id, shipId: target.id });
+          setSel({ kind: "unit", id: target.id });
+          return;
+        }
+        if (target && target.owner !== ME && relation(preview, ME, target.owner) !== "war") {
+          setSel({ kind: "unit", id: target.id });
+          return flash("Bu xalqla sülh var — hücum üçün əvvəl müharibə elan et (🤝)");
+        }
         if (target && target.owner !== ME && !selUnit.attacked) {
           addOrder({ kind: "attack", unitId: selUnit.id, targetId: target.id });
           return;
@@ -493,20 +636,21 @@ export default function Game() {
         setSel({ kind: "unit", id: target.id });
       else setSel({ kind: "tile", x, y });
     },
-    [preview, selUnit, addOrder, replay, canSee, fog, game, ME],
+    [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload],
   );
 
   const showRoundReplay = (pid: string) => {
     const r = roundReplay.current;
     if (!r || seenReplay.current.has(pid)) return;
     seenReplay.current.add(pid);
-    setReplay({ frames: r.frames, index: 0, before: r.before, after: r.after });
+    setReplay({ frames: framesFor(r.frames, r.after.lastEvents, pid), index: 0, before: r.before, after: r.after });
   };
 
   // ---- end turn ----
   const endTurn = async () => {
-    if (!game) return;
+    if (!game || busy) return;
     setSel(null);
+    setUnload(null);
     if (mode === "online") {
       try {
         await api.sendOrders(params.id!, game.round, rebel ? [] : orders);
@@ -533,12 +677,21 @@ export default function Game() {
       setCover(next.id);
       return;
     }
+    // the round is worked out in small steps (one ruler at a time) so the screen never freezes
     const all: Record<string, Order[]> = { ...pending.current };
-    for (const p of game.players)
-      if (p.isAI && p.alive) all[p.id] = planAI(game, p.id);
+    const ais = game.players.filter((p) => p.isAI && p.alive);
+    const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+    for (let i = 0; i < ais.length; i++) {
+      setBusy(`Rəqiblər düşünür… ${i + 1}/${ais.length}`);
+      await tick();
+      all[ais[i].id] = planAI(game, ais[i].id);
+    }
+    setBusy("Tur hesablanır…");
+    await tick();
     pending.current = {};
     const frames: Frame[] = [{ state: game, events: 0 }];
     const after = resolveRound(game, all, frames);
+    setBusy(null);
     roundReplay.current = { frames, before: game, after };
     seenReplay.current = new Set();
     setGame(after);
@@ -551,8 +704,11 @@ export default function Game() {
   const finishReplay = useCallback(() => {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
-    setReplay(null);
-  }, []);
+    setReplay((r) => {
+      if (r) setTimeout(() => notify(roundNotices(r.after, ME)), 0);
+      return null;
+    });
+  }, [notify, ME]);
 
   useEffect(() => {
     if (!replay) return;
@@ -565,11 +721,24 @@ export default function Game() {
         }
         return { ...r, index: r.index + 1 };
       });
-    }, 450);
+    }, 340);
     return () => {
       if (timer.current) clearInterval(timer.current);
     };
   }, [replay?.after, finishReplay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const maxHp = useCallback((u: Unit) => unitStats(shown, u).hp, [shown]);
+  const incoming = (preview.diplomacy?.offers ?? []).filter((o) => o.to === ME).length;
+  // offers waiting for me: open diplomacy once per round when the board is mine
+  useEffect(() => {
+    if (!game || replay || cover || game.over) return;
+    const k = `${game.round}:${ME}`;
+    if (dipShown.current.has(k)) return;
+    if ((game.diplomacy?.offers ?? []).some((o) => o.to === ME)) {
+      dipShown.current.add(k);
+      setShowDip(true);
+    }
+  }, [game, replay, cover, ME]);
 
   if (!game) {
     return (
@@ -591,26 +760,29 @@ export default function Game() {
   const capital =
     citiesOf(game, ME).find((c) => c.isCapital) ?? citiesOf(game, ME)[0];
   const income = playerIncome(preview, me);
+  const shownEvents = replay ? replay.after.lastEvents.slice(0, replay.frames[replay.index].events) : [];
   const logLines = replay
-    ? replay.after.lastEvents
-        .slice(0, replay.frames[replay.index].events)
+    ? shownEvents
         // rivals' quiet actions stay hidden; battles, captures and rulers are news for everyone
         .filter(
           (e) =>
-            e.playerId === ME ||
-            [
-              "attack",
-              "capture",
-              "kingDied",
-              "kingReturns",
-              "rebellion",
-              "eliminated",
-              "phase",
-            ].includes(e.kind),
+            e.kind !== "phase" &&
+            (e.playerId === ME ||
+              (e.kind === "offer" && e.to === ME) ||
+              (e.kind === "deal" && e.from === ME) ||
+              NEWS.includes(e.kind)),
         )
-        .slice(-4)
+        .slice(-3)
         .map((e) => describeEvent(e, replay.before, replay.after))
     : [];
+  // whose part of the round is playing now
+  const phaseEv = [...shownEvents].reverse().find((e) => e.kind === "phase" || e.kind === "rebellion");
+  const phasePlayer = phaseEv ? replay?.after.players.find((p) => p.id === phaseEv.playerId) : undefined;
+  const phaseText = phasePlayer
+    ? phasePlayer.id === ME
+      ? "Sənin əmrlərin icra olunur"
+      : `${CIVS[phasePlayer.civId].short} · ${CIVS[phasePlayer.civId].king} ${phaseEv?.kind === "rebellion" ? "— üsyan davam edir" : "hərəkət edir"}`
+    : "Tur başlayır";
   const coverPlayer = cover
     ? game.players.find((p) => p.id === cover)
     : undefined;
@@ -644,7 +816,10 @@ export default function Game() {
             {mode === "hotseat"
               ? `${me.name} (${CIVS[me.civId].short}) · `
               : ""}
-            Tur {Math.min(game.round, game.maxRounds)}/{game.maxRounds} · 👨‍🌾{" "}
+            {game.winMode && game.winMode !== "rounds"
+              ? `Tur ${game.round}${game.winMode === "score" && game.scoreLimit ? ` · 🏆 ${score(preview, ME)}/${game.scoreLimit}` : " · 🏰 fəth"}`
+              : `Tur ${Math.min(game.round, game.maxRounds)}/${game.maxRounds}`}{" "}
+            · 👨‍🌾{" "}
             {totalVillagers(preview, ME)}/{villagerCap(preview, ME)} · ⚔️{" "}
             {armyCount(preview, ME)}/{armyCap(preview, ME)}
             {leftText}
@@ -664,7 +839,7 @@ export default function Game() {
         <View style={{ flex: 1 }}>
           <IsoMap
             state={shown}
-            maxHp={(u) => unitStats(shown, u).hp}
+            maxHp={maxHp}
             highlights={highlights}
             me={ME}
             fog={params.reveal ? undefined : fog}
@@ -675,6 +850,42 @@ export default function Game() {
             <PopulationCard state={shown} />
             <RankCard state={shown} />
           </View>
+          {replay ? (
+            <View style={styles.phaseWrap} pointerEvents="none">
+              <View style={[styles.phase, { borderColor: phasePlayer?.color ?? theme.gold }]}>
+                {phasePlayer ? (
+                  <View style={[styles.phaseFace, { backgroundColor: phasePlayer.color }]}>
+                    <KingPortrait civ={phasePlayer.civId} size={30} />
+                  </View>
+                ) : null}
+                <Text style={styles.phaseText} numberOfLines={2}>
+                  {phaseText}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+          {unload && !replay ? (
+            <View style={styles.phaseWrap} pointerEvents="none">
+              <View style={[styles.phase, { borderColor: theme.gold }]}>
+                <Text style={styles.phaseText}>⚓ Əsgəri endirmək üçün sahildə işarəli xanaya toxun</Text>
+              </View>
+            </View>
+          ) : null}
+          {notices.length && !replay ? (
+            <Pressable style={styles.notices} onPress={() => setNotices([])}>
+              {notices.map((n, i) => (
+                <Text key={i} style={styles.noticeText}>
+                  {n}
+                </Text>
+              ))}
+            </Pressable>
+          ) : null}
+          {busy ? (
+            <View style={styles.busy}>
+              <ActivityIndicator color={theme.gold} />
+              <Text style={styles.busyText}>{busy}</Text>
+            </View>
+          ) : null}
         </View>
 
         {toast ? (
@@ -687,21 +898,33 @@ export default function Game() {
         <View style={styles.bottom}>
           {replay ? (
             <View>
-              <Text style={styles.panelTitle}>
-                Tur nəticəsi ({replay.index + 1}/{replay.frames.length})
-              </Text>
-              {logLines.map((l, i) => (
-                <Text key={i} style={styles.log} numberOfLines={1}>
-                  {l}
+              <View style={styles.replayHead}>
+                <Text style={styles.panelTitle}>
+                  Tur {replay.after.round - 1} nəticəsi
                 </Text>
-              ))}
+                <Text style={styles.replayCount}>
+                  {replay.index + 1}/{replay.frames.length}
+                </Text>
+              </View>
+              <View style={styles.replayBar}>
+                <View style={[styles.replayFill, { width: `${Math.round(((replay.index + 1) / replay.frames.length) * 100)}%` }]} />
+              </View>
+              {logLines.length ? (
+                logLines.map((l, i) => (
+                  <Text key={i} style={styles.replayLog} numberOfLines={2}>
+                    {l}
+                  </Text>
+                ))
+              ) : (
+                <Text style={styles.replayLog}>Gözə görünən hadisə yoxdur…</Text>
+              )}
               <Pressable style={styles.btnSmall} onPress={finishReplay}>
                 <Text style={styles.btnText}>Keç ⏭</Text>
               </Pressable>
             </View>
           ) : (
             <>
-              <Panel state={preview} sel={sel} addOrder={addOrder} />
+              <Panel state={preview} sel={sel} addOrder={addOrder} onUnload={(shipId, unitId) => setUnload({ shipId, unitId })} />
               <EmpireStatus state={preview} />
               <View style={styles.actions}>
                 <Pressable
@@ -710,6 +933,10 @@ export default function Game() {
                 >
                   <Text style={styles.btnText}>📜 Araşdırma</Text>
                 </Pressable>
+                <Pressable style={styles.btnSmall} onPress={() => setShowDip(true)}>
+                  <Text style={styles.btnText}>🤝{incoming ? ` ${incoming}` : ""}</Text>
+                  {incoming ? <View style={styles.badge} /> : null}
+                </Pressable>
                 <Pressable
                   style={[styles.btnSmall, !orders.length && styles.disabled]}
                   onPress={() => setOrders(orders.slice(0, -1))}
@@ -717,9 +944,9 @@ export default function Game() {
                   <Text style={styles.btnText}>↩ Geri ({orders.length})</Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.btnEnd, online?.submitted && styles.disabled]}
+                  style={[styles.btnEnd, (online?.submitted || !!busy) && styles.disabled]}
                   onPress={endTurn}
-                  disabled={!!online?.submitted}
+                  disabled={!!online?.submitted || !!busy}
                 >
                   <Text style={styles.btnEndText}>
                     {mode === "online"
@@ -734,6 +961,14 @@ export default function Game() {
           )}
         </View>
 
+        <DiplomacyModal
+          visible={showDip && !replay && !cover}
+          onClose={() => setShowDip(false)}
+          state={preview}
+          me={ME}
+          addOrder={addOrder}
+        />
+
         <TechModal
           visible={showTech}
           onClose={() => setShowTech(false)}
@@ -747,9 +982,20 @@ export default function Game() {
               <Text style={styles.panelTitle}>
                 {game.winner === ME
                   ? "🏆 Qələbə! Sən xaqansan!"
-                  : mode === "hotseat" && winnerName
-                    ? `🏆 ${winnerName} qalib gəldi!`
-                    : "⚔️ Oyun bitdi"}
+                  : game.winners?.includes(ME)
+                    ? "🤝 Müttəfiqlərinlə birlikdə qalib gəldin!"
+                    : mode === "hotseat" && winnerName
+                      ? `🏆 ${winnerName} qalib gəldi!`
+                      : "⚔️ Oyun bitdi"}
+              </Text>
+              <Text style={styles.small}>
+                {game.players.filter((p) => p.alive).length <= 1
+                  ? "Bütün rəqib şəhərlər fəth olundu."
+                  : (game.winners?.length ?? 0) > 1 && game.players.filter((p) => p.alive).length === game.winners!.length
+                    ? "Qalan bütün xalqlar müttəfiqdir — birlikdə qələbə."
+                    : game.winMode === "score" && game.scoreLimit && game.winner && score(game, game.winner) >= game.scoreLimit
+                      ? `${game.scoreLimit} xal limitinə çatıldı.`
+                      : "Tur limiti bitdi — ən çox xal qazanan qalibdir."}
               </Text>
               {game.players
                 .slice()
@@ -825,10 +1071,12 @@ function Panel({
   state,
   sel,
   addOrder,
+  onUnload,
 }: {
   state: GameState;
   sel: Selection;
   addOrder: (o: Order) => void;
+  onUnload: (shipId: string, unitId: string) => void;
 }) {
   const ME = useMe();
   const p = state.players.find((pp) => pp.id === ME)!;
@@ -884,6 +1132,32 @@ function Panel({
           ) : null}
           {u.type === "commander" ? (
             <Text style={styles.small}>Sərkərdə ölsə, geri qayıtmır.</Text>
+          ) : null}
+          {isNaval(u.type) ? (
+            <View>
+              <Text style={styles.small}>
+                ⛵ Yük: {u.cargo?.length ?? 0}/{(u.cargo?.length ?? 0) + cargoRoom(u)} əsgər
+                {u.owner === ME && cargoRoom(u) > 0 ? " · əsgəri gəminin yanına gətir, seç və gəmiyə toxun" : ""}
+              </Text>
+              {u.owner === ME ? (
+                <View style={styles.row}>
+                  {(u.cargo ?? []).map((c) => (
+                    <Pressable key={c.id} style={styles.chip} onPress={() => onUnload(u.id, c.id)}>
+                      <Text style={styles.chipText}>⬇ {c.name ?? UNIT_NAMES[c.type]} endir</Text>
+                      <Text style={styles.chipCost}>❤️ {c.hp}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {u.owner === ME && u.cargo?.length ? (
+                <Text style={styles.small}>Gəmini sahilə yaxınlaşdır, sonra əsgəri endir (o, bu tur hərəkət etməyəcək).</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {u.owner !== ME ? (
+            <Text style={styles.small}>
+              {relation(state, ME, u.owner) === "war" ? "⚔️ Müharibədəsiniz" : relation(state, ME, u.owner) === "peace" ? "🕊️ Sülh var — hücum etmək olmaz" : "🤝 Müttəfiqdir"}
+            </Text>
           ) : null}
           {city && city.owner === ME ? (
             <Text style={styles.small}>
@@ -948,10 +1222,11 @@ function Panel({
             </Text>
           </Pressable>
           {units.map((ut) => {
+            const naval = isNaval(ut);
             const ok =
-              !aFull &&
+              (naval ? canTrainShip(state, ME) : !aFull) &&
               canAfford(p.resources, unitCost(p, ut)) &&
-              (ut === "ship" || !unitAt(state, city.x, city.y));
+              (naval || !unitAt(state, city.x, city.y));
             return (
               <Pressable
                 key={ut}
@@ -965,7 +1240,8 @@ function Panel({
                 </Text>
                 <Text style={styles.chipCost}>{costText(unitCost(p, ut))}</Text>
                 <Text style={styles.chipCount}>
-                  ×{maxTrainable(state, unitCost(p, ut), ME)} mümkün
+                  ×{maxTrainable(state, unitCost(p, ut), ME, false, naval)} mümkün
+                  {naval ? ` · ⚔️${{ boat: 1, ship: 2, bigShip: 3 }[ut as "boat"] ?? 0}` : ""}
                 </Text>
               </Pressable>
             );
@@ -994,6 +1270,11 @@ function Panel({
                 ? "Kəndli limiti doludur"
                 : "Əsgər limiti doludur"}{" "}
             — şəhərləri böyüt və ya kənd tut.
+          </Text>
+        ) : null}
+        {units.some(isNaval) ? (
+          <Text style={styles.small}>
+            ⛵ Gəmilər əsgər limitinə daxil deyil: hər liman 1 gəmi yeri verir ({navyCount(state, ME)}/{navyCap(state, ME)}). Kiçik qayıq 1, döyüş gəmisi 2, böyük gəmi 3 əsgər daşıyır.
           </Text>
         ) : null}
         {!aFull && unitAt(state, city.x, city.y) ? (
@@ -1245,13 +1526,65 @@ const styles = StyleSheet.create({
   rebelText: { color: "#fff", fontWeight: "700", fontSize: 12 },
   toast: {
     position: "absolute",
-    top: 90,
-    alignSelf: "center",
-    backgroundColor: "rgba(0,0,0,0.8)",
-    padding: 10,
-    borderRadius: 8,
+    top: 96,
+    left: 24,
+    right: 24,
+    alignItems: "center",
+    backgroundColor: "rgba(20,14,10,0.94)",
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(232,182,76,0.6)",
   },
-  toastText: { color: "#fff" },
+  toastText: { color: "#fff", fontSize: 14, fontWeight: "700", textAlign: "center", lineHeight: 19 },
+  phaseWrap: { position: "absolute", top: 10, left: 128, right: 58, alignItems: "center" },
+  phase: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(20,14,10,0.92)",
+    borderRadius: 22,
+    borderWidth: 2,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 14,
+    maxWidth: "100%",
+  },
+  phaseFace: { width: 32, height: 32, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  phaseText: { color: "#fff", fontWeight: "800", fontSize: 13, lineHeight: 17, flexShrink: 1 },
+  notices: {
+    position: "absolute",
+    bottom: 10,
+    left: 12,
+    right: 12,
+    backgroundColor: "rgba(20,14,10,0.94)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(232,182,76,0.6)",
+    padding: 10,
+    gap: 4,
+  },
+  noticeText: { color: theme.text, fontSize: 13, fontWeight: "700", lineHeight: 18 },
+  busy: {
+    position: "absolute",
+    alignSelf: "center",
+    top: "40%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(20,14,10,0.92)",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+  },
+  busyText: { color: theme.text, fontWeight: "800", fontSize: 14 },
+  replayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  replayCount: { color: theme.dim, fontSize: 12, fontWeight: "700" },
+  replayBar: { height: 4, borderRadius: 2, backgroundColor: theme.panel2, overflow: "hidden", marginBottom: 6 },
+  replayFill: { height: 4, backgroundColor: theme.gold },
+  replayLog: { color: theme.text, fontSize: 13, lineHeight: 18, marginVertical: 1 },
+  badge: { position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: 4, backgroundColor: theme.danger },
   bottom: {
     backgroundColor: theme.panel,
     padding: 10,

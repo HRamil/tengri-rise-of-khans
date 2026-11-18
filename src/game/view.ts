@@ -14,8 +14,15 @@ export function viewFor(s: GameState, pid: string): GameState {
   for (const id of Object.keys(v.units)) {
     const u = v.units[id];
     if (u.owner !== pid && !vis.has(u.y * v.width + u.x)) delete v.units[id];
+    else if (u.owner !== pid && u.cargo) u.cargo = u.cargo.map((c) => ({ ...c, name: undefined }));
+  }
+  // only the offers you sent or got
+  if (v.diplomacy) {
+    v.diplomacy.offers = v.diplomacy.offers.filter((o) => o.from === pid || o.to === pid);
+    v.diplomacy.lastOffer = undefined;
   }
   for (const p of v.players) {
+    // soldiers on rivals' ships are hidden
     if (p.id === pid) continue;
     p.resources = { food: 0, wood: 0, stone: 0, gold: 0 };
     p.explored = [];

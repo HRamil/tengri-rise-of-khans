@@ -1,6 +1,6 @@
 import { CIVS } from './civs';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
-import type { CivId, GameState, Player, Tile } from './types';
+import type { CivId, GameState, MapType, Player, Tile, WinMode } from './types';
 
 export interface MapSize {
   id: string;
@@ -19,11 +19,107 @@ export const MAP_SIZES: MapSize[] = [
   { id: 'massive', name: 'Massiv', size: 32, maxRivals: 15, defaultRivals: 8 },
 ];
 
+/** Polytopia-like map types: from almost all land to almost all water */
+export const MAP_TYPES: { id: MapType; name: string; text: string }[] = [
+  { id: 'drylands', name: 'Quraqlıq', text: 'Demək olar hamısı quru, az su' },
+  { id: 'lakes', name: 'Göllər', text: 'Böyük quru, içində göllər' },
+  { id: 'pangea', name: 'Pangeya', text: 'Bir böyük qitə, ətrafı dəniz' },
+  { id: 'continents', name: 'Qitələr', text: 'Bir neçə qitə, aralarında dəniz' },
+  { id: 'archipelago', name: 'Arxipelaq', text: 'Çoxlu orta adalar — gəmi lazımdır' },
+  { id: 'waterWorld', name: 'Su dünyası', text: 'Kiçik adalar, hər yer su' },
+];
+
+/** How a game is won */
+export const WIN_MODES: { id: WinMode; name: string; text: string }[] = [
+  { id: 'score', name: 'Xal limiti', text: 'Xal limitinə ilk çatan qalib gəlir (ya da hamını fəth edən)' },
+  { id: 'conquest', name: 'Fəth', text: 'Bütün rəqib şəhərləri alan qalib gəlir' },
+];
+export const SCORE_LIMITS = [3000, 5000, 8000, 12000];
+export const DEFAULT_SCORE_LIMIT = 5000;
+/** Safety net so a game can't go on forever */
+export const MAX_ROUNDS_OPEN = 200;
+
 export interface NewGameOptions {
   seed?: number;
   size?: number;
   maxRounds?: number;
+  mapType?: MapType;
+  winMode?: WinMode;
+  scoreLimit?: number;
   players: { civId: CivId; isAI: boolean; name?: string }[];
+}
+
+/** true = land. Every map type has its own recipe. */
+function landMask(s: GameState, size: number, type: MapType, players: number): boolean[] {
+  const cx = (size - 1) / 2;
+  const n = size * size;
+  const edge = (x: number, y: number) => dist(x, y, cx, cx) / (size / 2);
+  const smooth = (land: boolean[], passes: number, need = 5) => {
+    for (let pass = 0; pass < passes; pass++) {
+      const next: boolean[] = [];
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          let c = 0;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const xx = x + dx;
+              const yy = y + dy;
+              if (xx >= 0 && yy >= 0 && xx < size && yy < size && land[yy * size + xx]) c++;
+            }
+          next.push(c >= need);
+        }
+      land = next;
+    }
+    return land;
+  };
+  /** islands around random centres; `gap` keeps a strait between neighbouring islands */
+  const blobs = (count: number, radius: number, jitter: number, gap: number) => {
+    const centres: [number, number, number][] = [];
+    for (let tries = 0; centres.length < count && tries < count * 40; tries++) {
+      const x = 1 + rand(s) * (size - 3);
+      const y = 1 + rand(s) * (size - 3);
+      if (centres.some(([ox, oy]) => dist(ox, oy, x, y) < radius * 1.6)) continue;
+      centres.push([x, y, radius * (0.7 + rand(s) * 0.6)]);
+    }
+    const land: boolean[] = [];
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const ds = centres.map(([ox, oy, r]) => Math.hypot(ox - x, oy - y) - r).sort((a, b) => a - b);
+        const near = ds[0] ?? 99;
+        const second = ds[1] ?? 99;
+        const noise = (rand(s) - 0.5) * jitter;
+        const strait = gap > 0 && second - near < gap && near > -1;
+        land.push(near + noise < 0 && !strait);
+      }
+    return land;
+  };
+
+  if (type === 'drylands') {
+    const land = Array.from({ length: n }, (_, i) => rand(s) > 0.08 + edge(i % size, Math.floor(i / size)) ** 4 * 0.5);
+    return smooth(land, 2, 4);
+  }
+  if (type === 'lakes') {
+    let land = Array.from({ length: n }, (_, i) => rand(s) > 0.12 + edge(i % size, Math.floor(i / size)) ** 4 * 0.45);
+    land = smooth(land, 2, 4);
+    const lakes = Math.max(2, Math.round(n / 55));
+    for (let k = 0; k < lakes; k++) {
+      const lx = Math.floor(rand(s) * size);
+      const ly = Math.floor(rand(s) * size);
+      const r = 0.8 + rand(s) * 1.4;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - lx, y - ly) <= r) land[y * size + x] = false;
+    }
+    return land;
+  }
+  if (type === 'continents') {
+    const count = Math.min(5, Math.max(2, Math.ceil(players / 2)));
+    return smooth(blobs(count, size / (count >= 4 ? 4.2 : 3.4), 1.6, 1.6), 1, 4);
+  }
+  if (type === 'archipelago') return smooth(blobs(Math.round(n / 22), 2.2, 1.2, 1.3), 1, 4);
+  if (type === 'waterWorld') return blobs(Math.round(n / 34), 1.1, 0.6, 1);
+  // pangea: one big land mass
+  let land: boolean[] = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) land.push(rand(s) > 0.25 + edge(x, y) ** 2 * 0.55);
+  return smooth(land, 3);
 }
 
 export function newGame(opts: NewGameOptions): GameState {
@@ -39,35 +135,24 @@ export function newGame(opts: NewGameOptions): GameState {
     units: {},
     players: [],
     round: 1,
-    maxRounds: opts.maxRounds ?? 30,
+    maxRounds: opts.maxRounds ?? (opts.winMode === 'rounds' ? 30 : MAX_ROUNDS_OPEN),
     nextId: 1,
     over: false,
     lastEvents: [],
+    winMode: opts.winMode ?? 'score',
+    scoreLimit: opts.scoreLimit ?? DEFAULT_SCORE_LIMIT,
+    mapType: opts.mapType ?? 'pangea',
+    diplomacy: { relations: {}, since: {}, offers: [] },
   };
 
-  // --- terrain: random land mass, smoothed ---
-  let land: boolean[] = [];
+  // --- terrain: land mask by map type ---
   const cx = (size - 1) / 2;
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const edge = dist(x, y, cx, cx) / (size / 2);
-      land.push(rand(s) > 0.25 + edge * edge * 0.55);
-    }
-  for (let pass = 0; pass < 3; pass++) {
-    const next: boolean[] = [];
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        let n = 0;
-        for (let dy = -1; dy <= 1; dy++)
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = x + dx;
-            const yy = y + dy;
-            if (xx >= 0 && yy >= 0 && xx < size && yy < size && land[yy * size + xx]) n++;
-          }
-        next.push(n >= 5);
-      }
-    land = next;
-  }
+  const land = landMask(s, size, s.mapType!, opts.players.length);
+  // every ruler gets a home island: pick capital spots now and raise land around them
+  const capitalSpots = pickSpots(size, opts.players.length, (i) => land[i]);
+  const homeR = s.mapType === 'waterWorld' || s.mapType === 'archipelago' ? 1.5 : 1;
+  for (const [sx, sy] of capitalSpots)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - sx, y - sy) <= homeR) land[y * size + x] = true;
 
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -98,25 +183,10 @@ export function newGame(opts: NewGameOptions): GameState {
     if (t.terrain === 'field' && rand(s) < 0.2) t.resource = 'fruit';
   }
 
-  // --- players & capitals: spread out over land ---
+  // --- players & capitals: the spots chosen above ---
+  void cx;
   const landTiles = s.tiles.filter((t) => t.terrain === 'field' || t.terrain === 'forest');
-  // capitals as far apart as possible (works for 2 to 13 players)
-  const spots: Tile[] = [];
-  const candidates = landTiles.filter((t) => dist(t.x, t.y, cx, cx) < size / 2 - 1);
-  const pool = candidates.length >= opts.players.length ? candidates : landTiles;
-  for (let i = 0; i < opts.players.length; i++) {
-    let best: Tile | undefined;
-    let bestD = -1;
-    for (const t of pool) {
-      if (spots.includes(t)) continue;
-      const d = spots.length ? Math.min(...spots.map((o) => dist(o.x, o.y, t.x, t.y))) : dist(t.x, t.y, 2, 2) === 0 ? 99 : 99 - dist(t.x, t.y, 2, 2);
-      if (d > bestD) {
-        bestD = d;
-        best = t;
-      }
-    }
-    spots.push(best!);
-  }
+  const spots: Tile[] = capitalSpots.map(([x, y]) => tileAt(s, x, y)!);
   opts.players.forEach((po, i) => {
     const civ = CIVS[po.civId];
     const p: Player = {
@@ -196,4 +266,29 @@ export function newGame(opts: NewGameOptions): GameState {
   }
   for (const p of s.players) updateExplored(s, p.id);
   return s;
+}
+
+/** Capital spots as far apart as possible, preferring land (works for 2 to 16 players) */
+function pickSpots(size: number, count: number, isLandAt: (i: number) => boolean): [number, number][] {
+  const cx = (size - 1) / 2;
+  const all: [number, number][] = [];
+  for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) if (dist(x, y, cx, cx) < size / 2 - 1) all.push([x, y]);
+  const landy = all.filter(([x, y]) => isLandAt(y * size + x));
+  const pool = landy.length >= count * 4 ? landy : all;
+  const spots: [number, number][] = [];
+  for (let i = 0; i < count; i++) {
+    let best: [number, number] = pool[0];
+    let bestD = -1;
+    for (const t of pool) {
+      if (spots.some((o) => o[0] === t[0] && o[1] === t[1])) continue;
+      let d = spots.length ? Math.min(...spots.map((o) => dist(o[0], o[1], t[0], t[1]))) : 99 - dist(t[0], t[1], 2, 2);
+      if (pool !== landy && isLandAt(t[1] * size + t[0])) d += 0.5;
+      if (d > bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    spots.push(best);
+  }
+  return spots;
 }

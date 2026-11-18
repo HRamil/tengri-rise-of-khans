@@ -66,7 +66,9 @@ export type UnitType =
   | 'rider' // atlı
   | 'horseArcher' // atlı oxçu
   | 'catapult' // mancanaq / top
-  | 'ship' // gəmi
+  | 'boat' // kiçik gəmi (1 əsgər daşıyır)
+  | 'ship' // orta gəmi (2 əsgər)
+  | 'bigShip' // böyük gəmi (3 əsgər)
   | 'janissary' // Yeniçəri (Osmanlı)
   | 'qizilbash' // Qızılbaş (Səfəvi)
   | 'boru' // Börü atlısı (Göytürk)
@@ -114,6 +116,8 @@ export interface Unit {
   attacked: boolean;
   /** Spawned this round — cannot act */
   fresh: boolean;
+  /** Soldiers on board (ships only). They are off the map until they land. */
+  cargo?: Unit[];
 }
 
 export interface Player {
@@ -134,7 +138,50 @@ export interface Player {
   villagers: number;
   /** Ids of players this one has met (seen a unit, city or border of). Missing = none (older saves). */
   met?: string[];
+  /** Who took this player's last city (set when they are knocked out) */
+  eliminatedBy?: string;
+  /** Round they were knocked out */
+  eliminatedRound?: number;
+  /** Who most recently took a city from this player */
+  lastLostTo?: string;
 }
+
+/** war = default; peace = no fighting; alliance = no fighting + shared sight + shared victory */
+export type Treaty = 'war' | 'peace' | 'alliance';
+
+/** One side of a deal: resources and cities */
+export interface Deal {
+  food?: number;
+  wood?: number;
+  stone?: number;
+  gold?: number;
+  cities?: string[];
+}
+
+export interface Offer {
+  id: string;
+  from: string;
+  to: string;
+  give: Deal;
+  want: Deal;
+  /** A treaty that comes with the deal */
+  treaty?: 'peace' | 'alliance';
+  round: number;
+}
+
+export interface Diplomacy {
+  /** key = sorted "pA|pB" */
+  relations: Record<string, Treaty>;
+  /** round the current treaty was signed (same key) */
+  since: Record<string, number>;
+  /** waiting for an answer */
+  offers: Offer[];
+  /** last round a player sent an offer to another (key "from>to") — keeps the computer from spamming */
+  lastOffer?: Record<string, number>;
+}
+
+export type WinMode = 'score' | 'conquest' | 'rounds';
+export type MapType = 'drylands' | 'lakes' | 'pangea' | 'continents' | 'archipelago' | 'waterWorld';
 
 export type CivId =
   | 'europeanHuns'
@@ -171,7 +218,17 @@ export type Order =
   /** Send a villager to a building (on) or call them back (off) */
   | { kind: 'assign'; x: number; y: number; on: boolean }
   /** Raise a building one level (needs that level's tech) */
-  | { kind: 'upgrade'; x: number; y: number };
+  | { kind: 'upgrade'; x: number; y: number }
+  /** A soldier steps onto a ship next to it */
+  | { kind: 'embark'; unitId: string; shipId: string }
+  /** A soldier steps off a ship onto a land tile next to it */
+  | { kind: 'disembark'; shipId: string; unitId: string; x: number; y: number }
+  /** Diplomacy: send an offer (trade and/or treaty) */
+  | { kind: 'offer'; to: string; give: Deal; want: Deal; treaty?: 'peace' | 'alliance' }
+  /** Answer an offer someone sent you */
+  | { kind: 'respond'; offerId: string; accept: boolean }
+  /** End peace or an alliance */
+  | { kind: 'declareWar'; target: string };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
@@ -185,6 +242,8 @@ export type GameEvent =
       retaliation: number;
       killed: boolean;
       attackerDied: boolean;
+      /** owner of the unit that was hit */
+      targetOwner?: string;
     }
   | { kind: 'capture'; playerId: string; cityId: string; from: string | null }
   | { kind: 'train'; playerId: string; unitId: string; cityId: string }
@@ -198,7 +257,12 @@ export type GameEvent =
   | { kind: 'kingDied'; playerId: string }
   | { kind: 'kingReturns'; playerId: string; cityId: string }
   | { kind: 'rebellion'; playerId: string; roundsLeft: number }
-  | { kind: 'eliminated'; playerId: string }
+  | { kind: 'eliminated'; playerId: string; by?: string }
+  | { kind: 'embark'; playerId: string; unitId: string; shipId: string }
+  | { kind: 'disembark'; playerId: string; unitId: string; shipId: string; x: number; y: number }
+  | { kind: 'offer'; playerId: string; to: string; offerId: string }
+  | { kind: 'deal'; playerId: string; from: string; accepted: boolean; treaty?: 'peace' | 'alliance'; text: string }
+  | { kind: 'war'; playerId: string; target: string }
   | { kind: 'fail'; playerId: string; text: string };
 
 export interface GameState {
@@ -214,7 +278,15 @@ export interface GameState {
   maxRounds: number;
   nextId: number;
   winner?: string;
+  /** Allies who won together with the winner */
+  winners?: string[];
   over: boolean;
+  /** How the game is won. Missing = 'rounds' (older saves). */
+  winMode?: WinMode;
+  /** First to this score wins (winMode 'score') */
+  scoreLimit?: number;
+  mapType?: MapType;
+  diplomacy?: Diplomacy;
   /** Events of the last resolved round (for replay) */
   lastEvents: GameEvent[];
 }
