@@ -235,7 +235,16 @@ function summary(g: Game, userId?: string) {
 
 // ---------- HTTP ----------
 
+// The public address is https://api.ocaq.net/ramilisaugur. The proxy normally strips
+// that prefix; if it ever passes it through, drop it here so both ways work.
+const BASE_PATH = (process.env.BASE_PATH ?? '/ramilisaugur').replace(/\/+$/, '');
+const stripBase = (url: string) => (BASE_PATH && (url === BASE_PATH || url.startsWith(BASE_PATH + '/') || url.startsWith(BASE_PATH + '?')) ? url.slice(BASE_PATH.length) || '/' : url);
+
 const app = express();
+app.use((req, _res, next) => {
+  req.url = stripBase(req.url);
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -258,6 +267,7 @@ function auth(req: Request, res: Response, next: NextFunction) {
 
 const bad = (res: Response, msg: string, code = 400) => void res.status(code).json({ error: msg });
 
+app.get('/', (_req, res) => void res.type('text').send('Tengri: Rise of Khans server ✓  (API: /api/health)'));
 app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
 
 // ---------- accounts: username + e-mail + password, e-mail confirmed by a code ----------
@@ -532,7 +542,7 @@ app.post('/api/games/:id/orders', auth, (req, res) => {
 
 load();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ server, verifyClient: ({ req }) => new URL(stripBase(req.url ?? '/'), 'http://x').pathname === '/ws' });
 wss.on('connection', (ws, req) => {
   const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? '';
   const u = byToken.get(token);

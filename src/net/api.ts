@@ -9,9 +9,10 @@ import type { CompactFrame } from '@/game/view';
 import type { CivId, GameState, Order } from '@/game/types';
 
 /** The game's own server; players can still point the app elsewhere */
-export const DEFAULT_SERVER = 'https://api.ocaq.net';
+/** The game's server, behind the ocaq.net HTTPS proxy (the proxy strips /ramilisaugur) */
+export const DEFAULT_SERVER = 'https://api.ocaq.net/ramilisaugur';
 /** addresses saved by earlier test builds, replaced by DEFAULT_SERVER */
-const OLD_SERVERS = ['http://217.76.62.247:1313'];
+const OLD_SERVERS = ['http://217.76.62.247:1313', 'https://api.ocaq.net'];
 
 const KEYS = { server: 'tengri_server', token: 'tengri_token', name: 'tengri_name' } as const;
 

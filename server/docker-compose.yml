@@ -10,16 +10,3 @@ services:
       - "1313:1313"
     volumes:
       - ./data:/data
-
-  # Cloudflare Tunnel: serves https://api.ocaq.net without opening ports or
-  # showing the server's IP. Started by deploy.sh only when
-  # CLOUDFLARE_TUNNEL_TOKEN is set in server/.env.
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    profiles: ["tunnel"]
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
-    depends_on:
-      - tengri
