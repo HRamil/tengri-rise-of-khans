@@ -103,9 +103,46 @@ curl.exe http://217.76.62.247:1313/api/health
 - Cavab gəlmirsə, serverin firewall-u 1313 portunu bağlayır. Bunu açmaq üçün root lazımdır —
   **admin-dən xahiş et**: `sudo ufw allow 1313/tcp` (və ya Contabo panelində firewall varsa, orada 1313/TCP-ni aç).
 
-## 7. Tətbiqdə
+## 7. Domen: https://api.ocaq.net
 
-**Online → Server ünvanı** → `http://217.76.62.247:1313` → **Qoşul** → e-poçtunu yaz → gələn kodu daxil et.
+Tətbiq serverə `https://api.ocaq.net` ünvanı ilə qoşulur (IP görünmür, HTTPS var).
+WebSocket da eyni ünvandadır: `wss://api.ocaq.net/ws`. İki yoldan biri:
+
+### A) Cloudflare Tunnel (port açmaq və sudo lazım deyil)
+
+`ocaq.net`-in DNS-i Cloudflare-dədirsə:
+
+1. Cloudflare → **Zero Trust → Networks → Tunnels → Create a tunnel** → növ: **Cloudflared** → ad: `tengri`.
+2. Göstərilən əmrdəki uzun **token**-i kopyala (`--token` sözündən sonrakı hissə). Heç kimə göndərmə.
+3. **Public Hostname** əlavə et: Subdomain `api`, Domain `ocaq.net`, Service: **HTTP** → `tengri:1313`.
+4. Serverdə `nano server/.env` → sətir əlavə et: `CLOUDFLARE_TUNNEL_TOKEN=<token>` → saxla.
+5. `bash server/deploy.sh` — skript tuneli də işə salacaq.
+
+### B) Admin-in nginx-i ilə
+
+`ocaq.net` başqa yerdədirsə və serverdə nginx varsa, admin-dən xahiş et:
+DNS-də `api.ocaq.net` üçün **A** qeydi → `217.76.62.247`, sonra nginx-ə bu blok və `certbot --nginx -d api.ocaq.net`:
+
+```nginx
+server {
+    server_name api.ocaq.net;
+    location / {
+        proxy_pass http://127.0.0.1:1313;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+Yoxlama (Windows-da): `curl.exe https://api.ocaq.net/api/health` → `{"ok":true,...}`
+
+## 8. Tətbiqdə
+
+Heç nə yazmaq lazım deyil — tətbiq özü `https://api.ocaq.net`-ə qoşulur.
+Qeydiyyat: istifadəçi adı + e-poçt + şifrə → e-poçta gələn kod.
 
 ## Yeniləmə (kodu dəyişəndən sonra)
 

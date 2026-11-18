@@ -9,7 +9,9 @@ import type { CompactFrame } from '@/game/view';
 import type { CivId, GameState, Order } from '@/game/types';
 
 /** The game's own server; players can still point the app elsewhere */
-export const DEFAULT_SERVER = 'http://217.76.62.247:1313';
+export const DEFAULT_SERVER = 'https://api.ocaq.net';
+/** addresses saved by earlier test builds, replaced by DEFAULT_SERVER */
+const OLD_SERVERS = ['http://217.76.62.247:1313'];
 
 const KEYS = { server: 'tengri_server', token: 'tengri_token', name: 'tengri_name' } as const;
 
@@ -42,9 +44,14 @@ export interface Session {
   name: string | null;
 }
 
+async function savedServer() {
+  const v = await getItem(KEYS.server);
+  return !v || OLD_SERVERS.includes(v) ? DEFAULT_SERVER : v;
+}
+
 export async function loadSession(): Promise<Session> {
   return {
-    server: (await getItem(KEYS.server)) || DEFAULT_SERVER,
+    server: await savedServer(),
     token: await getItem(KEYS.token),
     name: await getItem(KEYS.name),
   };

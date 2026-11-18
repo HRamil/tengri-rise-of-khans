@@ -21,7 +21,12 @@ PORT="${PORT:-1313}"
 
 if docker ps >/dev/null 2>&1; then
   echo "== Docker tapıldı, konteyner qurulur"
-  docker compose -f server/docker-compose.yml up -d --build
+  if grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' server/.env; then
+    echo "== Cloudflare Tunnel da işə salınır (api.ocaq.net)"
+    docker compose -f server/docker-compose.yml --profile tunnel up -d --build
+  else
+    docker compose -f server/docker-compose.yml up -d --build
+  fi
 else
   echo "== Docker yoxdur və ya icazə yoxdur — Node.js ilə işə salırıq"
   export NVM_DIR="$HOME/.nvm"
