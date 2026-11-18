@@ -132,6 +132,8 @@ export interface Player {
   explored: number[];
   /** Villagers the player has trained (empire-wide pool) */
   villagers: number;
+  /** Ids of players this one has met (seen a unit, city or border of). Missing = none (older saves). */
+  met?: string[];
 }
 
 export type CivId =

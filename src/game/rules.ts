@@ -244,7 +244,33 @@ export function updateExplored(s: GameState, pid: string): void {
   const p = s.players.find((pp) => pp.id === pid);
   if (!p || !p.alive) return;
   if (p.explored.length !== s.tiles.length) p.explored = new Array(s.tiles.length).fill(0);
-  for (const i of visibleTiles(s, pid)) p.explored[i] = 1;
+  const seen = new Set<string>();
+  const unitOwner = new Map<number, string>();
+  for (const u of Object.values(s.units)) unitOwner.set(u.y * s.width + u.x, u.owner);
+  for (const i of visibleTiles(s, pid)) {
+    p.explored[i] = 1;
+    const t = s.tiles[i];
+    if (t.owner && t.owner !== pid) seen.add(t.owner);
+    const uo = unitOwner.get(i);
+    if (uo && uo !== pid) seen.add(uo);
+  }
+  // meeting is mutual: if I see you, you have met me too
+  for (const other of seen) {
+    const o = s.players.find((pp) => pp.id === other);
+    if (!o) continue;
+    if (!(p.met ??= []).includes(other)) p.met.push(other);
+    if (!(o.met ??= []).includes(pid)) o.met.push(pid);
+  }
+}
+
+export function hasMet(s: GameState, pid: string, other: string): boolean {
+  return pid === other || !!s.players.find((p) => p.id === pid)?.met?.includes(other);
+}
+
+/** Players by score, best first, with their place (1 = leader) */
+export function ranking(s: GameState): { id: string; score: number; place: number }[] {
+  const list = s.players.map((p) => ({ id: p.id, score: p.alive ? score(s, p.id) : 0 })).sort((a, b) => b.score - a.score);
+  return list.map((r, i) => ({ ...r, place: i + 1 }));
 }
 
 // ---------- stats ----------

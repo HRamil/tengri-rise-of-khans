@@ -57,6 +57,8 @@ import {
   VILLAGER_COST,
   armyCap,
   cityRoom,
+  hasMet,
+  ranking,
   villagerCap,
   unitStats,
   visibleTiles,
@@ -165,6 +167,50 @@ function PopulationCard({ state }: { state: GameState }) {
       </Text>
       {bar(army, aCap)}
     </View>
+  );
+}
+
+/**
+ * Polytopia-style scoreboard: everyone's place, score and city count.
+ * Rivals you haven't met yet stay anonymous.
+ */
+function RankCard({ state }: { state: GameState }) {
+  const ME = useMe();
+  const [open, setOpen] = useState(false);
+  const rows = ranking(state);
+  const mine = rows.find((r) => r.id === ME);
+  return (
+    <Pressable style={[styles.popCard, open && { width: 190 }]} onPress={() => setOpen((v) => !v)}>
+      <Text style={styles.popLine}>
+        🏆 {mine?.place ?? "-"}
+        <Text style={styles.popSmall}>/{rows.length}</Text>
+        <Text style={styles.popSub}> · {mine?.score ?? 0} xal</Text>
+      </Text>
+      {open
+        ? rows.map((r) => {
+            const pl = state.players.find((p) => p.id === r.id)!;
+            const known = hasMet(state, ME, r.id);
+            const cities = citiesOf(state, r.id).length;
+            return (
+              <View key={r.id} style={styles.rankRow}>
+                <Text style={styles.rankPlace}>{r.place}.</Text>
+                <View style={[styles.rankDot, { backgroundColor: known ? pl.color : "#6b6158" }]} />
+                <Text
+                  style={[styles.rankName, r.id === ME && { color: theme.gold }]}
+                  numberOfLines={1}
+                >
+                  {r.id === ME ? "Sən" : known ? CIVS[pl.civId].short : "❓ Naməlum"}
+                  {pl.alive ? "" : " ☠️"}
+                </Text>
+                <Text style={styles.rankInfo}>
+                  🏠{cities} · {r.score}
+                </Text>
+              </View>
+            );
+          })
+        : null}
+      {open ? <Text style={styles.popSub}>Qarşılaşmadığın xalqların adı gizlidir</Text> : null}
+    </Pressable>
   );
 }
 
@@ -625,7 +671,10 @@ export default function Game() {
             onTap={onTap}
             focus={capital ? [capital.x, capital.y] : [0, 0]}
           />
-          <PopulationCard state={shown} />
+          <View style={styles.leftCol} pointerEvents="box-none">
+            <PopulationCard state={shown} />
+            <RankCard state={shown} />
+          </View>
         </View>
 
         {toast ? (
@@ -1226,10 +1275,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   chipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
+  leftCol: { position: "absolute", left: 8, top: 8, gap: 6, alignItems: "flex-start" },
+  rankRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  rankPlace: { color: theme.dim, fontSize: 11, fontWeight: "800", width: 16 },
+  rankDot: { width: 8, height: 8, borderRadius: 4 },
+  rankName: { color: theme.text, fontSize: 11, fontWeight: "700", flex: 1 },
+  rankInfo: { color: theme.dim, fontSize: 10 },
   popCard: {
-    position: "absolute",
-    left: 8,
-    top: 8,
     width: 112,
     backgroundColor: "rgba(27,20,16,0.82)",
     borderRadius: 12,
