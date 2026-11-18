@@ -27,7 +27,7 @@ npm run typecheck
 - Hər oyunda 3 təsadüfi rəqib
 - **Tur sistemi:** hamı eyni anda planlaşdırır; tur bitəndə əmrlər oyunçu ardıcıllığı ilə icra olunur və canlı göstərilir. Ardıcıllıq hər raund fırlanır
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
-- **Nüfus:** hər şəhər `səviyyə × 4` yer verir; kəndlilər və əsgərlər eyni yeri tutur (kral və sərkərdələr sayılmır)
+- **Limitlər:** hər şəhər `səviyyə + 1` kəndli və ayrıca `səviyyə + 1` əsgər yeri verir (bütün şəhərlər toplanır). Kəndli binalardan az olur, hansı binada işləyəcəyini sən seçirsən. Kral və sərkərdələr sayılmır
 - **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Heyvan və meyvə öz-özünə heç nə vermir: öz ərazində bina tikirsən (ovçu daxması, meyvə bağı, tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq) və binaya **kəndli göndərirsən**. Kəndlisiz bina qazanc vermir. Kəndlilər bütün imperiyanın ortaq hovuzudur: şəhərdə hazırlanır və istənilən boş kəndli öz torpağındakı istənilən binaya göndərilə bilər. Tarla 2 turda yetişir
 - **Araşdırma** qızılla: 6 qol (Torpaq, At, Meşə, Dağ, Dəniz, Dövlət), 53 araşdırma, hökmdarın ətrafında dairəvi ağac. Qiymət: səviyyə × 2 + (şəhər − 1) + hər 2 araşdırmaya +1; Yazı və Mədrəsə ucuzlaşdırır
 - **Bina səviyyələri:** hər iqtisadi bina 3 səviyyəlidir; araşdırma səviyyəni açır, hər binanı ayrıca resursla yüksəldirsən (tarla 2→3→5 ət, qızıl mədəni 3→4→6 qızıl...)

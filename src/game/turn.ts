@@ -32,8 +32,8 @@ import {
   tileAt,
   trainableUnits,
   unitAt,
-  popCap,
-  population,
+  canTrainSoldier,
+  canTrainVillager,
   unitStats,
   unitsOf,
   updateExplored,
@@ -168,7 +168,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.unitType === 'ship' && !port) return fail(ev, p, `${c.name}: boş liman yoxdur — dəniz kənarında liman tik`);
       if (o.unitType !== 'ship' && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
-      if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
+      if (!canTrainSoldier(s, p.id)) return fail(ev, p, 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
       const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
@@ -179,7 +179,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'trainVillager': {
       const c = s.cities[o.cityId];
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
-      if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
+      if (!canTrainVillager(s, p.id)) return fail(ev, p, 'Kəndli limiti doludur — şəhərləri böyüt və ya kənd tut');
       if (!canAfford(p.resources, VILLAGER_COST)) return fail(ev, p, 'Ət çatmır');
       pay(p.resources, VILLAGER_COST);
       p.villagers += 1;

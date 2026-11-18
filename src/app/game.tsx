@@ -55,9 +55,9 @@ import {
   trainableUnits,
   unitAt,
   VILLAGER_COST,
+  armyCap,
   cityRoom,
-  popCap,
-  population,
+  villagerCap,
   unitStats,
   visibleTiles,
 } from "@/game/rules";
@@ -90,9 +90,12 @@ function maxTrainable(
   state: GameState,
   cost: Partial<Resources>,
   ME: string,
+  villager = false,
 ): number {
   const p = state.players.find((pp) => pp.id === ME)!;
-  const slots = Math.max(0, popCap(state, ME) - population(state, ME));
+  const slots = villager
+    ? Math.max(0, villagerCap(state, ME) - totalVillagers(state, ME))
+    : Math.max(0, armyCap(state, ME) - armyCount(state, ME));
   const byRes = (Object.keys(cost) as (keyof Resources)[]).reduce(
     (m, k) =>
       cost[k] ? Math.min(m, Math.floor(p.resources[k] / cost[k]!)) : m,
@@ -106,15 +109,16 @@ function EmpireStatus({ state }: { state: GameState }) {
   const ME = useMe();
   const total = totalVillagers(state, ME);
   const free = freeVillagers(state, ME);
-  const room = Math.max(0, popCap(state, ME) - population(state, ME));
+  const vRoom = Math.max(0, villagerCap(state, ME) - total);
+  const aRoom = Math.max(0, armyCap(state, ME) - armyCount(state, ME));
   return (
     <View style={styles.status}>
       <Text style={styles.statusText}>
         👨‍🌾 Kəndli: <Text style={styles.statusStrong}>{free}</Text> boş / {total}
       </Text>
       <Text style={styles.statusText}>
-        👥 Daha <Text style={styles.statusStrong}>{room}</Text> kəndli və ya
-        əsgər çıxarmaq olar
+        👥 Daha <Text style={styles.statusStrong}>{vRoom}</Text> kəndli və{" "}
+        <Text style={styles.statusStrong}>{aRoom}</Text> əsgər çıxarmaq olar
       </Text>
     </View>
   );
@@ -130,33 +134,36 @@ function PopulationCard({ state }: { state: GameState }) {
   const free = freeVillagers(state, ME);
   const working = villagersAll - free;
   const army = armyCount(state, ME);
-  const pop = population(state, ME);
-  const room = popCap(state, ME);
-  const fill = room ? pop / room : 0;
+  const vCap = villagerCap(state, ME);
+  const aCap = armyCap(state, ME);
+  const bar = (n: number, cap: number) => (
+    <View style={styles.popBar}>
+      <View
+        style={[
+          styles.popFill,
+          {
+            width: `${Math.round(Math.min(1, cap ? n / cap : 0) * 100)}%`,
+            backgroundColor: n >= cap ? theme.danger : theme.ok,
+          },
+        ]}
+      />
+    </View>
+  );
   return (
     <View style={styles.popCard}>
-      <Text style={styles.popTitle}>👥 Nüfus</Text>
-      <Text style={styles.popBig}>
-        {pop}
-        <Text style={styles.popSmall}>/{room}</Text>
+      <Text style={styles.popLine}>
+        👨‍🌾 Kəndli {villagersAll}
+        <Text style={styles.popSmall}>/{vCap}</Text>
       </Text>
-      <View style={styles.popBar}>
-        <View
-          style={[
-            styles.popFill,
-            {
-              width: `${Math.round(fill * 100)}%`,
-              backgroundColor: fill >= 1 ? theme.danger : theme.ok,
-            },
-          ]}
-        />
-      </View>
-      <Text style={styles.popLine}>👨‍🌾 {villagersAll} kəndli</Text>
+      {bar(villagersAll, vCap)}
       <Text style={styles.popSub}>
         {working} işləyir · {free} boş
       </Text>
-      <Text style={styles.popLine}>⚔️ {army} əsgər</Text>
-      <Text style={styles.popSub}>{Math.round(fill * 100)}% dolu</Text>
+      <Text style={[styles.popLine, { marginTop: 6 }]}>
+        ⚔️ Əsgər {army}
+        <Text style={styles.popSmall}>/{aCap}</Text>
+      </Text>
+      {bar(army, aCap)}
     </View>
   );
 }
@@ -591,8 +598,9 @@ export default function Game() {
             {mode === "hotseat"
               ? `${me.name} (${CIVS[me.civId].short}) · `
               : ""}
-            Tur {Math.min(game.round, game.maxRounds)}/{game.maxRounds} · 👥{" "}
-            {population(preview, ME)}/{popCap(preview, ME)}
+            Tur {Math.min(game.round, game.maxRounds)}/{game.maxRounds} · 👨‍🌾{" "}
+            {totalVillagers(preview, ME)}/{villagerCap(preview, ME)} · ⚔️{" "}
+            {armyCount(preview, ME)}/{armyCap(preview, ME)}
             {leftText}
           </Text>
         </View>
@@ -851,7 +859,8 @@ function Panel({
   const city = t.cityId ? state.cities[t.cityId] : undefined;
   if (city && city.owner === ME) {
     const units = trainableUnits(state, p, city);
-    const full = population(state, ME) >= popCap(state, ME);
+    const vFull = totalVillagers(state, ME) >= villagerCap(state, ME);
+    const aFull = armyCount(state, ME) >= armyCap(state, ME);
     const blds = cityBuildings(state, city);
     return (
       <ScrollView style={{ maxHeight: 170 }}>
@@ -860,13 +869,13 @@ function Panel({
           {city.name} · səviyyə {city.level} ({city.pop}/{city.level + 1})
         </Text>
         <Text style={styles.small}>
-          👥 Bu şəhər nüfusa {cityRoom(city)} yer verir (səviyyə {city.level} ×
-          4) · binalar: {blds.length}
+          👥 Bu şəhər {cityRoom(city)} kəndli və {cityRoom(city)} əsgər yeri
+          verir (səviyyə {city.level} + 1) · binalar: {blds.length}
           {city.walls ? " · 🧱 divar" : ""}
         </Text>
         <Text style={styles.small}>
-          Kəndli və əsgər eyni nüfus yerini tutur. Şəhər böyüdükcə hər səviyyə
-          +4 yer verir.
+          Hər səviyyə +1 kəndli və +1 əsgər yeri verir. Kəndli binalardan az
+          olur — hansı binada işləyəcəyini sən seçirsən.
         </Text>
         {freeVillagers(state, ME) > 0 &&
         blds.some((b) => !b.building!.worked) ? (
@@ -878,7 +887,7 @@ function Panel({
           <Pressable
             style={[
               styles.chip,
-              (full || !canAfford(p.resources, VILLAGER_COST)) &&
+              (vFull || !canAfford(p.resources, VILLAGER_COST)) &&
                 styles.disabled,
             ]}
             onPress={() => addOrder({ kind: "trainVillager", cityId: city.id })}
@@ -886,12 +895,12 @@ function Panel({
             <Text style={styles.chipText}>👨‍🌾 Kəndli</Text>
             <Text style={styles.chipCost}>{costText(VILLAGER_COST)}</Text>
             <Text style={styles.chipCount}>
-              ×{maxTrainable(state, VILLAGER_COST, ME)} mümkün
+              ×{maxTrainable(state, VILLAGER_COST, ME, true)} mümkün
             </Text>
           </Pressable>
           {units.map((ut) => {
             const ok =
-              !full &&
+              !aFull &&
               canAfford(p.resources, unitCost(p, ut)) &&
               (ut === "ship" || !unitAt(state, city.x, city.y));
             return (
@@ -928,12 +937,17 @@ function Panel({
             </Pressable>
           ))}
         </View>
-        {full ? (
+        {vFull || aFull ? (
           <Text style={styles.small}>
-            Nüfus doludur — şəhərləri böyüt və ya kənd tut.
+            {vFull && aFull
+              ? "Kəndli və əsgər limiti doludur"
+              : vFull
+                ? "Kəndli limiti doludur"
+                : "Əsgər limiti doludur"}{" "}
+            — şəhərləri böyüt və ya kənd tut.
           </Text>
         ) : null}
-        {!full && unitAt(state, city.x, city.y) ? (
+        {!aFull && unitAt(state, city.x, city.y) ? (
           <Text style={styles.small}>
             ⚠️ Şəhər xanasında vahid dayanır — yeni əsgər üçün əvvəl onu çıxar
             (kəndli hazırlamaq olar).

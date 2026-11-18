@@ -347,25 +347,34 @@ export function availableTechs(p: Player): string[] {
     .map((t) => t.id);
 }
 
-// ---------- unit cap (Polytopia-like) ----------
+// ---------- caps (Polytopia-like) ----------
 
-/** Population room: every city gives level × 4 */
-export const POP_PER_LEVEL = 4;
+/**
+ * Every city gives room for (level + 1) villagers AND (level + 1) soldiers.
+ * There are usually more buildings than villagers, so you choose which ones work.
+ * The king and commanders don't count.
+ */
 export const VILLAGER_COST: Partial<Resources> = { food: 2 };
 
-export function popCap(s: GameState, pid: string): number {
-  return citiesOf(s, pid).reduce((sum, c) => sum + c.level * POP_PER_LEVEL, 0);
+/** Room one city gives — the same number for villagers and for soldiers */
+export function cityRoom(c: City): number {
+  return c.level + 1;
 }
 
-/** Villagers + soldiers (the king and commanders don't count) */
-export function population(s: GameState, pid: string): number {
-  const p = s.players.find((pp) => pp.id === pid);
-  return (p?.villagers ?? 0) + armyCount(s, pid);
+export function villagerCap(s: GameState, pid: string): number {
+  return citiesOf(s, pid).reduce((sum, c) => sum + cityRoom(c), 0);
 }
 
-/** @deprecated kept for older callers: room left for anyone = popCap - population */
-export function unitCap(s: GameState, pid: string): number {
-  return popCap(s, pid) - (s.players.find((pp) => pp.id === pid)?.villagers ?? 0);
+export function armyCap(s: GameState, pid: string): number {
+  return citiesOf(s, pid).reduce((sum, c) => sum + cityRoom(c), 0);
+}
+
+export function canTrainVillager(s: GameState, pid: string): boolean {
+  return (s.players.find((p) => p.id === pid)?.villagers ?? 0) < villagerCap(s, pid);
+}
+
+export function canTrainSoldier(s: GameState, pid: string): boolean {
+  return armyCount(s, pid) < armyCap(s, pid);
 }
 
 export function armyCount(s: GameState, pid: string): number {
@@ -553,11 +562,6 @@ export function connectedToCapital(s: GameState, c: City): boolean {
   return false;
 }
 
-/** Villagers per city = level + 1. Each worked building produces every round. */
-/** Population room one city gives */
-export function cityRoom(c: City): number {
-  return c.level * POP_PER_LEVEL;
-}
 
 export function cityBuildings(s: GameState, c: City): Tile[] {
   return s.tiles.filter((t) => t.ownerCity === c.id && t.building && isWorkplace(t.building.type));

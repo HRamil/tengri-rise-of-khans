@@ -16,8 +16,8 @@ import {
   trainableUnits,
   freeVillagers,
   isWorkplace,
-  popCap,
-  population,
+  canTrainSoldier,
+  canTrainVillager,
   unitStats,
   unitsOf,
   visibleTiles,
@@ -81,7 +81,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   const reserve = armyCount(s, pid) < 2 && p.villagers > 0 ? 3 : 0;
   const home = citiesOf(s, pid)[0];
   for (let i = freeVillagers(s, pid); i < idleCount && home; i++) {
-    if (population(s, pid) >= popCap(s, pid) || p.resources.food - 2 < reserve) break;
+    if (!canTrainVillager(s, pid) || p.resources.food - 2 < reserve) break;
     tryOrder({ kind: 'trainVillager', cityId: home.id });
   }
   for (const c of citiesOf(s, pid)) {
@@ -155,7 +155,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
     : ['samurai', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   for (const c of citiesOf(s, pid)) {
-    if (population(s, pid) >= popCap(s, pid)) break;
+    if (!canTrainSoldier(s, pid)) break;
     const can = trainableUnits(s, p, c);
     const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
     if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });
