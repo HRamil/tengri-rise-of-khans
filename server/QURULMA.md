@@ -153,3 +153,17 @@ Oyunlar və hesablar `server/data/` qovluğunda saxlanılır — onu silmə.
 - Gmail tətbiq parolu, SSH private key və passphrase heç kimə göndərilmir (Claude-a da).
 - Söhbətdə paylaşılan köhnə Gmail tətbiq parolunu Google hesabından sil, yenisini yarat və ancaq `server/.env`-ə yaz.
 - Mağaza (App Store / Play Store) versiyası üçün HTTPS lazım olacaq: domen + Caddy (bax `README.md`). Bunu admin quracaq, çünki 80/443 portları root tələb edir.
+
+## Admin paneli
+
+Ünvan: **https://api.ocaq.net/ramilisaugur/admin**
+
+1. Əvvəl oyunda adi qaydada qeydiyyatdan keç (istifadəçi adı + e-poçt + şifrə).
+2. Serverdə `nano server/.env` → sətir əlavə et (bir neçə admin vergüllə):
+   `ADMIN_EMAILS=senin@gmail.com`
+3. `bash server/deploy.sh`
+4. Paneli aç və oyundakı istifadəçi adın / e-poçtun və şifrənlə daxil ol.
+
+Panel: istifadəçilər (onlayn, son giriş, oyunları, bloklama, bütün cihazlardan çıxartma),
+oyunlar (oyunçular, xal, şəhər, qoşun, ehtiyat, kim gözlənilir, silmə), statistika və serverin vəziyyəti.
+Şifrələr panel də daxil olmaqla heç yerdə görünmür.

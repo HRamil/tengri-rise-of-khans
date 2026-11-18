@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 import nodemailer from 'nodemailer';
@@ -18,6 +19,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
 import { MAP_SIZES, newGame } from '../src/game/mapgen';
+import { score } from '../src/game/rules';
 import { resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, GameState, Order } from '../src/game/types';
 import { compactFrames, viewFor } from '../src/game/view';
@@ -76,6 +78,9 @@ interface User {
   username?: string;
   /** scrypt$salt$hash */
   passHash?: string;
+  lastSeen?: number;
+  /** blocked by an admin: cannot log in or play */
+  banned?: boolean;
 }
 
 interface Seat {
@@ -128,7 +133,16 @@ function load() {
 
 function saveUsers() {
   fs.writeFileSync(USERS_FILE, JSON.stringify([...users.values()]));
+  usersDirty = false;
 }
+
+// "last seen" changes on every request: keep it in memory, write at most once a minute
+let usersDirty = false;
+function touch(u: User) {
+  u.lastSeen = Date.now();
+  usersDirty = true;
+}
+setInterval(() => usersDirty && saveUsers(), 60_000);
 
 function saveGame(g: Game) {
   fs.writeFileSync(path.join(DATA_DIR, 'games', `${g.id}.json`), JSON.stringify(g));
@@ -249,7 +263,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return void res.sendStatus(204);
   next();
 });
@@ -261,6 +275,8 @@ function auth(req: Request, res: Response, next: NextFunction) {
   const u = byToken.get(token);
   // only accounts confirmed by an e-mail code can play
   if (!u || !u.email) return void res.status(401).json({ error: 'Qeydiyyat lazımdır — hesabına daxil ol' });
+  if (u.banned) return void res.status(403).json({ error: 'Hesabın bloklanıb' });
+  touch(u);
   (req as AuthedRequest).user = u;
   next();
 }
@@ -395,6 +411,8 @@ app.post('/api/auth/login', (req, res) => {
     return bad(res, 'İstifadəçi adı / e-poçt və ya şifrə səhvdir', 401);
   }
   loginFails.delete(login);
+  if (u.banned) return bad(res, 'Hesabın bloklanıb', 403);
+  touch(u);
   res.json(session(u));
 });
 
@@ -541,12 +559,189 @@ app.post('/api/games/:id/orders', auth, (req, res) => {
 // ---------- start ----------
 
 load();
+
+// ---------- admin panel: /admin (page) and /api/admin/* ----------
+// Admins are normal accounts whose e-mail is listed in ADMIN_EMAILS (server/.env).
+const ADMIN_EMAILS = new Set(
+  (process.env.ADMIN_EMAILS ?? '')
+    .split(/[,\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+);
+const STARTED_AT = Date.now();
+const isAdmin = (u: User) => !!u.email && ADMIN_EMAILS.has(u.email);
+
+function adminAuth(req: Request, res: Response, next: NextFunction) {
+  auth(req, res, () => {
+    if (!isAdmin((req as AuthedRequest).user)) return void res.status(403).json({ error: 'Admin icazəsi yoxdur' });
+    next();
+  });
+}
+
+const online = (id: string) => [...(sockets.get(id) ?? [])].some((w) => w.readyState === WebSocket.OPEN);
+const gamesOf = (id: string) => [...games.values()].filter((g) => g.seats.some((s) => s.userId === id));
+
+app.get('/admin', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin.html'));
+});
+
+app.get('/api/admin/me', adminAuth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  res.json({ name: u.name, email: u.email });
+});
+
+app.get('/api/admin/stats', adminAuth, (_req, res) => {
+  const all = [...users.values()];
+  const day = Date.now() - 24 * 3600_000;
+  const week = Date.now() - 7 * 24 * 3600_000;
+  const gs = [...games.values()];
+  const civCount: Record<string, number> = {};
+  for (const g of gs) for (const seat of g.seats) civCount[seat.civId] = (civCount[seat.civId] ?? 0) + 1;
+  res.json({
+    users: all.length,
+    newToday: all.filter((u) => u.createdAt > day).length,
+    newWeek: all.filter((u) => u.createdAt > week).length,
+    activeToday: all.filter((u) => (u.lastSeen ?? 0) > day).length,
+    onlineNow: all.filter((u) => online(u.id)).length,
+    banned: all.filter((u) => u.banned).length,
+    games: gs.length,
+    lobby: gs.filter((g) => g.status === 'lobby').length,
+    playing: gs.filter((g) => g.status === 'playing').length,
+    over: gs.filter((g) => g.status === 'over').length,
+    topCivs: Object.entries(civCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([id, n]) => ({ id, name: CIVS[id as CivId]?.short ?? id, n })),
+    server: {
+      uptime: Math.round((Date.now() - STARTED_AT) / 1000),
+      memoryMB: Math.round(process.memoryUsage().rss / 1048576),
+      node: process.version,
+      emailAuth: EMAIL_AUTH,
+    },
+  });
+});
+
+app.get('/api/admin/users', adminAuth, (_req, res) => {
+  res.json(
+    [...users.values()]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((u) => {
+        const gs = gamesOf(u.id);
+        return {
+          id: u.id,
+          name: u.name,
+          username: u.username,
+          email: u.email,
+          createdAt: u.createdAt,
+          lastSeen: u.lastSeen,
+          online: online(u.id),
+          banned: !!u.banned,
+          admin: isAdmin(u),
+          games: gs.length,
+          playing: gs.filter((g) => g.status === 'playing').length,
+          hasPassword: !!u.passHash,
+        };
+      }),
+  );
+});
+
+app.get('/api/admin/users/:id', adminAuth, (req, res) => {
+  const u = users.get(String(req.params.id));
+  if (!u) return bad(res, 'Tapılmadı', 404);
+  res.json({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    createdAt: u.createdAt,
+    lastSeen: u.lastSeen,
+    online: online(u.id),
+    banned: !!u.banned,
+    games: gamesOf(u.id).map((g) => summary(g, u.id)),
+  });
+});
+
+app.post('/api/admin/users/:id/ban', adminAuth, (req, res) => {
+  const u = users.get(String(req.params.id));
+  if (!u) return bad(res, 'Tapılmadı', 404);
+  if (isAdmin(u)) return bad(res, 'Admini bloklamaq olmaz');
+  u.banned = !!req.body?.banned;
+  if (u.banned) for (const w of sockets.get(u.id) ?? []) w.close(4001, 'banned');
+  saveUsers();
+  res.json({ ok: true, banned: u.banned });
+});
+
+// sign the user out on every device (new token)
+app.post('/api/admin/users/:id/logout', adminAuth, (req, res) => {
+  const u = users.get(String(req.params.id));
+  if (!u) return bad(res, 'Tapılmadı', 404);
+  byToken.delete(u.token);
+  u.token = crypto.randomBytes(24).toString('base64url');
+  byToken.set(u.token, u);
+  for (const w of sockets.get(u.id) ?? []) w.close(4001, 'logout');
+  saveUsers();
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/games', adminAuth, (_req, res) => {
+  res.json(
+    [...games.values()]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((g) => ({
+        ...summary(g),
+        createdAt: g.createdAt,
+        host: users.get(g.hostId)?.name ?? '?',
+        waitingFor: g.state && g.status === 'playing' ? waitingFor(g).map((id) => g.state!.players.find((p) => p.id === id)?.name ?? id) : [],
+        players: g.state?.players.length ?? g.seats.length,
+      })),
+  );
+});
+
+app.get('/api/admin/games/:id', adminAuth, (req, res) => {
+  const g = games.get(String(req.params.id));
+  if (!g) return bad(res, 'Tapılmadı', 404);
+  const st = g.state;
+  res.json({
+    ...summary(g),
+    createdAt: g.createdAt,
+    host: users.get(g.hostId)?.name ?? '?',
+    mapSize: st ? `${st.width}×${st.height}` : undefined,
+    players: st
+      ? st.players.map((p) => ({
+          id: p.id,
+          name: p.isAI ? `${CIVS[p.civId].king} (AI)` : p.name,
+          civ: CIVS[p.civId].short,
+          color: p.color,
+          isAI: p.isAI,
+          alive: p.alive,
+          rebellion: p.rebellion,
+          score: score(st, p.id),
+          cities: Object.values(st.cities).filter((c) => c.owner === p.id).length,
+          units: Object.values(st.units).filter((u) => u.owner === p.id).length,
+          villagers: p.villagers,
+          techs: p.techs.length,
+          resources: p.resources,
+          submitted: p.id in g.orders,
+        }))
+      : g.seats.map((seat) => ({ name: seat.name, civ: CIVS[seat.civId].short })),
+  });
+});
+
+app.post('/api/admin/games/:id/delete', adminAuth, (req, res) => {
+  const g = games.get(String(req.params.id));
+  if (!g) return bad(res, 'Tapılmadı', 404);
+  games.delete(g.id);
+  fs.rmSync(path.join(DATA_DIR, 'games', `${g.id}.json`), { force: true });
+  ping(g);
+  res.json({ ok: true });
+});
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, verifyClient: ({ req }) => new URL(stripBase(req.url ?? '/'), 'http://x').pathname === '/ws' });
 wss.on('connection', (ws, req) => {
   const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? '';
   const u = byToken.get(token);
-  if (!u || !u.email) return ws.close(4001, 'auth');
+  if (!u || !u.email || u.banned) return ws.close(4001, 'auth');
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
   ws.on('close', () => sockets.get(u.id)?.delete(ws));
@@ -556,5 +751,5 @@ wss.on('connection', (ws, req) => {
 setInterval(() => wss.clients.forEach((c) => c.readyState === WebSocket.OPEN && c.ping()), 25000);
 
 server.listen(PORT, () =>
-  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'OFF — nobody can register until SMTP_USER / SMTP_PASS are set'}`),
+  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, admins: ${ADMIN_EMAILS.size}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'OFF — nobody can register until SMTP_USER / SMTP_PASS are set'}`),
 );
