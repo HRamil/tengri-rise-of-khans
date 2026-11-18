@@ -283,7 +283,6 @@ function auth(req: Request, res: Response, next: NextFunction) {
 
 const bad = (res: Response, msg: string, code = 400) => void res.status(code).json({ error: msg });
 
-app.get('/', (_req, res) => void res.type('text').send('Tengri: Rise of Khans server ✓  (API: /api/health)'));
 app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
 
 // ---------- accounts: username + e-mail + password, e-mail confirmed by a code ----------
@@ -664,7 +663,8 @@ function adminAuth(req: Request, res: Response, next: NextFunction) {
 const online = (id: string) => [...(sockets.get(id) ?? [])].some((w) => w.readyState === WebSocket.OPEN);
 const gamesOf = (id: string) => [...games.values()].filter((g) => g.seats.some((s) => s.userId === id));
 
-app.get('/admin', (_req, res) => {
+// The admin panel opens both at the bare address (https://api.ocaq.net/ramilisaugur/) and at /admin
+app.get(['/', '/admin'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin.html'));
 });

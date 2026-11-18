@@ -101,7 +101,7 @@
 <div id="modal"><div class="box"><button class="close" id="mclose">×</button><div id="mbody"></div></div></div>
 
 <script>
-const BASE = location.pathname.replace(/\/admin\/?$/, '');
+const BASE = location.pathname.replace(/\/(admin\/?)?$/, ''); // '/ramilisaugur/', '/ramilisaugur/admin' → '/ramilisaugur'
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let token = localStorage.getItem('tengri_admin_token');
