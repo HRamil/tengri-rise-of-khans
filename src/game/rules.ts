@@ -71,9 +71,91 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   walls: 'Divar',
 };
 
+export type Workplace = 'hunter' | 'gatherer' | 'farm' | 'lumber' | 'quarry' | 'goldmine' | 'fishery';
+export const MAX_BUILDING_LEVEL = 3;
+
+/** Tech that opens level 2 and level 3 of each building */
+export const LEVEL_TECH: Record<Workplace, [string, string]> = {
+  farm: ['irrigation', 'plough'],
+  gatherer: ['orchard', 'irrigation'],
+  hunter: ['traps', 'hounds'],
+  fishery: ['nets', 'seaFishing'],
+  lumber: ['saw', 'workshop'],
+  quarry: ['masonry', 'ironTools'],
+  goldmine: ['deepShaft', 'mint'],
+};
+
+/** What a worked building yields per round at level 1, 2, 3 */
+export const LEVEL_YIELD: Record<Workplace, [Partial<Resources>, Partial<Resources>, Partial<Resources>]> = {
+  farm: [{ food: 2 }, { food: 3 }, { food: 5 }],
+  gatherer: [{ food: 1 }, { food: 2 }, { food: 3 }],
+  hunter: [{ food: 2 }, { food: 3 }, { food: 4 }],
+  fishery: [{ food: 2 }, { food: 3 }, { food: 4 }],
+  lumber: [{ wood: 2 }, { wood: 3 }, { wood: 4 }],
+  quarry: [{ stone: 2 }, { stone: 3 }, { stone: 4 }],
+  goldmine: [{ gold: 3 }, { gold: 4 }, { gold: 6 }],
+};
+
+/** Price of raising a building to level 2 and to level 3 */
+export const UPGRADE_COST: Record<Workplace, [Partial<Resources>, Partial<Resources>]> = {
+  farm: [{ wood: 3 }, { wood: 3, stone: 2 }],
+  gatherer: [{ wood: 2 }, { wood: 2, stone: 1 }],
+  hunter: [{ wood: 2 }, { wood: 2, stone: 1 }],
+  fishery: [{ wood: 3 }, { wood: 3, stone: 2 }],
+  lumber: [{ food: 3 }, { food: 3, stone: 2 }],
+  quarry: [{ wood: 4 }, { wood: 4, gold: 2 }],
+  goldmine: [{ wood: 4, stone: 3 }, { wood: 4, stone: 4, gold: 2 }],
+};
+
+/** Memarlıq: everything you build costs 1 wood less */
+function cheaper(p: Player, cost: Partial<Resources>): Partial<Resources> {
+  if (!p.techs.includes('architecture') || !cost.wood) return cost;
+  return { ...cost, wood: Math.max(0, cost.wood - 1) };
+}
+
+export function buildingCost(p: Player, type: BuildingType): Partial<Resources> {
+  return cheaper(p, BUILDING_COST[type]);
+}
+
+/** Ordugah: soldiers cost 1 food less */
+export function unitCost(p: Player, type: UnitType): Partial<Resources> {
+  const c = UNIT_COST[type];
+  if (!p.techs.includes('camp') || !c.food) return c;
+  return { ...c, food: Math.max(0, c.food - 1) };
+}
+
+export function buildingLevel(t: Tile): number {
+  return t.building?.level ?? 1;
+}
+
+/** Cost of the next level of the building on this tile, or undefined if it can't go higher */
+export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined {
+  const b = t.building;
+  if (!b || !isWorkplace(b.type)) return undefined;
+  const lvl = b.level ?? 1;
+  if (lvl >= MAX_BUILDING_LEVEL) return undefined;
+  return cheaper(p, UPGRADE_COST[b.type as Workplace][lvl - 1]);
+}
+
+/** Why the building can't be raised (or undefined if it can — resources aside) */
+export function upgradeBlocker(p: Player, t: Tile): string | undefined {
+  const b = t.building;
+  if (!b || !isWorkplace(b.type) || t.owner !== p.id) return 'Burada yüksəldiləcək bina yoxdur';
+  const lvl = b.level ?? 1;
+  if (lvl >= MAX_BUILDING_LEVEL) return 'Bina ən yüksək səviyyədədir';
+  const tech = LEVEL_TECH[b.type as Workplace][lvl - 1];
+  if (!hasTech(p.techs, p.civId, tech)) return `Əvvəl "${ALL_TECHS[tech]?.name ?? tech}" araşdırılmalıdır`;
+  return undefined;
+}
+
 /** Turns a farm needs to grow before the first harvest */
 export const FARM_GROW_TURNS = 2;
 export const REBELLION_ROUNDS = 3;
+
+/** Rounds of rebellion after the king dies (Qurultay and Yasa shorten it) */
+export function rebellionRounds(p: Player): number {
+  return Math.max(1, REBELLION_ROUNDS - (p.techs.includes('kurultai') ? 1 : 0) - (p.techs.includes('yasa') ? 1 : 0));
+}
 export const COMMANDER_LEVEL = 4;
 
 // ---------- rng ----------
@@ -152,8 +234,9 @@ export function visibleTiles(s: GameState, pid: string): Set<number> {
         if (t) vis.add(t.y * s.width + t.x);
       }
   };
-  for (const u of unitsOf(s, pid)) reveal(u.x, u.y, tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1);
-  for (const c of citiesOf(s, pid)) reveal(c.x, c.y, c.level >= 3 ? 3 : 2);
+  const extra = s.players.find((p) => p.id === pid)?.techs.includes('courier') ? 1 : 0;
+  for (const u of unitsOf(s, pid)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1) + extra);
+  for (const c of citiesOf(s, pid)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
   return vis;
 }
 
@@ -194,6 +277,12 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
     }
   }
   if (u.type === 'grenadier' && t.includes('obliqueOrder')) st.attack += 1;
+  if (CAVALRY.includes(u.type)) {
+    if (t.includes('stirrup')) st.attack += 1;
+    if (t.includes('barding')) st.hp += 3;
+  }
+  if (FOOT.includes(u.type) && t.includes('steel')) st.attack += 1;
+  if (u.type === 'commander' && t.includes('yasa')) st.hp += 2;
   return st;
 }
 
@@ -236,6 +325,8 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
     return out;
   }
   if (isLand(t) && !t.road && unlocked.has('road')) out.push('road');
+  // Körpü: a road over shallow water (a bridge) — not on a building, not next to nothing
+  if (t.terrain === 'water' && !t.road && !t.building && unlocked.has('road') && hasTech(p.techs, p.civId, 'bridge')) out.push('road');
   if (t.building) return out;
   if (t.terrain === 'field' && t.resource === 'fruit') out.push('gatherer');
   if (t.terrain === 'forest' && t.resource === 'animal') out.push('hunter');
@@ -297,7 +388,7 @@ export function neighbors(s: GameState, x: number, y: number): Tile[] {
 export function canEnter(s: GameState, u: Unit, t: Tile): boolean {
   const st = unitStats(s, u);
   if (st.naval) return !isLand(t) || (!!t.cityId && s.cities[t.cityId].owner === u.owner);
-  return isLand(t);
+  return isLand(t) || (t.terrain === 'water' && !!t.road); // bridges
 }
 
 function enemyAdjacent(s: GameState, u: Unit, x: number, y: number): boolean {
@@ -315,10 +406,12 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
   const st = unitStats(s, u);
   const p = player(s, u.owner);
   const nomad = p.techs.includes('nomadMarch');
+  // Köçəri həyat: land units setting out from their own land move one tile farther
+  const move = st.move + (!st.naval && p.techs.includes('nomad') && tileAt(s, u.x, u.y)?.owner === u.owner ? 1 : 0);
   const best = new Map<string, number>();
   const key = (x: number, y: number) => `${x},${y}`;
-  best.set(key(u.x, u.y), st.move);
-  const queue: [number, number, number][] = [[u.x, u.y, st.move]];
+  best.set(key(u.x, u.y), move);
+  const queue: [number, number, number][] = [[u.x, u.y, move]];
   while (queue.length) {
     queue.sort((a, b) => b[2] - a[2]);
     const [x, y, left] = queue.shift()!;
@@ -366,10 +459,13 @@ function defenseBonus(s: GameState, d: Unit, attacker: Unit): number {
     const c = s.cities[t.cityId];
     if (c.owner === d.owner) {
       const owner = player(s, d.owner);
-      b = c.walls ? (owner.techs.includes('greatWall') ? 4 : 3) : 1.5;
+      b = c.walls ? 3 + (owner.techs.includes('greatWall') ? 1 : 0) + (owner.techs.includes('castle') ? 1 : 0) : 1.5;
       if (owner.techs.includes('hillForts')) b += 0.5;
     }
-    if (attacker.type === 'catapult') b /= player(s, attacker.owner).techs.includes('shahiCannon') ? 3 : 2;
+    if (attacker.type === 'catapult') {
+      const at = player(s, attacker.owner).techs;
+      b /= at.includes('shahiCannon') || at.includes('artillery') ? 3 : 2;
+    }
   } else if (t.terrain === 'mountain' || t.terrain === 'forest') b = 1.25;
   return Math.max(b, 0.5);
 }
@@ -396,7 +492,8 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
   const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt) * typeBonus(a.type, d.type);
-  const dDef = (ds.defense + decimalBonus(s, d)) * typeBonus(d.type, a.type);
+  const holy = dTile?.cityId && s.cities[dTile.cityId].owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 1 : 0;
+  const dDef = (ds.defense + decimalBonus(s, d) + holy) * typeBonus(d.type, a.type);
   const aForce = aAtk * (a.hp / as.hp);
   const dForce = dDef * (d.hp / ds.hp) * defenseBonus(s, d, a);
   const total = aForce + dForce || 1;
@@ -487,25 +584,10 @@ export function freeVillagers(s: GameState, pid: string): number {
 }
 
 /** What a building yields per round when a villager works it */
-export function buildingYield(p: Player, type: BuildingType): Partial<Resources> {
-  switch (type) {
-    case 'hunter':
-      return { food: 2 };
-    case 'gatherer':
-      return { food: 1 };
-    case 'farm':
-      return { food: 2 + (p.techs.includes('irrigation') ? 1 : 0) };
-    case 'fishery':
-      return { food: 2 };
-    case 'lumber':
-      return { wood: 2 };
-    case 'quarry':
-      return { stone: 2 };
-    case 'goldmine':
-      return { gold: 3 };
-    default:
-      return {};
-  }
+export function buildingYield(p: Player, type: BuildingType, level = 1): Partial<Resources> {
+  void p;
+  if (!isWorkplace(type)) return {};
+  return LEVEL_YIELD[type as Workplace][Math.min(MAX_BUILDING_LEVEL, Math.max(1, level)) - 1];
 }
 
 export interface Income {
@@ -523,16 +605,25 @@ export function playerIncome(s: GameState, p: Player): Resources {
       if (p.techs.includes('silkRoad')) r.gold += 2;
       else if (hasTech(p.techs, p.civId, 'trade')) r.gold += 1;
       if (p.techs.includes('romanRoads')) r.gold += 1;
+      if (p.techs.includes('caravan')) r.gold += 1;
     }
+    if (c.isCapital && p.techs.includes('tore')) r.gold += 1;
+    if (p.techs.includes('divan')) r.gold += 1;
+    if (p.techs.includes('harbourTrade') && cityHasPort(s, c)) r.gold += 1;
     // only buildings with a villager produce anything
     for (const t of cityBuildings(s, c)) {
       const b = t.building!;
       if (!b.worked || b.growIn > 0) continue;
-      const y = buildingYield(p, b.type);
+      const y = buildingYield(p, b.type, b.level ?? 1);
       (Object.keys(y) as (keyof Resources)[]).forEach((k) => (r[k] += y[k] ?? 0));
     }
   }
+  if (p.techs.includes('observatory')) r.gold += 2;
   return r;
+}
+
+function cityHasPort(s: GameState, c: City): boolean {
+  return s.tiles.some((t) => t.ownerCity === c.id && t.building?.type === 'port');
 }
 
 export function score(s: GameState, pid: string): number {

@@ -29,7 +29,11 @@ npm run typecheck
 - **Kəndlər:** boş kəndə əsgər apar, növbəti tur "Tut" bas (Hunlar gəldiyi turda tutur)
 - **Nüfus:** hər şəhər `səviyyə × 4` yer verir; kəndlilər və əsgərlər eyni yeri tutur (kral və sərkərdələr sayılmır)
 - **Resurslar:** 🍖 ət, 🪵 taxta, 🪨 daş, 🪙 qızıl. Heyvan və meyvə öz-özünə heç nə vermir: öz ərazində bina tikirsən (ovçu daxması, meyvə bağı, tarla, odunçu, daş ocağı, qızıl mədəni, balıqçılıq) və binaya **kəndli göndərirsən**. Kəndlisiz bina qazanc vermir. Kəndlilər bütün imperiyanın ortaq hovuzudur: şəhərdə hazırlanır və istənilən boş kəndli öz torpağındakı istənilən binaya göndərilə bilər. Tarla 2 turda yetişir
-- **Araşdırma** qızılla: İqtisadiyyat, Ordu, Donanma, Tikinti qolları
+- **Araşdırma** qızılla: 6 qol (Torpaq, At, Meşə, Dağ, Dəniz, Dövlət), 53 araşdırma, hökmdarın ətrafında dairəvi ağac. Qiymət: səviyyə × 2 + (şəhər − 1) + hər 2 araşdırmaya +1; Yazı və Mədrəsə ucuzlaşdırır
+- **Bina səviyyələri:** hər iqtisadi bina 3 səviyyəlidir; araşdırma səviyyəni açır, hər binanı ayrıca resursla yüksəldirsən (tarla 2→3→5 ət, qızıl mədəni 3→4→6 qızıl...)
+- **Şəkillər:** 20 hökmdarın rəsm portreti və xəritədə bina/heyvan şəkilləri (`assets/portraits`, `assets/map`); şəkli olmayanlar vektorla çəkilir
+- **Hesab silmə** tətbiqdə və serverin `/delete-account` səhifəsində, məxfilik siyasəti `/privacy`-də
+- **Play Market:** bax [`store/PLAY_STORE.md`](store/PLAY_STORE.md)
 - **Yollar:** yolda hərəkət 2 qat sürətli; paytaxta yolla bağlı şəhər əlavə qızıl verir
 - **Kral:** öləndə 3 tur üsyan — heç bir əmr, qazanc, tikinti yoxdur; sonra paytaxtda (paytaxt yoxdursa ən güclü şəhərdə) qayıdır
 - **Sərkərdələr:** şəhər 4-cü səviyyəyə çatanda tarixi sərkərdə gəlir (Bleda, Ellak, Barbaros, Allahverdi Xan...). Ölən sərkərdə qayıtmır

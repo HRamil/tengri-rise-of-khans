@@ -41,6 +41,10 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
       return `${pname(e.playerId)}: ${BUILDING_NAMES[e.building]} tikildi`;
     case 'assign':
       return `👨‍🌾 ${pname(e.playerId)}: kəndli ${e.on ? 'işə göndərildi' : 'geri çağırıldı'}`;
+    case 'upgrade': {
+      const b = after.tiles[e.y * after.width + e.x]?.building;
+      return `⏫ ${pname(e.playerId)}: ${b ? BUILDING_NAMES[b.type] : 'bina'} ${e.level}-ci səviyyəyə yüksəldi`;
+    }
     case 'research':
       return `📜 ${pname(e.playerId)}: ${ALL_TECHS[e.techId]?.name} öyrənildi`;
     case 'levelUp':

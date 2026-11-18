@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { Image, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import type { CivId } from '@/game/types';
@@ -678,7 +679,37 @@ const LOOKS: Record<CivId, Look> = {
   },
 };
 
+/** Painted portraits (Nano Banana). Rulers without one fall back to the vector drawing below. */
+const PHOTO: Partial<Record<CivId, ImageSourcePropType>> = {
+  europeanHuns: require('../../assets/portraits/europeanHuns.webp'),
+  greatHuns: require('../../assets/portraits/greatHuns.webp'),
+  ottoman: require('../../assets/portraits/ottoman.webp'),
+  safavid: require('../../assets/portraits/safavid.webp'),
+  gokturk: require('../../assets/portraits/gokturk.webp'),
+  seljuk: require('../../assets/portraits/seljuk.webp'),
+  timurid: require('../../assets/portraits/timurid.webp'),
+  goldenHorde: require('../../assets/portraits/goldenHorde.webp'),
+  massagetae: require('../../assets/portraits/massagetae.webp'),
+  persia: require('../../assets/portraits/persia.webp'),
+  macedon: require('../../assets/portraits/macedon.webp'),
+  rome: require('../../assets/portraits/rome.webp'),
+  france: require('../../assets/portraits/france.webp'),
+  mughal: require('../../assets/portraits/mughal.webp'),
+  maratha: require('../../assets/portraits/maratha.webp'),
+  russia: require('../../assets/portraits/russia.webp'),
+  spain: require('../../assets/portraits/spain.webp'),
+  prussia: require('../../assets/portraits/prussia.webp'),
+  england: require('../../assets/portraits/england.webp'),
+  china: require('../../assets/portraits/china.webp'),
+};
+
 export const KingPortrait = memo(function KingPortrait({ civ, size = 64 }: { civ: CivId; size?: number }) {
+  const photo = PHOTO[civ];
+  if (photo) return <Image source={photo} style={{ width: size, height: size }} resizeMode="contain" />;
+  return <VectorPortrait civ={civ} size={size} />;
+});
+
+function VectorPortrait({ civ, size }: { civ: CivId; size: number }) {
   const l = LOOKS[civ];
   const id = `kp-${civ}`;
   const f = l.face;
@@ -714,4 +745,4 @@ export const KingPortrait = memo(function KingPortrait({ civ, size = 64 }: { civ
       {l.hat}
     </Svg>
   );
-});
+}

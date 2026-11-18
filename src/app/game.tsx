@@ -29,10 +29,15 @@ import { describeEvent } from "@/game/describe";
 import { newGame } from "@/game/mapgen";
 import { firstFailText, planPreview } from "@/game/preview";
 import {
-  BUILDING_COST,
   BUILDING_NAMES,
-  UNIT_COST,
+  LEVEL_TECH,
+  MAX_BUILDING_LEVEL,
   armyCount,
+  buildingCost,
+  unitCost,
+  upgradeBlocker,
+  upgradeCost,
+  type Workplace,
   availableTechs,
   buildableHere,
   canAfford,
@@ -887,7 +892,7 @@ function Panel({
           {units.map((ut) => {
             const ok =
               !full &&
-              canAfford(p.resources, UNIT_COST[ut]) &&
+              canAfford(p.resources, unitCost(p, ut)) &&
               (ut === "ship" || !unitAt(state, city.x, city.y));
             return (
               <Pressable
@@ -900,9 +905,9 @@ function Panel({
                 <Text style={styles.chipText}>
                   {ut === "ship" ? CIVS[p.civId].shipName : UNIT_NAMES[ut]}
                 </Text>
-                <Text style={styles.chipCost}>{costText(UNIT_COST[ut])}</Text>
+                <Text style={styles.chipCost}>{costText(unitCost(p, ut))}</Text>
                 <Text style={styles.chipCount}>
-                  ×{maxTrainable(state, UNIT_COST[ut], ME)} mümkün
+                  ×{maxTrainable(state, unitCost(p, ut), ME)} mümkün
                 </Text>
               </Pressable>
             );
@@ -912,14 +917,14 @@ function Panel({
               key={b}
               style={[
                 styles.chip,
-                !canAfford(p.resources, BUILDING_COST[b]) && styles.disabled,
+                !canAfford(p.resources, buildingCost(p, b)) && styles.disabled,
               ]}
               onPress={() =>
                 addOrder({ kind: "build", x: t.x, y: t.y, building: b })
               }
             >
               <Text style={styles.chipText}>{BUILDING_NAMES[b]}</Text>
-              <Text style={styles.chipCost}>{costText(BUILDING_COST[b])}</Text>
+              <Text style={styles.chipCost}>{costText(buildingCost(p, b))}</Text>
             </Pressable>
           ))}
         </View>
@@ -964,15 +969,22 @@ function Panel({
   const b = t.building;
   const workCity = t.ownerCity ? state.cities[t.ownerCity] : undefined;
   const producing = b && isWorkplace(b.type);
+  const level = b?.level ?? 1;
   const yieldText = b
-    ? costText(buildingYield(p, b.type)).replace("pulsuz", "")
+    ? costText(buildingYield(p, b.type, level)).replace("pulsuz", "")
     : "";
+  const upCost = producing && t.owner === ME ? upgradeCost(p, t) : undefined;
+  const upWhy = producing && t.owner === ME ? upgradeBlocker(p, t) : undefined;
+  const nextYield =
+    producing && level < MAX_BUILDING_LEVEL
+      ? costText(buildingYield(p, b!.type, level + 1)).replace("pulsuz", "")
+      : "";
   return (
     <View>
       <Text style={styles.panelTitle}>
         {names[t.terrain]}
         {t.building
-          ? ` · ${BUILDING_NAMES[t.building.type]}${t.building.growIn ? ` (${t.building.growIn} tura yetişir)` : ""}`
+          ? ` · ${BUILDING_NAMES[t.building.type]}${producing ? ` ${"★".repeat(level)}` : ""}${t.building.growIn ? ` (${t.building.growIn} tura yetişir)` : ""}`
           : ""}
         {t.road ? " · yol" : ""}
       </Text>
@@ -1004,6 +1016,30 @@ function Panel({
               {b!.worked ? "↩ Kəndlini geri çağır" : "👨‍🌾 Kəndli göndər"}
             </Text>
           </Pressable>
+          {level < MAX_BUILDING_LEVEL ? (
+            upWhy ? (
+              <Text style={styles.small}>
+                ⏫ {level + 1}-ci səviyyə (+{nextYield}):{" "}
+                {ALL_TECHS[LEVEL_TECH[b!.type as Workplace][level - 1]]?.name}{" "}
+                araşdırması lazımdır
+              </Text>
+            ) : (
+              <Pressable
+                style={[
+                  styles.btnSmall,
+                  upCost && !canAfford(p.resources, upCost) && styles.disabled,
+                ]}
+                onPress={() => addOrder({ kind: "upgrade", x: t.x, y: t.y })}
+              >
+                <Text style={styles.btnText}>
+                  ⏫ {level + 1}-ci səviyyə: hər tur +{nextYield} ·{" "}
+                  {upCost ? costText(upCost) : ""}
+                </Text>
+              </Pressable>
+            )
+          ) : (
+            <Text style={styles.small}>⭐ Ən yüksək səviyyə</Text>
+          )}
         </View>
       ) : null}
       {t.owner !== ME ? (
@@ -1028,14 +1064,14 @@ function Panel({
             key={b}
             style={[
               styles.chip,
-              !canAfford(p.resources, BUILDING_COST[b]) && styles.disabled,
+              !canAfford(p.resources, buildingCost(p, b)) && styles.disabled,
             ]}
             onPress={() =>
               addOrder({ kind: "build", x: t.x, y: t.y, building: b })
             }
           >
             <Text style={styles.chipText}>{BUILDING_NAMES[b]}</Text>
-            <Text style={styles.chipCost}>{costText(BUILDING_COST[b])}</Text>
+            <Text style={styles.chipCost}>{costText(buildingCost(p, b))}</Text>
           </Pressable>
         ))}
       </View>
@@ -1075,10 +1111,11 @@ function TechModal({
           </Text>
           <TechTree
             tree={tree}
+            civ={p.civId}
             known={p.techs}
             available={avail}
             gold={p.resources.gold}
-            cost={(t) => techCost(ALL_TECHS[t.id], cities, p.civId)}
+            cost={(t) => techCost(ALL_TECHS[t.id], cities, p.civId, p.techs)}
             onResearch={(t) => addOrder({ kind: "research", techId: t.id })}
           />
           <Pressable style={styles.btnEnd} onPress={onClose}>

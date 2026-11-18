@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import type { BuildingType, CivId, UnitType } from './types';
 
-export type Branch = 'economy' | 'riding' | 'forest' | 'mining' | 'navy';
+export type Branch = 'economy' | 'riding' | 'forest' | 'mining' | 'navy' | 'state';
 
 export const BRANCH_NAMES: Record<Branch, string> = {
   economy: 'Torpaq',
@@ -9,6 +9,7 @@ export const BRANCH_NAMES: Record<Branch, string> = {
   forest: 'Meşə',
   mining: 'Dağ',
   navy: 'Dəniz',
+  state: 'Dövlət',
 };
 
 export interface Tech {
@@ -30,29 +31,64 @@ export interface Tech {
  */
 const COMMON: Tech[] = [
   // Torpaq
-  { id: 'farming', name: 'Əkinçilik', branch: 'economy', tier: 1, unlocksBuildings: ['farm'], text: 'Tarla tikmək olar' },
-  { id: 'irrigation', name: 'Suvarma', branch: 'economy', tier: 2, requires: 'farming', text: 'Tarlalar +1 ət verir' },
-  { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'irrigation', text: 'Hər şəhər +1 qızıl' },
+  { id: 'farming', name: 'Əkinçilik', branch: 'economy', tier: 1, unlocksBuildings: ['farm'], text: 'Tarla tikmək olar (2 ət)' },
+  { id: 'irrigation', name: 'Suvarma', branch: 'economy', tier: 2, requires: 'farming', text: 'Tarla 2-ci səviyyə (3 ət), meyvə bağı 3-cü səviyyə (3 ət)' },
+  { id: 'plough', name: 'Dəmir kotan', branch: 'economy', tier: 3, requires: 'irrigation', text: 'Tarla 3-cü səviyyə (5 ət)' },
+  { id: 'granary', name: 'Taxıl anbarı', branch: 'economy', tier: 4, requires: 'plough', text: 'Tarla tikmək şəhəri 2 qat böyüdür' },
+  { id: 'orchard', name: 'Bağçılıq', branch: 'economy', tier: 2, requires: 'farming', text: 'Meyvə bağı 2-ci səviyyə (2 ət)' },
+  { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'orchard', text: 'Hər şəhər +1 qızıl' },
   { id: 'trade', name: 'Ticarət yolu', branch: 'economy', tier: 4, requires: 'market', text: 'Paytaxta yolla bağlı şəhər +1 qızıl' },
+  { id: 'caravan', name: 'Karvansaray', branch: 'economy', tier: 5, requires: 'trade', text: 'Paytaxta yolla bağlı şəhər daha +1 qızıl' },
   // At
   { id: 'horsemanship', name: 'Atçılıq', branch: 'riding', tier: 1, unlocksUnits: ['rider'], text: 'Atlı hazırlamaq olar' },
   { id: 'roads', name: 'Yol', branch: 'riding', tier: 2, requires: 'horsemanship', unlocksBuildings: ['road'], text: 'Yolda hərəkət 2 qat sürətli' },
+  { id: 'bridge', name: 'Körpü', branch: 'riding', tier: 3, requires: 'roads', text: 'Dayaz suya yol (körpü) çəkmək olar: quru vahidlər keçir' },
+  { id: 'courier', name: 'Çaparlar', branch: 'riding', tier: 4, requires: 'bridge', text: 'Vahidlər və şəhərlər 1 xana uzağı görür' },
   { id: 'mounted', name: 'Atlı oxçuluq', branch: 'riding', tier: 2, requires: 'horsemanship', unlocksUnits: ['horseArcher'], text: 'Atlı oxçu' },
+  { id: 'stirrup', name: 'Üzəngi', branch: 'riding', tier: 3, requires: 'mounted', text: 'Bütün atlılar +1 hücum' },
+  { id: 'barding', name: 'Zirehli at', branch: 'riding', tier: 4, requires: 'stirrup', text: 'Bütün atlılar +3 can' },
+  { id: 'nomad', name: 'Köçəri həyat', branch: 'riding', tier: 2, requires: 'horsemanship', text: 'Öz ərazindən çıxan quru vahidlər +1 hərəkət' },
+  { id: 'camp', name: 'Ordugah', branch: 'riding', tier: 3, requires: 'nomad', text: 'Əsgərlər 1 ət ucuz hazırlanır' },
   // Meşə
-  { id: 'forestry', name: 'Meşəçilik', branch: 'forest', tier: 1, unlocksBuildings: ['lumber'], text: 'Odunçu tikmək olar' },
+  { id: 'forestry', name: 'Meşəçilik', branch: 'forest', tier: 1, unlocksBuildings: ['lumber'], text: 'Odunçu tikmək olar (2 taxta)' },
+  { id: 'saw', name: 'Bıçqı', branch: 'forest', tier: 2, requires: 'forestry', text: 'Odunçu 2-ci səviyyə (3 taxta)' },
+  { id: 'workshop', name: 'Emalatxana', branch: 'forest', tier: 3, requires: 'saw', text: 'Odunçu 3-cü səviyyə (4 taxta)' },
+  { id: 'traps', name: 'Tələ', branch: 'forest', tier: 2, requires: 'forestry', text: 'Ovçu daxması 2-ci səviyyə (3 ət)' },
+  { id: 'hounds', name: 'Ovçu itləri', branch: 'forest', tier: 3, requires: 'traps', text: 'Ovçu daxması 3-cü səviyyə (4 ət)' },
   { id: 'archery', name: 'Oxçuluq', branch: 'forest', tier: 2, requires: 'forestry', unlocksUnits: ['archer'], text: 'Oxçu hazırlamaq olar' },
   { id: 'siege', name: 'Mühasirə', branch: 'forest', tier: 3, requires: 'archery', unlocksUnits: ['catapult'], text: 'Mancanaq (şəhərə 2 qat zərər)' },
   { id: 'gunpowder', name: 'Barıt', branch: 'forest', tier: 4, requires: 'siege', text: 'Toplar +2 hücum' },
+  { id: 'artillery', name: 'Topçuluq', branch: 'forest', tier: 5, requires: 'gunpowder', text: 'Toplar şəhərə 3 qat zərər vurur' },
   // Dağ
-  { id: 'mining', name: 'Mədənçilik', branch: 'mining', tier: 1, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı və qızıl mədəni' },
+  { id: 'mining', name: 'Mədənçilik', branch: 'mining', tier: 1, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı (2 daş) və qızıl mədəni (3 qızıl)' },
+  { id: 'masonry', name: 'Daşyonma', branch: 'mining', tier: 2, requires: 'mining', text: 'Daş ocağı 2-ci səviyyə (3 daş)' },
+  { id: 'ironTools', name: 'Dəmir alətlər', branch: 'mining', tier: 3, requires: 'masonry', text: 'Daş ocağı 3-cü səviyyə (4 daş)' },
+  { id: 'architecture', name: 'Memarlıq', branch: 'mining', tier: 4, requires: 'ironTools', text: 'Tikinti və yüksəltmələr 1 taxta ucuz' },
+  { id: 'deepShaft', name: 'Dərin şaxta', branch: 'mining', tier: 2, requires: 'mining', text: 'Qızıl mədəni 2-ci səviyyə (4 qızıl)' },
+  { id: 'mint', name: 'Zərbxana', branch: 'mining', tier: 3, requires: 'deepShaft', text: 'Qızıl mədəni 3-cü səviyyə (6 qızıl)' },
   { id: 'smithing', name: 'Dəmirçilik', branch: 'mining', tier: 2, requires: 'mining', unlocksUnits: ['spearman'], text: 'Nizəçi (atlıya qarşı 2 qat)' },
   { id: 'armor', name: 'Zireh', branch: 'mining', tier: 3, requires: 'smithing', text: 'Bütün quru vahidləri +1 müdafiə' },
+  { id: 'steel', name: 'Polad', branch: 'mining', tier: 4, requires: 'armor', text: 'Piyadalar +1 hücum' },
   { id: 'walls', name: 'Divar', branch: 'mining', tier: 2, requires: 'mining', unlocksBuildings: ['walls'], text: 'Şəhər divarı (müdafiə 3 qat)' },
+  { id: 'castle', name: 'Qala', branch: 'mining', tier: 3, requires: 'walls', text: 'Divarlı şəhərin müdafiəsi daha +1 qat' },
   // Dəniz
-  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery', 'port'], text: 'Balıqçılıq və liman tikmək olar' },
+  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery', 'port'], text: 'Balıqçılıq (2 ət) və liman tikmək olar' },
+  { id: 'nets', name: 'Tor', branch: 'navy', tier: 2, requires: 'fishing', text: 'Balıqçılıq 2-ci səviyyə (3 ət)' },
+  { id: 'seaFishing', name: 'Dəniz balıqçılığı', branch: 'navy', tier: 3, requires: 'nets', text: 'Balıqçılıq 3-cü səviyyə (4 ət)' },
   { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, requires: 'fishing', unlocksUnits: ['ship'], text: 'Limanda döyüş gəmisi' },
   { id: 'navigation', name: 'Naviqasiya', branch: 'navy', tier: 3, requires: 'sailing', text: 'Gəmilər +1 hərəkət' },
   { id: 'cannonShips', name: 'Toplu gəmi', branch: 'navy', tier: 4, requires: 'navigation', text: 'Gəmilər +1 hücum' },
+  { id: 'harbourTrade', name: 'Liman ticarəti', branch: 'navy', tier: 3, requires: 'sailing', text: 'Limanı olan hər şəhər +1 qızıl' },
+  // Dövlət
+  { id: 'tore', name: 'Törə', branch: 'state', tier: 1, text: 'Paytaxt +1 qızıl' },
+  { id: 'writing', name: 'Yazı', branch: 'state', tier: 2, requires: 'tore', text: 'Araşdırmalar 10% ucuz' },
+  { id: 'madrasa', name: 'Mədrəsə', branch: 'state', tier: 3, requires: 'writing', text: 'Araşdırmalar daha 15% ucuz (cəmi 25%)' },
+  { id: 'observatory', name: 'Rəsədxana', branch: 'state', tier: 4, requires: 'madrasa', text: 'Hər tur +2 qızıl' },
+  { id: 'kurultai', name: 'Qurultay', branch: 'state', tier: 2, requires: 'tore', text: 'Kral öləndə üsyan 1 tur qısa olur' },
+  { id: 'divan', name: 'Divan', branch: 'state', tier: 3, requires: 'kurultai', text: 'Hər şəhər +1 qızıl (vergi)' },
+  { id: 'yasa', name: 'Yasa', branch: 'state', tier: 4, requires: 'divan', text: 'Üsyan daha 1 tur qısa, sərkərdələr +2 can' },
+  { id: 'tengri', name: 'Tanrıçılıq', branch: 'state', tier: 2, requires: 'tore', text: 'Öz şəhərində vahidlər +1 müdafiə' },
+  { id: 'shaman', name: 'Qam-şaman', branch: 'state', tier: 3, requires: 'tengri', text: 'Dincələn vahidlər +2 əlavə sağalır' },
 ];
 
 /** Parent → children, for drawing the tree */
@@ -121,10 +157,20 @@ export function techTreeFor(civId: CivId): Tech[] {
   });
 }
 
-/** Gold cost grows with tier and number of cities (like Polytopia). */
-export function techCost(tech: Tech, cityCount: number, civId: CivId): number {
-  void civId;
-  return tech.tier * 2 + Math.max(0, cityCount - 1);
+/** How many techs a player has researched (the free starting tech does not count). */
+export function researchedCount(techs: string[], civId: CivId): number {
+  return techs.filter((t) => t !== CIVS[civId].startTech).length;
+}
+
+/**
+ * Gold cost grows with tier and number of cities (like Polytopia), every
+ * two techs already researched make the next one 1 gold dearer, and
+ * Yazı / Mədrəsə give a discount.
+ */
+export function techCost(tech: Tech, cityCount: number, civId: CivId, techs: string[]): number {
+  const base = tech.tier * 2 + Math.max(0, cityCount - 1) + Math.floor(researchedCount(techs, civId) / 2);
+  const discount = (techs.includes('writing') ? 0.1 : 0) + (techs.includes('madrasa') ? 0.15 : 0);
+  return Math.max(1, Math.round(base * (1 - discount)));
 }
 
 /** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */

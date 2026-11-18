@@ -445,6 +445,89 @@ app.post('/api/auth/reset/verify', (req, res) => {
   res.json(session(u));
 });
 
+// ---------- account deletion (Google Play requires it in the app and on the web) ----------
+
+/** Forget a user: login data is erased; in running games their empire is handed to the computer */
+function deleteUser(u: User) {
+  for (const g of games.values()) {
+    const i = g.seats.findIndex((st) => st.userId === u.id);
+    if (i < 0) continue;
+    if (g.status === 'lobby') {
+      g.seats.splice(i, 1);
+      if (!g.seats.length) {
+        games.delete(g.id);
+        fs.rmSync(path.join(DATA_DIR, 'games', `${g.id}.json`), { force: true });
+        continue;
+      }
+      if (g.hostId === u.id) g.hostId = g.seats[0].userId;
+    } else {
+      g.seats[i] = { ...g.seats[i], userId: `deleted-${crypto.randomBytes(6).toString('hex')}`, name: 'Silinmiş oyunçu' };
+      const pl = g.state?.players[i];
+      if (pl) pl.isAI = true;
+      delete g.orders[`p${i}`];
+    }
+    saveGame(g);
+    ping(g);
+    maybeResolve(g);
+  }
+  users.delete(u.id);
+  byToken.delete(u.token);
+  if (u.email) byEmail.delete(u.email);
+  if (u.username) byUsername.delete(u.username.toLowerCase());
+  for (const ws of sockets.get(u.id) ?? []) ws.close(4001, 'deleted');
+  sockets.delete(u.id);
+  saveUsers();
+}
+
+// from the app: signed in, confirm with the password
+app.post('/api/me/delete', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  if (!checkPassword(String(req.body?.password ?? ''), u.passHash)) return bad(res, 'Şifrə səhvdir', 401);
+  deleteUser(u);
+  res.json({ ok: true });
+});
+
+// from the web page: username / e-mail + password
+app.post('/api/auth/delete', (req, res) => {
+  const login = String(req.body?.login ?? '').trim().toLowerCase();
+  const u = login.includes('@') ? byEmail.get(login) : byUsername.get(login);
+  if (!u || !checkPassword(String(req.body?.password ?? ''), u.passHash)) return bad(res, 'İstifadəçi adı / e-poçt və ya şifrə səhvdir', 401);
+  deleteUser(u);
+  res.json({ ok: true });
+});
+
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL ?? process.env.MAIL_FROM ?? process.env.SMTP_USER ?? '';
+const PAGE = (title: string, body: string) => `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;background:#1b1410;color:#f4e9d8;max-width:720px;margin:0 auto;padding:24px;line-height:1.6}h1,h2{color:#e8b64c}a{color:#e8b64c}input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #5b4a3c;width:100%;box-sizing:border-box;margin:6px 0}button{background:#c0392b;color:#fff;border:0;cursor:pointer}#msg{margin-top:12px}</style></head><body>${body}</body></html>`;
+
+app.get('/delete-account', (_req, res) => {
+  res.type('html').send(
+    PAGE(
+      'Hesabı sil — Tengri: Rise of Khans',
+      `<h1>Hesabı sil</h1><p>Tengri: Rise of Khans hesabını və ona aid məlumatları (istifadəçi adı, e-poçt, şifrə) silmək üçün daxil ol. Davam edən online oyunlarda imperiyan kompüterə verilir. Bu əməliyyat geri qaytarılmır.</p>
+<p><i>Delete your Tengri: Rise of Khans account and its data (username, e-mail, password). Running online games are handed to the computer. This cannot be undone.</i></p>
+<form id="f"><input name="login" placeholder="İstifadəçi adı və ya e-poçt" required><input name="password" type="password" placeholder="Şifrə" required><button>Hesabı həmişəlik sil</button></form><div id="msg"></div>
+<script>document.getElementById('f').onsubmit=async(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const r=await fetch(location.pathname.replace(/delete-account$/,'api/auth/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?'Hesab silindi. / Account deleted.':(j.error||'Xəta');};</script>`,
+    ),
+  );
+});
+
+app.get('/privacy', (_req, res) => {
+  res.type('html').send(
+    PAGE(
+      'Məxfilik siyasəti — Tengri: Rise of Khans',
+      `<h1>Məxfilik siyasəti</h1><p>Son yenilənmə: 18 noyabr 2026</p>
+<h2>Hansı məlumatları toplayırıq</h2><p>Kompüterə qarşı və bir telefonda oynamaq üçün heç bir məlumat toplanmır, oyun cihazında qalır. Online oyun üçün hesab yaradanda istifadəçi adı, e-poçt ünvanı və şifrə (yalnız şifrələnmiş heş kimi) saxlanılır. Online oyunların vəziyyəti və göndərdiyin əmrlər serverdə saxlanılır.</p>
+<h2>Nə üçün istifadə edirik</h2><p>E-poçt yalnız hesabı təsdiqləmək və şifrəni bərpa etmək üçün kod göndərməyə istifadə olunur. Məlumatlar satılmır, reklam üçün istifadə olunmur və üçüncü tərəflərə verilmir.</p>
+<h2>Saxlama və silmə</h2><p>Məlumatlar hesab silinənə qədər saxlanılır. Hesabı tətbiqdə (Əsas ekran → Hesabı sil) və ya <a href="delete-account">bu səhifədə</a> silə bilərsən. Silinəndə istifadəçi adı, e-poçt və şifrə dərhal silinir.</p>
+<h2>Təhlükəsizlik</h2><p>Bütün əlaqə HTTPS ilə şifrələnir, şifrələr scrypt ilə heşlənir.</p>
+<h2>Uşaqlar</h2><p>Oyun 13 yaşdan kiçik uşaqlardan bilərəkdən məlumat toplamır.</p>
+<h2>Əlaqə</h2><p>Suallar üçün: ${CONTACT_EMAIL}</p>
+<hr><h2>Privacy policy (English)</h2><p>Offline modes collect no data. For online play we store your username, e-mail and a hashed password, plus the state of your online games. E-mail is used only to send confirmation and password-reset codes. Data is never sold, used for ads or shared. You can delete your account in the app or on <a href="delete-account">this page</a>; your login data is erased immediately. All traffic uses HTTPS.</p>`,
+    ),
+  );
+});
+
 app.get('/api/me', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
   res.json({ id: u.id, name: u.name });

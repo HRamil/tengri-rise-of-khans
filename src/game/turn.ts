@@ -1,12 +1,14 @@
 import { CIVS } from './civs';
 import { ALL_TECHS, techCost } from './techs';
 import {
-  BUILDING_COST,
   COMMANDER_LEVEL,
   FARM_GROW_TURNS,
-  REBELLION_ROUNDS,
-  UNIT_COST,
   VILLAGER_COST,
+  buildingCost,
+  rebellionRounds,
+  unitCost,
+  upgradeBlocker,
+  upgradeCost,
   availableTechs,
   buildableHere,
   canAfford,
@@ -167,7 +169,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.unitType !== 'ship' && unitAt(s, c.x, c.y)) return fail(ev, p, `${c.name}: şəhər xanası doludur`);
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (population(s, p.id) >= popCap(s, p.id)) return fail(ev, p, 'Nüfus doludur — şəhərləri böyüt və ya kənd tut');
-      const cost = UNIT_COST[o.unitType];
+      const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       const u = port ? spawnUnit(s, p, o.unitType, port.x, port.y) : spawnUnit(s, p, o.unitType, c.x, c.y);
@@ -187,15 +189,16 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'build': {
       const t = tileAt(s, o.x, o.y);
       if (!t || !buildableHere(s, p, t).includes(o.building)) return fail(ev, p, 'Burada tikmək olmaz');
-      const cost = BUILDING_COST[o.building];
+      const cost = buildingCost(p, o.building);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       if (o.building === 'road') t.road = true;
       else if (o.building === 'walls') s.cities[t.cityId!].walls = true;
       else {
-        t.building = { type: o.building, growIn: o.building === 'farm' ? FARM_GROW_TURNS : 0, worked: false };
+        t.building = { type: o.building, growIn: o.building === 'farm' ? FARM_GROW_TURNS : 0, worked: false, level: 1 };
         const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-        if (c) growCity(s, p, c, 1, ev);
+        // Taxıl anbarı: a new farm grows the city twice as much
+        if (c) growCity(s, p, c, o.building === 'farm' && p.techs.includes('granary') ? 2 : 1, ev);
       }
       ev.push({ kind: 'build', playerId: p.id, x: t.x, y: t.y, building: o.building });
       return;
@@ -210,9 +213,22 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       ev.push({ kind: 'assign', playerId: p.id, x: t.x, y: t.y, on: o.on });
       return;
     }
+    case 'upgrade': {
+      const t = tileAt(s, o.x, o.y);
+      if (!t) return fail(ev, p, 'Burada bina yoxdur');
+      const why = upgradeBlocker(p, t);
+      if (why) return fail(ev, p, why);
+      const cost = upgradeCost(p, t)!;
+      if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, cost);
+      const b = t.building!;
+      b.level = (b.level ?? 1) + 1;
+      ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
+      return;
+    }
     case 'research': {
       if (!availableTechs(p).includes(o.techId)) return fail(ev, p, 'Bu araşdırma açıq deyil');
-      const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId);
+      const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId, p.techs);
       if (p.resources.gold < cost) return fail(ev, p, 'Qızıl çatmır');
       p.resources.gold -= cost;
       p.techs.push(o.techId);
@@ -284,7 +300,7 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
 function reachableOrAdjacent(s: GameState, u: Unit, x: number, y: number) {
   const t = tileAt(s, x, y)!;
   const naval = unitStats(s, u).naval;
-  const ok = naval ? t.terrain === 'water' || t.terrain === 'ocean' : t.terrain !== 'water' && t.terrain !== 'ocean';
+  const ok = naval ? t.terrain === 'water' || t.terrain === 'ocean' : (t.terrain !== 'water' && t.terrain !== 'ocean') || (t.terrain === 'water' && !!t.road);
   return ok && dist(u.x, u.y, x, y) === 1;
 }
 
@@ -293,7 +309,7 @@ function killUnit(s: GameState, u: Unit, ev: GameEvent[]) {
   if (u.type === 'king') {
     const p = player(s, u.owner);
     // rest of this round + 3 full rounds of rebellion; king returns after them
-    p.rebellion = REBELLION_ROUNDS + 1;
+    p.rebellion = rebellionRounds(p) + 1;
     ev.push({ kind: 'kingDied', playerId: p.id });
   }
 }
@@ -360,7 +376,8 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
     if (!u.moved && !u.attacked && !u.fresh) {
       const t = tileAt(s, u.x, u.y)!;
       const inOwnCity = t.cityId && s.cities[t.cityId].owner === u.owner;
-      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2));
+      const shaman = player(s, u.owner).techs.includes('shaman') ? 2 : 0;
+      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman);
     }
     u.fresh = false;
   }

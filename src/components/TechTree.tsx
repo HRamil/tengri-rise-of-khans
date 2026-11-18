@@ -1,14 +1,18 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import { BRANCH_NAMES, type Tech } from '@/game/techs';
+import type { CivId } from '@/game/types';
+import { KingPortrait } from './KingPortrait';
 import { theme } from './theme';
 
-const COL = 92; // width of one leaf column
-const ROW = 100; // distance between levels
-const NODE = 68; // node circle size
-const TOP = 20;
+const RING = 100; // distance between rings (one ring per tier)
+const NODE = 64; // node circle size
+const CORE = 84; // centre (ruler) circle size
+const PAD = 40; // empty space around the outer ring
+const BRANCH_GAP = 1; // empty leaf-slots between two branches
+const SKY = '#0d0b14';
 
 const BRANCH_COLOR: Record<Tech['branch'], string> = {
   economy: '#c9a227',
@@ -16,6 +20,7 @@ const BRANCH_COLOR: Record<Tech['branch'], string> = {
   forest: '#2e7d32',
   mining: '#7f8c8d',
   navy: '#1e88e5',
+  state: '#8e44ad',
 };
 const BRANCH_ICON: Record<Tech['branch'], string> = {
   economy: '🌾',
@@ -23,53 +28,98 @@ const BRANCH_ICON: Record<Tech['branch'], string> = {
   forest: '🌲',
   mining: '⛏️',
   navy: '⚓',
+  state: '👑',
 };
 
 interface Placed {
-  tech?: Tech;
+  tech: Tech;
   x: number;
   y: number;
-  parentX?: number;
-  parentY?: number;
+  parentX: number;
+  parentY: number;
 }
 
-/** Lay the tree out: each node sits above the middle of its leaves */
-function layout(tree: Tech[]): { nodes: Placed[]; width: number; height: number } {
+/**
+ * Radial layout: the ruler sits in the centre, each first-tier tech starts a
+ * branch, and every tier is one ring further out. Each leaf gets an equal
+ * slice of the circle (plus a gap between branches); a parent sits at the
+ * middle angle of its leaves, so chains become straight spokes.
+ */
+function layout(tree: Tech[]): { nodes: Placed[]; size: number } {
   const children = (id?: string) => tree.filter((t) => t.requires === id);
-  const nodes: Placed[] = [];
-  let leaf = 0;
-  let maxDepth = 0;
-  const place = (t: Tech | undefined, depth: number, parent?: Placed): Placed => {
-    maxDepth = Math.max(maxDepth, depth);
-    const kids = children(t?.id);
-    const me: Placed = { tech: t, x: 0, y: TOP + depth * ROW + NODE / 2 };
-    nodes.push(me);
+  const roots = children(undefined);
+  const angles = new Map<string, number>();
+  const depth = new Map<string, number>();
+  let slot = 0;
+  let maxDepth = 1;
+  const walk = (t: Tech, d: number): number => {
+    depth.set(t.id, d);
+    maxDepth = Math.max(maxDepth, d);
+    const kids = children(t.id);
+    let a: number;
     if (!kids.length) {
-      me.x = leaf * COL + COL / 2;
-      leaf++;
+      a = slot;
+      slot += 1;
     } else {
-      const placed = kids.map((k) => place(k, depth + 1, me));
-      me.x = (placed[0].x + placed[placed.length - 1].x) / 2;
+      const ks = kids.map((k) => walk(k, d + 1));
+      a = (ks[0] + ks[ks.length - 1]) / 2;
     }
-    if (parent) {
-      me.parentX = parent.x;
-      me.parentY = parent.y;
-    }
-    return me;
+    angles.set(t.id, a);
+    return a;
   };
-  const root = place(undefined, 0);
-  // parent coordinates are known only after the parent is placed: fix them up
-  for (const n of nodes) {
-    if (!n.tech) continue;
-    const parent = n.tech.requires ? nodes.find((m) => m.tech?.id === n.tech!.requires) : root;
-    n.parentX = parent?.x;
-    n.parentY = parent?.y;
+  roots.forEach((r) => {
+    walk(r, 1);
+    slot += BRANCH_GAP;
+  });
+  const total = slot; // leaves + gaps all the way round
+  // Ring radii: each ring is at least RING further out, and far enough that the
+  // closest two nodes on it don't touch (crowded inner rings get pushed outwards).
+  const radius = [0];
+  for (let d = 1; d <= maxDepth; d++) {
+    const a = tree.filter((t) => depth.get(t.id) === d).map((t) => angles.get(t.id)!).sort((x, y) => x - y);
+    let gap = total;
+    for (let i = 0; i < a.length; i++) gap = Math.min(gap, i + 1 < a.length ? a[i + 1] - a[i] : a[0] + total - a[i]);
+    const rad = Math.min(Math.PI, (Math.max(gap, 1e-6) / total) * Math.PI * 2);
+    const need = (NODE + 12) / (2 * Math.sin(rad / 2));
+    radius.push(Math.max(radius[d - 1] + (d === 1 ? CORE / 2 + NODE / 2 + 24 : RING), need));
   }
-  return { nodes, width: leaf * COL, height: TOP * 2 + maxDepth * ROW + NODE };
+  const size = Math.ceil(2 * (radius[maxDepth] + NODE / 2 + PAD));
+  const c = size / 2;
+  const pos = (id: string | undefined) => {
+    if (!id) return { x: c, y: c };
+    const a = (angles.get(id)! / total) * Math.PI * 2 - Math.PI / 2; // first branch points up
+    const r = radius[depth.get(id)!];
+    return { x: c + Math.cos(a) * r, y: c + Math.sin(a) * r };
+  };
+  const nodes = tree
+    .filter((t) => angles.has(t.id))
+    .map((t) => {
+      const me = pos(t.id);
+      const par = pos(t.requires);
+      return { tech: t, x: me.x, y: me.y, parentX: par.x, parentY: par.y };
+    });
+  return { nodes, size };
+}
+
+/** A fixed, seeded scatter of stars so the sky doesn't flicker between renders */
+function stars(size: number) {
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  return Array.from({ length: Math.round(size / 6) }, () => ({ x: rnd() * size, y: rnd() * size, r: 0.6 + rnd() * 1.4, o: 0.3 + rnd() * 0.6 }));
+}
+
+/** Point where a line from (x1,y1) towards (x2,y2) leaves a circle of radius r around (x1,y1) */
+function edge(x1: number, y1: number, x2: number, y2: number, r: number) {
+  const d = Math.hypot(x2 - x1, y2 - y1) || 1;
+  return { x: x1 + ((x2 - x1) / d) * r, y: y1 + ((y2 - y1) / d) * r };
 }
 
 export function TechTree({
   tree,
+  civ,
   known,
   available,
   cost,
@@ -77,77 +127,90 @@ export function TechTree({
   onResearch,
 }: {
   tree: Tech[];
+  civ: CivId;
   known: string[];
   available: string[];
   cost: (t: Tech) => number;
   gold: number;
   onResearch: (t: Tech) => void;
 }) {
-  const { nodes, width, height } = useMemo(() => layout(tree), [tree]);
+  const { nodes, size } = useMemo(() => layout(tree), [tree]);
+  const sky = useMemo(() => stars(size), [size]);
   const [picked, setPicked] = useState<Tech | null>(null);
   const hScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const vScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const c = size / 2;
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
-        ref={hScroll}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onLayout={(e) => hScroll.current?.scrollTo({ x: Math.max(0, (width - e.nativeEvent.layout.width) / 2), animated: false })}
-      >
-        <ScrollView contentContainerStyle={{ width, height }}>
-          <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-            {nodes
-              .filter((n) => n.parentX !== undefined)
-              .map((n) => {
-                const done = n.tech && known.includes(n.tech.id);
-                const my = (n.parentY! + n.y) / 2;
+      <View style={styles.sky}>
+        <ScrollView
+          ref={hScroll}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onLayout={(e) => hScroll.current?.scrollTo({ x: Math.max(0, (size - e.nativeEvent.layout.width) / 2), animated: false })}
+        >
+          <ScrollView
+            ref={vScroll}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ width: size, height: size }}
+            onLayout={(e) => vScroll.current?.scrollTo({ y: Math.max(0, (size - e.nativeEvent.layout.height) / 2), animated: false })}
+          >
+            <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+              {sky.map((st, i) => (
+                <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#ffffff" opacity={st.o} />
+              ))}
+              {nodes.map((n) => {
+                const done = known.includes(n.tech.id);
+                const fromR = n.tech.requires ? NODE / 2 : CORE / 2;
+                const a = edge(n.parentX, n.parentY, n.x, n.y, fromR);
+                const b = edge(n.x, n.y, n.parentX, n.parentY, NODE / 2);
                 return (
-                  <Path
-                    key={n.tech!.id}
-                    d={`M${n.parentX} ${n.parentY! + NODE / 2 - 4} C${n.parentX} ${my} ${n.x} ${my} ${n.x} ${n.y - NODE / 2 + 4}`}
-                    stroke={done ? BRANCH_COLOR[n.tech!.branch] : '#5b4a3c'}
+                  <Line
+                    key={n.tech.id}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={done ? BRANCH_COLOR[n.tech.branch] : '#4a4258'}
                     strokeWidth={done ? 5 : 3}
-                    fill="none"
+                    strokeLinecap="round"
                   />
                 );
               })}
-          </Svg>
-          {nodes.map((n) => {
-            if (!n.tech) {
+            </Svg>
+            <View style={[styles.core, { left: c - CORE / 2, top: c - CORE / 2 }]}>
+              <KingPortrait civ={civ} size={CORE - 6} />
+            </View>
+            {nodes.map((n) => {
+              const t = n.tech;
+              const done = known.includes(t.id);
+              const open = available.includes(t.id);
+              const col = BRANCH_COLOR[t.branch];
               return (
-                <View key="root" style={[styles.node, styles.root, { left: n.x - NODE / 2, top: n.y - NODE / 2 }]}>
-                  <Text style={styles.rootIcon}>🐺</Text>
-                  <Text style={styles.rootText}>Qəbilə</Text>
-                </View>
+                <Pressable
+                  key={t.id}
+                  onPress={() => setPicked(t)}
+                  style={[
+                    styles.node,
+                    { left: n.x - NODE / 2, top: n.y - NODE / 2, borderColor: col },
+                    done && { backgroundColor: col },
+                    open && styles.open,
+                    !done && !open && styles.locked,
+                    picked?.id === t.id && styles.picked,
+                  ]}
+                >
+                  <Text style={styles.icon}>{t.unique ? '⭐' : BRANCH_ICON[t.branch]}</Text>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {t.name}
+                  </Text>
+                  {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
+                </Pressable>
               );
-            }
-            const t = n.tech;
-            const done = known.includes(t.id);
-            const open = available.includes(t.id);
-            const col = BRANCH_COLOR[t.branch];
-            return (
-              <Pressable
-                key={t.id}
-                onPress={() => setPicked(t)}
-                style={[
-                  styles.node,
-                  { left: n.x - NODE / 2, top: n.y - NODE / 2, borderColor: col },
-                  done && { backgroundColor: col },
-                  !done && !open && styles.locked,
-                  picked?.id === t.id && styles.picked,
-                ]}
-              >
-                <Text style={styles.icon}>{t.unique ? '⭐' : BRANCH_ICON[t.branch]}</Text>
-                <Text style={styles.name} numberOfLines={2}>
-                  {t.name}
-                </Text>
-                {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
-              </Pressable>
-            );
-          })}
+            })}
+          </ScrollView>
         </ScrollView>
-      </ScrollView>
+      </View>
       <View style={styles.info}>
         {picked ? (
           <>
@@ -173,7 +236,7 @@ export function TechTree({
             )}
           </>
         ) : (
-          <Text style={styles.infoText}>Ağac kökdən budaqlanır: bir araşdırma açılanda onun budaqları açılır. Toxun, oxu, öyrən.</Text>
+          <Text style={styles.infoText}>Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, toxun, öyrən.</Text>
         )}
       </View>
     </View>
@@ -181,21 +244,32 @@ export function TechTree({
 }
 
 const styles = StyleSheet.create({
+  sky: { flex: 1, backgroundColor: SKY, borderRadius: 14, overflow: 'hidden' },
   node: {
     position: 'absolute',
     width: NODE,
     height: NODE,
     borderRadius: NODE / 2,
     borderWidth: 3,
-    backgroundColor: theme.panel,
+    backgroundColor: '#1d1826',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 2,
   },
-  root: { borderColor: theme.gold, backgroundColor: theme.panel2 },
-  rootIcon: { fontSize: 22 },
-  rootText: { color: theme.gold, fontSize: 10, fontWeight: '800' },
-  locked: { opacity: 0.45 },
+  core: {
+    position: 'absolute',
+    width: CORE,
+    height: CORE,
+    borderRadius: CORE / 2,
+    borderWidth: 3,
+    borderColor: theme.gold,
+    backgroundColor: theme.panel2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  open: { borderWidth: 4, shadowColor: '#ffd77a', shadowOpacity: 0.7, shadowRadius: 8, elevation: 6 },
+  locked: { opacity: 0.4 },
   picked: { transform: [{ scale: 1.08 }], borderColor: '#fff' },
   icon: { fontSize: 16 },
   name: { color: '#fff', fontSize: 9, fontWeight: '800', textAlign: 'center' },

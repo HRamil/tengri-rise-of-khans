@@ -179,6 +179,7 @@ export interface StateResponse {
 }
 
 export const api = {
+  deleteAccount: (password: string) => call<{ ok: true }>('POST', '/api/me/delete', { password }),
   createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number }) =>
     call<GameSummary>('POST', '/api/games', b),
   joinGame: (code: string, civId: CivId) => call<GameSummary>('POST', '/api/games/join', { code, civId }),

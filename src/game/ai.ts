@@ -1,8 +1,10 @@
 import { ALL_TECHS, techCost } from './techs';
 import {
-  BUILDING_COST,
-  UNIT_COST,
   armyCount,
+  buildingCost,
+  unitCost,
+  upgradeBlocker,
+  upgradeCost,
   availableTechs,
   buildableHere,
   canAfford,
@@ -49,7 +51,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     .map((id) => ALL_TECHS[id])
     .sort((a, b) => a.tier - b.tier);
   for (const t of techs) {
-    if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId)) {
+    if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId, p.techs)) {
       tryOrder({ kind: 'research', techId: t.id });
       break;
     }
@@ -60,7 +62,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (t.owner !== pid) continue;
     for (const b of buildableHere(s, p, t)) {
       if (b === 'road' || b === 'walls' || b === 'port') continue;
-      if (canAfford(p.resources, BUILDING_COST[b])) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
+      if (canAfford(p.resources, buildingCost(p, b))) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
       break;
     }
   }
@@ -70,7 +72,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     for (const c of citiesOf(s, pid)) {
       if (s.tiles.some((t) => t.ownerCity === c.id && t.building?.type === 'port')) continue;
       const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('port'));
-      if (spot && canAfford(p.resources, BUILDING_COST.port)) tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'port' });
+      if (spot && canAfford(p.resources, buildingCost(p, 'port'))) tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'port' });
     }
 
   // 2b. train villagers for idle buildings (keep food for a first soldier), then put them to work
@@ -85,6 +87,13 @@ export function planAI(state: GameState, pid: string): Order[] {
   for (const c of citiesOf(s, pid)) {
     const idle = s.tiles.filter((t) => t.ownerCity === c.id && t.building && !t.building.worked && isWorkplace(t.building.type));
     for (const t of idle) tryOrder({ kind: 'assign', x: t.x, y: t.y, on: true });
+  }
+
+  // 2c. raise worked buildings when the tech is known and there is something to spare
+  for (const t of s.tiles) {
+    if (t.owner !== pid || !t.building?.worked || upgradeBlocker(p, t)) continue;
+    const cost = upgradeCost(p, t);
+    if (cost && canAfford(p.resources, cost)) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
   }
 
   // 3. units: capture, attack, advance (the AI only knows what it has seen)
@@ -148,7 +157,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   for (const c of citiesOf(s, pid)) {
     if (population(s, pid) >= popCap(s, pid)) break;
     const can = trainableUnits(s, p, c);
-    const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, UNIT_COST[t]));
+    const pick = pref.find((t) => can.includes(t) && canAfford(p.resources, unitCost(p, t)));
     if (pick) tryOrder({ kind: 'train', cityId: c.id, unitType: pick });
   }
   return orders;

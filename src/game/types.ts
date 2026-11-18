@@ -24,6 +24,8 @@ export interface Building {
   growIn: number;
   /** A villager works here. Buildings produce nothing without one. */
   worked: boolean;
+  /** 1–3. Missing = 1 (older saves). Raised with an 'upgrade' order once the tech is known. */
+  level?: number;
 }
 
 export interface Tile {
@@ -165,7 +167,9 @@ export type Order =
   | { kind: 'build'; x: number; y: number; building: BuildingType }
   | { kind: 'research'; techId: string }
   /** Send a villager to a building (on) or call them back (off) */
-  | { kind: 'assign'; x: number; y: number; on: boolean };
+  | { kind: 'assign'; x: number; y: number; on: boolean }
+  /** Raise a building one level (needs that level's tech) */
+  | { kind: 'upgrade'; x: number; y: number };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
@@ -186,6 +190,7 @@ export type GameEvent =
   | { kind: 'build'; playerId: string; x: number; y: number; building: BuildingType }
   | { kind: 'research'; playerId: string; techId: string }
   | { kind: 'assign'; playerId: string; x: number; y: number; on: boolean }
+  | { kind: 'upgrade'; playerId: string; x: number; y: number; level: number }
   | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
   | { kind: 'commander'; playerId: string; unitId: string; name: string }
   | { kind: 'kingDied'; playerId: string }

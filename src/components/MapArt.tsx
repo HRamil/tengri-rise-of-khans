@@ -4,7 +4,7 @@
  * react-native-svg so it looks the same on Android, iOS and web.
  */
 import type { ReactNode } from 'react';
-import { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
+import { Circle, Ellipse, G, Image as SvgImage, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import type { BuildingType, City, Tile, Unit } from '@/game/types';
 
@@ -124,19 +124,6 @@ function Bush({ x, y }: { x: number; y: number }) {
   );
 }
 
-function Deer({ x, y }: { x: number; y: number }) {
-  return (
-    <G transform={`translate(${x} ${y})`}>
-      <Ellipse cx={0} cy={1} rx={8} ry={2} fill="#000" opacity={0.18} />
-      <Path d="M-6 0 L-6 -6 M-3 0 L-3 -6 M3 0 L3 -6 M6 0 L6 -6" stroke="#6b4423" strokeWidth={1.6} />
-      <Ellipse cx={0} cy={-8} rx={8} ry={4} fill="#a8703f" />
-      <Path d="M6 -10 L9 -17 L12 -16 L10 -10 Z" fill="#a8703f" />
-      <Path d="M10 -17 L8 -22 M10 -17 L13 -21 M8 -20 L6 -21" stroke="#5d4127" strokeWidth={1.2} strokeLinecap="round" />
-      <Circle cx={-7} cy={-9} r={1.6} fill="#f3e5d0" />
-    </G>
-  );
-}
-
 function Fish({ x, y }: { x: number; y: number }) {
   return (
     <G transform={`translate(${x} ${y})`}>
@@ -148,9 +135,36 @@ function Fish({ x, y }: { x: number; y: number }) {
   );
 }
 
+// ---------- painted sprites ----------
+
+/** Painted (Nano Banana) sprites; anything not listed keeps its vector drawing */
+const SPRITE = {
+  hunter: { src: require('../../assets/map/hunter.png'), w: 30, h: 32.5 },
+  gatherer: { src: require('../../assets/map/gatherer.png'), w: 24, h: 27.4 },
+  lumber: { src: require('../../assets/map/lumber.png'), w: 30, h: 28.4 },
+  quarry: { src: require('../../assets/map/quarry.png'), w: 30, h: 22 },
+  goldmine: { src: require('../../assets/map/goldmine.png'), w: 32, h: 25 },
+  deer: { src: require('../../assets/map/deer.png'), w: 19, h: 25.3 },
+  bush: { src: require('../../assets/map/bush.png'), w: 24, h: 23 },
+} as const;
+
+/** A sprite standing with its bottom centre at (x, y) */
+function Sprite({ k, x, y }: { k: keyof typeof SPRITE; x: number; y: number }) {
+  const sp = SPRITE[k];
+  return (
+    <G>
+      <Ellipse cx={x} cy={y} rx={sp.w * 0.4} ry={sp.w * 0.12} fill="#000" opacity={0.18} />
+      <SvgImage href={sp.src} x={x - sp.w / 2} y={y - sp.h} width={sp.w} height={sp.h} preserveAspectRatio="xMidYMax meet" />
+    </G>
+  );
+}
+
 // ---------- buildings ----------
 
 function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: number; y: number }) {
+  if (type === 'hunter' || type === 'gatherer' || type === 'lumber' || type === 'quarry' || type === 'goldmine') {
+    return <Sprite k={type} x={x + 8} y={y + 6} />;
+  }
   switch (type) {
     case 'farm': {
       // a golden (or sprouting) field patch with furrows inside the tile
@@ -170,56 +184,6 @@ function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: 
         </G>
       );
     }
-    case 'hunter':
-      return (
-        <G transform={`translate(${x + 8} ${y + 2})`}>
-          <Ellipse cx={0} cy={1} rx={10} ry={3} fill="#000" opacity={0.18} />
-          <Polygon points="0,-18 -10,0 10,0" fill="#b07a45" />
-          <Polygon points="0,-18 0,0 10,0" fill="#8f6236" />
-          <Polygon points="0,-6 -3,0 3,0" fill="#3e2a18" />
-          <Path d="M0 -18 L-3 -22 M0 -18 L3 -22" stroke="#5d4127" strokeWidth={1.4} />
-        </G>
-      );
-    case 'gatherer':
-      return (
-        <G transform={`translate(${x + 10} ${y + 4})`}>
-          <Path d="M-8 -6 L8 -6 L6 0 L-6 0 Z" fill="#c68b4a" />
-          <Path d="M-7 -4 L7 -4 M-6 -2 L6 -2" stroke="#9c6a35" strokeWidth={0.8} />
-          <Circle cx={-3} cy={-8} r={2.6} fill="#e53935" />
-          <Circle cx={2} cy={-8.5} r={2.6} fill="#ef5350" />
-          <Circle cx={0} cy={-11} r={2.4} fill="#fbc02d" />
-        </G>
-      );
-    case 'lumber':
-      return (
-        <G transform={`translate(${x + 8} ${y + 4})`}>
-          <Rect x={-10} y={-6} width={16} height={4} rx={2} fill="#8d5a2b" />
-          <Rect x={-8} y={-10} width={16} height={4} rx={2} fill="#a0693a" />
-          <Circle cx={-10} cy={-4} r={2} fill="#e0b47c" />
-          <Circle cx={-8} cy={-8} r={2} fill="#e0b47c" />
-          <Path d="M10 -14 L4 -4" stroke="#6d4c2f" strokeWidth={1.6} />
-          <Path d="M10 -14 L14 -12 L12 -9 Z" fill="#cfd8dc" />
-        </G>
-      );
-    case 'quarry':
-      return (
-        <G transform={`translate(${x + 6} ${y + 4})`}>
-          <Polygon points="-10,0 -10,-6 -2,-8 -2,-2" fill="#cfcac0" />
-          <Polygon points="-2,-2 -2,-8 4,-6 4,0" fill="#a8a296" />
-          <Polygon points="2,0 2,-5 10,-6 10,-1" fill="#bcb6ab" />
-          <Path d="M-6 -12 L0 -16 M-3 -14 L-5 -10" stroke="#6d4c2f" strokeWidth={1.5} />
-        </G>
-      );
-    case 'goldmine':
-      return (
-        <G transform={`translate(${x + 8} ${y + 4})`}>
-          <Path d="M-8 0 L-8 -8 Q0 -16 8 -8 L8 0 Z" fill="#5d4037" />
-          <Path d="M-5 0 L-5 -7 Q0 -12 5 -7 L5 0 Z" fill="#1b1410" />
-          <Rect x={4} y={-4} width={8} height={4} fill="#8d6e63" />
-          <Circle cx={6} cy={-5} r={1.5} fill="#f7c948" />
-          <Circle cx={9} cy={-5.5} r={1.5} fill="#f7c948" />
-        </G>
-      );
     case 'fishery':
       return (
         <G transform={`translate(${x + 4} ${y + 6})`}>
@@ -244,6 +208,17 @@ function Building({ type, grow, x, y }: { type: BuildingType; grow: boolean; x: 
     default:
       return null;
   }
+}
+
+/** Gold pips under an upgraded building: one per level */
+function LevelPips({ x, y, level }: { x: number; y: number; level: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      {Array.from({ length: level }, (_, i) => (
+        <Polygon key={i} points={`${i * 7},-3.5 ${i * 7 + 3.5},0 ${i * 7},3.5 ${i * 7 - 3.5},0`} fill="#f7c948" stroke="#7a5414" strokeWidth={0.8} />
+      ))}
+    </G>
+  );
 }
 
 /** Little villager badge: worked (green) or idle (grey, "z") */
@@ -346,12 +321,14 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   }
   if (t.terrain === 'forest' && b?.type === 'lumber') out.push(<Pine key="p1" x={cx - 14} y={cy} s={0.8} />);
   if (t.terrain === 'mountain') out.push(<Mountain key="m" x={cx - 2} y={cy + 4} gold={t.resource === 'gold'} />);
-  if (t.resource === 'fruit' && b?.type !== 'farm') out.push(<Bush key="f" x={cx - 4} y={cy + 4} />);
-  if (t.resource === 'animal' && !b) out.push(<Deer key="d" x={cx - 2} y={cy + 6} />);
+  if (t.resource === 'fruit' && !b) out.push(<Sprite key="f" k="bush" x={cx - 4} y={cy + 6} />);
+  else if (t.resource === 'fruit' && b?.type !== 'farm' && b?.type !== 'gatherer') out.push(<Bush key="f" x={cx - 4} y={cy + 4} />);
+  if (t.resource === 'animal' && !b) out.push(<Sprite key="d" k="deer" x={cx - 2} y={cy + 7} />);
   if (t.resource === 'fish' && !b) out.push(<Fish key="fi" x={cx} y={cy + 4} />);
   if (b && b.type === 'port') out.push(<Building key="b" type="port" grow={false} x={cx} y={cy} />);
   if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
     out.push(<Building key="b" type={b.type} grow={b.growIn > 0} x={cx} y={cy} />);
+    if ((b.level ?? 1) > 1) out.push(<LevelPips key="lv" x={cx - 20} y={cy + 9} level={b.level ?? 1} />);
     if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
     else if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={false} />);
   }

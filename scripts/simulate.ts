@@ -8,7 +8,7 @@ import type { CivId, GameState, Order } from '../src/game/types';
 const GAMES = Number(process.argv[2] ?? 80);
 const wins: Record<string, number> = {};
 const played: Record<string, number> = {};
-const stats = { kingDied: 0, commander: 0, capture: 0, attack: 0 };
+const stats = { kingDied: 0, commander: 0, capture: 0, attack: 0, upgrade: 0, research: 0 };
 let rng = 12345;
 const r = () => ((rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648);
 
