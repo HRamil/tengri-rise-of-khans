@@ -327,6 +327,11 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   deep.resource = 'pearl';
   const ship = spawnUnit(s, p, 'boat', deep.x, deep.y);
   check(pearlGold(s, 'p0') === PEARL_GOLD, 'a ship on a pearl bed earns gold');
+  const shore = s.tiles.find((t) => (t.terrain === 'water' || t.terrain === 'ocean') && isCoast(s, t) && !unitAt(s, t.x, t.y))!;
+  shore.resource = 'pearl';
+  const ship2 = spawnUnit(s, p, 'boat', shore.x, shore.y);
+  check(pearlGold(s, 'p0') === PEARL_GOLD, 'a pearl next to land pays nothing');
+  delete s.units[ship2.id];
   delete s.units[ship.id];
   const gen = newGame({ seed: 5, size: 24, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
   check(gen.tiles.every((t) => t.resource !== 'fish' || isCoast(gen, t)), 'new maps put fish only at the coast');

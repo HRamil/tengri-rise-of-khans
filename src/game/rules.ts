@@ -850,7 +850,11 @@ export function caravanGold(s: GameState, pid: string): number {
 export const PEARL_GOLD = 2;
 
 export function pearlGold(s: GameState, pid: string): number {
-  return unitsOf(s, pid).filter((u) => isNaval(u.type) && tileAt(s, u.x, u.y)?.resource === 'pearl').length * PEARL_GOLD;
+  // pearls only count in open water: a bed next to land (older saves) pays nothing
+  return unitsOf(s, pid).filter((u) => {
+    const t = tileAt(s, u.x, u.y);
+    return isNaval(u.type) && t?.resource === 'pearl' && !isCoast(s, t);
+  }).length * PEARL_GOLD;
 }
 
 function cityHasPort(s: GameState, c: City): boolean {
