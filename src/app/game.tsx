@@ -689,11 +689,19 @@ export default function Game() {
       // tapping the selected unit again opens the tile/city under it
       if (target && !(selUnit && selUnit.id === target.id)) {
         setSel({ kind: "unit", id: target.id });
-        // soldiers answer; the ruler gives orders, he does not take them
-        if (target.owner === ME && target.type !== "king") sayReady();
+        // idle soldiers answer; the ruler gives orders, he does not take them.
+        // A soldier already carrying out an order this round (or just trained) stays quiet,
+        // so the player can tell by ear who is still free.
+        if (
+          target.owner === ME &&
+          target.type !== "king" &&
+          !target.fresh &&
+          !orders.some((o) => "unitId" in o && o.unitId === target.id)
+        )
+          sayReady();
       } else setSel({ kind: "tile", x, y });
     },
-    [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload, setRaidPick],
+    [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload, setRaidPick, orders],
   );
 
   const showRoundReplay = (pid: string) => {
