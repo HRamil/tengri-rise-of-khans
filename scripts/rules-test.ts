@@ -3,7 +3,7 @@
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, citiesOf, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -20,6 +20,7 @@ const fresh = () => {
   for (const p of s.players) {
     p.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
     p.met = [s.players.find((o) => o.id !== p.id)!.id];
+    p.techs.push('tore', 'embassy', 'covenant');
   }
   return s;
 };
@@ -249,6 +250,98 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const hpPeace = tileAt(s, orchard.x, orchard.y)!.building!.hp;
   s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'building' }] });
   check(tileAt(s, orchard.x, orchard.y)!.building!.hp !== undefined ? tileAt(s, orchard.x, orchard.y)!.building!.hp! >= (hpPeace ?? 10) : true, 'no raids at peace');
+}
+
+// --- diplomacy needs research: Elçilik for offers, Andlaşma for alliances ---
+{
+  let s = fresh();
+  s.players[0].techs = s.players[0].techs.filter((t) => t !== 'embassy' && t !== 'covenant');
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: { gold: 1 }, want: {}, treaty: 'peace' }] });
+  check(!s.diplomacy?.offers.length && s.lastEvents.some((e) => e.kind === 'fail'), 'no offers without Elçilik');
+  s.players[0].techs.push('embassy');
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: {}, want: {}, treaty: 'peace' }] });
+  check(s.diplomacy!.offers.length === 1, 'Elçilik allows a peace offer');
+  s.diplomacy!.offers = [];
+  s.diplomacy!.relations['p0|p1'] = 'peace';
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: {}, want: {}, treaty: 'alliance' }] });
+  check(!s.diplomacy!.offers.length, 'no alliance offer without Andlaşma');
+  s.players[0].techs.push('covenant');
+  s = round(s, { p0: [{ kind: 'offer', to: 'p1', give: {}, want: {}, treaty: 'alliance' }] });
+  check(s.diplomacy!.offers.length === 1, 'Andlaşma allows an alliance offer');
+}
+
+// --- market: exchange 3 -> 1, caravans between markets joined by road ---
+{
+  let s = fresh();
+  const p = s.players[0];
+  const cap = citiesOf(s, p.id)[0];
+  p.techs.push('farming', 'orchard', 'market');
+  p.resources = { food: 20, wood: 20, stone: 20, gold: 0 };
+  s = round(s, { p0: [{ kind: 'exchange', give: 'wood', get: 'gold' }] });
+  check(s.lastEvents.some((e) => e.kind === 'fail'), 'no exchange without a market');
+  const spot = s.tiles.find((t) => t.ownerCity === cap.id && t.terrain === 'field' && !t.resource && !t.cityId && !t.building && !unitAt(s, t.x, t.y))!;
+  s = round(s, { p0: [{ kind: 'build', x: spot.x, y: spot.y, building: 'market' }] });
+  check(tileAt(s, spot.x, spot.y)!.building?.type === 'market', 'a market was built');
+  const wood = s.players[0].resources.wood;
+  const gold = s.players[0].resources.gold;
+  s = round(s, { p0: [{ kind: 'exchange', give: 'wood', get: 'gold' }] });
+  check(s.players[0].resources.wood <= wood - 3 + 10 && s.players[0].resources.gold >= gold + 1, 'exchange 3 wood -> 1 gold');
+  // a second city with a market, joined to the first by a road
+  const other = Object.values(s.cities).find((c) => !c.owner)!;
+  other.owner = 'p0';
+  s.tiles.forEach((t) => {
+    if (Math.max(Math.abs(t.x - other.x), Math.abs(t.y - other.y)) <= 1) {
+      t.owner = 'p0';
+      t.ownerCity = other.id;
+    }
+  });
+  const m2 = s.tiles.find((t) => t.ownerCity === other.id && !t.cityId && (t.terrain === 'field' || t.terrain === 'forest' || t.terrain === 'mountain'))!;
+  m2.terrain = 'field';
+  delete m2.resource;
+  m2.building = { type: 'market', growIn: 0, worked: false, level: 1 };
+  const before = caravanGold(s, 'p0');
+  // lay a straight road between the two cities (on any land; water gets a road too, as if bridged)
+  const [a, b] = [citiesOf(s, 'p0').find((c) => c.isCapital)!, other];
+  let x = a.x;
+  let y = a.y;
+  while (x !== b.x || y !== b.y) {
+    x += Math.sign(b.x - x);
+    y += Math.sign(b.y - y);
+    const t = tileAt(s, x, y)!;
+    t.road = true;
+    t.owner = 'p0';
+  }
+  const after = caravanGold(s, 'p0');
+  check(before === 0 && after === 2 * CARAVAN_GOLD, `caravan gold between road-joined markets (${before} -> ${after})`);
+}
+
+// --- coast: fisheries only next to land, pearls in open water pay a ship ---
+{
+  const s = newGame({ seed: 5, size: 24, mapType: 'archipelago', players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const p = s.players[0];
+  p.techs.push('fishing');
+  const deep = s.tiles.find((t) => (t.terrain === 'water' || t.terrain === 'ocean') && !isCoast(s, t))!;
+  deep.resource = 'fish';
+  deep.owner = 'p0';
+  check(!buildableHere(s, p, deep).includes('fishery'), 'no fishery away from the coast');
+  deep.resource = 'pearl';
+  const ship = spawnUnit(s, p, 'boat', deep.x, deep.y);
+  check(pearlGold(s, 'p0') === PEARL_GOLD, 'a ship on a pearl bed earns gold');
+  delete s.units[ship.id];
+  const gen = newGame({ seed: 5, size: 24, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  check(gen.tiles.every((t) => t.resource !== 'fish' || isCoast(gen, t)), 'new maps put fish only at the coast');
+  check(gen.tiles.some((t) => t.resource === 'pearl') && gen.tiles.every((t) => t.resource !== 'pearl' || !isCoast(gen, t)), 'new maps have pearl beds in open water');
+}
+
+// --- team mode: teammates start allied and cannot turn on each other ---
+{
+  let s = newGame({ seed: 9, size: 16, teamMode: true, players: [{ civId: 'ottoman', isAI: false, team: 0 }, { civId: 'rome', isAI: false, team: 0 }, { civId: 'china', isAI: false, team: 1 }] });
+  check(relation(s, 'p0', 'p1') === 'alliance' && relation(s, 'p0', 'p2') === 'war', 'teammates start as allies, others at war');
+  s = round(s, { p0: [{ kind: 'declareWar', target: 'p1' }] });
+  check(relation(s, 'p0', 'p1') === 'alliance', 'no war on a teammate');
+  for (const c of citiesOf(s, 'p2')) c.owner = 'p0';
+  s = round(s, {});
+  check(!!s.over && (s.winners ?? []).includes('p0') && (s.winners ?? []).includes('p1'), 'the last team wins together');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

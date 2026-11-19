@@ -10,6 +10,7 @@ import { hasMet, score } from '@/game/rules';
 import type { Deal, GameState, Order, Resources, Treaty } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 import { fonts, theme } from './theme';
+import { hasTech } from '@/game/techs';
 import { Icon, type IconName } from './Icon';
 
 const offerKind = (treaty?: 'peace' | 'alliance'): IconName => (treaty === 'peace' ? 'peace' : treaty === 'alliance' ? 'alliance' : 'trade');
@@ -63,6 +64,10 @@ export function DiplomacyModal({
   const others = state.players.filter((p) => p.id !== me && (hasMet(state, me, p.id) || !p.alive));
   const tg = target ? state.players.find((p) => p.id === target) : undefined;
   const rel = tg ? relation(state, me, tg.id) : 'war';
+  // offers are learned: Elçilik for trade and peace, Andlaşma for alliances
+  const canTalk = hasTech(mine.techs, mine.civId, 'embassy');
+  const canAlly = canTalk && hasTech(mine.techs, mine.civId, 'covenant');
+  const teammate = !!tg && mine.team !== undefined && tg.team === mine.team;
 
   const reset = () => {
     setGive({});
@@ -168,18 +173,36 @@ export function DiplomacyModal({
                 <Text style={styles.sectionTitle}>
                   {civShort(tg.civId)}: {treatyText(rel)}
                 </Text>
+                {teammate ? (
+                  <View style={styles.lockRow}>
+                    <Icon name="alliance" size={20} />
+                    <Text style={[styles.small, { flex: 1, marginTop: 0 }]}>{t('Komanda yoldaşın: ittifaq oyunun sonuna qədər qalır.')}</Text>
+                  </View>
+                ) : null}
+                {!canTalk ? (
+                  <View style={styles.lockRow}>
+                    <Icon name="lock" size={20} />
+                    <Text style={[styles.small, { flex: 1, marginTop: 0 }]}>{t('Təklif göndərmək üçün "Elçilik" araşdırması lazımdır (Dövlət budağı, Törədən sonra). Müharibə elan etmək həmişə olar.')}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.row}>
-                  {rel === 'war' ? (
+                  {rel === 'war' && canTalk ? (
                     <Pressable style={[styles.btn, styles.peace]} onPress={() => send('peace')}>
                       <Text style={styles.btnTextDark}>🕊️ {t('Sülh təklif et')}{emptyDeal ? '' : ' ' + t('(+ aşağıdakı)')}</Text>
                     </Pressable>
                   ) : null}
-                  {rel === 'peace' ? (
-                    <Pressable style={[styles.btn, styles.peace]} onPress={() => send('alliance')}>
-                      <Text style={styles.btnTextDark}>🤝 {t('İttifaq təklif et')}</Text>
-                    </Pressable>
+                  {rel === 'peace' && canTalk && !state.teamMode ? (
+                    canAlly ? (
+                      <Pressable style={[styles.btn, styles.peace]} onPress={() => send('alliance')}>
+                        <Text style={styles.btnTextDark}>🤝 {t('İttifaq təklif et')}</Text>
+                      </Pressable>
+                    ) : (
+                      <View style={[styles.btn, styles.lockedBtn]}>
+                        <Text style={styles.btnText}>🔒 {t('İttifaq: "Andlaşma" araşdırması lazımdır')}</Text>
+                      </View>
+                    )
                   ) : null}
-                  {rel !== 'war' ? (
+                  {rel !== 'war' && !teammate ? (
                     <Pressable style={[styles.btn, styles.war]} onPress={() => addOrder({ kind: 'declareWar', target: tg.id })}>
                       <Text style={styles.btnText}>⚔️ {rel === 'alliance' ? t('İttifaqı poz, müharibə') : t('Müharibə elan et')}</Text>
                     </Pressable>
@@ -189,6 +212,8 @@ export function DiplomacyModal({
                   {t('Sülhdə bir-birinizə hücum edə və şəhər tuta bilməzsiniz. Müttəfiqlər həm də bir-birinin gördüyünü görür və birlikdə qalib gəlir.')}
                 </Text>
 
+                {canTalk ? (
+                <>
                 <Text style={styles.sub}>⚖️ {t('Ticarət — sən verirsən')}</Text>
                 <View style={styles.steps}>
                   {RES.map((k) => (
@@ -223,6 +248,8 @@ export function DiplomacyModal({
                 <Pressable style={[styles.btn, styles.yes, emptyDeal && { opacity: 0.4 }]} disabled={emptyDeal} onPress={() => send()}>
                   <Text style={styles.btnTextDark}>📨 {t('Ticarət təklifi göndər')}</Text>
                 </Pressable>
+                </>
+                ) : null}
               </View>
             ) : null}
 
@@ -300,6 +327,8 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: theme.panel2, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 9, borderWidth: 1, borderColor: 'transparent' },
   chipOn: { borderColor: theme.gold, backgroundColor: '#3b3a4a' },
   chipText: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.panel2, borderRadius: 12, padding: 10, marginTop: 6 },
+  lockedBtn: { opacity: 0.7 },
   close: { backgroundColor: theme.panel2, borderRadius: 14, padding: 13, alignItems: 'center', marginTop: 8, borderWidth: 1, borderColor: theme.line },
   closeText: { color: theme.text, fontWeight: '700', fontSize: 15 },
 });

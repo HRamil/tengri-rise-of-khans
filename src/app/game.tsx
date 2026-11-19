@@ -70,6 +70,7 @@ import {
   buildingHp,
   buildingMaxHp,
   repairCost,
+  PEARL_GOLD,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
@@ -79,6 +80,7 @@ import { api, subscribe } from "@/net/api";
 import { attackSound, sayReady } from "@/audio/sound";
 import { clearLocal, loadLocal, saveLocal } from "@/game/save";
 import { Icon, type IconName } from "@/components/Icon";
+import { MarketPanel } from "@/components/MarketPanel";
 import { BuildingHpBar, RaidButtons } from "@/components/RaidChoices";
 import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
 
@@ -1435,6 +1437,7 @@ function Panel({
     animal: tr("heyvan"),
     fish: tr("balıq"),
     gold: tr("qızıl damarı"),
+    pearl: tr("mirvari"),
   };
   const b = t.building;
   const workCity = t.ownerCity ? state.cities[t.ownerCity] : undefined;
@@ -1474,7 +1477,11 @@ function Panel({
           </Text>
         </Pressable>
       ) : null}
-      {t.resource && !b ? (
+      {t.resource === "pearl" ? (
+        <Text style={styles.small}>
+          🪙 {tr("Mirvari yatağı: gəmin burada dayandıqca hər tur +{g} qızıl. Düşmən gəmisi gəlib tuta bilər.", { g: PEARL_GOLD })}
+        </Text>
+      ) : t.resource && !b ? (
         <Text style={styles.small}>
           {tr("Burada {res} var. Qazanc üçün bina tik və ora kəndli göndər.", { res: resNames[t.resource] })}
         </Text>
@@ -1536,6 +1543,7 @@ function Panel({
             : tr("Burada tikmək üçün araşdırma lazımdır.")}
         </Text>
       ) : null}
+      {b?.type === "market" && t.owner === ME ? <MarketPanel state={state} me={ME} tile={t} onOrder={addOrder} /> : null}
       {b?.type === "port" ? (
         <Text style={styles.small}>
           ⚓ {tr("Liman: bu şəhərdə gəmi hazırlamaq olar (Balıqçılıq — qayıq, Gəmiçilik — döyüş gəmisi).")}

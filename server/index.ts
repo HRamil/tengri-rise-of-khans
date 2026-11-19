@@ -95,6 +95,8 @@ interface Seat {
   userId: string;
   name: string;
   civId: CivId;
+  /** team mode: the team this player joined in the lobby (missing = let the game place them) */
+  team?: number;
 }
 
 interface Game {
@@ -103,7 +105,18 @@ interface Game {
   hostId: string;
   status: 'lobby' | 'playing' | 'over';
   createdAt: number;
-  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: MapType; winMode?: WinMode; scoreLimit?: number; difficulty?: Difficulty };
+  settings: {
+    sizeId: string;
+    aiCount: number;
+    maxHumans: number;
+    turnSeconds: number;
+    mapType?: MapType;
+    winMode?: WinMode;
+    scoreLimit?: number;
+    difficulty?: Difficulty;
+    /** team mode: players per alliance (2-4); missing = everyone for themselves */
+    teamSize?: number;
+  };
   seats: Seat[];
   state?: GameState;
   /** orders submitted for the current round, by player id */
@@ -197,20 +210,43 @@ function pidOf(g: Game, userId: string): string | undefined {
   return i >= 0 ? `p${i}` : undefined;
 }
 
+/** team mode: how many alliances the lobby offers */
+function teamCount(g: Game): number {
+  const size = g.settings.teamSize ?? 0;
+  return size ? Math.max(1, Math.ceil(g.settings.maxHumans / size)) : 0;
+}
+
+/** team mode: players who chose no team are dealt out at random to the teams with room */
+function dealTeams(g: Game) {
+  const size = g.settings.teamSize ?? 0;
+  if (!size) return;
+  const n = teamCount(g);
+  const count = (t: number) => g.seats.filter((x) => x.team === t).length;
+  const free = g.seats.filter((x) => x.team === undefined || x.team >= n).sort(() => Math.random() - 0.5);
+  for (const seat of free) {
+    // the smallest team with room (ties at random)
+    const open = Array.from({ length: n }, (_, i) => i).filter((t) => count(t) < size);
+    const pick = open.sort((a, b) => count(a) - count(b) || Math.random() - 0.5)[0];
+    seat.team = pick ?? 0;
+  }
+}
+
 function startGame(g: Game) {
   const size = MAP_SIZES.find((m) => m.id === g.settings.sizeId) ?? MAP_SIZES[1];
   const taken = new Set(g.seats.map((s) => s.civId));
   const aiCivs = CIV_LIST.filter((c) => !taken.has(c.id))
     .sort(() => Math.random() - 0.5)
     .slice(0, g.settings.aiCount);
+  dealTeams(g);
   g.state = newGame({
     size: size.size,
     mapType: g.settings.mapType,
     winMode: g.settings.winMode,
     scoreLimit: g.settings.scoreLimit,
     difficulty: g.settings.difficulty,
+    teamMode: !!g.settings.teamSize,
     players: [
-      ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name })),
+      ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name, team: g.settings.teamSize ? s.team : undefined })),
       ...aiCivs.map((c) => ({ civId: c.id, isAI: true })),
     ],
   });
@@ -273,7 +309,8 @@ function summary(g: Game, userId?: string) {
     status: g.status,
     hostId: g.hostId,
     settings: g.settings,
-    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, isYou: s.userId === userId })),
+    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, isYou: s.userId === userId, team: s.team })),
+    teams: teamCount(g),
     round: g.state?.round,
     maxRounds: g.state?.maxRounds,
     yourTurn: !!(g.state && userId && g.status === 'playing' && waitingFor(g).includes(pidOf(g, userId) ?? '')),
@@ -695,7 +732,7 @@ app.post('/api/invites/dismiss', auth, (req, res) => {
 
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty } = req.body ?? {};
+  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const size = MAP_SIZES.find((m) => m.id === sizeId);
   if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
@@ -716,6 +753,8 @@ app.post('/api/games', auth, (req, res) => {
       winMode: WIN_MODES.some((m) => m.id === winMode) ? winMode : 'score',
       scoreLimit: SCORE_LIMITS.includes(Number(scoreLimit)) ? Number(scoreLimit) : 5000,
       difficulty: DIFFICULTIES.some((d) => d.id === difficulty) ? difficulty : 'normal',
+      // alliances of 2-4; a single alliance only makes sense against the computer
+      teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
     },
     seats: [{ userId: u.id, name: u.name, civId }],
     orders: {},
@@ -737,6 +776,27 @@ app.post('/api/games/join', auth, (req, res) => {
   if (g.seats.some((s) => s.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);
   g.seats.push({ userId: u.id, name: u.name, civId });
   u.invites = u.invites?.filter((x) => x.gameId !== g.id);
+  saveGame(g);
+  ping(g);
+  res.json(summary(g, u.id));
+});
+
+// team mode lobby: join an alliance, or step back to "deal me in at random" (team: null)
+app.post('/api/games/:id/team', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  if (!g || !g.seats.some((s) => s.userId === u.id)) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'lobby') return bad(res, 'Oyun artıq başlayıb');
+  if (!g.settings.teamSize) return bad(res, 'Bu oyunda ittifaq modu yoxdur');
+  const seat = g.seats.find((s) => s.userId === u.id)!;
+  const raw = req.body?.team;
+  if (raw === null || raw === undefined) delete seat.team;
+  else {
+    const team = Number(raw);
+    if (!Number.isInteger(team) || team < 0 || team >= teamCount(g)) return bad(res, 'Belə ittifaq yoxdur');
+    if (seat.team !== team && g.seats.filter((s) => s.team === team).length >= g.settings.teamSize) return bad(res, 'Bu ittifaq doludur');
+    seat.team = team;
+  }
   saveGame(g);
   ping(g);
   res.json(summary(g, u.id));

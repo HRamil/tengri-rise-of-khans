@@ -136,6 +136,41 @@ function Fish({ x, y }: { x: number; y: number }) {
   );
 }
 
+/** An open oyster with a pearl, a glint on the water */
+function Pearl({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Ellipse cx={0} cy={3} rx={9} ry={2.6} fill="#0f3e66" opacity={0.35} />
+      <Path d="M-8 1 Q0 7 8 1 Q0 4 -8 1 Z" fill="#c9b8a6" stroke="#5b4a3d" strokeWidth={0.8} />
+      <Path d="M-8 1 Q-6 -7 0 -8 Q6 -7 8 1 Q0 -2 -8 1 Z" fill="#e7d9c9" stroke="#5b4a3d" strokeWidth={0.8} />
+      <Path d="M-5 -2 L-3 -6 M0 -3 L0 -7 M5 -2 L3 -6" stroke="#b9a48f" strokeWidth={0.7} />
+      <Circle cx={0} cy={1.2} r={2.6} fill="#fbfaf7" stroke="#9fb3c8" strokeWidth={0.6} />
+      <Circle cx={-0.8} cy={0.4} r={0.8} fill="#ffffff" />
+      <Path d="M9 -8 L10 -5 L13 -4 L10 -3 L9 0 L8 -3 L5 -4 L8 -5 Z" fill="#ffffff" opacity={0.85} />
+    </G>
+  );
+}
+
+/** A bazaar stall: striped awning over a counter of goods */
+function Stall({ x, y, awning, s = 1 }: { x: number; y: number; awning: string; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Polygon points="-10,0 0,5 10,0 0,-5" fill="#000" opacity={0.12} />
+      <Rect x={-9} y={-7} width={18} height={6} fill="#a1785a" />
+      <Rect x={-9} y={-7} width={18} height={1.6} fill="#c8a07a" />
+      <Path d="M-9 -7 L-9 -18 M9 -7 L9 -18" stroke="#6d4c30" strokeWidth={1.4} />
+      <Path d="M-11 -17 L11 -17 L9 -12 L-9 -12 Z" fill={awning} />
+      {[-7, -1, 5].map((sx) => (
+        <Path key={sx} d={`M${sx} -17 L${sx + 3} -17 L${sx + 2.6} -12 L${sx - 0.4} -12 Z`} fill="#f6efe2" />
+      ))}
+      <Circle cx={-5} cy={-8.5} r={2} fill="#e0a43a" />
+      <Circle cx={-1.5} cy={-8.8} r={1.8} fill="#c0392b" />
+      <Rect x={2} y={-11} width={4} height={3.6} rx={0.8} fill="#7e9a52" />
+      <Ellipse cx={7} cy={-8.6} rx={1.6} ry={2} fill="#8d6e4a" />
+    </G>
+  );
+}
+
 // ---------- painted sprites ----------
 
 /** Painted (Nano Banana) sprites; anything not listed keeps its vector drawing */
@@ -524,6 +559,17 @@ function Building({ type, grow, level = 1, x, y }: { type: BuildingType; grow: b
           {lv === 3 ? <FishBoat x={-2} y={12} s={0.85} /> : null}
         </G>
       );
+    case 'market':
+      // two stalls and a pile of sacks: the caravan stop of the city
+      return (
+        <G>
+          <Ellipse cx={x} cy={y + 4} rx={22} ry={7} fill="#c9a66b" opacity={0.55} />
+          <Stall x={x - 9} y={y + 1} awning="#c0392b" />
+          <Stall x={x + 10} y={y + 6} awning="#2a9d8f" s={0.9} />
+          <Ellipse cx={x - 2} cy={y + 10} rx={3.4} ry={2.4} fill="#d8c08f" stroke="#8a6d3b" strokeWidth={0.6} />
+          <Ellipse cx={x + 2} cy={y + 11.5} rx={3} ry={2.2} fill="#cdb27d" stroke="#8a6d3b" strokeWidth={0.6} />
+        </G>
+      );
     case 'port':
       return (
         <G transform={`translate(${x} ${y + 4})`}>
@@ -541,19 +587,20 @@ function Building({ type, grow, level = 1, x, y }: { type: BuildingType; grow: b
   }
 }
 
-/** Little villager badge: worked (green) or idle (grey, "z") */
-function Worker({ x, y, worked }: { x: number; y: number; worked: boolean }) {
+/**
+ * An empty building of mine: a dashed amber frame around the tile and a "worker wanted"
+ * badge (a hat over an empty outline), so idle buildings stand out on the map.
+ */
+function Idle({ cx, cy }: { cx: number; cy: number }) {
   return (
-    <G transform={`translate(${x} ${y})`}>
-      <Circle cx={0} cy={0} r={6.5} fill={worked ? '#2e7d32' : '#757575'} stroke="#fff" strokeWidth={1.4} />
-      {worked ? (
-        <G>
-          <Circle cx={0} cy={-2} r={2} fill="#f1c9a0" />
-          <Path d="M-3 3.5 Q0 -0.5 3 3.5 Z" fill="#fff" />
-        </G>
-      ) : (
-        <Path d="M-2.5 -2.5 L2.5 -2.5 L-2.5 2.5 L2.5 2.5" stroke="#fff" strokeWidth={1.4} fill="none" />
-      )}
+    <G>
+      <Polygon points={diamond(cx, cy, 4)} fill="none" stroke="#f2a33a" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" opacity={0.95} />
+      <G transform={`translate(${cx + 18} ${cy + 4})`}>
+        <Circle cx={0} cy={0} r={8} fill="#f2a33a" stroke="#1d1733" strokeWidth={1.4} />
+        <Circle cx={0} cy={-1.4} r={2.2} fill="none" stroke="#1d1733" strokeWidth={1.2} strokeDasharray="1.6 1.2" />
+        <Path d="M-3.6 4.6 Q0 0.8 3.6 4.6" fill="none" stroke="#1d1733" strokeWidth={1.2} strokeDasharray="1.6 1.2" />
+        <Path d="M-4.6 -3.2 L0 -6.6 L4.6 -3.2 Z" fill="#fff3c4" stroke="#1d1733" strokeWidth={0.9} strokeLinejoin="round" />
+      </G>
     </G>
   );
 }
@@ -631,6 +678,11 @@ export function CityArt({ c, cx, cy, color }: { c: City; cx: number; cy: number;
 
 // ---------- tile decorations ----------
 
+/** buildings that need a villager (not roads, walls, ports, markets) */
+function isWorkplaceType(type: BuildingType): boolean {
+  return type !== 'road' && type !== 'walls' && type !== 'port' && type !== 'market';
+}
+
 export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; me: string }) {
   const out: ReactNode[] = [];
   const b = t.building;
@@ -645,12 +697,13 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   else if (t.resource === 'fruit' && b?.type !== 'farm' && b?.type !== 'gatherer') out.push(<Bush key="f" x={cx - 4} y={cy + 4} />);
   if (t.resource === 'animal' && !b) out.push(<Sprite key="d" k="deer" x={cx - 2} y={cy + 7} />);
   if (t.resource === 'fish' && !b) out.push(<Fish key="fi" x={cx} y={cy + 4} />);
+  if (t.resource === 'pearl') out.push(<Pearl key="pe" x={cx} y={cy + 2} />);
   if (b && b.type === 'port') out.push(<Building key="b" type="port" grow={false} x={cx} y={cy} />);
   if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
     // the level shows in the building itself (no stars under it)
     out.push(<Building key="b" type={b.type} grow={b.growIn > 0} level={b.level ?? 1} x={cx} y={cy} />);
     if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
-    else if (t.owner === me) out.push(<Worker key="w" x={cx + 20} y={cy + 8} worked={false} />);
+    else if (t.owner === me && isWorkplaceType(b.type)) out.push(<Idle key="w" cx={cx} cy={cy} />);
   }
   return out.length ? <G key={`dec${k}`}>{out}</G> : null;
 }

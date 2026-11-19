@@ -32,7 +32,9 @@ export const DATA_EN: DataTable = {
     plough: ['Iron plough', 'Farm level 3 (5 food)'],
     granary: ['Granary', 'Building a farm grows the city twice as much'],
     orchard: ['Orchards', 'Orchard level 2 (2 food)'],
-    market: ['Market', 'Every city +1 gold'],
+    market: ['Market', 'Market: build a market (trade 3→1, caravan gold between markets joined by road), every city +1 gold'],
+    embassy: ['Embassy', 'Trade and peace offers to other nations'],
+    covenant: ['Covenant', 'Alliance offers'],
     trade: ['Trade route', 'City linked to the capital by road +1 gold'],
     caravan: ['Caravanserai', 'City linked to the capital by road another +1 gold'],
     horsemanship: ['Horsemanship', 'Train riders'],
@@ -133,7 +135,7 @@ export const DATA_EN: DataTable = {
     longbowman: 'Longbowman', chukonu: 'Chu-ko-nu crossbowman', keshik: 'Keshik', samurai: 'Samurai', king: 'Ruler', commander: 'Commander', villager: 'Villager',
   },
   buildings: {
-    hunter: 'Hunting lodge', gatherer: 'Orchard', farm: 'Farm', lumber: 'Lumber camp', quarry: 'Quarry', goldmine: 'Gold mine', fishery: 'Fishery', port: 'Port', road: 'Road', walls: 'Walls',
+    hunter: 'Hunting lodge', gatherer: 'Orchard', farm: 'Farm', lumber: 'Lumber camp', quarry: 'Quarry', goldmine: 'Gold mine', fishery: 'Fishery', port: 'Port', road: 'Road', walls: 'Walls', market: 'Market',
   },
   branches: { economy: 'Land', riding: 'Horse', forest: 'Forest', mining: 'Mountain', navy: 'Sea', state: 'State' },
 };

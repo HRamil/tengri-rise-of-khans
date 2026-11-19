@@ -1,5 +1,6 @@
 // Diplomacy: war / peace / alliance, offers (resources, cities, treaties) and the computer's choices.
 import type { Deal, Diplomacy, GameEvent, GameState, Offer, Player, Resources, Treaty } from './types';
+import { hasTech } from './techs';
 
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
 export const RES_ICON: Record<keyof Resources, string> = { food: '🍖', wood: '🪵', stone: '🪨', gold: '🪙' };
@@ -184,6 +185,9 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
   const last = d.lastOffer ?? {};
   const canOffer = (to: string, gap: number) => s.round - (last[`${pid}>${to}`] ?? -99) >= gap && !d.offers.some((o) => o.from === pid && o.to === to);
   const mine = power(s, pid);
+  // offers must be learned: Elçilik for trade and peace, Andlaşma for alliances
+  const canTalk = hasTech(me.techs, me.civId, 'embassy');
+  const canAlly = canTalk && hasTech(me.techs, me.civId, 'covenant') && !s.teamMode;
 
   // what happened to us last round
   const losses: Record<string, number> = {};
@@ -199,7 +203,7 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
     if (rel === 'war') {
       const beaten = (losses[other.id] ?? 0) > 0 && mine <= theirs * 1.1;
       const outmatched = mine < theirs * 0.6 && (losses[other.id] ?? 0) > 0;
-      if ((beaten || outmatched) && canOffer(other.id, 4)) {
+      if (canTalk && (beaten || outmatched) && canOffer(other.id, 4)) {
         const tribute = Math.min(me.resources.gold, 2 + 2 * (losses[other.id] ?? 0));
         out.push({ kind: 'offer', to: other.id, give: tribute > 0 ? { gold: tribute } : {}, want: {}, treaty: 'peace' });
       }
@@ -212,12 +216,12 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
       const ratio = diff === 'khagan' ? 1.3 : diff === 'hard' ? 1.7 : bored ? 1.3 : 2.2;
       const minAge = diff === 'khagan' ? 5 : diff === 'hard' ? 7 : 10;
       const chance = diff === 'khagan' ? 0.35 : diff === 'hard' ? 0.2 : bored ? 0.3 : 0.12;
-      if (diff !== 'easy' && age >= minAge && mine > theirs * ratio && rnd() < chance) out.push({ kind: 'declareWar', target: other.id });
-      else if (age >= 4 && canOffer(other.id, 8) && rnd() < 0.15) {
+      if (diff !== 'easy' && age >= minAge && mine > theirs * ratio && rnd() < chance && (me.team === undefined || me.team !== other.team)) out.push({ kind: 'declareWar', target: other.id });
+      else if (canAlly && age >= 4 && canOffer(other.id, 8) && rnd() < 0.15) {
         out.push({ kind: 'offer', to: other.id, give: {}, want: {}, treaty: 'alliance' });
       }
     }
-    if (rel !== 'war' && canOffer(other.id, 5)) {
+    if (canTalk && rel !== 'war' && canOffer(other.id, 5)) {
       // swap a big pile for something we lack
       const rich = (['food', 'wood', 'stone', 'gold'] as const).find((k) => me.resources[k] >= 16);
       const poor = (['food', 'wood', 'stone', 'gold'] as const).find((k) => me.resources[k] <= 2 && k !== rich);

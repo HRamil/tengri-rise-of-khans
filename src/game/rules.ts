@@ -60,6 +60,7 @@ export const BUILDING_COST: Record<BuildingType, Partial<Resources>> = {
   port: { wood: 3 },
   road: { wood: 1 },
   walls: { stone: 5, wood: 2 },
+  market: { wood: 3, stone: 2 },
 };
 
 export const BUILDING_NAMES: Record<BuildingType, string> = {
@@ -73,6 +74,7 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   port: 'Liman',
   road: 'Yol',
   walls: 'Divar',
+  market: 'Bazar',
 };
 
 export type Workplace = 'hunter' | 'gatherer' | 'farm' | 'lumber' | 'quarry' | 'goldmine' | 'fishery';
@@ -357,7 +359,7 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
 
 /** Buildings that need a villager to produce (roads, walls and ports don't) */
 export function isWorkplace(type: BuildingType): boolean {
-  return type !== 'road' && type !== 'walls' && type !== 'port';
+  return type !== 'road' && type !== 'walls' && type !== 'port' && type !== 'market';
 }
 
 // ---------- raids: burning fields and killing villagers ----------
@@ -439,9 +441,11 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   if (t.terrain === 'forest' && unlocked.has('lumber')) out.push('lumber');
   if (t.terrain === 'mountain' && t.resource === 'gold' && unlocked.has('goldmine')) out.push('goldmine');
   else if (t.terrain === 'mountain' && unlocked.has('quarry')) out.push('quarry');
-  if (t.terrain === 'water' && t.resource === 'fish' && unlocked.has('fishery')) out.push('fishery');
-  // a port goes on shallow water next to your own land
+  // fisheries and ports only on water right at the coast (open water far from land has pearls instead)
+  if (t.terrain === 'water' && t.resource === 'fish' && unlocked.has('fishery') && isCoast(s, t)) out.push('fishery');
   if (t.terrain === 'water' && unlocked.has('port') && neighbors(s, t.x, t.y).some((n) => isLand(n) && n.owner === p.id)) out.push('port');
+  // one market per city, on open land
+  if (t.terrain === 'field' && !t.resource && unlocked.has('market') && t.ownerCity && !cityHasMarket(s, t.ownerCity)) out.push('market');
   return out;
 }
 
@@ -768,7 +772,85 @@ export function playerIncome(s: GameState, p: Player): Resources {
     }
   }
   if (p.techs.includes('observatory')) r.gold += 2;
+  r.gold += caravanGold(s, p.id) + pearlGold(s, p.id);
   return r;
+}
+
+// ---------- coast, markets, caravans, pearls ----------
+
+/** Water right next to land (fisheries and ports go here) */
+export function isCoast(s: GameState, t: Tile): boolean {
+  return (t.terrain === 'water' || t.terrain === 'ocean') && neighbors(s, t.x, t.y).some(isLand);
+}
+
+export function cityHasMarket(s: GameState, cityId: string): boolean {
+  return s.tiles.some((t) => t.ownerCity === cityId && t.building?.type === 'market');
+}
+
+export function marketsOf(s: GameState, pid: string): Tile[] {
+  return s.tiles.filter((t) => t.owner === pid && t.building?.type === 'market');
+}
+
+/** At a market: give 3, get 1 */
+export const EXCHANGE_RATE = 3;
+
+/** Gold a caravan brings to each end of a road between two markets */
+export const CARAVAN_GOLD = 2;
+/** A market earns from at most this many partners */
+export const CARAVAN_MAX = 3;
+
+/**
+ * Caravans: markets joined by roads (city squares count as road) through your own or your
+ * allies' land trade with each other. For each market: the other markets it reaches.
+ */
+export function caravanLinks(s: GameState, pid: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const mine = marketsOf(s, pid);
+  if (!mine.length) return out;
+  const friends = new Set([pid, ...allies(s, pid)]);
+  const isNode = (t: Tile) => (t.road || !!t.cityId) && !!t.owner && friends.has(t.owner);
+  const markets = s.tiles.filter((t) => t.building?.type === 'market' && t.owner && friends.has(t.owner));
+  // road networks: flood each component once
+  const comp = new Map<number, number>();
+  let next = 0;
+  for (const t of s.tiles) {
+    const i0 = t.y * s.width + t.x;
+    if (!isNode(t) || comp.has(i0)) continue;
+    const id = next++;
+    const q = [t];
+    comp.set(i0, id);
+    while (q.length) {
+      const c = q.pop()!;
+      for (const n of neighbors(s, c.x, c.y)) {
+        const ni = n.y * s.width + n.x;
+        if (comp.has(ni) || !isNode(n)) continue;
+        comp.set(ni, id);
+        q.push(n);
+      }
+    }
+  }
+  // a market joins every network that touches it
+  const nets = (m: Tile) => new Set(neighbors(s, m.x, m.y).map((n) => comp.get(n.y * s.width + n.x)).filter((x): x is number => x !== undefined));
+  const netsOf = new Map(markets.map((m) => [m, nets(m)]));
+  for (const m of mine) {
+    const a = netsOf.get(m)!;
+    const partners = markets.filter((o) => o !== m && [...netsOf.get(o)!].some((x) => a.has(x))).map((o) => `${o.x},${o.y}`);
+    out.set(`${m.x},${m.y}`, partners);
+  }
+  return out;
+}
+
+export function caravanGold(s: GameState, pid: string): number {
+  let g = 0;
+  for (const partners of caravanLinks(s, pid).values()) g += CARAVAN_GOLD * Math.min(CARAVAN_MAX, partners.length);
+  return g;
+}
+
+/** Gold a ship earns each round while it holds a pearl bed */
+export const PEARL_GOLD = 2;
+
+export function pearlGold(s: GameState, pid: string): number {
+  return unitsOf(s, pid).filter((u) => isNaval(u.type) && tileAt(s, u.x, u.y)?.resource === 'pearl').length * PEARL_GOLD;
 }
 
 function cityHasPort(s: GameState, c: City): boolean {

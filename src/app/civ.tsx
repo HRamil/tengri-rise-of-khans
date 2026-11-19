@@ -34,6 +34,8 @@ export default function CivSelect() {
   const [sel, setSel] = useState<CivId>("europeanHuns");
   const [picked, setPicked] = useState<CivId[]>(["europeanHuns"]);
   const [humans, setHumans] = useState(2);
+  /** online team mode: players per alliance, 0 = everyone for themselves */
+  const [teamSize, setTeamSize] = useState(0);
   const [turnSeconds, setTurnSeconds] = useState(180);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -46,6 +48,8 @@ export default function CivSelect() {
   const size = MAP_SIZES.find((m) => m.id === sizeId)!;
   const [rivals, setRivals] = useState(mode === "ai" ? size.defaultRivals : 0);
   const civ = CIVS[sel];
+  // an alliance size works if it fits the players, and one single alliance needs computer rivals
+  const teamOk = (n: number) => n >= 2 && n <= humans && (Math.ceil(humans / n) > 1 || rivals > 0);
   // human seats on this map: hotseat players or online seats
   const seats =
     mode === "hotseat" ? picked.length : mode === "create" ? humans : 1;
@@ -113,6 +117,7 @@ export default function CivSelect() {
                 winMode,
                 scoreLimit,
                 difficulty,
+                teamSize: teamOk(teamSize) ? teamSize : undefined,
               })
             : await api.joinGame(params.code ?? "", sel);
         router.replace({ pathname: "/lobby", params: { id: g.id } });
@@ -245,6 +250,28 @@ export default function CivSelect() {
                     </Pressable>
                   ))}
                 </View>
+                <Text style={styles.section}>{tr("İttifaq modu")}</Text>
+                <View style={styles.pills}>
+                  {[0, 2, 3, 4].map((n) => (
+                    <Pressable
+                      key={n}
+                      disabled={!!n && !teamOk(n)}
+                      onPress={() => setTeamSize(n)}
+                      style={[styles.pill, (teamOk(teamSize) ? teamSize : 0) === n && styles.pillOn, !!n && !teamOk(n) && { opacity: 0.35 }]}
+                    >
+                      <Text style={[styles.pillText, (teamOk(teamSize) ? teamSize : 0) === n && styles.pillTextOn]}>
+                        {n ? tr("{n} nəfərlik", { n }) : tr("Yox")}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.summary}>
+                  {teamOk(teamSize)
+                    ? Math.ceil(humans / teamSize) > 1
+                      ? tr("{k} ittifaq, hər biri {n} nəfər. Gözləmə otağında hər kəs istədiyi ittifaqa keçir, qalanları oyun təsadüfi bölür. Sonda qalan ittifaq birlikdə qalib olur.", { k: Math.ceil(humans / teamSize), n: teamSize })
+                      : tr("Hamınız bir ittifaqsınız: birlikdə kompüterə qarşı.")
+                    : tr("Hər kəs özü üçün oynayır.")}
+                </Text>
                 <Text style={styles.section}>{tr("Tur vaxtı")}</Text>
                 <View style={styles.pills}>
                   {TURN_TIMES.map((t) => (

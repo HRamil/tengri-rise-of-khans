@@ -169,8 +169,10 @@ export interface GameSummary {
   id: string;
   code: string;
   status: 'lobby' | 'playing' | 'over';
-  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string };
-  seats: { name: string; civId: CivId; isYou: boolean }[];
+  settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string; teamSize?: number };
+  seats: { name: string; civId: CivId; isYou: boolean; team?: number }[];
+  /** team mode: number of alliances (0 = no teams) */
+  teams?: number;
   round?: number;
   maxRounds?: number;
   yourTurn: boolean;
@@ -225,12 +227,14 @@ export const api = {
   invite: (gameId: string, friendId: string) => call<{ ok: true }>('POST', `/api/games/${gameId}/invite`, { friendId }),
   dismissInvite: (gameId: string) => call<{ ok: true }>('POST', '/api/invites/dismiss', { gameId }),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', '/api/me/delete', { password }),
-  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string }) =>
+  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string; teamSize?: number }) =>
     call<GameSummary>('POST', '/api/games', b),
   joinGame: (code: string, civId: CivId) => call<GameSummary>('POST', '/api/games/join', { code, civId }),
   myGames: () => call<GameSummary[]>('GET', '/api/games'),
   game: (id: string) => call<GameSummary>('GET', `/api/games/${id}`),
   start: (id: string) => call<GameSummary>('POST', `/api/games/${id}/start`),
+  /** team mode lobby: join an alliance, or null to be dealt in at random */
+  setTeam: (id: string, team: number | null) => call<GameSummary>('POST', `/api/games/${id}/team`, { team }),
   state: (id: string, since?: number) => call<StateResponse>('GET', `/api/games/${id}/state${since ? `?since=${since}` : ''}`),
   sendOrders: (id: string, round: number, orders: Order[]) => call<{ ok: true; round: number }>('POST', `/api/games/${id}/orders`, { round, orders }),
 };

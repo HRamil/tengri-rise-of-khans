@@ -1,5 +1,5 @@
 import { ALL_TECHS, techCost } from './techs';
-import { aiDiplomacy, hostile } from './diplomacy';
+import { aiDiplomacy, hostile, relation } from './diplomacy';
 import {
   armyCount,
   buildingCost,
@@ -8,6 +8,7 @@ import {
   upgradeCost,
   availableTechs,
   buildableHere,
+  marketsOf,
   canAfford,
   cargoRoom,
   citiesOf,
@@ -92,9 +93,11 @@ export function planAI(state: GameState, pid: string): Order[] {
   const lazy = () => diff === 'easy' && rnd() < 0.5;
 
   // 1. research the cheapest useful tech
+  // at war and losing: learn diplomacy first, so peace can be offered
+  const atWar = s.players.some((o) => o.alive && o.id !== pid && (p.met ?? []).includes(o.id) && relation(s, pid, o.id) === 'war');
   const techs = availableTechs(p)
     .map((id) => ALL_TECHS[id])
-    .sort((a, b) => a.tier - b.tier);
+    .sort((a, b) => (atWar && a.id === 'embassy' ? -1 : atWar && b.id === 'embassy' ? 1 : a.tier - b.tier));
   for (const t of techs) {
     if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId, p.techs)) {
       if (!lazy()) tryOrder({ kind: 'research', techId: t.id });
@@ -102,7 +105,14 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
-  // 2. build economy on own tiles
+  // 2. one market per city once it is known (trade and caravans)
+  if (canAfford(p.resources, buildingCost(p, 'market')))
+    for (const c of citiesOf(s, pid)) {
+      const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('market'));
+      if (spot && tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'market' })) break;
+    }
+
+  // build economy on own tiles
   for (const t of s.tiles) {
     if (t.owner !== pid) continue;
     for (const b of buildableHere(s, p, t)) {
@@ -110,6 +120,13 @@ export function planAI(state: GameState, pid: string): Order[] {
       if (canAfford(p.resources, buildingCost(p, b))) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
       break;
     }
+  }
+
+  // 2b. at a market, turn a big pile into what we lack
+  if (marketsOf(s, pid).length) {
+    const rich = (['food', 'wood', 'stone', 'gold'] as const).find((k) => p.resources[k] >= 12);
+    const poor = (['food', 'wood', 'stone', 'gold'] as const).find((k) => p.resources[k] <= 2 && k !== rich);
+    if (rich && poor) for (let i = 0; i < 2; i++) tryOrder({ kind: 'exchange', give: rich, get: poor });
   }
 
   // land masses and what lies beyond the sea

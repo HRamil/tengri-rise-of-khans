@@ -1,3 +1,4 @@
+import { setRelation } from './diplomacy';
 import { CIVS } from './civs';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
 import type { CivId, Difficulty, GameState, MapType, Player, Tile, WinMode } from './types';
@@ -59,7 +60,9 @@ export interface NewGameOptions {
   winMode?: WinMode;
   scoreLimit?: number;
   difficulty?: Difficulty;
-  players: { civId: CivId; isAI: boolean; name?: string }[];
+  players: { civId: CivId; isAI: boolean; name?: string; team?: number }[];
+  /** online team mode: players with the same team start (and stay) allied */
+  teamMode?: boolean;
 }
 
 /** true = land. Every map type has its own recipe. */
@@ -189,7 +192,14 @@ export function newGame(opts: NewGameOptions): GameState {
         if (n && n.terrain !== 'water' && n.terrain !== 'ocean') near = true;
       }
     if (!near) t.terrain = 'ocean';
-    else if (rand(s) < 0.25) t.resource = 'fish';
+  }
+  // fish live right at the coast; pearl beds lie in open water away from land
+  for (const t of s.tiles) {
+    if (t.terrain !== 'water' && t.terrain !== 'ocean') continue;
+    const coast = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => { const n = tileAt(s, t.x + dx, t.y + dy); return !!n && n.terrain !== 'water' && n.terrain !== 'ocean'; }));
+    if (coast) {
+      if (rand(s) < 0.3) t.resource = 'fish';
+    } else if (rand(s) < 0.07) t.resource = 'pearl';
   }
   for (const t of s.tiles) {
     if (t.terrain === 'mountain' && rand(s) < 0.3) t.resource = 'gold';
@@ -281,6 +291,20 @@ export function newGame(opts: NewGameOptions): GameState {
       walls: false,
     };
     t.cityId = id;
+  }
+  // team mode: teammates know each other and are allies from the first round
+  if (opts.teamMode) {
+    s.teamMode = true;
+    opts.players.forEach((po, i) => {
+      if (po.team !== undefined) s.players[i].team = po.team;
+    });
+    for (const a of s.players)
+      for (const b of s.players)
+        if (a.id < b.id && a.team !== undefined && a.team === b.team) {
+          setRelation(s, a.id, b.id, 'alliance');
+          (a.met ??= []).includes(b.id) || a.met.push(b.id);
+          (b.met ??= []).includes(a.id) || b.met.push(a.id);
+        }
   }
   for (const p of s.players) updateExplored(s, p.id);
   return s;

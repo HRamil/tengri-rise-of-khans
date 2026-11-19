@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
-import { ALL_TECHS, techCost } from './techs';
+import { ALL_TECHS, hasTech, techCost } from './techs';
 import {
   COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -42,6 +42,8 @@ import {
   buildingMaxHp,
   raidDamage,
   repairCost,
+  marketsOf,
+  EXCHANGE_RATE,
   raidTargets,
   cargoRoom,
   isNaval,
@@ -49,7 +51,7 @@ import {
   unitsOf,
   updateExplored,
 } from './rules';
-import type { City, GameEvent, GameState, Order, Player, Tile, Unit } from './types';
+import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
 
 export function clone(s: GameState): GameState {
   return JSON.parse(JSON.stringify(s));
@@ -311,6 +313,10 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const to = s.players.find((pp) => pp.id === o.to);
       if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya təklif göndərmək olmaz');
       if (!(p.met ?? []).includes(to.id)) return fail(ev, p, 'Bu xalqla hələ qarşılaşmamısan');
+      // diplomacy is learned: Elçilik for trade and peace, Andlaşma for alliances
+      if (!hasTech(p.techs, p.civId, 'embassy')) return fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır');
+      if (o.treaty === 'alliance' && !hasTech(p.techs, p.civId, 'covenant')) return fail(ev, p, 'İttifaq təklifi üçün "Andlaşma" araşdırması lazımdır');
+      if (o.treaty === 'alliance' && s.teamMode) return fail(ev, p, 'İttifaq modunda ittifaqlar oyunun əvvəlində qurulur');
       const give = cleanDeal(o.give);
       const want = cleanDeal(o.want);
       if (!o.treaty && dealEmpty(give) && dealEmpty(want)) return fail(ev, p, 'Təklif boşdur');
@@ -339,6 +345,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const t = s.players.find((pp) => pp.id === o.target);
       if (!t || !t.alive || t.id === p.id) return fail(ev, p, 'Belə oyunçu yoxdur');
       if (relation(s, p.id, t.id) === 'war') return fail(ev, p, 'Onsuz da müharibədəsiniz');
+      if (p.team !== undefined && p.team === t.team) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
       setRelation(s, p.id, t.id, 'war');
       const d = dip(s);
       d.offers = d.offers.filter((x) => !((x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id)));
@@ -371,6 +378,15 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (destroyed) delete t.building;
       else b.hp = hp;
       ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id });
+      return;
+    }
+    case 'exchange': {
+      if (!marketsOf(s, p.id).length) return fail(ev, p, 'Mübadilə üçün bazar lazımdır');
+      const RES: ResourceKind[] = ['food', 'wood', 'stone', 'gold'];
+      if (!RES.includes(o.give) || !RES.includes(o.get) || o.give === o.get) return fail(ev, p, 'Belə mübadilə olmaz');
+      if (p.resources[o.give] < EXCHANGE_RATE) return fail(ev, p, 'Resurs çatmır');
+      p.resources[o.give] -= EXCHANGE_RATE;
+      p.resources[o.get] += 1;
       return;
     }
     case 'repair': {

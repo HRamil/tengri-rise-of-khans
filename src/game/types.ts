@@ -1,7 +1,7 @@
 // Tengri: Rise of Khans — core game types
 
 export type Terrain = 'field' | 'forest' | 'mountain' | 'water' | 'ocean';
-export type TileResource = 'fruit' | 'animal' | 'fish' | 'gold';
+export type TileResource = 'fruit' | 'animal' | 'fish' | 'gold' | 'pearl';
 
 export type ResourceKind = 'food' | 'wood' | 'stone' | 'gold';
 export type Resources = Record<ResourceKind, number>;
@@ -16,7 +16,8 @@ export type BuildingType =
   | 'fishery' // balıqçılıq — ət
   | 'port' // liman — gəmilər burada hazırlanır
   | 'road' // yol
-  | 'walls'; // divar (şəhər xanasında)
+  | 'walls' // divar (şəhər xanasında)
+  | 'market'; // bazar — resurs mübadiləsi, yolla bağlı bazarlar arasında karvan qızılı
 
 export interface Building {
   type: BuildingType;
@@ -146,6 +147,8 @@ export interface Player {
   eliminatedRound?: number;
   /** Who most recently took a city from this player */
   lastLostTo?: string;
+  /** Online team mode: players with the same team are allies for the whole game */
+  team?: number;
 }
 
 /** war = default; peace = no fighting; alliance = no fighting + shared sight + shared victory */
@@ -233,6 +236,8 @@ export type Order =
   | { kind: 'respond'; offerId: string; accept: boolean }
   /** End peace or an alliance */
   | { kind: 'declareWar'; target: string }
+  /** At a market: give 3 of one resource for 1 of another */
+  | { kind: 'exchange'; give: ResourceKind; get: ResourceKind }
   /** Strike an enemy building (burn the field, shoot the mine) or kill the villager working it */
   | { kind: 'raid'; unitId: string; x: number; y: number; target: 'building' | 'villager' }
   /** Mend a damaged building of ours to full health */
@@ -312,6 +317,8 @@ export interface GameState {
   mapType?: MapType;
   /** computer rivals' strength; missing = normal */
   difficulty?: Difficulty;
+  /** Online team mode: alliances are fixed by team for the whole game */
+  teamMode?: boolean;
   diplomacy?: Diplomacy;
   /** Events of the last resolved round (for replay) */
   lastEvents: GameEvent[];

@@ -36,7 +36,7 @@ const COMMON: Tech[] = [
   { id: 'plough', name: 'Dəmir kotan', branch: 'economy', tier: 3, requires: 'irrigation', text: 'Tarla 3-cü səviyyə (5 ət)' },
   { id: 'granary', name: 'Taxıl anbarı', branch: 'economy', tier: 4, requires: 'plough', text: 'Tarla tikmək şəhəri 2 qat böyüdür' },
   { id: 'orchard', name: 'Bağçılıq', branch: 'economy', tier: 2, requires: 'farming', text: 'Meyvə bağı 2-ci səviyyə (2 ət)' },
-  { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'orchard', text: 'Hər şəhər +1 qızıl' },
+  { id: 'market', name: 'Bazar', branch: 'economy', tier: 3, requires: 'orchard', unlocksBuildings: ['market'], text: 'Bazar tikmək olar (resurs mübadiləsi 3→1, yolla bağlı bazarlar arasında karvan qızılı), hər şəhər +1 qızıl' },
   { id: 'trade', name: 'Ticarət yolu', branch: 'economy', tier: 4, requires: 'market', text: 'Paytaxta yolla bağlı şəhər +1 qızıl' },
   { id: 'caravan', name: 'Karvansaray', branch: 'economy', tier: 5, requires: 'trade', text: 'Paytaxta yolla bağlı şəhər daha +1 qızıl' },
   // At
@@ -84,6 +84,8 @@ const COMMON: Tech[] = [
   { id: 'writing', name: 'Yazı', branch: 'state', tier: 2, requires: 'tore', text: 'Araşdırmalar 10% ucuz' },
   { id: 'madrasa', name: 'Mədrəsə', branch: 'state', tier: 3, requires: 'writing', text: 'Araşdırmalar daha 15% ucuz (cəmi 25%)' },
   { id: 'observatory', name: 'Rəsədxana', branch: 'state', tier: 4, requires: 'madrasa', text: 'Hər tur +2 qızıl' },
+  { id: 'embassy', name: 'Elçilik', branch: 'state', tier: 2, requires: 'tore', text: 'Başqa xalqlara ticarət və sülh təklifi göndərmək olar' },
+  { id: 'covenant', name: 'Andlaşma', branch: 'state', tier: 3, requires: 'embassy', text: 'İttifaq təklifi göndərmək olar' },
   { id: 'kurultai', name: 'Qurultay', branch: 'state', tier: 2, requires: 'tore', text: 'Kral öləndə üsyan 1 tur qısa olur' },
   { id: 'divan', name: 'Divan', branch: 'state', tier: 3, requires: 'kurultai', text: 'Hər şəhər +1 qızıl (vergi)' },
   { id: 'yasa', name: 'Yasa', branch: 'state', tier: 4, requires: 'divan', text: 'Üsyan daha 1 tur qısa, sərkərdələr +2 can' },

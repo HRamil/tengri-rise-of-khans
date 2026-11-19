@@ -32,7 +32,9 @@ export const DATA_TR: DataTable = {
     plough: ['Demir saban', 'Tarla 3. seviye (5 et)'],
     granary: ['Tahıl ambarı', 'Tarla kurmak şehri 2 kat büyütür'],
     orchard: ['Bahçecilik', 'Meyve bahçesi 2. seviye (2 et)'],
-    market: ['Pazar', 'Her şehir +1 altın'],
+    market: ['Pazar', 'Pazar kurulabilir (takas 3→1, yolla bağlı pazarlar arasında kervan altını), her şehir +1 altın'],
+    embassy: ['Elçilik', 'Diğer halklara ticaret ve barış teklifi'],
+    covenant: ['Antlaşma', 'İttifak teklifi'],
     trade: ['Ticaret yolu', 'Başkente yolla bağlı şehir +1 altın'],
     caravan: ['Kervansaray', 'Başkente yolla bağlı şehir +1 altın daha'],
     horsemanship: ['Binicilik', 'Atlı hazırlanabilir'],
@@ -133,7 +135,7 @@ export const DATA_TR: DataTable = {
     longbowman: 'Uzun yaylı okçu', chukonu: 'Çukonu arbaletçisi', keshik: 'Keşik', samurai: 'Samuray', king: 'Hükümdar', commander: 'Komutan', villager: 'Köylü',
   },
   buildings: {
-    hunter: 'Avcı kulübesi', gatherer: 'Meyve bahçesi', farm: 'Tarla', lumber: 'Oduncu', quarry: 'Taş ocağı', goldmine: 'Altın madeni', fishery: 'Balıkçı', port: 'Liman', road: 'Yol', walls: 'Sur',
+    hunter: 'Avcı kulübesi', gatherer: 'Meyve bahçesi', farm: 'Tarla', lumber: 'Oduncu', quarry: 'Taş ocağı', goldmine: 'Altın madeni', fishery: 'Balıkçı', port: 'Liman', road: 'Yol', walls: 'Sur', market: 'Pazar',
   },
   branches: { economy: 'Toprak', riding: 'At', forest: 'Orman', mining: 'Dağ', navy: 'Deniz', state: 'Devlet' },
 };

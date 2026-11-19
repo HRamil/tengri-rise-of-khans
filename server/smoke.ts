@@ -93,6 +93,19 @@ try {
   await call('POST', '/api/friends/remove', b.token, { id: fb.incoming[0].id });
   if ((await call('GET', '/api/friends', a.token)).friends.length) throw new Error('friend not removed');
   console.log('ok: friends + invites');
+  // team mode: two humans in one alliance against the computer
+  const tg = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0, teamSize: 2 });
+  if (tg.settings.teamSize !== 2 || tg.teams !== 1) throw new Error('team mode not set');
+  await call('POST', '/api/games/join', b.token, { code: tg.code, civId: 'safavid' });
+  const picked = await call('POST', `/api/games/${tg.id}/team`, b.token, { team: 0 });
+  if (picked.seats.find((x: any) => x.isYou).team !== 0) throw new Error('team pick lost');
+  await expectFail('no such team', () => call('POST', `/api/games/${tg.id}/team`, b.token, { team: 5 }), 'yoxdur');
+  await call('POST', `/api/games/${tg.id}/start`, a.token);
+  const ts = await call('GET', `/api/games/${tg.id}/state`, a.token);
+  const rels = ts.view.diplomacy?.relations ?? {};
+  const humansIds = ts.view.players.filter((p: any) => !p.isAI).map((p: any) => p.id).sort();
+  if (rels[humansIds.join('|')] !== 'alliance') throw new Error('teammates not allied: ' + JSON.stringify(rels));
+  console.log('ok: team mode');
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED', e);
