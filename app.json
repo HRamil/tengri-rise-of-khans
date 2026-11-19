@@ -20,7 +20,9 @@
       "predictiveBackGestureEnabled": false,
       "package": "net.ocaq.tengri",
       "versionCode": 1,
-      "permissions": [],
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
@@ -49,6 +51,16 @@
           "backgroundColor": "#121733"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d28f5db6-bdee-45d2-823f-e5a4908ce517"
+      }
+    }
   }
 }
