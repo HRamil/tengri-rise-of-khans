@@ -176,7 +176,6 @@ function Stall({ x, y, awning, s = 1 }: { x: number; y: number; awning: string; 
 /** Painted (Nano Banana) sprites; anything not listed keeps its vector drawing */
 const SPRITE = {
   hunter: { src: require('../../assets/map/hunter.png'), w: 30, h: 32.5 },
-  gatherer: { src: require('../../assets/map/gatherer.png'), w: 24, h: 27.4 },
   lumber: { src: require('../../assets/map/lumber.png'), w: 30, h: 28.4 },
   quarry: { src: require('../../assets/map/quarry.png'), w: 30, h: 22 },
   goldmine: { src: require('../../assets/map/goldmine.png'), w: 32, h: 25 },
@@ -254,16 +253,6 @@ function FruitTree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
       <Circle cx={-2.5} cy={-12} r={1.4} fill="#e53935" />
       <Circle cx={2} cy={-9} r={1.4} fill="#e53935" />
       <Circle cx={3} cy={-14} r={1.3} fill="#fbc02d" />
-    </G>
-  );
-}
-
-function Basket({ x, y }: { x: number; y: number }) {
-  return (
-    <G transform={`translate(${x} ${y})`}>
-      <Path d="M-4 -3 L4 -3 L3 1 L-3 1 Z" fill="#b07a45" />
-      <Circle cx={-1.5} cy={-4} r={1.5} fill="#e53935" />
-      <Circle cx={1.5} cy={-4} r={1.5} fill="#fbc02d" />
     </G>
   );
 }
@@ -499,14 +488,15 @@ function Building({ type, grow, level = 1, x, y }: { type: BuildingType; grow: b
       );
     }
     case 'gatherer':
-      // a fruit bush → an orchard row with a basket → a fenced orchard with a barn
+      // fruit trees only (no basket): two trees → a row of four → a fenced orchard with a barn
       return (
         <G>
           {lv === 3 ? <Shed x={x - 16} y={y - 4} roof="#8e2f2f" s={0.9} /> : null}
-          {lv >= 2 ? <FruitTree x={x - (lv === 3 ? 2 : 12)} y={y - (lv === 3 ? 8 : 1)} /> : null}
-          {lv === 3 ? <FruitTree x={x - 14} y={y + 6} s={0.9} /> : null}
-          <Sprite k="gatherer" x={x + (lv === 1 ? 8 : 10)} y={y + 6} s={lv === 3 ? 1.1 : 1} />
-          {lv >= 2 ? <Basket x={x - 2} y={y + 9} /> : null}
+          {lv >= 2 ? <FruitTree x={x + 2} y={y - 8} s={0.9} /> : null}
+          {lv >= 2 ? <FruitTree x={x - 12} y={y + 1} s={0.95} /> : null}
+          <FruitTree x={x + 12} y={y - 1} />
+          <FruitTree x={x} y={y + 7} s={1.05} />
+          {lv === 3 ? <FruitTree x={x + 16} y={y + 8} s={0.9} /> : null}
           {lv === 3 ? <Fence x1={x - 26} y1={y + 2} x2={x - 8} y2={y + 12} /> : null}
         </G>
       );
