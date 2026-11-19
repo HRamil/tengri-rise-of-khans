@@ -18,9 +18,9 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
-import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, newGame } from '../src/game/mapgen';
+import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, distinctColors, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
-import { resolveRound, type Frame } from '../src/game/turn';
+import { refloatShips, resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
 import { compactFrames, remember, viewFor, type FogMemory } from '../src/game/view';
 
@@ -158,6 +158,11 @@ function load() {
   for (const f of fs.readdirSync(path.join(DATA_DIR, 'games'))) {
     if (!f.endsWith('.json')) continue;
     const g = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'games', f), 'utf8')) as Game;
+    // older games: rivals with look-alike colours get clearly different ones, stranded ships go back to sea
+    if (g.state) {
+      distinctColors(g.state.players);
+      refloatShips(g.state);
+    }
     games.set(g.id, g);
   }
   console.log(`loaded ${users.size} users, ${games.size} games`);

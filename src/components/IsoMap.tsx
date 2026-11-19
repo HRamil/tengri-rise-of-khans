@@ -311,7 +311,7 @@ const UnitView = memo(
   return (
     <View style={[styles.unitWrap, { left: cx - 26, top: cy - 52, width: 52 }]}>
       <Svg width={52} height={58} viewBox="-26 -52 52 58">
-        <UnitFigure type={unit.type} color={color} elite={elite} face={FACES[civ]} />
+        <UnitFigure type={unit.type} color={color} elite={elite} face={FACES[civ]} civ={civ} />
       </Svg>
       <View style={styles.unitInfo}>
         {king ? (

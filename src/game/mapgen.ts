@@ -307,8 +307,47 @@ export function newGame(opts: NewGameOptions): GameState {
           (b.met ??= []).includes(a.id) || b.met.push(a.id);
         }
   }
+  distinctColors(s.players);
   for (const p of s.players) updateExplored(s, p.id);
   return s;
+}
+
+/** Clearly different army colours, used when two rulers' own colours look alike */
+const PALETTE = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00bcd4', '#ec407a', '#6d4c41', '#f5f5f5', '#263238', '#c0ca33', '#1a237e', '#80cbc4', '#ff8a80', '#827717'];
+
+/** how different two colours look (redmean RGB distance, 0..~765) */
+export function colorGap(a: string, b: string): number {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r1, g1, b1] = p(a);
+  const [r2, g2, b2] = p(b);
+  const rm = (r1 + r2) / 2;
+  return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2);
+}
+
+/**
+ * No two rulers may look alike on the map. In turn order each keeps its own colour if it is
+ * far enough from the colours already taken; otherwise it gets the most different free colour.
+ * Humans go first, so a player keeps the colour of the people they chose.
+ */
+export function distinctColors(players: Player[], minGap = 150) {
+  const order = [...players].sort((a, b) => Number(a.isAI) - Number(b.isAI));
+  const taken: string[] = [];
+  for (const p of order) {
+    const gap = (c: string) => (taken.length ? Math.min(...taken.map((t) => colorGap(t, c))) : 999);
+    if (gap(p.color) < minGap) {
+      let best = p.color;
+      let bestGap = gap(p.color);
+      for (const c of PALETTE) {
+        const g = gap(c);
+        if (g > bestGap) {
+          bestGap = g;
+          best = c;
+        }
+      }
+      p.color = best;
+    }
+    taken.push(p.color);
+  }
 }
 
 /**

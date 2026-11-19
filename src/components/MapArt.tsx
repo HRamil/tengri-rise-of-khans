@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 import { Circle, ClipPath, Defs, Ellipse, G, Image as SvgImage, Line, Path, Polygon, Rect } from 'react-native-svg';
 
-import type { BuildingType, City, Tile, Unit } from '@/game/types';
+import type { BuildingType, City, CivId, Tile, Unit } from '@/game/types';
 
 export const TW = 72; // tile width
 export const TH = 36; // tile height (2:1)
@@ -870,7 +870,7 @@ type Hat =
   | 'kasa'
   | 'kabuto'
   | 'papakha';
-type Weapon = 'sword' | 'spear' | 'bow' | 'musket' | 'hoe' | 'banner' | 'none';
+type Weapon = 'sword' | 'spear' | 'bow' | 'musket' | 'hoe' | 'banner' | 'flag' | 'none';
 
 function HatArt({ hat, color }: { hat: Hat; color: string }) {
   switch (hat) {
@@ -1012,7 +1012,140 @@ function HatArt({ hat, color }: { hat: Hat; color: string }) {
   }
 }
 
-function WeaponArt({ w }: { w: Weapon }) {
+/**
+ * Every ruler's own flag (16×11, top-left at the pole). Simple shapes so it reads at map size;
+ * a thin rim in the player's colour still tells the armies apart.
+ */
+type FlagSpec = { field: string; mark: 'crescent' | 'sun' | 'disc' | 'eagle' | 'bird' | 'wolf' | 'rings' | 'tamga' | 'cross' | 'saltire' | 'lily' | 'dragon' | 'tricolor' | 'band' | 'flame' | 'lion'; ink: string; fork?: boolean };
+const FLAGS: Record<CivId, FlagSpec> = {
+  europeanHuns: { field: '#b71c1c', mark: 'bird', ink: '#f1c40f' },
+  greatHuns: { field: '#5e35b1', mark: 'sun', ink: '#f1c40f' },
+  ottoman: { field: '#c62828', mark: 'crescent', ink: '#ffffff' },
+  safavid: { field: '#2e7d32', mark: 'lion', ink: '#f1c40f' },
+  gokturk: { field: '#29b6f6', mark: 'wolf', ink: '#f1c40f' },
+  seljuk: { field: '#00695c', mark: 'eagle', ink: '#f1c40f' },
+  timurid: { field: '#212121', mark: 'rings', ink: '#e53935' },
+  goldenHorde: { field: '#f9a825', mark: 'tamga', ink: '#b71c1c' },
+  massagetae: { field: '#d7b377', mark: 'band', ink: '#8d2b0b' },
+  persia: { field: '#7b1f3a', mark: 'bird', ink: '#f1c40f' },
+  macedon: { field: '#b71c1c', mark: 'sun', ink: '#ffd54f' },
+  rome: { field: '#8e1b1b', mark: 'eagle', ink: '#ffd54f' },
+  france: { field: '#1f3a93', mark: 'lily', ink: '#f1c40f' },
+  mughal: { field: '#1b5e20', mark: 'crescent', ink: '#f1c40f' },
+  maratha: { field: '#ff8f00', mark: 'flame', ink: '#ffe0a3', fork: true },
+  russia: { field: '#ffffff', mark: 'tricolor', ink: '#1e40af' },
+  spain: { field: '#ffffff', mark: 'saltire', ink: '#c62828' },
+  prussia: { field: '#ffffff', mark: 'eagle', ink: '#212121' },
+  england: { field: '#ffffff', mark: 'cross', ink: '#c62828' },
+  china: { field: '#f9d71c', mark: 'dragon', ink: '#1565c0' },
+  mongols: { field: '#1565c0', mark: 'flame', ink: '#f1c40f' },
+  japan: { field: '#ffffff', mark: 'disc', ink: '#c62828' },
+};
+
+function FlagMark({ f }: { f: FlagSpec }) {
+  const c = f.ink;
+  switch (f.mark) {
+    case 'crescent':
+      return (
+        <G>
+          <Circle cx={6.5} cy={5.5} r={3.4} fill={c} />
+          <Circle cx={7.7} cy={5.5} r={2.8} fill={f.field} />
+          <Circle cx={11.8} cy={5.5} r={1} fill={c} />
+        </G>
+      );
+    case 'sun':
+      return (
+        <G>
+          {[0, 45, 90, 135].map((a) => (
+            <Rect key={a} x={7.5} y={1.6} width={1} height={7.8} fill={c} transform={`rotate(${a} 8 5.5)`} />
+          ))}
+          <Circle cx={8} cy={5.5} r={2.2} fill={c} />
+        </G>
+      );
+    case 'disc':
+      return <Circle cx={8} cy={5.5} r={3} fill={c} />;
+    case 'eagle':
+      return <Path d="M8 2.5 L9.5 4 L13 3 L11 6 L9 6.5 L9.5 9 L8 8 L6.5 9 L7 6.5 L5 6 L3 3 L6.5 4 Z" fill={c} />;
+    case 'bird':
+      return <Path d="M2.5 4 Q6 3 8 6 Q10 3 13.5 4 Q10 5 8.6 8.5 L7.4 8.5 Q6 5 2.5 4 Z" fill={c} />;
+    case 'lion':
+      return (
+        <G>
+          <Circle cx={10.5} cy={3.6} r={1.8} fill={c} />
+          <Path d="M3 8.5 Q4 5.5 7 6 L10.5 6 L11 8.5 L9.6 8.5 L9.4 7.4 L5.5 7.4 L4.8 8.5 Z" fill={c} />
+        </G>
+      );
+    case 'wolf':
+      return <Path d="M4 8.5 L5 3.5 L6.5 5 L9.5 5 L11 3.5 L12 8.5 L8 9.5 Z" fill={c} />;
+    case 'rings':
+      return (
+        <G fill="none" stroke={c} strokeWidth={1.2}>
+          <Circle cx={5.5} cy={4} r={1.6} />
+          <Circle cx={10.5} cy={4} r={1.6} />
+          <Circle cx={8} cy={8} r={1.6} />
+        </G>
+      );
+    case 'tamga':
+      return <Path d="M5 3 L5 8.5 M5 5.5 L11 5.5 M11 3 L11 8.5 M8 5.5 L8 9" stroke={c} strokeWidth={1.4} strokeLinecap="round" />;
+    case 'cross':
+      return (
+        <G fill={c}>
+          <Rect x={6.6} y={0} width={2.8} height={11} />
+          <Rect x={0} y={4.1} width={16} height={2.8} />
+        </G>
+      );
+    case 'saltire':
+      return <Path d="M2 1 L14 10 M14 1 L2 10" stroke={c} strokeWidth={1.8} strokeLinecap="round" />;
+    case 'lily':
+      return (
+        <G fill={c}>
+          <Path d="M8 2 Q9.6 4.5 8 7 Q6.4 4.5 8 2 Z" />
+          <Path d="M7.6 6 Q4.5 3.5 4.5 6.5 Q6 6.2 7.6 7 Z" />
+          <Path d="M8.4 6 Q11.5 3.5 11.5 6.5 Q10 6.2 8.4 7 Z" />
+          <Rect x={6} y={7.2} width={4} height={1} />
+        </G>
+      );
+    case 'dragon':
+      return <Path d="M2.5 7 Q4.5 3 6.5 6 T10.5 6 T13.5 4" stroke={c} strokeWidth={1.6} fill="none" strokeLinecap="round" />;
+    case 'tricolor':
+      return (
+        <G>
+          <Rect x={0} y={3.67} width={16} height={3.67} fill={c} />
+          <Rect x={0} y={7.33} width={16} height={3.67} fill="#d32f2f" />
+        </G>
+      );
+    case 'band':
+      return <Rect x={0} y={4} width={16} height={3} fill={c} />;
+    case 'flame':
+      return (
+        <G fill={c}>
+          <Path d="M8 1.5 Q10 4 8 6 Q6 4 8 1.5 Z" />
+          <Circle cx={8} cy={7.5} r={1.5} />
+        </G>
+      );
+  }
+}
+
+function CivFlag({ civ, color }: { civ?: CivId; color?: string }) {
+  const f = (civ && FLAGS[civ]) || { field: color ?? '#c62828', mark: 'sun' as const, ink: '#f1c40f' };
+  const shape = f.fork ? 'M0 0 L16 0 L12 5.5 L16 11 L0 11 Z' : 'M0 0 L16 0 L16 11 L0 11 Z';
+  return (
+    <G>
+      <Defs>
+        <ClipPath id={`flag-${civ ?? 'x'}`}>
+          <Path d={shape} />
+        </ClipPath>
+      </Defs>
+      <G clipPath={`url(#flag-${civ ?? 'x'})`}>
+        <Path d={shape} fill={f.field} />
+        <FlagMark f={f} />
+      </G>
+      <Path d={shape} fill="none" stroke={color ?? '#333'} strokeWidth={1.2} strokeLinejoin="round" />
+    </G>
+  );
+}
+
+function WeaponArt({ w, color, civ }: { w: Weapon; color?: string; civ?: CivId }) {
   switch (w) {
     case 'sword':
       return (
@@ -1050,10 +1183,24 @@ function WeaponArt({ w }: { w: Weapon }) {
         </G>
       );
     case 'banner':
+      // sancaq (commanders): a spear-tipped pole with a horsetail and a forked pennant in the army's colour
       return (
         <G>
-          <Path d="M8 0 L8 -42" stroke="#6d4c2f" strokeWidth={1.4} />
-          <Path d="M8 -42 L18 -38 L8 -33 Z" fill="#c62828" />
+          <Path d="M8 0 L8 -44" stroke="#6d4c2f" strokeWidth={1.4} />
+          <Path d="M8 -49 L9.8 -44 L6.2 -44 Z" fill="#e0b84a" />
+          <Path d="M8 -44 Q5 -40 6 -35 Q8 -39 10 -35 Q11 -40 8 -44 Z" fill="#2b211b" />
+          <Path d="M8 -42 L21 -40 L16 -37 L21 -34 L8 -32 Z" fill={color ?? '#c62828'} stroke="#ffffff" strokeWidth={0.8} strokeLinejoin="round" />
+        </G>
+      );
+    case 'flag':
+      // bayraq (kings): a tall pole with the ruler's own flag
+      return (
+        <G>
+          <Path d="M8 0 L8 -46" stroke="#5d4037" strokeWidth={1.6} />
+          <Circle cx={8} cy={-47} r={1.6} fill="#f1c40f" />
+          <G transform="translate(8 -45)">
+            <CivFlag civ={civ} color={color} />
+          </G>
         </G>
       );
     case 'none':
@@ -1069,12 +1216,14 @@ function Person({
   shield,
   cape,
   face,
+  civ,
 }: {
   color: string;
   hat: Hat;
   weapon: Weapon;
   shield?: 'round' | 'rect';
   cape?: boolean;
+  civ?: CivId;
   /** the ruler's painted face instead of the drawn one */
   face?: ImageSourcePropType;
 }) {
@@ -1110,7 +1259,7 @@ function Person({
         </G>
       )}
       <HatArt hat={hat} color={color} />
-      <WeaponArt w={weapon} />
+      <WeaponArt w={weapon} color={color} civ={civ} />
       {shield === 'round' ? (
         <G>
           <Circle cx={-8} cy={-13} r={5} fill={shade(color, 0.25)} stroke="#c9a227" strokeWidth={1.2} />
@@ -1274,7 +1423,7 @@ export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
   chukonu: { hat: 'kasa', weapon: 'bow' },
   keshik: { mount: 'horse', hat: 'spike', weapon: 'bow' },
   samurai: { hat: 'kabuto', weapon: 'sword' },
-  king: { hat: 'crown', weapon: 'banner', cape: true },
+  king: { hat: 'crown', weapon: 'flag', cape: true },
   commander: { hat: 'plume', weapon: 'banner', cape: true },
   villager: { hat: 'straw', weapon: 'hoe' },
 };
@@ -1285,14 +1434,17 @@ export function UnitFigure({
   color,
   elite,
   face,
+  civ,
 }: {
   type: Unit['type'] | 'villager';
   color: string;
   elite?: boolean;
   face?: ImageSourcePropType;
+  /** whose flag a king carries */
+  civ?: CivId;
 }) {
   const f = FIGURES[type];
-  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} face={face} />;
+  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} face={face} civ={civ} />;
   return (
     <G>
       <Ellipse cx={0} cy={0} rx={13} ry={4.5} fill="#000" opacity={0.22} />

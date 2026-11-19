@@ -24,7 +24,7 @@ import { planAI } from "@/game/ai";
 import { CIV_LIST, CIVS } from "@/game/civs";
 import { describeEvent } from "@/game/describe";
 import { relation } from "@/game/diplomacy";
-import { DIFFICULTIES, newGame } from "@/game/mapgen";
+import { DIFFICULTIES, distinctColors, newGame } from "@/game/mapgen";
 import { planOneMore, planPreview } from "@/game/preview";
 import {
   LEVEL_TECH,
@@ -403,6 +403,7 @@ export default function Game() {
       setOrders(sv.orders ?? []);
       if (sv.mode === "hotseat") setCover(sv.me);
       refloatShips(sv.game);
+      distinctColors(sv.game.players);
       setGame(sv.game);
       setLoaded(true);
     });
@@ -1190,7 +1191,7 @@ export default function Game() {
               <View
                 style={[
                   styles.coverPortrait,
-                  { backgroundColor: CIVS[coverPlayer.civId].color },
+                  { backgroundColor: coverPlayer.color },
                 ]}
               >
                 <KingPortrait civ={coverPlayer.civId} size={160} />
