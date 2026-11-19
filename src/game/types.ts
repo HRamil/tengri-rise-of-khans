@@ -290,6 +290,9 @@ export type GameEvent =
       destroyed: boolean;
       /** owner of the tile */
       tileOwner: string;
+      /** a destroyed building takes its growth from the city (never a level) */
+      cityId?: string;
+      growthLost?: number;
     }
   /** text = Azerbaijani template ("{city}: …"); the app translates it and fills in params */
   | { kind: 'fail'; playerId: string; text: string; params?: Record<string, string | number> };

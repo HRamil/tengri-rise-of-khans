@@ -463,6 +463,7 @@ export const TR: Record<string, string> = {
   "rəqib bir kəndli itirir": "rakip bir köylü kaybeder",
   "tam dağılacaq": "tamamen yıkılacak",
   "{p}: kəndli öldürüldü ({b})": "{p}: köylü öldürüldü ({b})",
+  "{city}: inkişaf −{n}": "{city}: gelişim −{n}",
   "{p}: {b} yandırıldı": "{p}: {b} yakıldı",
   "{p}: {b} dağıdıldı": "{p}: {b} yıkıldı",
   "{p}: {b} vuruldu (−{n})": "{p}: {b} vuruldu (−{n})",

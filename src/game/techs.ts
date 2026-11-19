@@ -151,11 +151,14 @@ export const ALL_TECHS: Record<string, Tech> = Object.fromEntries([...COMMON, ..
 export function techTreeFor(civId: CivId): Tech[] {
   const civ = CIVS[civId];
   return COMMON.map((t) => {
+    // the parent may itself be replaced by a unique tech: point at that one, or the whole
+    // branch under it (e.g. Yol under a unique Atçılıq) vanished from the tree
+    const requires = t.requires ? civTechId(civId, t.requires) : undefined;
     const uid = civ.uniqueTechs[t.id];
-    if (!uid) return t;
+    if (!uid) return requires === t.requires ? t : { ...t, requires };
     const u = ALL_TECHS[uid];
     // a unique tech sits in the same place of the tree as the one it replaces
-    return { ...u, branch: t.branch, tier: t.tier, requires: t.requires ? civTechId(civId, t.requires) : undefined };
+    return { ...u, branch: t.branch, tier: t.tier, requires };
   });
 }
 

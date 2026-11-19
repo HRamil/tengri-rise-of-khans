@@ -403,9 +403,19 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const hp = buildingHp(b) - damage;
       const destroyed = hp <= 0;
       // the villager of a burned building runs home: they stay in the free pool
-      if (destroyed) delete t.building;
-      else b.hp = hp;
-      ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id });
+      let growthLost = 0;
+      let lostIn: string | undefined;
+      if (destroyed) {
+        delete t.building;
+        // the city loses the growth the building gave it (1 per level), but never a level
+        const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
+        if (c && c.owner === owner.id) {
+          growthLost = Math.min(c.pop, b.level ?? 1);
+          c.pop -= growthLost;
+          lostIn = c.id;
+        }
+      } else b.hp = hp;
+      ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id, ...(lostIn ? { cityId: lostIn, growthLost } : {}) });
       return;
     }
     case 'exchange': {

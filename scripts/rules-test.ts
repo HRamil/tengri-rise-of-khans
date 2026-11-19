@@ -2,12 +2,14 @@
 // city growth from upgrades, commanders on every level from 4, win conditions.
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
+import { CIVS } from '../src/game/civs';
+import { techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, reachable, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
-import type { GameState, Order } from '../src/game/types';
+import type { CivId, GameState, Order } from '../src/game/types';
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -366,6 +368,45 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(t.terrain === 'water' || t.terrain === 'ocean', 'a ship stranded on land (old save) goes back to sea');
   const big = newGame({ seed: 11, size: 32, mapType: 'continents', players: Array.from({ length: 8 }, (_, i) => ({ civId: (['ottoman', 'rome', 'china', 'persia', 'russia', 'spain', 'france', 'england'] as const)[i], isAI: true })) });
   check(big.tiles.filter((x) => x.terrain === 'ocean').length / big.tiles.length < 0.08, 'continents maps have islets instead of a big empty sea');
+}
+
+// --- a burned level-3 farm takes 3 growth from its city, never a level ---
+{
+  let s = fresh();
+  const [a, b] = s.players;
+  const home = citiesOf(s, b.id)[0];
+  home.level = 3;
+  home.pop = 3;
+  const field = s.tiles.find((t) => t.ownerCity === home.id && t.terrain === 'field' && !t.cityId && !unitAt(s, t.x, t.y))!;
+  field.building = { type: 'farm', growIn: 0, worked: false, level: 3, hp: 1 };
+  const w = spawnUnit(s, a, 'warrior', field.x, field.y);
+  w.fresh = false;
+  s = round(s, { p0: [{ kind: 'raid', unitId: w.id, x: field.x, y: field.y, target: 'building' }] });
+  const c = s.cities[home.id];
+  check(!tileAt(s, field.x, field.y)!.building && c.pop === 0 && c.level === 3, `a burned level-3 farm: growth 3 -> ${c.pop}, level stays ${c.level}`);
+  check(s.lastEvents.some((e) => e.kind === 'raid' && e.growthLost === 3), 'the raid event tells the growth lost');
+}
+
+// --- every people can reach roads (and the rest of the tree) ---
+{
+  for (const civId of ['safavid', 'seljuk', 'mongols', 'russia', 'macedon'] as const) {
+    const s = newGame({ seed: 1, size: 12, players: [{ civId, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = s.players[0];
+    let got = false;
+    for (let i = 0; i < 60 && !got; i++) {
+      const next = availableTechs(p);
+      if (!next.length) break;
+      p.techs.push(...next);
+      got = p.techs.some((t) => ['roads', 'nomadMarch', 'romanRoads', 'yam', 'royalRoad'].includes(t));
+    }
+    check(got, `${civId} can research roads`);
+  }
+  // the tree screen draws children under their parent id: no tech may point at a parent that is not in the tree
+  const broken = (Object.keys(CIVS) as CivId[]).flatMap((id) => {
+    const tree = techTreeFor(id);
+    return tree.filter((t) => t.requires && !tree.some((x) => x.id === t.requires)).map((t) => `${id}:${t.id}`);
+  });
+  check(broken.length === 0, `every tech hangs under a parent in its people's tree ${broken.slice(0, 4).join(' ')}`);
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

@@ -85,7 +85,11 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     case 'raid': {
       const b = buildingName(e.building);
       if (e.target === 'villager') return `🗡️ ${t('{p}: kəndli öldürüldü ({b})', { p, b })}`;
-      if (e.destroyed) return isFlammable(e.building) ? `🔥 ${t('{p}: {b} yandırıldı', { p, b })}` : `💥 ${t('{p}: {b} dağıdıldı', { p, b })}`;
+      if (e.destroyed) {
+        const head = isFlammable(e.building) ? `🔥 ${t('{p}: {b} yandırıldı', { p, b })}` : `💥 ${t('{p}: {b} dağıdıldı', { p, b })}`;
+        const c = e.cityId ? after.cities[e.cityId] ?? before.cities[e.cityId] : undefined;
+        return c && e.growthLost ? `${head} · ${t('{city}: inkişaf −{n}', { city: c.name, n: e.growthLost })}` : head;
+      }
       return `${isFlammable(e.building) ? '🔥' : '💥'} ${t('{p}: {b} vuruldu (−{n})', { p, b, n: e.damage })}`;
     }
     case 'fail':
