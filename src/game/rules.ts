@@ -691,6 +691,9 @@ export function strongestCity(s: GameState, pid: string): City | undefined {
   return citiesOf(s, pid).sort((a, b) => b.level - a.level || b.pop - a.pop)[0];
 }
 
+/** Gold a city earns each round while a road joins it to its capital */
+export const ROAD_LINK_GOLD = 1;
+
 export function connectedToCapital(s: GameState, c: City): boolean {
   if (!c.owner) return false;
   const cap = citiesOf(s, c.owner).find((cc) => cc.isCapital);
@@ -755,6 +758,8 @@ export function playerIncome(s: GameState, p: Player): Resources {
     if (hasTech(p.techs, p.civId, 'market')) r.gold += 1;
     if (p.techs.includes('registan')) r.gold += 1;
     if (connectedToCapital(s, c)) {
+      // a city joined to the capital by road trades with it: always +1 gold, more with research
+      r.gold += ROAD_LINK_GOLD;
       if (p.techs.includes('silkRoad')) r.gold += 2;
       else if (hasTech(p.techs, p.civId, 'trade')) r.gold += 1;
       if (p.techs.includes('romanRoads')) r.gold += 1;

@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.line,
   },
-  button2Text: { fontSize: 16, fontWeight: '700', color: theme.text },
+  button2Text: { fontSize: 16, fontWeight: '700', color: theme.text, textAlign: 'center', flexShrink: 1 },
   link: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 44 },
   linkText: { fontSize: 15, fontWeight: '600', color: theme.gold },
   resume: {

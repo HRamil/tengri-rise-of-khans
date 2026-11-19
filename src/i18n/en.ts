@@ -49,7 +49,7 @@ export const EN: Record<string, string> = {
   "Öyrənilib": "Researched",
   "Öyrən": "Research",
   "Əvvəl \"{tech}\" öyrənilməlidir": "Research \"{tech}\" first",
-  "Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.": "The tree branches out from the ruler in five directions: each research opens its branches. Drag, pinch to zoom, tap, research.",
+  "Ağac hökmdardan altı tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.": "The tree branches out from the ruler in six directions: each research opens its branches. Drag, pinch to zoom, tap, research.",
   "Əvvəl server ünvanını yaz": "Enter the server address first",
   "Serverə qoşulmaq olmadı. İnterneti yoxla və bir az sonra yenidən cəhd et.": "Couldn't reach the server. Check your internet and try again in a moment.",
   "1 dəq": "1 min",
@@ -507,4 +507,7 @@ export const EN: Record<string, string> = {
   "Bu oyunda ittifaq modu yoxdur": "This game has no alliance mode",
   "Belə ittifaq yoxdur": "No such alliance",
   "Bu ittifaq doludur": "This alliance is full",
+  "Mirvari yığır: hər tur +{g} qızıl. Burada qaldıqca qazanır.": "Gathering pearls: +{g} gold every round while it stays here.",
+  "Paytaxta yolla bağlıdır: hər tur +{g} qızıl": "Joined to the capital by road: +{g} gold every round",
+  "Paytaxta yol çək: bağlı şəhər hər tur +{g} qızıl verir": "Build a road to the capital: a joined city gives +{g} gold every round",
 };

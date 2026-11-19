@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { caravanLinks, connectedToCapital, isCoast, isNaval, PEARL_GOLD, tileAt } from '@/game/rules';
 import { theme } from '@/components/theme';
 import { Text } from '@/components/IText';
 import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
@@ -201,6 +202,53 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
   );
 });
 
+/**
+ * Caravan routes: a gold dashed line between my markets and the markets they trade with
+ * (joined by road through my or my allies' land).
+ */
+const Routes = memo(function Routes({ state, me }: { state: GameState; me: string }) {
+  const { height: h } = state;
+  const links = caravanLinks(state, me);
+  const pairs = new Map<string, [number, number, number, number]>();
+  for (const [a, partners] of links)
+    for (const b of partners) {
+      const key = [a, b].sort().join('|');
+      if (pairs.has(key)) continue;
+      const [ax, ay] = a.split(',').map(Number);
+      const [bx, by] = b.split(',').map(Number);
+      const pa = isoPos(ax, ay, h);
+      const pb = isoPos(bx, by, h);
+      pairs.set(key, [pa.left + TW / 2, pa.top + TH / 2, pb.left + TW / 2, pb.top + TH / 2]);
+    }
+  if (!pairs.size) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [ax, ay, bx, by] of pairs.values()) {
+    x0 = Math.min(x0, ax, bx);
+    y0 = Math.min(y0, ay, by);
+    x1 = Math.max(x1, ax, bx);
+    y1 = Math.max(y1, ay, by);
+  }
+  x0 -= 10;
+  y0 -= 10;
+  const w = x1 - x0 + 20;
+  const hh = y1 - y0 + 20;
+  return (
+    <Svg width={w} height={hh} viewBox={`${x0} ${y0} ${w} ${hh}`} style={{ position: 'absolute', left: x0, top: y0 }}>
+      {[...pairs.entries()].map(([k, [ax, ay, bx, by]]) => (
+        <G key={k}>
+          <Line x1={ax} y1={ay} x2={bx} y2={by} stroke="#1d1733" strokeWidth={5} strokeLinecap="round" opacity={0.45} />
+          <Line x1={ax} y1={ay} x2={bx} y2={by} stroke="#e9b949" strokeWidth={2.6} strokeDasharray="7 6" strokeLinecap="round" />
+          <Circle cx={ax} cy={ay} r={4} fill="#e9b949" stroke="#1d1733" strokeWidth={1.2} />
+          <Circle cx={bx} cy={by} r={4} fill="#e9b949" stroke="#1d1733" strokeWidth={1.2} />
+        </G>
+      ))}
+    </Svg>
+  );
+});
+
 /** Selection, movement dots and attack targets */
 const Overlay = memo(function Overlay({ state, highlights }: { state: GameState; highlights: Map<string, 'move' | 'attack' | 'select'> }) {
   const { height: h } = state;
@@ -254,7 +302,7 @@ function HpBar({ hp, max, width }: { hp: number; max: number; width: number }) {
 }
 
 const UnitView = memo(
-  function UnitView({ unit, h, color, maxHp, civ }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId }) {
+  function UnitView({ unit, h, color, maxHp, civ, pearl }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId; pearl?: boolean }) {
   const pos = isoPos(unit.x, unit.y, h);
   const cx = pos.left + TW / 2;
   const cy = pos.top + TH / 2;
@@ -278,6 +326,12 @@ const UnitView = memo(
           {unit.name}
         </Text>
       ) : null}
+      {pearl ? (
+        <View style={styles.pearl}>
+          <Icon name="gold" size={12} />
+          <Text style={styles.pearlText}>+{PEARL_GOLD}</Text>
+        </View>
+      ) : null}
       {unit.cargo?.length ? (
         <Text style={[styles.cargo, { backgroundColor: shade(color, 0.25) }]}>⚔️×{unit.cargo.length}</Text>
       ) : null}
@@ -294,7 +348,8 @@ const UnitView = memo(
     a.h === b.h &&
     a.color === b.color &&
     a.maxHp === b.maxHp &&
-    a.civ === b.civ,
+    a.civ === b.civ &&
+    a.pearl === b.pearl,
 );
 
 /** City name plates and units — memoised so panning the map doesn't redraw them */
@@ -327,6 +382,7 @@ const Pieces = memo(function Pieces({
               <Text style={styles.cityName} numberOfLines={1}>
                 {c.name}
               </Text>
+              {c.owner && connectedToCapital(state, c) ? <Icon name="link" size={11} /> : null}
               {c.owner ? <Text style={styles.cityLevel}>{c.level}</Text> : null}
             </View>
           </View>
@@ -349,6 +405,7 @@ const Pieces = memo(function Pieces({
           color={colorOf(u.owner) ?? '#000'}
           maxHp={maxHp(u)}
           civ={state.players.find((p) => p.id === u.owner)?.civId ?? 'europeanHuns'}
+          pearl={isNaval(u.type) && tileAt(state, u.x, u.y)?.resource === 'pearl' && !isCoast(state, tileAt(state, u.x, u.y)!)}
         />
       ))}
     </>
@@ -366,6 +423,14 @@ export interface IsoMapProps {
   fog?: { visible: Set<number>; explored: number[] };
 }
 
+/** the point between two fingers (or the one finger), in the container's coordinates */
+function touchMid(e: GestureResponderEvent): [number, number] {
+  const [a, b] = e.nativeEvent.touches;
+  if (!a) return [e.nativeEvent.locationX, e.nativeEvent.locationY];
+  if (!b) return [a.locationX, a.locationY];
+  return [(a.locationX + b.locationX) / 2, (a.locationY + b.locationY) / 2];
+}
+
 function touchDist(e: GestureResponderEvent) {
   const [a, b] = e.nativeEvent.touches;
   if (!a || !b) return 0;
@@ -380,7 +445,7 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
   const [camX] = useState(() => new Animated.Value(0));
   const [camY] = useState(() => new Animated.Value(0));
   const [camZ] = useState(() => new Animated.Value(1));
-  const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, pinched: false });
+  const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, fx: 0, fy: 0, pinched: false });
   const placed = useRef(false);
   const viewRef = useRef(view);
 
@@ -428,24 +493,24 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
-          gesture.current = { ...camRef.current, dist: touchDist(e), pinched: false };
+          const [fx, fy] = touchMid(e);
+          gesture.current = { ...camRef.current, dist: touchDist(e), fx, fy, pinched: false };
         },
         onPanResponderMove: (e, g) => {
           const st = gesture.current;
           if (e.nativeEvent.touches.length >= 2) {
             const d = touchDist(e);
             if (!st.dist) {
-              st.dist = d;
-              st.x = camRef.current.x;
-              st.y = camRef.current.y;
-              st.z = camRef.current.z;
+              const [fx, fy] = touchMid(e);
+              Object.assign(st, camRef.current, { dist: d, fx, fy });
               return;
             }
             st.pinched = true;
+            // zoom around the point between the fingers
             const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, st.z * (d / st.dist)));
-            const v = viewRef.current;
-            apply({ x: v.w / 2 - ((v.w / 2 - st.x) * z) / st.z, y: v.h / 2 - ((v.h / 2 - st.y) * z) / st.z, z });
+            apply({ x: st.fx - ((st.fx - st.x) * z) / st.z, y: st.fy - ((st.fy - st.y) * z) / st.z, z });
             return;
           }
           if (st.pinched) return;
@@ -492,6 +557,7 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
             }}
           >
             <Ground state={state} sight={sight} me={me} />
+            <Routes state={state} me={me} />
             <Overlay state={state} highlights={highlights} />
             <Pieces state={state} fog={fog} maxHp={maxHp} />
           </Animated.View>
@@ -568,6 +634,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   flame: { position: 'absolute', fontSize: 16 },
+  // a ship gathering pearls: gold it earns each round
+  pearl: { position: 'absolute', top: -6, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#1d1733', borderRadius: 9, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: theme.gold },
+  pearlText: { color: theme.gold, fontSize: 10, fontWeight: '700' },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
   camBtn: {
     width: 42,

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/IText';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -18,6 +18,14 @@ const PAD = 40; // empty space around the outer ring
 const BRANCH_GAP = 1; // empty leaf-slots between two branches
 const SKY = '#0b0f26';
 const MAX_ZOOM = 2.5;
+
+/** the point between two fingers (or the one finger), in the container's coordinates */
+function touchMid(e: GestureResponderEvent): [number, number] {
+  const [a, b] = e.nativeEvent.touches;
+  if (!a) return [e.nativeEvent.locationX, e.nativeEvent.locationY];
+  if (!b) return [a.locationX, a.locationY];
+  return [(a.locationX + b.locationX) / 2, (a.locationY + b.locationY) / 2];
+}
 
 function touchDist(e: GestureResponderEvent) {
   const [a, b] = e.nativeEvent.touches;
@@ -150,28 +158,33 @@ export function TechTree({
   const [picked, setPicked] = useState<Tech | null>(null);
   const c = size / 2;
 
-  // camera: drag to move, pinch or +/- to zoom (same feel as the map)
+  // camera: drag to move, pinch (around the fingers) or +/- to zoom. The camera lives in native
+  // animated values, so moving it never re-renders the nodes (that made pinching stutter on phones).
   const [view, setView] = useState({ w: 0, h: 0 });
-  const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
-  const camRef = useRef(cam);
+  const camRef = useRef({ x: 0, y: 0, z: 1 });
+  const [camX] = useState(() => new Animated.Value(0));
+  const [camY] = useState(() => new Animated.Value(0));
+  const [camZ] = useState(() => new Animated.Value(1));
   const viewRef = useRef(view);
-  const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, pinched: false });
+  const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, fx: 0, fy: 0, pinched: false });
   const placed = useRef(false);
   const minZoom = () => Math.min(0.6, Math.max(0.2, (Math.min(viewRef.current.w, viewRef.current.h) / size) * 0.95));
   const clampZ = (z: number) => Math.min(MAX_ZOOM, Math.max(minZoom(), z));
   const apply = (k: { x: number; y: number; z: number }) => {
     camRef.current = k;
-    setCam(k);
+    camX.setValue(k.x);
+    camY.setValue(k.y);
+    camZ.setValue(k.z);
   };
   const center = (z: number) => {
     const v = viewRef.current;
     apply({ x: v.w / 2 - c * z, y: v.h / 2 - c * z, z });
   };
-  const zoomAround = (from: { x: number; y: number; z: number }, z: number) => {
-    const v = viewRef.current;
-    apply({ x: v.w / 2 - ((v.w / 2 - from.x) * z) / from.z, y: v.h / 2 - ((v.h / 2 - from.y) * z) / from.z, z });
+  /** zoom so that the screen point (fx, fy) stays over the same spot of the tree */
+  const zoomAt = (from: { x: number; y: number; z: number }, z: number, fx: number, fy: number) => {
+    apply({ x: fx - ((fx - from.x) * z) / from.z, y: fy - ((fy - from.y) * z) / from.z, z });
   };
-  const zoomBy = (f: number) => zoomAround(camRef.current, clampZ(camRef.current.z * f));
+  const zoomBy = (f: number) => zoomAt(camRef.current, clampZ(camRef.current.z * f), viewRef.current.w / 2, viewRef.current.h / 2);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     viewRef.current = { w: width, h: height };
@@ -204,19 +217,25 @@ export function TechTree({
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        // keep the gesture: nothing above (the sheet) may take a pinch away
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (e) => {
-          gesture.current = { ...camRef.current, dist: touchDist(e), pinched: false };
+          const [fx, fy] = touchMid(e);
+          gesture.current = { ...camRef.current, dist: touchDist(e), fx, fy, pinched: false };
         },
         onPanResponderMove: (e, g) => {
           const st = gesture.current;
           if (e.nativeEvent.touches.length >= 2) {
             const d = touchDist(e);
             if (!st.dist) {
-              Object.assign(st, camRef.current, { dist: d });
+              // the second finger just landed: start the pinch from here
+              const [fx, fy] = touchMid(e);
+              Object.assign(st, camRef.current, { dist: d, fx, fy });
               return;
             }
             st.pinched = true;
-            zoomAround(st, clampZ(st.z * (d / st.dist)));
+            zoomAt(st, clampZ(st.z * (d / st.dist)), st.fx, st.fy);
             return;
           }
           if (st.pinched) return;
@@ -235,16 +254,16 @@ export function TechTree({
       <View style={styles.sky} onLayout={onLayout}>
         <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
           {view.w > 0 && (
-            <View
+            <Animated.View
               style={{
                 pointerEvents: 'none',
                 position: 'absolute',
-                left: cam.x,
-                top: cam.y,
+                left: 0,
+                top: 0,
                 width: size,
                 height: size,
                 transformOrigin: 'top left',
-                transform: [{ scale: cam.z }],
+                transform: [{ translateX: camX }, { translateY: camY }, { scale: camZ }],
               }}
             >
               <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
@@ -298,7 +317,7 @@ export function TechTree({
                   </View>
                 );
               })}
-            </View>
+            </Animated.View>
           )}
         </View>
         <View style={styles.camButtons}>
@@ -338,7 +357,7 @@ export function TechTree({
             )}
           </>
         ) : (
-          <Text style={styles.infoText}>{tr('Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.')}</Text>
+          <Text style={styles.infoText}>{tr('Ağac hökmdardan altı tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.')}</Text>
         )}
       </View>
     </View>

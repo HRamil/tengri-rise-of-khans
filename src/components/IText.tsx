@@ -79,6 +79,7 @@ const EMOJI: Record<string, IconName | ''> = {
   '⚠️': 'warning',
   '⚠': 'warning',
   '🔨': 'hammer',
+  '🔗': 'link',
   '🌐': 'globe',
   '🚪': 'door',
   '🗑': 'trash',

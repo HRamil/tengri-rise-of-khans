@@ -1,7 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 
-import { CAVALRY } from '@/game/rules';
+import { CAVALRY, isNaval } from '@/game/rules';
 import type { UnitType } from '@/game/types';
 import { getLang, type Lang } from '@/i18n';
 import { getItem, setItem } from '@/net/api';
@@ -18,6 +18,9 @@ const FILES = {
   arrow2: require('../../assets/sounds/arrow2.mp3'),
   horse: require('../../assets/sounds/horse.mp3'),
   catapult: require('../../assets/sounds/catapult.mp3'),
+  elephant: require('../../assets/sounds/elephant.mp3'),
+  naval: require('../../assets/sounds/naval.mp3'),
+  anchor: require('../../assets/sounds/anchor.mp3'),
 } as const;
 type Sfx = keyof typeof FILES;
 
@@ -59,12 +62,19 @@ function play(name: Sfx, volume = 1) {
   }
 }
 
-/** The fighting sound for a unit: blades, hooves, arrows or the siege engine */
+/** The fighting sound for a unit: blades, hooves, a trumpeting elephant, arrows, cannon at sea or the siege engine */
 export function attackSound(type: UnitType, range: number, volume = 1) {
   if (type === 'catapult') return play('catapult', volume);
+  if (isNaval(type)) return play('naval', volume);
+  if (type === 'elephant') return play('elephant', volume);
   if (range >= 2) return play(Math.random() < 0.5 ? 'arrow1' : 'arrow2', volume);
   if (CAVALRY.includes(type)) return play('horse', volume);
   play(Math.random() < 0.5 ? 'sword1' : 'sword2', volume);
+}
+
+/** A ship drops anchor (on a pearl bed) */
+export function anchorSound() {
+  play('anchor', 0.9);
 }
 
 // ---------- "Əmrə hazırıq!" ----------

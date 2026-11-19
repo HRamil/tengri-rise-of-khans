@@ -71,24 +71,42 @@ def metal_ring(dur, f0, decay=1.0, bright=1.0):
     return sig
 
 
+def whoosh(dur, lo=300, hi=2500, peak=0.5):
+    """air pushed by a swing: noise through a band that sweeps up and back"""
+    n = int(dur * SR)
+    noise = rng.standard_normal(n)
+    out = np.zeros(n)
+    blocks = 20
+    for b in range(blocks):
+        s0, e0 = b * n // blocks, (b + 1) * n // blocks
+        ph = b / (blocks - 1)
+        fc = lo + (hi - lo) * np.exp(-((ph - peak) ** 2) / 0.08)
+        out[s0:e0] = bandpass(noise[max(0, s0 - 512):e0], fc * 0.6, min(SR / 2.2, fc * 1.5))[-(e0 - s0):]
+    return out * np.sin(np.pi * np.linspace(0, 1, n)) ** 1.5
+
+
+def clang(dur, base, decay=1.0):
+    """two blades meeting: many inharmonic partials, the bright ones die fast"""
+    tt = t(dur)
+    sig = np.zeros_like(tt)
+    for k in range(10):
+        f = base * (1 + k * 0.73 + rng.uniform(-0.08, 0.08)) * (1.0 if k < 3 else rng.uniform(1.2, 1.9))
+        if f > SR / 2.3:
+            continue
+        a = rng.uniform(0.4, 1.0) / (1 + k * 0.35)
+        sig += a * np.sin(2 * np.pi * f * tt + rng.uniform(0, 6)) * np.exp(-tt * (9 + k * 7) / decay)
+    hit = bandpass(rng.standard_normal(len(tt)), 2500, 11000) * np.exp(-tt * 140) * 2.2
+    return sig + hit
+
+
 def sword(variant=0):
-    dur = 1.1
+    dur = 0.9
     buf = np.zeros(int(dur * SR))
-    # scrape: steel sliding on steel just before the hit
-    sc = rng.standard_normal(int(0.07 * SR))
-    sc = bandpass(sc, 2500, 9000) * np.linspace(0.1, 1, len(sc)) ** 2 * 0.5
-    place(buf, sc, 0.0)
-    # the clash
-    f0 = [1480, 1720][variant % 2]
-    hit = metal_ring(1.0, f0, decay=0.9, bright=1.1)
-    click = bandpass(rng.standard_normal(int(0.012 * SR)), 3000, 12000) * 1.6
-    place(buf, hit * 0.9, 0.06)
-    place(buf, click, 0.06)
-    # a second, lighter parry
-    hit2 = metal_ring(0.7, f0 * 1.19, decay=0.6, bright=0.9)
-    place(buf, hit2 * 0.55, 0.2 + 0.03 * variant)
-    place(buf, click * 0.6, 0.2 + 0.03 * variant)
-    return reverb(buf, room=0.22, decay=0.6)
+    place(buf, whoosh(0.18, 500, 3500, 0.7) * 0.45, 0.0)
+    base = [1650, 1900][variant % 2]
+    place(buf, clang(0.6, base, 0.9) * 0.8, 0.15)
+    place(buf, clang(0.45, base * 1.13, 0.7) * 0.5, 0.31 + 0.02 * variant)
+    return reverb(buf, room=0.2, decay=0.5)
 
 
 def arrow(variant=0):
@@ -182,6 +200,121 @@ def catapult():
     return reverb(buf, room=0.3, decay=0.9)
 
 
+def harmonic(f, dur, n=24, tilt=1.0):
+    """a buzzy voice: sum of harmonics following a pitch curve f (array)"""
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    sig = np.zeros(len(f))
+    for k in range(1, n + 1):
+        mask = (f * k) < SR / 2.3
+        sig += mask * np.sin(k * phase) / (k ** tilt)
+    return sig
+
+
+def formants(x, peaks):
+    return sum(bandpass(x, fc / bw, fc * bw) * g for fc, bw, g in peaks)
+
+
+def neigh():
+    """a whinny: a high voice that shakes and falls, through the horse's long nose"""
+    dur = 1.15
+    tt = t(dur)
+    contour = np.interp(tt, [0, 0.12, 0.35, 0.8, 1.15], [520, 980, 900, 620, 420])
+    shake = 1 + 0.07 * np.sin(2 * np.pi * 13 * tt) * np.clip(tt / 0.25, 0, 1)
+    jitter = 1 + 0.01 * lowpass(rng.standard_normal(len(tt)), 40) * 8
+    voice = harmonic(contour * shake * jitter, dur, 18, 1.1)
+    voice = formants(voice, [(950, 1.25, 1.0), (2300, 1.2, 0.6), (3600, 1.15, 0.25)])
+    breath = bandpass(rng.standard_normal(len(tt)), 900, 5000) * 0.25
+    env = np.clip(tt / 0.05, 0, 1) * np.exp(-np.clip(tt - 0.7, 0, None) * 6) * (1 + 0.3 * np.sin(2 * np.pi * 13 * tt))
+    return (voice + breath) * env
+
+
+def horse():
+    dur = 1.9
+    buf = np.zeros(int(dur * SR))
+    for g in range(4):
+        base = 0.0 + g * 0.27
+        for k, off in enumerate([0.0, 0.07, 0.13]):
+            place(buf, hoof(0.5 + 0.12 * g) * rng.uniform(0.9, 1.1), base + off)
+    place(buf, neigh() * 0.75, 0.42)
+    # a snort to finish
+    n = int(0.25 * SR)
+    sn = bandpass(rng.standard_normal(n), 250, 1400) * np.exp(-t(0.25) * 10)
+    place(buf, sn * 0.5, 1.55)
+    return reverb(buf, room=0.15, decay=0.4)
+
+
+def elephant():
+    """a trumpet: a rough brassy blast that rises and falls, with heavy steps"""
+    dur = 1.7
+    buf = np.zeros(int(dur * SR))
+    for i, at in enumerate([0.0, 0.32]):
+        tt = t(0.3)
+        step = np.sin(2 * np.pi * (48 - 20 * tt) * tt) * np.exp(-tt * 12) + lowpass(rng.standard_normal(len(tt)), 300) * np.exp(-tt * 20) * 0.5
+        place(buf, step * 0.8, at)
+    tdur = 1.1
+    tt = t(tdur)
+    contour = np.interp(tt, [0, 0.08, 0.4, 0.85, 1.1], [300, 470, 540, 500, 380])
+    growl = 1 + 0.03 * np.sin(2 * np.pi * 34 * tt) + 0.01 * lowpass(rng.standard_normal(len(tt)), 80) * 10
+    blast = harmonic(contour * growl, tdur, 30, 0.75)
+    blast = formants(blast, [(700, 1.3, 0.8), (1300, 1.25, 1.0), (2600, 1.2, 0.7), (4200, 1.15, 0.3)])
+    rough = 1 + 0.45 * np.sin(2 * np.pi * 34 * tt)  # the rasp of the trunk
+    env = np.clip(tt / 0.04, 0, 1) * np.exp(-np.clip(tt - 0.75, 0, None) * 7)
+    place(buf, blast * rough * env * 0.9 + bandpass(rng.standard_normal(len(tt)), 1500, 6000) * env * 0.12, 0.45)
+    return reverb(buf, room=0.25, decay=0.8)
+
+
+def waves(dur):
+    tt = t(dur)
+    sea = lowpass(rng.standard_normal(len(tt)), 900)
+    swell = 0.55 + 0.45 * np.sin(2 * np.pi * 0.7 * tt - 1.2) ** 2
+    hiss = highpass(rng.standard_normal(len(tt)), 2500) * 0.15 * swell ** 3
+    return (sea * swell + hiss) * np.clip(tt / 0.2, 0, 1) * np.clip((dur - tt) / 0.4, 0, 1)
+
+
+def cannon():
+    tt = t(1.4)
+    boom = np.sin(2 * np.pi * (60 - 25 * np.clip(tt, 0, 0.6)) * tt) * np.exp(-tt * 4.5)
+    blast = lowpass(rng.standard_normal(len(tt)), 1200) * np.exp(-tt * 9) * 1.4
+    crack = bandpass(rng.standard_normal(len(tt)), 1800, 9000) * np.exp(-tt * 60) * 1.6
+    rumble = lowpass(rng.standard_normal(len(tt)), 160) * np.exp(-tt * 2.5) * 0.9
+    return boom + blast + crack + rumble
+
+
+def naval():
+    dur = 2.4
+    buf = np.zeros(int(dur * SR))
+    place(buf, waves(dur) * 0.35, 0.0)
+    place(buf, cannon() * 0.9, 0.35)
+    # distant splash of the shot
+    n = int(0.5 * SR)
+    sp = highpass(rng.standard_normal(n), 900) * np.exp(-t(0.5) * 9) * 0.35
+    place(buf, sp, 1.25)
+    return reverb(buf, room=0.35, decay=1.0)
+
+
+def anchor():
+    """the anchor goes down: a rattling chain, then a heavy splash and bubbles"""
+    dur = 2.0
+    buf = np.zeros(int(dur * SR))
+    times = np.cumsum(np.linspace(0.075, 0.03, 22))
+    for i, at in enumerate(times):
+        link = clang(0.09, rng.uniform(2200, 3200), 0.25) * 0.35
+        place(buf, link, at)
+        place(buf, bandpass(rng.standard_normal(int(0.015 * SR)), 1500, 7000) * 0.35, at)
+    splash_at = times[-1] + 0.08
+    n = int(0.9 * SR)
+    tt = t(0.9)
+    splash = highpass(rng.standard_normal(n), 400) * np.exp(-tt * 6) * 0.9 + lowpass(rng.standard_normal(n), 400) * np.exp(-tt * 8) * 0.8
+    place(buf, splash, splash_at)
+    for b in rng.uniform(0.15, 0.7, 9):  # bubbles: short rising blips
+        m = int(0.05 * SR)
+        bt = t(0.05)
+        f = rng.uniform(500, 900) * (1 + 3 * bt)
+        place(buf, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-bt * 60) * 0.25, splash_at + b)
+    place(buf, waves(dur) * 0.15, 0.0)
+    return reverb(buf, room=0.25, decay=0.7)
+
+
 def save(name, x):
     os.makedirs(OUT, exist_ok=True)
     x = x - np.mean(x)
@@ -202,3 +335,6 @@ if __name__ == '__main__':
     save('arrow2', arrow(1))
     save('horse', horse())
     save('catapult', catapult())
+    save('elephant', elephant())
+    save('naval', naval())
+    save('anchor', anchor())

@@ -1127,16 +1127,67 @@ function Person({
   );
 }
 
-function Horse({ color }: { color: string }) {
+/** Horse coats: [coat, shadow, highlight] */
+const COATS: Record<string, [string, string, string]> = {
+  bay: ['#8a5a33', '#5a3820', '#a8764a'],
+  chestnut: ['#9b4f2a', '#62301a', '#b96c43'],
+  dun: ['#c9a77c', '#8f6d46', '#e0c39b'],
+  black: ['#3b3029', '#1f1712', '#5b4b40'],
+  grey: ['#b8b4ad', '#7d7973', '#d6d2cb'],
+};
+/** which coat each cavalry unit rides */
+const UNIT_COAT: Partial<Record<Unit['type'], keyof typeof COATS>> = {
+  rider: 'bay',
+  horseArcher: 'dun',
+  qizilbash: 'chestnut',
+  boru: 'grey',
+  ghulam: 'black',
+  kipchak: 'dun',
+  sakaArcher: 'chestnut',
+  cossack: 'black',
+  conquistador: 'grey',
+  bargir: 'chestnut',
+  keshik: 'bay',
+};
+
+/** A horse in profile facing right: arched neck, mane, tail, bent legs, a saddle cloth in the player's colour */
+function Horse({ color, coat = 'bay' }: { color: string; coat?: keyof typeof COATS }) {
+  const [c, dark, light] = COATS[coat];
+  const ink = '#3a2414';
   return (
     <G>
-      <Path d="M-11 0 L-10 -8 M-6 0 L-6 -8 M6 0 L6 -8 M11 0 L10 -8" stroke="#5d3f26" strokeWidth={2.2} strokeLinecap="round" />
-      <Ellipse cx={0} cy={-11} rx={12} ry={5.5} fill="#8a5a33" />
-      <Path d="M0 -16.5 Q12 -16 12 -11 Q12 -6 0 -5.5 Z" fill="#6f4627" />
-      <Path d="M9 -13 L14 -22 L18 -21 L19 -18 L15 -17 L12 -10 Z" fill="#8a5a33" />
-      <Path d="M14 -22 L15 -25 L16 -22" fill="#6f4627" />
-      <Path d="M-12 -12 Q-17 -8 -15 -2" stroke="#4a2f1b" strokeWidth={2.2} fill="none" strokeLinecap="round" />
-      <Path d="M-6 -16 L6 -16 L5 -10 L-5 -10 Z" fill={color} />
+      {/* far legs */}
+      <Path d="M6.5 -8.5 C7.2 -5.5 7.6 -3.5 6.8 -0.6" stroke={dark} strokeWidth={2.3} fill="none" strokeLinecap="round" />
+      <Path d="M-7.5 -8.5 C-9.6 -6 -9.4 -3.4 -8.2 -0.6" stroke={dark} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      <Rect x={5.6} y={-1.4} width={2.6} height={1.6} rx={0.5} fill={ink} />
+      <Rect x={-9.4} y={-1.4} width={2.6} height={1.6} rx={0.5} fill={ink} />
+      {/* tail */}
+      <Path d="M-13 -14.5 C-17.5 -14 -19 -9 -17 -3.5 C-16.2 -6.5 -15 -9.5 -13.2 -11" fill={dark} />
+      {/* body */}
+      <Path d="M-13.4 -12 C-14 -16.6 -9.6 -18.8 -3.4 -18.2 C1.6 -17.8 5.4 -18.6 9 -17 C12.4 -15.4 13.2 -11.2 10.6 -8.6 C7 -6.6 -5.6 -6.6 -10 -7.6 C-12.6 -8.3 -13.7 -9.8 -13.4 -12 Z" fill={c} />
+      <Path d="M-10 -7.6 C-5.6 -6.6 7 -6.6 10.6 -8.6 C9.8 -7.6 9 -7.3 8 -7 C3 -6.2 -5.5 -6.2 -10 -7.6 Z" fill={dark} opacity={0.5} />
+      <Path d="M-12.6 -13.5 C-11.5 -16.4 -7.5 -17.6 -3 -17.2" stroke={light} strokeWidth={1.3} fill="none" strokeLinecap="round" opacity={0.8} />
+      {/* neck, mane, head */}
+      <Path d="M4.5 -17.2 C6.6 -21.6 9 -25.6 12.2 -27.8 L15.6 -26.4 C14.8 -22 13.6 -16.8 11.2 -11.4 C9.5 -13.6 7 -15.8 4.5 -17.2 Z" fill={c} />
+      <Path d="M11.4 -28.4 C8.4 -25.6 6.2 -21.6 4 -17.6 L6.8 -17 C8.4 -20.6 10.4 -24.2 13 -27.2 Z" fill={dark} />
+      <Path d="M12.2 -29.2 L10.4 -31 L11 -28 Z" fill={dark} />
+      <Path d="M11.2 -28.4 C12.8 -30.6 16 -30.2 17.8 -28 L22.4 -22.8 C23.4 -21.4 22.4 -19.6 20.7 -20 L15.4 -22.4 C13 -23.4 11 -25.4 11.2 -28.4 Z" fill={c} />
+      <Path d="M19.4 -21 L22.4 -22.8 C23.4 -21.4 22.4 -19.6 20.7 -20 Z" fill={dark} opacity={0.6} />
+      <Path d="M12.6 -28.6 L12.9 -32.4 L14.9 -29.2 Z" fill={c} />
+      <Path d="M13.2 -29 L13.3 -31 L14.2 -29.4 Z" fill={dark} />
+      <Circle cx={15.9} cy={-26.2} r={0.85} fill={ink} />
+      <Circle cx={21.2} cy={-21.6} r={0.55} fill={ink} />
+      {/* reins from the muzzle to the rider */}
+      <Path d="M19.6 -21.8 C14 -21 8 -20.6 3.5 -21.5" stroke={ink} strokeWidth={0.7} fill="none" />
+      {/* saddle cloth in the player's colour */}
+      <Path d="M-5.6 -18.4 C-2 -18.9 2.4 -19 4.6 -18.4 L4 -10.8 C0.6 -10.2 -2.6 -10.2 -5.2 -10.8 Z" fill={color} />
+      <Path d="M-5.2 -11.6 C-2.6 -11 0.6 -11 4.1 -11.6" stroke="#f7c948" strokeWidth={1} fill="none" />
+      <Path d="M-4 -19.4 C-1.4 -20.6 2 -20.4 3.4 -19.2 L3.2 -17.8 L-3.8 -17.8 Z" fill="#4a2f1b" />
+      {/* near legs */}
+      <Path d="M9.4 -8.8 C10.6 -5.6 11 -3.4 10.2 -0.6" stroke={c} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+      <Path d="M-10.6 -8.8 C-13 -6.4 -12.8 -3.4 -11.2 -0.6" stroke={c} strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      <Rect x={8.9} y={-1.4} width={2.7} height={1.6} rx={0.5} fill={ink} />
+      <Rect x={-12.6} y={-1.4} width={2.7} height={1.6} rx={0.5} fill={ink} />
     </G>
   );
 }
@@ -1258,8 +1309,8 @@ export function UnitFigure({
       ) : null}
       {f.mount === 'horse' ? (
         <G>
-          <G transform="translate(-1 -9) scale(0.85)">{person}</G>
-          <Horse color={color} />
+          <G transform="translate(-2 -11) scale(0.82)">{person}</G>
+          <Horse color={color} coat={type === 'villager' ? 'bay' : UNIT_COAT[type]} />
         </G>
       ) : null}
       {f.mount === 'elephant' ? (

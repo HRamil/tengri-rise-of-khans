@@ -71,13 +71,16 @@ import {
   buildingMaxHp,
   repairCost,
   PEARL_GOLD,
+  isCoast,
+  connectedToCapital,
+  ROAD_LINK_GOLD,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
-import { attackSound, sayReady } from "@/audio/sound";
+import { anchorSound, attackSound, sayReady } from "@/audio/sound";
 import { clearLocal, loadLocal, saveLocal } from "@/game/save";
 import { Icon, type IconName } from "@/components/Icon";
 import { MarketPanel } from "@/components/MarketPanel";
@@ -521,6 +524,12 @@ export default function Game() {
         const u = preview.units[o.unitId];
         if (u) attackSound(u.type, unitStats(preview, u).range);
       }
+      // a ship that reaches a pearl bed drops anchor
+      if (o.kind === "move") {
+        const u = preview.units[o.unitId];
+        const to = tileAt(preview, o.x, o.y);
+        if (u && isNaval(u.type) && to?.resource === "pearl" && !isCoast(preview, to)) anchorSound();
+      }
     },
     [orders, game, rebel, realMe.civId, ME, online?.submitted, preview],
   );
@@ -680,7 +689,8 @@ export default function Game() {
       // tapping the selected unit again opens the tile/city under it
       if (target && !(selUnit && selUnit.id === target.id)) {
         setSel({ kind: "unit", id: target.id });
-        if (target.owner === ME) sayReady();
+        // soldiers answer; the ruler gives orders, he does not take them
+        if (target.owner === ME && target.type !== "king") sayReady();
       } else setSel({ kind: "tile", x, y });
     },
     [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload, setRaidPick],
@@ -1010,12 +1020,13 @@ export default function Game() {
             <>
               <Panel state={replay ? preview : display} sel={sel} addOrder={addOrder} onUnload={(shipId, unitId) => setUnload({ shipId, unitId })} />
               <View style={styles.actions}>
-                <Pressable style={styles.actBtn} onPress={() => setShowTech(true)}>
-                  <Icon name="book" size={22} />
-                  <Text style={styles.actText}>{t("Araşdırma")}</Text>
+                <Pressable style={styles.actBtn} onPress={() => setShowTech(true)} accessibilityLabel={t("Araşdırma")}>
+                  <Icon name="book" size={24} />
+                  <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t("Araşdırma")}</Text>
                 </Pressable>
                 <Pressable style={styles.actBtn} onPress={() => setShowDip(true)} accessibilityLabel={t("Diplomatiya")}>
-                  <Icon name="ferman" size={22} />
+                  <Icon name="ferman" size={24} />
+                  <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t("Diplomatiya")}</Text>
                   {incoming ? (
                     <View style={styles.dipCount}>
                       <Text style={styles.dipCountText}>{incoming}</Text>
@@ -1028,18 +1039,20 @@ export default function Game() {
                   disabled={!orders.length}
                   accessibilityLabel={t("Geri")}
                 >
-                  <Icon name="g-undo" size={20} color={theme.text} />
-                  {orders.length ? <Text style={styles.actCount}>{orders.length}</Text> : null}
+                  <Icon name="g-undo" size={22} color={theme.text} />
+                  <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {t("Geri")}
+                    {orders.length ? ` · ${orders.length}` : ""}
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.btnEnd, (online?.submitted || !!busy) && styles.disabled]}
                   onPress={endTurn}
                   disabled={!!online?.submitted || !!busy}
                 >
-                  <Text style={styles.btnEndText}>
+                  <Text style={styles.btnEndText} numberOfLines={2}>
                     {mode === "online" ? (online?.submitted ? t("Göndərildi") : t("Göndər")) : t("Turu bitir")}
                   </Text>
-                  <Icon name="g-check" size={18} color={theme.onGold} />
                 </Pressable>
               </View>
             </>
@@ -1295,6 +1308,11 @@ function Panel({
               {tr("Şəhəri açmaq üçün yenidən toxun. Əsgər hazırlamaq üçün şəhər xanası boş olmalıdır.")}
             </Text>
           ) : null}
+          {isNaval(u.type) && tileAt(state, u.x, u.y)?.resource === "pearl" && !isCoast(state, tileAt(state, u.x, u.y)!) ? (
+            <Text style={[styles.small, { color: theme.gold }]}>
+              🪙 {tr("Mirvari yığır: hər tur +{g} qızıl. Burada qaldıqca qazanır.", { g: PEARL_GOLD })}
+            </Text>
+          ) : null}
           {u.owner === ME ? <RaidButtons state={state} unit={u} x={u.x} y={u.y} onOrder={addOrder} /> : null}
           {canCapture ? (
             <Pressable
@@ -1329,6 +1347,13 @@ function Panel({
         <Text style={styles.small}>
           {tr("Hər səviyyə +1 kəndli və +1 əsgər yeri verir. Kəndli binalardan az olur — hansı binada işləyəcəyini sən seçirsən.")}
         </Text>
+        {city.owner === ME && !city.isCapital ? (
+          <Text style={[styles.small, connectedToCapital(state, city) && { color: theme.gold }]}>
+            {connectedToCapital(state, city)
+              ? "🔗 " + tr("Paytaxta yolla bağlıdır: hər tur +{g} qızıl", { g: ROAD_LINK_GOLD })
+              : tr("Paytaxta yol çək: bağlı şəhər hər tur +{g} qızıl verir", { g: ROAD_LINK_GOLD })}
+          </Text>
+        ) : null}
         {freeVillagers(state, ME) > 0 &&
         blds.some((b) => !b.building!.worked) ? (
           <Text style={styles.small}>
@@ -1766,7 +1791,7 @@ const styles = StyleSheet.create({
   rankName: { color: theme.text, fontSize: 12, fontWeight: "500", flex: 1 },
   rankInfo: { color: theme.dim, fontSize: 11 },
   popCard: {
-    width: 104,
+    width: 116,
     backgroundColor: GLASS,
     borderRadius: 14,
     paddingVertical: 8,
@@ -1781,21 +1806,21 @@ const styles = StyleSheet.create({
   popSub: { color: theme.dim, fontSize: 11 },
 
   disabled: { opacity: 0.35 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 12, alignItems: "stretch" },
+  actions: { flexDirection: "row", gap: 6, marginTop: 12, alignItems: "stretch" },
+  // secondary actions: an icon over a short label, all the same width
   actBtn: {
-    flexDirection: "row",
+    width: 66,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    minWidth: 48,
-    height: 48,
-    paddingHorizontal: 12,
+    gap: 2,
+    paddingHorizontal: 1,
     borderRadius: 14,
     backgroundColor: theme.panel2,
     borderWidth: 1,
     borderColor: theme.lineSoft,
   },
-  actText: { color: theme.text, fontSize: 14, fontWeight: "600" },
+  actText: { color: theme.dim, fontSize: 10, fontWeight: "600", letterSpacing: -0.2 },
   actCount: { color: theme.text, fontSize: 13, fontWeight: "700" },
   dipCount: {
     position: "absolute",
@@ -1830,7 +1855,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     gap: 6,
-    height: 48,
+    height: 56,
+    paddingHorizontal: 10,
     backgroundColor: theme.gold,
     borderRadius: 14,
     alignItems: "center",
@@ -1838,7 +1864,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: theme.goldDeep,
   },
-  btnEndText: { color: theme.onGold, fontWeight: "800", fontSize: 15 },
+  btnEndText: { color: theme.onGold, fontWeight: "800", fontSize: 15, lineHeight: 18, textAlign: "center", flexShrink: 1 },
   sheetHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   goldPill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: theme.bg, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
   goldPillText: { color: theme.text, fontSize: 15, fontWeight: "700" },

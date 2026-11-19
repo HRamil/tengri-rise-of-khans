@@ -49,7 +49,7 @@ export const TR: Record<string, string> = {
   "Öyrənilib": "Öğrenildi",
   "Öyrən": "Öğren",
   "Əvvəl \"{tech}\" öyrənilməlidir": "Önce \"{tech}\" öğrenilmeli",
-  "Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.": "Ağaç hükümdardan beş yöne dallanır: bir araştırma açılınca onun dalları açılır. Kaydır, iki parmakla yakınlaştır, dokun, öğren.",
+  "Ağac hökmdardan altı tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.": "Ağaç hükümdardan altı yöne dallanır: bir araştırma açılınca onun dalları açılır. Kaydır, iki parmakla yakınlaştır, dokun, öğren.",
   "Əvvəl server ünvanını yaz": "Önce sunucu adresini yaz",
   "Serverə qoşulmaq olmadı. İnterneti yoxla və bir az sonra yenidən cəhd et.": "Sunucuya bağlanılamadı. İnterneti kontrol et ve biraz sonra tekrar dene.",
   "1 dəq": "1 dk",
@@ -507,4 +507,7 @@ export const TR: Record<string, string> = {
   "Bu oyunda ittifaq modu yoxdur": "Bu oyunda ittifak modu yok",
   "Belə ittifaq yoxdur": "Böyle bir ittifak yok",
   "Bu ittifaq doludur": "Bu ittifak dolu",
+  "Mirvari yığır: hər tur +{g} qızıl. Burada qaldıqca qazanır.": "İnci topluyor: burada kaldıkça her tur +{g} altın.",
+  "Paytaxta yolla bağlıdır: hər tur +{g} qızıl": "Başkente yolla bağlı: her tur +{g} altın",
+  "Paytaxta yol çək: bağlı şəhər hər tur +{g} qızıl verir": "Başkente yol yap: bağlı şehir her tur +{g} altın verir",
 };
