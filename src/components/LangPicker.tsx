@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/IText';
 
 import { getItem, setItem } from '@/net/api';
 import { LANGS, deviceLang, setLang, useLang, type Lang } from '@/i18n';
@@ -40,8 +41,8 @@ const styles = StyleSheet.create({
   compact: { alignSelf: 'flex-end', marginBottom: 4 },
   flag: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
   flagText: { fontSize: 20 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.panel2, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, minWidth: '46%' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, minWidth: '46%' },
   itemFlag: { fontSize: 20 },
-  itemName: { color: theme.text, fontWeight: '800', fontSize: 14 },
+  itemName: { color: theme.text, fontWeight: '600', fontSize: 14 },
   on: { backgroundColor: theme.gold, borderColor: theme.gold },
 });

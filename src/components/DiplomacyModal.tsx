@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/IText';
 
 import { RES_ICON, dealEmpty, relation, treatyAge } from '@/game/diplomacy';
 import { t, useLang } from '@/i18n';
@@ -8,8 +9,10 @@ import { Sheet } from './Sheet';
 import { hasMet, score } from '@/game/rules';
 import type { Deal, GameState, Order, Resources, Treaty } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
-import { theme } from './theme';
-import { OfferIcon, offerKind } from './OfferIcon';
+import { fonts, theme } from './theme';
+import { Icon, type IconName } from './Icon';
+
+const offerKind = (treaty?: 'peace' | 'alliance'): IconName => (treaty === 'peace' ? 'peace' : treaty === 'alliance' ? 'alliance' : 'trade');
 
 const treatyText = (r: Treaty) => (r === 'war' ? '⚔️ ' + t('Müharibə') : r === 'peace' ? '🕊️ ' + t('Sülh') : '🤝 ' + t('İttifaq'));
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
@@ -88,7 +91,7 @@ export function DiplomacyModal({
       <View style={{ flexShrink: 1 }}>
         <View style={styles.box}>
           <View style={styles.titleRow}>
-            <OfferIcon kind="ferman" size={26} />
+            <Icon name="ferman" size={28} />
             <Text style={styles.title}>{t('Diplomatiya')}</Text>
           </View>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 8 }}>
@@ -101,7 +104,7 @@ export function DiplomacyModal({
                     <View key={o.id} style={[styles.offer, { borderColor: from.color }]}>
                       <View style={styles.offerHead}>
                         <View style={styles.offerBadge}>
-                          <OfferIcon kind={offerKind(o.treaty)} size={24} />
+                          <Icon name={offerKind(o.treaty)} size={24} />
                         </View>
                         <Text style={[styles.offerText, { flex: 1 }]}>
                           {o.treaty === 'peace' ? t('Sülh təklifi') : o.treaty === 'alliance' ? t('İttifaq təklifi') : t('Ticarət təklifi')} —{' '}
@@ -155,7 +158,7 @@ export function DiplomacyModal({
                         : '☠️ ' + t('Məğlub olub')}
                     </Text>
                   </View>
-                  {p.alive ? <Text style={styles.chev}>{on ? '▾' : '▸'}</Text> : null}
+                  {p.alive ? <Icon name="g-next" size={16} color={theme.dim} style={on ? { transform: [{ rotate: '90deg' }] } : undefined} /> : null}
                 </Pressable>
               );
             })}
@@ -234,7 +237,7 @@ export function DiplomacyModal({
                   ].filter(Boolean);
                   return (
                     <View key={o.id} style={styles.outRow}>
-                      <OfferIcon kind={offerKind(o.treaty)} size={16} />
+                      <Icon name={offerKind(o.treaty)} size={18} />
                       <Text style={[styles.small, { flex: 1, marginTop: 0 }]}>
                         {to ? civShort(to.civId) : '?'} — {bits.length ? bits.join(' · ') + ' — ' : ''}
                         {t('cavab gözlənilir')}
@@ -256,47 +259,47 @@ export function DiplomacyModal({
 
 const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 12 },
-  box: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, flexShrink: 1 },
-  title: { color: theme.gold, fontSize: 18, fontWeight: '900' },
+  box: { backgroundColor: theme.panel, borderRadius: 20, padding: 16, flexShrink: 1, borderWidth: 1, borderColor: theme.line },
+  title: { color: theme.gold, fontSize: 22, fontFamily: fonts.title },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   offerHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  offerBadge: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.bg, borderWidth: 1, borderColor: 'rgba(232,182,76,0.45)', alignItems: 'center', justifyContent: 'center' },
+  offerBadge: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
   outRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  section: { borderWidth: 1, borderColor: theme.panel2, borderRadius: 12, padding: 10, marginVertical: 6 },
-  sectionTitle: { color: theme.text, fontWeight: '900', fontSize: 14, marginBottom: 6, marginTop: 4 },
-  sub: { color: theme.gold, fontWeight: '800', fontSize: 12, marginTop: 10 },
-  offer: { borderWidth: 2, borderRadius: 10, padding: 8, marginBottom: 6, backgroundColor: theme.panel2 },
-  offerText: { color: theme.text, fontSize: 13, fontWeight: '700' },
+  section: { borderWidth: 1, borderColor: theme.lineSoft, backgroundColor: theme.bg, borderRadius: 14, padding: 12, marginVertical: 6 },
+  sectionTitle: { color: theme.text, fontFamily: fonts.title, fontSize: 17, marginBottom: 6, marginTop: 2 },
+  sub: { color: theme.gold, fontWeight: '600', fontSize: 13, marginTop: 10 },
+  offer: { borderWidth: 2, borderRadius: 14, padding: 10, marginBottom: 6, backgroundColor: theme.panel2 },
+  offerText: { color: theme.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
   small: { color: theme.dim, fontSize: 12, marginTop: 2 },
   hint: { color: theme.dim, fontSize: 11, marginTop: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  btn: { backgroundColor: theme.panel2, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 12, marginTop: 4 },
-  btnText: { color: theme.text, fontWeight: '800', fontSize: 13 },
-  btnTextDark: { color: theme.bg, fontWeight: '900', fontSize: 13 },
-  yes: { backgroundColor: theme.gold },
-  peace: { backgroundColor: '#9ccc65' },
-  war: { backgroundColor: '#b23b2e' },
+  btn: { backgroundColor: theme.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, marginTop: 4, borderWidth: 1, borderColor: theme.lineSoft },
+  btnText: { color: theme.text, fontWeight: '600', fontSize: 14 },
+  btnTextDark: { color: theme.onGold, fontWeight: '700', fontSize: 14 },
+  yes: { backgroundColor: theme.gold, borderColor: theme.gold },
+  peace: { backgroundColor: '#9ccc65', borderColor: '#9ccc65' },
+  war: { backgroundColor: theme.danger, borderColor: theme.danger },
   civ: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 8,
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 2,
     borderColor: 'transparent',
     marginBottom: 4,
   },
   face: { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  civName: { color: theme.text, fontWeight: '800', fontSize: 14 },
+  civName: { color: theme.text, fontWeight: '700', fontSize: 15 },
   chev: { color: theme.dim, fontSize: 16 },
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.panel2, borderRadius: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.panel2, borderRadius: 12 },
   stepBtn: { paddingHorizontal: 9, paddingVertical: 6 },
-  stepText: { color: theme.gold, fontSize: 16, fontWeight: '900' },
-  stepVal: { color: theme.text, fontWeight: '800', fontSize: 13, minWidth: 38, textAlign: 'center' },
-  chip: { backgroundColor: theme.panel2, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 9, borderWidth: 1, borderColor: 'transparent' },
-  chipOn: { borderColor: theme.gold, backgroundColor: '#4a3a22' },
+  stepText: { color: theme.gold, fontSize: 18, fontWeight: '700' },
+  stepVal: { color: theme.text, fontWeight: '700', fontSize: 14, minWidth: 40, textAlign: 'center' },
+  chip: { backgroundColor: theme.panel2, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 9, borderWidth: 1, borderColor: 'transparent' },
+  chipOn: { borderColor: theme.gold, backgroundColor: '#3b3a4a' },
   chipText: { color: theme.text, fontSize: 12, fontWeight: '700' },
-  close: { backgroundColor: theme.gold, borderRadius: 10, padding: 12, alignItems: 'center', marginTop: 8 },
-  closeText: { color: theme.bg, fontWeight: '900', fontSize: 14 },
+  close: { backgroundColor: theme.panel2, borderRadius: 14, padding: 13, alignItems: 'center', marginTop: 8, borderWidth: 1, borderColor: theme.line },
+  closeText: { color: theme.text, fontWeight: '700', fontSize: 15 },
 });

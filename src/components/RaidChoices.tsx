@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/IText';
 
 import { buildingHp, buildingMaxHp, raidDamage, raidTargets, tileAt, unitStats, type RaidTarget } from '@/game/rules';
 import type { BuildingType, GameState, Order, Unit } from '@/game/types';
@@ -88,12 +89,12 @@ export function RaidButtons({ state, unit, x, y, onOrder }: { state: GameState; 
 const styles = StyleSheet.create({
   box: { marginTop: 6, gap: 4 },
   hpRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  hpText: { color: theme.text, fontSize: 12, fontWeight: '800' },
+  hpText: { color: theme.text, fontSize: 13, fontWeight: '600' },
   bar: { height: 7, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  btn: { backgroundColor: '#5a2a16', borderWidth: 1, borderColor: '#c0642c', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8 },
-  btnDanger: { backgroundColor: '#4a1717', borderColor: theme.danger },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  sub: { color: '#f2c9a8', fontSize: 10, fontWeight: '700', marginTop: 1 },
+  btn: { backgroundColor: '#4a2a2a', borderWidth: 1, borderColor: '#d06a3a', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12 },
+  btnDanger: { backgroundColor: '#4a1f2e', borderColor: theme.danger },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  sub: { color: '#f2c9a8', fontSize: 11, fontWeight: '500', marginTop: 2 },
 });

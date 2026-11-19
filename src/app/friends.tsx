@@ -1,9 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '@/components/IText';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { theme } from '@/components/theme';
+import { fonts, theme } from '@/components/theme';
 import { t, useLang } from '@/i18n';
 import { api, subscribe, type Friend, type FriendsReply } from '@/net/api';
 
@@ -62,12 +64,7 @@ export default function Friends() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.head}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.header}>{invite ? t('Dostu oyuna dəvət et') : t('Dostlar')}</Text>
-      </View>
+      <ScreenHeader title={invite ? t('Dostu oyuna dəvət et') : t('Dostlar')} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {!invite ? (
           <>
@@ -200,20 +197,17 @@ export default function Friends() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  back: { color: theme.dim, fontSize: 34, lineHeight: 36 },
-  header: { color: theme.gold, fontSize: 22, fontWeight: '800', flexShrink: 1 },
   body: { padding: 14, paddingBottom: 40 },
-  section: { color: theme.text, fontSize: 15, fontWeight: '800', marginTop: 18, marginBottom: 8 },
+  section: { color: theme.text, fontSize: 18, fontFamily: fonts.title, marginTop: 18, marginBottom: 8 },
   addRow: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, backgroundColor: theme.panel, color: theme.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  btn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
-  btnText: { color: theme.bg, fontWeight: '900' },
+  input: { flex: 1, backgroundColor: theme.panel, color: theme.text, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, borderWidth: 1, borderColor: theme.lineSoft },
+  btn: { backgroundColor: theme.gold, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 3, borderBottomColor: theme.goldDeep },
+  btnText: { color: theme.onGold, fontWeight: '800' },
   small: { paddingVertical: 10, paddingHorizontal: 10 },
   smallText: { color: theme.dim, fontWeight: '800' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 14, padding: 10, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.panel2, borderWidth: 2, borderColor: theme.panel2, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: theme.gold, fontWeight: '900', fontSize: 16 },
+  avatarText: { color: theme.gold, fontWeight: '800', fontSize: 16 },
   name: { color: theme.text, fontWeight: '800', fontSize: 15 },
   dim: { color: theme.dim, fontSize: 12 },
   ok: { color: '#9ccc65', marginTop: 10, fontWeight: '700' },

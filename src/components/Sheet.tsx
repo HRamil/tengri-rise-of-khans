@@ -51,6 +51,6 @@ export function Sheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
-  full: { flex: 1, backgroundColor: '#1b1410' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(8,10,26,0.72)' },
+  full: { flex: 1, backgroundColor: '#121733' },
 });

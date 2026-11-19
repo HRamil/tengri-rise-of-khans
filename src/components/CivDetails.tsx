@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/IText';
 
 import { KingPortrait } from '@/components/KingPortrait';
-import { theme } from '@/components/theme';
+import { fonts, theme } from '@/components/theme';
 import { BASE_UNITS, CIVS } from '@/game/civs';
 import { BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
 import type { CivId, UnitStats, UnitType } from '@/game/types';
@@ -114,28 +115,28 @@ const styles = StyleSheet.create({
   header: { color: theme.gold, fontSize: 22, fontWeight: '800', padding: 12 },
   tabs: { flexGrow: 0, flexShrink: 0, minHeight: 44, marginBottom: 8 },
   tab: { borderWidth: 2, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 14 },
-  group: { color: theme.dim, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+  group: { color: theme.dim, fontSize: 12, fontFamily: fonts.title },
   tabText: { color: theme.text, fontWeight: '700' },
   body: { padding: 14, paddingBottom: 40 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   portrait: { width: 116, height: 116, borderRadius: 16, borderWidth: 3, backgroundColor: '#fdf6e3', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  civName: { fontSize: 22, fontWeight: '800' },
+  civName: { fontSize: 24, fontFamily: fonts.title },
   king: { color: theme.text, marginTop: 4, fontSize: 15 },
-  section: { color: theme.gold, fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 6 },
-  line: { color: theme.text, marginVertical: 2 },
+  section: { color: theme.gold, fontSize: 19, fontFamily: fonts.title, marginTop: 20, marginBottom: 8 },
+  line: { color: theme.text, marginVertical: 2, lineHeight: 20 },
   small: { color: theme.dim, fontSize: 12, marginVertical: 2 },
-  statRow: { backgroundColor: theme.panel, borderRadius: 8, padding: 8, marginBottom: 6 },
+  statRow: { backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 6 },
   statName: { color: theme.text, fontWeight: '700', marginBottom: 2 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   stat: { fontSize: 12 },
   branch: { marginBottom: 8 },
   branchName: { color: theme.text, fontWeight: '700', marginBottom: 4 },
   techs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tech: { backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.panel2, borderRadius: 8, padding: 6, width: '48%' },
+  tech: { backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.lineSoft, borderRadius: 12, padding: 8, width: '48%' },
   techName: { color: theme.text, fontWeight: '700', fontSize: 12 },
   techText: { color: theme.dim, fontSize: 11 },
-  level: { backgroundColor: theme.panel, borderRadius: 8, padding: 8, marginBottom: 6 },
+  level: { backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 6 },
   levelTitle: { color: theme.text, fontWeight: '700' },
   start: { margin: 12, padding: 14, borderRadius: 12, alignItems: 'center' },
-  startText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  startText: { color: theme.onGold, fontSize: 17, fontWeight: '800' },
 });

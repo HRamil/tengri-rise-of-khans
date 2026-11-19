@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/IText';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KingPortrait } from '@/components/KingPortrait';
-import { theme } from '@/components/theme';
+import { fonts, theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES } from '@/game/mapgen';
 import { t, useLang } from '@/i18n';
@@ -55,12 +57,7 @@ export default function Lobby() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.head}>
-        <Pressable onPress={() => router.replace('/online')} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.header}>{t('Gözləmə otağı')}</Text>
-      </View>
+      <ScreenHeader title={t('Gözləmə otağı')} onBack={() => router.replace('/online')} />
       <View style={styles.body}>
         <Text style={styles.label}>{t('Dəvət kodu — dostlarına göndər')}</Text>
         <Text style={styles.code}>{g.code}</Text>
@@ -126,20 +123,17 @@ export default function Lobby() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  back: { color: theme.dim, fontSize: 34, lineHeight: 36 },
-  header: { color: theme.gold, fontSize: 22, fontWeight: '800' },
   body: { flex: 1, padding: 14 },
   label: { color: theme.dim, textAlign: 'center' },
-  code: { color: theme.gold, fontSize: 46, fontWeight: '900', letterSpacing: 10, textAlign: 'center', marginVertical: 6 },
-  section: { color: theme.text, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 8 },
+  code: { color: theme.gold, fontSize: 46, fontFamily: fonts.titleHeavy, letterSpacing: 10, textAlign: 'center', marginVertical: 6 },
+  section: { color: theme.text, fontSize: 18, fontFamily: fonts.title, marginTop: 20, marginBottom: 8 },
   invite: { borderWidth: 2, borderColor: theme.gold, borderRadius: 12, padding: 10, alignItems: 'center', marginBottom: 10 },
-  inviteText: { color: theme.gold, fontWeight: '900' },
-  seat: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 8, minHeight: 60 },
+  inviteText: { color: theme.gold, fontWeight: '800' },
+  seat: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 14, padding: 10, marginBottom: 8, minHeight: 60 },
   mini: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   name: { color: theme.text, fontWeight: '800' },
   dim: { color: theme.dim, fontSize: 12, textAlign: 'center' },
-  start: { backgroundColor: theme.gold, margin: 12, padding: 14, borderRadius: 12, alignItems: 'center' },
-  startText: { color: theme.bg, fontWeight: '900', fontSize: 16 },
+  start: { backgroundColor: theme.gold, margin: 12, padding: 14, borderRadius: 12, alignItems: 'center', borderBottomWidth: 3, borderBottomColor: theme.goldDeep },
+  startText: { color: theme.onGold, fontWeight: '800', fontSize: 16 },
   error: { color: '#ff8a80', textAlign: 'center', margin: 10, fontWeight: '700' },
 });

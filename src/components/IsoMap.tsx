@@ -1,5 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Icon } from '@/components/Icon';
+import { theme } from '@/components/theme';
+import { Text } from '@/components/IText';
 import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
 
 import type { City, CivId, GameState, Tile, Unit } from '@/game/types';
@@ -496,13 +499,13 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
       </View>
       <View style={styles.camButtons}>
         <Pressable style={styles.camBtn} onPress={() => zoomBy(1.25)}>
-          <Text style={styles.camText}>＋</Text>
+          <Icon name="g-plus" size={20} color={theme.text} />
         </Pressable>
         <Pressable style={styles.camBtn} onPress={() => zoomBy(0.8)}>
-          <Text style={styles.camText}>－</Text>
+          <Icon name="g-minus" size={20} color={theme.text} />
         </Pressable>
         <Pressable style={styles.camBtn} onPress={() => centerOn(focus[0], focus[1])}>
-          <Text style={styles.camText}>🎯</Text>
+          <Icon name="g-center" size={20} color={theme.text} />
         </Pressable>
       </View>
     </View>
@@ -567,12 +570,13 @@ const styles = StyleSheet.create({
   flame: { position: 'absolute', fontSize: 16 },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
   camBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(27,20,16,0.75)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(18,23,51,0.88)',
+    borderWidth: 1,
+    borderColor: theme.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  camText: { color: '#fff', fontSize: 18, fontWeight: '800' },
 });

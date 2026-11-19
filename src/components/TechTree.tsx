@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Icon } from '@/components/Icon';
+import { Text } from '@/components/IText';
 import Svg, { Circle, Line } from 'react-native-svg';
 
 import { type Tech } from '@/game/techs';
@@ -7,14 +9,14 @@ import { t as tr } from '@/i18n';
 import { branchName, techName, techText } from '@/i18n/data';
 import type { CivId } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
-import { theme } from './theme';
+import { fonts, theme } from './theme';
 
 const RING = 100; // distance between rings (one ring per tier)
 const NODE = 64; // node circle size
 const CORE = 84; // centre (ruler) circle size
 const PAD = 40; // empty space around the outer ring
 const BRANCH_GAP = 1; // empty leaf-slots between two branches
-const SKY = '#0d0b14';
+const SKY = '#0b0f26';
 const MAX_ZOOM = 2.5;
 
 function touchDist(e: GestureResponderEvent) {
@@ -261,7 +263,7 @@ export function TechTree({
                       y1={a.y}
                       x2={b.x}
                       y2={b.y}
-                      stroke={done ? BRANCH_COLOR[n.tech.branch] : '#4a4258'}
+                      stroke={done ? BRANCH_COLOR[n.tech.branch] : '#3a4170'}
                       strokeWidth={done ? 5 : 3}
                       strokeLinecap="round"
                     />
@@ -301,13 +303,13 @@ export function TechTree({
         </View>
         <View style={styles.camButtons}>
           <Pressable style={styles.camBtn} onPress={() => zoomBy(1.25)}>
-            <Text style={styles.camText}>＋</Text>
+            <Icon name="g-plus" size={20} color={theme.text} />
           </Pressable>
           <Pressable style={styles.camBtn} onPress={() => zoomBy(0.8)}>
-            <Text style={styles.camText}>－</Text>
+            <Icon name="g-minus" size={20} color={theme.text} />
           </Pressable>
           <Pressable style={styles.camBtn} onPress={() => center(Math.max(minZoom(), Math.min(1, camRef.current.z)))}>
-            <Text style={styles.camText}>🎯</Text>
+            <Icon name="g-center" size={20} color={theme.text} />
           </Pressable>
         </View>
       </View>
@@ -351,7 +353,7 @@ const styles = StyleSheet.create({
     height: NODE,
     borderRadius: NODE / 2,
     borderWidth: 3,
-    backgroundColor: '#1d1826',
+    backgroundColor: theme.panel,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 2,
@@ -368,20 +370,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  open: { borderWidth: 4, shadowColor: '#ffd77a', shadowOpacity: 0.7, shadowRadius: 8, elevation: 6 },
+  open: { borderWidth: 4, shadowColor: theme.gold, shadowOpacity: 0.7, shadowRadius: 8, elevation: 6 },
   locked: { opacity: 0.4 },
   picked: { transform: [{ scale: 1.08 }], borderColor: '#fff' },
-  icon: { fontSize: 16 },
-  name: { color: '#fff', fontSize: 9, fontWeight: '800', textAlign: 'center' },
-  cost: { color: theme.gold, fontSize: 9, fontWeight: '800' },
-  info: { backgroundColor: theme.panel2, borderRadius: 12, padding: 10, marginTop: 8, minHeight: 86 },
-  infoTitle: { color: theme.gold, fontWeight: '800', fontSize: 15 },
-  infoBranch: { color: theme.dim, fontWeight: '600', fontSize: 12 },
-  infoText: { color: theme.text, fontSize: 12, marginTop: 4 },
+  icon: { fontSize: 17, lineHeight: 22 },
+  name: { color: theme.text, fontSize: 9.5, fontWeight: '600', textAlign: 'center', lineHeight: 11 },
+  cost: { color: theme.gold, fontSize: 10, fontWeight: '700' },
+  info: { backgroundColor: theme.bg, borderRadius: 14, padding: 12, marginTop: 10, minHeight: 92, borderWidth: 1, borderColor: theme.lineSoft },
+  infoTitle: { color: theme.gold, fontFamily: fonts.title, fontSize: 18 },
+  infoBranch: { color: theme.dim, fontFamily: fonts.medium, fontSize: 12 },
+  infoText: { color: theme.text, fontSize: 13, marginTop: 4, lineHeight: 19 },
   infoState: { color: theme.dim, fontSize: 12, marginTop: 6 },
-  learn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: 6 },
-  learnText: { color: theme.bg, fontWeight: '900' },
+  learn: { backgroundColor: theme.gold, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16, alignSelf: 'flex-start', marginTop: 8, borderBottomWidth: 3, borderBottomColor: theme.goldDeep },
+  learnText: { color: theme.onGold, fontWeight: '800', fontSize: 14 },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
-  camBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(27,20,16,0.8)', borderWidth: 1, borderColor: 'rgba(255,215,122,0.35)', alignItems: 'center', justifyContent: 'center' },
-  camText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  camBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(18,23,51,0.88)', borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
 });

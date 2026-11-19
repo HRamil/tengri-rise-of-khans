@@ -1,11 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Icon } from '@/components/Icon';
+import { Text } from '@/components/IText';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LangPicker } from '@/components/LangPicker';
 import { Sheet } from '@/components/Sheet';
-import { theme } from '@/components/theme';
+import { fonts, theme } from '@/components/theme';
 import { getLang, t, useLang } from '@/i18n';
 import { api, loadSession, logout, type Me } from '@/net/api';
 
@@ -38,12 +41,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.head}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.header}>{t('Profil')}</Text>
-      </View>
+      <ScreenHeader title={t('Profil')} />
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.card}>
           <View style={styles.avatar}>
@@ -72,7 +70,7 @@ export default function Profile() {
 
         <Pressable style={styles.row} onPress={() => router.push('/friends')}>
           <Text style={styles.rowText}>👥 {t('Dostlar')}</Text>
-          <Text style={styles.chev}>›</Text>
+          <Icon name="g-next" size={18} color={theme.dim} />
         </Pressable>
 
         <Text style={styles.section}>🌐 {t('Dil')}</Text>
@@ -168,31 +166,28 @@ function DeleteAccount({ visible, onClose }: { visible: boolean; onClose: () => 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  back: { color: theme.dim, fontSize: 34, lineHeight: 36 },
-  header: { color: theme.gold, fontSize: 22, fontWeight: '800' },
   body: { padding: 14, paddingBottom: 40 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: theme.panel, borderRadius: 14, padding: 14 },
   avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: theme.gold, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: theme.bg, fontSize: 28, fontWeight: '900' },
-  name: { color: theme.text, fontSize: 20, fontWeight: '900' },
+  avatarText: { color: theme.onGold, fontSize: 28, fontWeight: '800' },
+  name: { color: theme.text, fontSize: 22, fontFamily: fonts.title },
   dim: { color: theme.dim, fontSize: 12, marginTop: 2 },
-  section: { color: theme.gold, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 8 },
+  section: { color: theme.gold, fontSize: 18, fontFamily: fonts.title, marginTop: 20, marginBottom: 8 },
   stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, backgroundColor: theme.panel, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
-  statN: { color: theme.gold, fontSize: 22, fontWeight: '900' },
+  stat: { flex: 1, backgroundColor: theme.panel, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  statN: { color: theme.gold, fontSize: 24, fontFamily: fonts.title },
   statL: { color: theme.dim, fontSize: 11, marginTop: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.panel, borderRadius: 12, padding: 14, marginTop: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.panel, borderRadius: 14, padding: 14, marginTop: 8 },
   rowText: { color: theme.text, fontWeight: '800', fontSize: 15, flex: 1 },
   chev: { color: theme.dim, fontSize: 22 },
   error: { color: '#ff8a80', fontWeight: '700' },
   modal: { backgroundColor: theme.panel, borderRadius: 14, padding: 18 },
-  modalTitle: { color: theme.danger, fontSize: 18, fontWeight: '900' },
+  modalTitle: { color: theme.danger, fontSize: 20, fontFamily: fonts.title },
   modalText: { color: theme.text, marginTop: 8, fontSize: 13 },
-  input: { backgroundColor: theme.panel2, color: theme.text, borderRadius: 10, padding: 12, marginTop: 14 },
+  input: { backgroundColor: theme.panel2, color: theme.text, borderRadius: 12, padding: 12, marginTop: 14, fontFamily: fonts.regular, borderWidth: 1, borderColor: theme.lineSoft },
   modalRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  cancel: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10, borderWidth: 2, borderColor: theme.gold },
+  cancel: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 12, borderWidth: 2, borderColor: theme.gold },
   cancelText: { fontSize: 16, fontWeight: '800', color: theme.gold },
-  danger: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10, backgroundColor: theme.danger },
-  dangerText: { color: '#fff', fontWeight: '900' },
+  danger: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 12, backgroundColor: theme.danger },
+  dangerText: { color: '#fff', fontWeight: '800' },
 });

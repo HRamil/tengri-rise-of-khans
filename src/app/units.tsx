@@ -1,9 +1,11 @@
-import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/IText";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg from "react-native-svg";
+import Svg, { Polygon } from "react-native-svg";
 
+import { Icon, type IconName } from "@/components/Icon";
 import { ELITE, UnitFigure } from "@/components/MapArt";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { theme } from "@/components/theme";
 import { BASE_UNITS } from "@/game/civs";
 import { t, useLang } from "@/i18n";
@@ -49,32 +51,33 @@ export default function Units() {
   useLang();
   return (
     <SafeAreaView style={styles.root}>
-      <View style={styles.head}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.back}>‹ {t("Geri")}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t("Vahidlər")}</Text>
-      </View>
+      <ScreenHeader title={t("Vahidlər")} />
       <ScrollView contentContainerStyle={styles.grid}>
         {ORDER.map((u) => {
           const st = u === "villager" ? undefined : BASE_UNITS[u];
           return (
             <View key={u} style={styles.card}>
-              <Svg width={84} height={84} viewBox="-30 -58 60 64">
-                <UnitFigure
-                  type={u}
-                  color="#c0392b"
-                  elite={u !== "villager" && ELITE.includes(u)}
-                />
+              <Svg width={92} height={84} viewBox="-34 -58 68 70">
+                {/* a small grass tile to stand on, like on the map */}
+                <Polygon points="-30,2 0,-13 30,2 0,17" fill="#7cbf5a" />
+                <Polygon points="-30,2 0,17 0,22 -30,7" fill="#4f8a3a" />
+                <Polygon points="30,2 0,17 0,22 30,7" fill="#5f9d45" />
+                <UnitFigure type={u} color="#c0392b" elite={u !== "villager" && ELITE.includes(u)} />
               </Svg>
-              <Text style={styles.name}>
+              <Text style={styles.name} numberOfLines={2}>
                 {unitName(u)}
               </Text>
-              <Text style={styles.stats}>
-                {st
-                  ? `❤️${st.hp} ⚔️${st.attack} 🛡${st.defense} 👣${st.move} 🎯${st.range}`
-                  : t("Binalarda işləyir")}
-              </Text>
+              {st ? (
+                <View style={styles.stats}>
+                  <Stat icon="heart" v={st.hp} />
+                  <Stat icon="swords" v={st.attack} />
+                  <Stat icon="shield" v={st.defense} />
+                  <Stat icon="move" v={st.move} />
+                  <Stat icon="bow" v={st.range} />
+                </View>
+              ) : (
+                <Text style={styles.note}>{t("Binalarda işləyir")}</Text>
+              )}
             </View>
           );
         })}
@@ -83,19 +86,32 @@ export default function Units() {
   );
 }
 
+function Stat({ icon, v }: { icon: IconName; v: number }) {
+  return (
+    <View style={styles.stat}>
+      <Icon name={icon} size={15} />
+      <Text style={styles.statText}>{v}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: { flexDirection: "row", alignItems: "center", gap: 16, padding: 12 },
-  back: { color: theme.dim, fontSize: 16 },
-  title: { color: theme.gold, fontSize: 22, fontWeight: "800" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 10 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 10, paddingBottom: 30 },
   card: {
-    width: "31%",
-    backgroundColor: "#6aa84f",
-    borderRadius: 12,
+    width: "31.6%",
+    backgroundColor: theme.panel,
+    borderRadius: 16,
     alignItems: "center",
-    paddingVertical: 6,
+    paddingTop: 4,
+    paddingBottom: 10,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: theme.lineSoft,
   },
-  name: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  stats: { color: "#f1f8e9", fontSize: 9, marginTop: 2 },
+  name: { color: theme.text, fontWeight: "700", fontSize: 13, textAlign: "center", minHeight: 18 },
+  note: { color: theme.dim, fontSize: 11, marginTop: 4, textAlign: "center" },
+  stats: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 6, rowGap: 2, marginTop: 6 },
+  stat: { flexDirection: "row", alignItems: "center", gap: 2 },
+  statText: { color: theme.text, fontSize: 11, fontWeight: "600" },
 });

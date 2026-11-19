@@ -1,10 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '@/components/IText';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KingPortrait } from '@/components/KingPortrait';
-import { theme } from '@/components/theme';
+import { fonts, theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
 import { t, useLang } from '@/i18n';
 import { ApiError, api, loadSession, logout, subscribe, type GameSummary } from '@/net/api';
@@ -49,12 +51,7 @@ export default function Online() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.head}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.header}>{t('Online')}</Text>
-      </View>
+      <ScreenHeader title={t('Online')} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {me ? (
           <>
@@ -120,20 +117,17 @@ export default function Online() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  back: { color: theme.dim, fontSize: 34, lineHeight: 36 },
-  header: { color: theme.gold, fontSize: 22, fontWeight: '800' },
   body: { padding: 14, paddingBottom: 40 },
-  section: { color: theme.text, fontSize: 15, fontWeight: '800', marginTop: 16, marginBottom: 6 },
+  section: { color: theme.text, fontSize: 18, fontFamily: fonts.title, marginTop: 16, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { backgroundColor: theme.panel, color: theme.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  btn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 14 },
-  btnText: { color: theme.bg, fontWeight: '900' },
+  input: { backgroundColor: theme.panel, color: theme.text, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, borderWidth: 1, borderColor: theme.lineSoft },
+  btn: { backgroundColor: theme.gold, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14, borderBottomWidth: 3, borderBottomColor: theme.goldDeep },
+  btnText: { color: theme.onGold, fontWeight: '800' },
   hello: { color: theme.text, fontSize: 16, fontWeight: '800', flex: 1 },
   link: { color: theme.dim, textDecorationLine: 'underline' },
-  big: { backgroundColor: theme.gold, borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 12 },
-  bigText: { color: theme.bg, fontWeight: '900', fontSize: 16 },
-  game: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 12, padding: 10, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
+  big: { backgroundColor: theme.gold, borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 12, borderBottomWidth: 3, borderBottomColor: theme.goldDeep },
+  bigText: { color: theme.onGold, fontWeight: '800', fontSize: 16 },
+  game: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.panel, borderRadius: 14, padding: 10, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
   mini: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   gameTitle: { color: theme.text, fontWeight: '800' },
   dim: { color: theme.dim, fontSize: 12 },

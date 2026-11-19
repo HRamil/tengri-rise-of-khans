@@ -8,14 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/IText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DiplomacyModal } from "@/components/DiplomacyModal";
@@ -25,7 +19,7 @@ import { buildingName, civKing, civShort, civTitle, engineText, playerName, setM
 import { IsoMap } from "@/components/IsoMap";
 import { KingPortrait } from "@/components/KingPortrait";
 import { TechTree } from "@/components/TechTree";
-import { theme } from "@/components/theme";
+import { fonts, theme } from "@/components/theme";
 import { planAI } from "@/game/ai";
 import { CIV_LIST, CIVS } from "@/game/civs";
 import { describeEvent } from "@/game/describe";
@@ -82,13 +76,14 @@ import { resolveRound, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
-import { OfferIcon } from "@/components/OfferIcon";
+import { Icon, type IconName } from "@/components/Icon";
 import { BuildingHpBar, RaidButtons } from "@/components/RaidChoices";
 import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
 
 /** The player whose eyes we look through (changes between players in hotseat) */
 const MeCtx = createContext("p0");
 const useMe = () => useContext(MeCtx);
+const RES_ICON_NAME: Record<keyof Resources, IconName> = { food: "food", wood: "wood", stone: "stone", gold: "gold" };
 const RES_ICON: Record<keyof Resources, string> = {
   food: "🍖",
   wood: "🪵",
@@ -127,24 +122,6 @@ function maxTrainable(
 }
 
 /** Summary line under the panel: villagers and soldiers across the empire */
-function EmpireStatus({ state }: { state: GameState }) {
-  const ME = useMe();
-  const total = totalVillagers(state, ME);
-  const free = freeVillagers(state, ME);
-  const vRoom = Math.max(0, villagerCap(state, ME) - total);
-  const aRoom = Math.max(0, armyCap(state, ME) - armyCount(state, ME));
-  return (
-    <View style={styles.status}>
-      <Text style={styles.statusText}>
-        👨‍🌾 {t("Kəndli: {free} boş / {total}", { free, total })}
-      </Text>
-      <Text style={styles.statusText}>
-        👥 {t("Daha {v} kəndli və {a} əsgər çıxarmaq olar", { v: vRoom, a: aRoom })}
-      </Text>
-    </View>
-  );
-}
-
 /**
  * Population on the side of the map: villagers + soldiers out of the room
  * the cities give. The room grows as cities level up or villages are taken.
@@ -173,7 +150,7 @@ function PopulationCard({ state }: { state: GameState }) {
   return (
     <View style={styles.popCard}>
       <Text style={styles.popLine}>
-        👨‍🌾 {t("Kəndli")} {villagersAll}
+        👨‍🌾 {villagersAll}
         <Text style={styles.popSmall}>/{vCap}</Text>
       </Text>
       {bar(villagersAll, vCap)}
@@ -181,7 +158,7 @@ function PopulationCard({ state }: { state: GameState }) {
         {t("{w} işləyir · {f} boş", { w: working, f: free })}
       </Text>
       <Text style={[styles.popLine, { marginTop: 6 }]}>
-        ⚔️ {t("Əsgər")} {army}
+        ⚔️ {army}
         <Text style={styles.popSmall}>/{aCap}</Text>
       </Text>
       {bar(army, aCap)}
@@ -203,8 +180,8 @@ function RankCard({ state }: { state: GameState }) {
       <Text style={styles.popLine}>
         🏆 {mine?.place ?? "-"}
         <Text style={styles.popSmall}>/{rows.length}</Text>
-        <Text style={styles.popSub}> · {t("{n} xal", { n: mine?.score ?? 0 })}</Text>
       </Text>
+      <Text style={styles.popSub}>{t("{n} xal", { n: mine?.score ?? 0 })}</Text>
       {open
         ? rows.map((r) => {
             const pl = state.players.find((p) => p.id === r.id)!;
@@ -215,7 +192,7 @@ function RankCard({ state }: { state: GameState }) {
             return (
               <View key={r.id} style={[styles.rankRow, !pl.alive && { opacity: 0.55 }]}>
                 <Text style={styles.rankPlace}>{r.place}.</Text>
-                <View style={[styles.rankDot, { backgroundColor: known ? pl.color : "#6b6158" }]} />
+                <View style={[styles.rankDot, { backgroundColor: known ? pl.color : "#5a6088" }]} />
                 <Text
                   style={[styles.rankName, r.id === ME && { color: theme.gold }]}
                   numberOfLines={1}
@@ -831,25 +808,47 @@ export default function Game() {
         style={styles.root}
         edges={["top", "left", "right", "bottom"]}
       >
-        {/* top bar */}
+        {/* top bar: resources, then the round and the goal */}
         <View style={styles.top}>
-          <Text style={styles.res}>
-            {(Object.keys(RES_ICON) as (keyof Resources)[]).map(
-              (k) => `${RES_ICON[k]}${me.resources[k]}(+${income[k]}) `,
-            )}
-          </Text>
-          <Text style={styles.round}>
-            {mode === "hotseat"
-              ? `${playerName(me)} (${civShort(me.civId)}) · `
-              : ""}
-            {game.winMode && game.winMode !== "rounds"
-              ? t("Tur {n}", { n: game.round }) + (game.winMode === "score" && game.scoreLimit ? ` · 🏆 ${score(preview, ME)}/${game.scoreLimit}` : " · 🏰 " + t("fəth"))
-              : t("Tur {n}", { n: `${Math.min(game.round, game.maxRounds)}/${game.maxRounds}` })}{" "}
-            · 👨‍🌾{" "}
-            {totalVillagers(preview, ME)}/{villagerCap(preview, ME)} · ⚔️{" "}
-            {armyCount(preview, ME)}/{armyCap(preview, ME)}
-            <Countdown deadline={online?.deadline} />
-          </Text>
+          <View style={styles.resRow}>
+            {(Object.keys(RES_ICON) as (keyof Resources)[]).map((k) => (
+              <View key={k} style={styles.resChip}>
+                <Icon name={RES_ICON_NAME[k]} size={22} />
+                <Text style={styles.resVal}>{me.resources[k]}</Text>
+                <Text style={styles.resInc}>+{income[k]}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.metaRow}>
+            {mode === "hotseat" ? (
+              <Text style={[styles.metaText, { color: me.color }]} numberOfLines={1}>
+                {playerName(me)}
+              </Text>
+            ) : null}
+            <View style={styles.metaChip}>
+              <Icon name="hourglass" size={14} />
+              <Text style={styles.metaText}>
+                {game.winMode && game.winMode !== "rounds"
+                  ? t("Tur {n}", { n: game.round })
+                  : t("Tur {n}", { n: `${Math.min(game.round, game.maxRounds)}/${game.maxRounds}` })}
+                <Countdown deadline={online?.deadline} />
+              </Text>
+            </View>
+            {game.winMode === "score" && game.scoreLimit ? (
+              <View style={styles.metaChip}>
+                <Icon name="trophy" size={14} />
+                <Text style={styles.metaText}>
+                  {score(preview, ME)}
+                  <Text style={styles.metaDim}>/{game.scoreLimit}</Text>
+                </Text>
+              </View>
+            ) : game.winMode === "conquest" ? (
+              <View style={styles.metaChip}>
+                <Icon name="castle" size={14} />
+                <Text style={styles.metaText}>{t("fəth")}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {rebel && !replay ? (
@@ -943,22 +942,20 @@ export default function Game() {
                 <Text style={styles.replayLog}>{t("Gözə görünən hadisə yoxdur…")}</Text>
               )}
               <Pressable style={styles.btnSmall} onPress={finishReplay}>
-                <Text style={styles.btnText}>{t("Keç")} ⏭</Text>
+                <Text style={styles.btnText}>{t("Keç")}</Text>
+                <Icon name="g-next" size={16} color={theme.text} />
               </Pressable>
             </View>
           ) : (
             <>
               <Panel state={replay ? preview : display} sel={sel} addOrder={addOrder} onUnload={(shipId, unitId) => setUnload({ shipId, unitId })} />
-              <EmpireStatus state={preview} />
               <View style={styles.actions}>
-                <Pressable
-                  style={styles.btnSmall}
-                  onPress={() => setShowTech(true)}
-                >
-                  <Text style={styles.btnText}>📜 {t("Araşdırma")}</Text>
+                <Pressable style={styles.actBtn} onPress={() => setShowTech(true)}>
+                  <Icon name="book" size={22} />
+                  <Text style={styles.actText}>{t("Araşdırma")}</Text>
                 </Pressable>
-                <Pressable style={[styles.btnSmall, styles.dipBtn]} onPress={() => setShowDip(true)} accessibilityLabel={t("Diplomatiya")}>
-                  <OfferIcon kind="ferman" size={22} />
+                <Pressable style={styles.actBtn} onPress={() => setShowDip(true)} accessibilityLabel={t("Diplomatiya")}>
+                  <Icon name="ferman" size={22} />
                   {incoming ? (
                     <View style={styles.dipCount}>
                       <Text style={styles.dipCountText}>{incoming}</Text>
@@ -966,10 +963,13 @@ export default function Game() {
                   ) : null}
                 </Pressable>
                 <Pressable
-                  style={[styles.btnSmall, !orders.length && styles.disabled]}
+                  style={[styles.actBtn, !orders.length && styles.disabled]}
                   onPress={() => setOrders(orders.slice(0, -1))}
+                  disabled={!orders.length}
+                  accessibilityLabel={t("Geri")}
                 >
-                  <Text style={styles.btnText}>↩ {t("Geri")} ({orders.length})</Text>
+                  <Icon name="g-undo" size={20} color={theme.text} />
+                  {orders.length ? <Text style={styles.actCount}>{orders.length}</Text> : null}
                 </Pressable>
                 <Pressable
                   style={[styles.btnEnd, (online?.submitted || !!busy) && styles.disabled]}
@@ -977,12 +977,9 @@ export default function Game() {
                   disabled={!!online?.submitted || !!busy}
                 >
                   <Text style={styles.btnEndText}>
-                    {mode === "online"
-                      ? online?.submitted
-                        ? t("Göndərildi") + " ✓"
-                        : t("Göndər") + " ✓"
-                      : t("Turu bitir") + " ✓"}
+                    {mode === "online" ? (online?.submitted ? t("Göndərildi") : t("Göndər")) : t("Turu bitir")}
                   </Text>
+                  <Icon name="g-check" size={18} color={theme.onGold} />
                 </Pressable>
               </View>
             </>
@@ -1529,9 +1526,17 @@ function TechModal({
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ flex: 1 }}>
         <View style={[styles.modal, { flex: 1 }]}>
-          <Text style={styles.panelTitle}>
-            📜 {t("Araşdırma")} · 🪙 {p.resources.gold}
-          </Text>
+          <View style={styles.sheetHead}>
+            <Icon name="book" size={26} />
+            <Text style={[styles.panelTitle, { marginBottom: 0, flex: 1 }]}>{t("Araşdırma")}</Text>
+            <View style={styles.goldPill}>
+              <Icon name="gold" size={18} />
+              <Text style={styles.goldPillText}>{p.resources.gold}</Text>
+            </View>
+            <Pressable style={styles.closeBtn} onPress={onClose} accessibilityLabel={t("Bağla")} hitSlop={8}>
+              <Icon name="g-close" size={18} color={theme.text} />
+            </Pressable>
+          </View>
           <TechTree
             tree={tree}
             civ={p.civId}
@@ -1541,14 +1546,14 @@ function TechModal({
             cost={(x) => techCost(ALL_TECHS[x.id], cities, p.civId, p.techs)}
             onResearch={(x) => addOrder({ kind: "research", techId: x.id })}
           />
-          <Pressable style={styles.btnEnd} onPress={onClose}>
-            <Text style={styles.btnEndText}>{t("Bağla")}</Text>
-          </Pressable>
         </View>
       </View>
     </Sheet>
   );
 }
+
+// overlays on the map share one glass: deep lapis, a hairline of gold
+const GLASS = "rgba(18,23,51,0.9)";
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
@@ -1557,72 +1562,65 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     top: 110,
-    backgroundColor: "rgba(27,20,16,0.9)",
-    borderRadius: 12,
+    backgroundColor: GLASS,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.line,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  waitingText: { color: theme.text, flex: 1, fontWeight: "700" },
-  cover: {
-    flex: 1,
-    backgroundColor: theme.bg,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    gap: 10,
-  },
-  coverPortrait: {
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  coverTitle: { color: theme.gold, fontSize: 28, fontWeight: "900" },
+  waitingText: { color: theme.text, flex: 1, fontWeight: "500", lineHeight: 20 },
+  cover: { flex: 1, backgroundColor: theme.bg, alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
+  coverPortrait: { width: 170, height: 170, borderRadius: 85, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: theme.gold },
+  coverTitle: { color: theme.gold, fontSize: 30, fontFamily: fonts.title },
   coverSub: { color: theme.text, fontSize: 15 },
-  coverHint: { color: theme.dim, textAlign: "center", marginVertical: 12 },
+  coverHint: { color: theme.dim, textAlign: "center", marginVertical: 12, lineHeight: 20 },
   portrait: {
-    width: 78,
-    height: 78,
-    borderRadius: 12,
-    borderWidth: 3,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 2.5,
     backgroundColor: "#fdf6e3",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  top: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: theme.panel,
-  },
-  res: { color: theme.text, fontSize: 13, fontWeight: "600" },
-  round: { color: theme.dim, fontSize: 12, marginTop: 2 },
+
+  // top bar
+  top: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 8, backgroundColor: theme.panel, borderBottomWidth: 1, borderBottomColor: theme.line, gap: 6 },
+  resRow: { flexDirection: "row", gap: 6 },
+  resChip: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: theme.bg, borderRadius: 10, paddingVertical: 5, paddingHorizontal: 6 },
+  resVal: { color: theme.text, fontSize: 16, fontWeight: "700" },
+  resInc: { color: theme.turq, fontSize: 11, fontWeight: "600", marginLeft: "auto" },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  metaChip: { flexDirection: "row", alignItems: "center", gap: 5 },
+  metaText: { color: theme.text, fontSize: 12, fontWeight: "500" },
+  metaDim: { color: theme.dim, fontWeight: "400" },
+
   rebel: { backgroundColor: theme.danger, padding: 8 },
-  rebelText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  rebelText: { color: "#fff", fontWeight: "600", fontSize: 12, lineHeight: 17 },
   toast: {
     position: "absolute",
     top: 96,
     left: 24,
     right: 24,
     alignItems: "center",
-    backgroundColor: "rgba(20,14,10,0.94)",
+    backgroundColor: GLASS,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(232,182,76,0.6)",
+    borderColor: theme.gold,
   },
-  toastText: { color: "#fff", fontSize: 14, fontWeight: "700", textAlign: "center", lineHeight: 19 },
+  toastText: { color: theme.text, fontSize: 14, fontWeight: "500", textAlign: "center", lineHeight: 20 },
   phaseWrap: { position: "absolute", top: 10, left: 128, right: 58, alignItems: "center" },
   phase: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(20,14,10,0.92)",
+    backgroundColor: GLASS,
     borderRadius: 22,
     borderWidth: 2,
     paddingVertical: 6,
@@ -1631,20 +1629,20 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   phaseFace: { width: 32, height: 32, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  phaseText: { color: "#fff", fontWeight: "800", fontSize: 13, lineHeight: 17, flexShrink: 1 },
+  phaseText: { color: theme.text, fontWeight: "600", fontSize: 13, lineHeight: 17, flexShrink: 1 },
   notices: {
     position: "absolute",
     bottom: 10,
     left: 12,
     right: 12,
-    backgroundColor: "rgba(20,14,10,0.94)",
-    borderRadius: 12,
+    backgroundColor: GLASS,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(232,182,76,0.6)",
-    padding: 10,
-    gap: 4,
+    borderColor: theme.line,
+    padding: 12,
+    gap: 6,
   },
-  noticeText: { color: theme.text, fontSize: 13, fontWeight: "700", lineHeight: 18 },
+  noticeText: { color: theme.text, fontSize: 13, fontWeight: "500", lineHeight: 19 },
   busy: {
     position: "absolute",
     alignSelf: "center",
@@ -1652,128 +1650,134 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "rgba(20,14,10,0.92)",
-    borderRadius: 14,
+    backgroundColor: GLASS,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.line,
     paddingVertical: 12,
     paddingHorizontal: 18,
   },
-  busyText: { color: theme.text, fontWeight: "800", fontSize: 14 },
+  busyText: { color: theme.text, fontWeight: "600", fontSize: 14 },
   replayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  replayCount: { color: theme.dim, fontSize: 12, fontWeight: "700" },
-  replayBar: { height: 4, borderRadius: 2, backgroundColor: theme.panel2, overflow: "hidden", marginBottom: 6 },
+  replayCount: { color: theme.dim, fontSize: 12, fontWeight: "600" },
+  replayBar: { height: 4, borderRadius: 2, backgroundColor: theme.panel2, overflow: "hidden", marginBottom: 8 },
   replayFill: { height: 4, backgroundColor: theme.gold },
-  replayLog: { color: theme.text, fontSize: 13, lineHeight: 18, marginVertical: 1 },
-  raidBox: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, margin: 16, borderWidth: 1, borderColor: "rgba(232,182,76,0.35)" },
-  dipBtn: { paddingVertical: 4, paddingHorizontal: 10, alignItems: "center", justifyContent: "center" },
-  dipCount: { position: "absolute", top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: theme.danger, borderWidth: 1.5, borderColor: theme.bg, alignItems: "center", justifyContent: "center" },
-  dipCountText: { color: "#fff", fontSize: 10, fontWeight: "900" },
-  badge: { position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: 4, backgroundColor: theme.danger },
+  replayLog: { color: theme.text, fontSize: 13, lineHeight: 19, marginVertical: 1 },
+  raidBox: { backgroundColor: theme.panel, borderRadius: 18, padding: 16, margin: 16, borderWidth: 1, borderColor: theme.line },
+
+  // bottom panel
   bottom: {
     backgroundColor: theme.panel,
-    padding: 10,
-    paddingBottom: 12,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 10,
     minHeight: 150,
+    borderTopWidth: 1,
+    borderTopColor: theme.line,
   },
-  panelTitle: {
-    color: theme.gold,
-    fontWeight: "800",
-    fontSize: 15,
-    marginBottom: 4,
-  },
-  hint: { color: theme.dim, marginBottom: 6 },
-  small: { color: theme.dim, fontSize: 11, marginVertical: 2 },
+  panelTitle: { color: theme.gold, fontFamily: fonts.title, fontSize: 18, marginBottom: 4 },
+  hint: { color: theme.dim, marginBottom: 6, lineHeight: 20 },
+  small: { color: theme.dim, fontSize: 12, marginVertical: 2, lineHeight: 17 },
   log: { color: theme.text, fontSize: 12, marginVertical: 1 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
   chip: {
     backgroundColor: theme.panel2,
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
-  chipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
-  leftCol: { position: "absolute", left: 8, top: 8, gap: 6, alignItems: "flex-start" },
-  rankRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
-  rankPlace: { color: theme.dim, fontSize: 11, fontWeight: "800", width: 16 },
-  rankDot: { width: 8, height: 8, borderRadius: 4 },
-  rankName: { color: theme.text, fontSize: 11, fontWeight: "700", flex: 1 },
-  rankInfo: { color: theme.dim, fontSize: 10 },
-  popCard: {
-    width: 112,
-    backgroundColor: "rgba(27,20,16,0.82)",
-    borderRadius: 12,
-    padding: 8,
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: "rgba(232,182,76,0.4)",
+    borderColor: theme.lineSoft,
   },
-  popTitle: { color: theme.dim, fontSize: 11, fontWeight: "700" },
-  popBig: { color: theme.gold, fontSize: 22, fontWeight: "900" },
-  popSmall: { color: theme.dim, fontSize: 14, fontWeight: "700" },
-  popBar: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: theme.panel2,
-    marginVertical: 4,
-    overflow: "hidden",
+  chipText: { color: theme.text, fontSize: 13, fontWeight: "600" },
+  chipCost: { color: theme.dim, fontSize: 11, marginTop: 1 },
+  chipCount: { color: theme.gold, fontSize: 10, fontWeight: "700" },
+
+  // cards over the map
+  leftCol: { position: "absolute", left: 8, top: 8, gap: 6, alignItems: "flex-start" },
+  rankRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 5 },
+  rankPlace: { color: theme.dim, fontSize: 11, fontWeight: "600", width: 16 },
+  rankDot: { width: 8, height: 8, borderRadius: 4 },
+  rankName: { color: theme.text, fontSize: 12, fontWeight: "500", flex: 1 },
+  rankInfo: { color: theme.dim, fontSize: 11 },
+  popCard: {
+    width: 104,
+    backgroundColor: GLASS,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: theme.line,
   },
-  popFill: { height: 6, borderRadius: 3 },
-  popLine: { color: theme.text, fontSize: 11, fontWeight: "700", marginTop: 2 },
-  popSub: { color: theme.dim, fontSize: 10 },
-  chipCount: { color: theme.gold, fontSize: 10, fontWeight: "800" },
-  status: {
+  popSmall: { color: theme.dim, fontSize: 12, fontWeight: "400" },
+  popBar: { height: 4, borderRadius: 2, backgroundColor: theme.panel2, marginTop: 4, marginBottom: 2, overflow: "hidden" },
+  popFill: { height: 4, borderRadius: 2 },
+  popLine: { color: theme.text, fontSize: 15, fontWeight: "700", marginTop: 2 },
+  popSub: { color: theme.dim, fontSize: 11 },
+
+  disabled: { opacity: 0.35 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 12, alignItems: "stretch" },
+  actBtn: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 12,
-    rowGap: 2,
-    marginTop: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: theme.panel2,
-  },
-  statusText: { color: theme.dim, fontSize: 12 },
-  statusStrong: { color: theme.gold, fontWeight: "800" },
-  chipCost: { color: theme.dim, fontSize: 11 },
-  disabled: { opacity: 0.4 },
-  actions: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 10,
     alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minWidth: 48,
+    height: 48,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: theme.panel2,
+    borderWidth: 1,
+    borderColor: theme.lineSoft,
   },
+  actText: { color: theme.text, fontSize: 14, fontWeight: "600" },
+  actCount: { color: theme.text, fontSize: 13, fontWeight: "700" },
+  dipCount: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: theme.danger,
+    borderWidth: 2,
+    borderColor: theme.panel,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dipCountText: { color: "#fff", fontSize: 11, fontWeight: "700" },
   btnSmall: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     backgroundColor: theme.panel2,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.lineSoft,
     marginTop: 6,
     alignSelf: "flex-start",
   },
-  btnText: { color: theme.text, fontWeight: "700", fontSize: 13 },
+  btnText: { color: theme.text, fontWeight: "600", fontSize: 14 },
   btnEnd: {
-    backgroundColor: theme.gold,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    marginLeft: "auto",
-    marginTop: 6,
-    alignItems: "center",
-  },
-  btnEndText: { color: theme.bg, fontWeight: "900", fontSize: 14 },
-  modalBg: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    flexDirection: "row",
+    gap: 6,
+    height: 48,
+    backgroundColor: theme.gold,
+    borderRadius: 14,
+    alignItems: "center",
     justifyContent: "center",
-    padding: 16,
+    borderBottomWidth: 3,
+    borderBottomColor: theme.goldDeep,
   },
-  modal: { backgroundColor: theme.panel, borderRadius: 14, padding: 16 },
-  branch: { color: theme.text, fontWeight: "800", marginBottom: 4 },
-  tech: {
-    backgroundColor: theme.panel2,
-    borderRadius: 8,
-    padding: 8,
-    marginBottom: 4,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
+  btnEndText: { color: theme.onGold, fontWeight: "800", fontSize: 15 },
+  sheetHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  goldPill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: theme.bg, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
+  goldPillText: { color: theme.text, fontSize: 15, fontWeight: "700" },
+  closeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.panel2, alignItems: "center", justifyContent: "center" },
+  modal: { backgroundColor: theme.panel, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: theme.line },
 });
 
 /** Time left in an online round. Ticks by itself so the whole screen doesn't re-render every second. */

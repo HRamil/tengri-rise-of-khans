@@ -1,18 +1,14 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/IText";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CivDetails } from "@/components/CivDetails";
 import { KingPortrait } from "@/components/KingPortrait";
-import { theme } from "@/components/theme";
+import { Icon } from "@/components/Icon";
+import { fonts, theme } from "@/components/theme";
 import { CIV_LIST, CIVS } from "@/game/civs";
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
 import type { CivId, Difficulty, MapType, WinMode } from "@/game/types";
@@ -157,12 +153,7 @@ export default function CivSelect() {
       style={styles.root}
       edges={["top", "left", "right", "bottom"]}
     >
-      <View style={styles.head}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.header}>{titles[mode]}</Text>
-      </View>
+      <ScreenHeader title={titles[mode]} />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.section}>
           {mode === "hotseat"
@@ -217,7 +208,7 @@ export default function CivSelect() {
                       onPress={() => setInfo(id)}
                       hitSlop={8}
                     >
-                      <Text style={styles.helpText}>?</Text>
+                      <Icon name="question" size={22} />
                     </Pressable>
                   </Pressable>
                 );
@@ -403,13 +394,12 @@ export default function CivSelect() {
       <Pressable
         style={[
           styles.start,
-          { backgroundColor: mode === "hotseat" ? theme.gold : civ.color },
         ]}
         onPress={start}
         disabled={busy}
       >
         {busy ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={theme.onGold} />
         ) : (
           <Text style={styles.startText}>{startText[mode]}</Text>
         )}
@@ -425,14 +415,11 @@ export default function CivSelect() {
                 style={[styles.modalBtn, { backgroundColor: theme.panel2 }]}
                 onPress={() => setInfo(null)}
               >
-                <Text style={styles.startText}>{tr("Bağla")}</Text>
+                <Text style={styles.modalBtnText}>{tr("Bağla")}</Text>
               </Pressable>
               {info ? (
                 <Pressable
-                  style={[
-                    styles.modalBtn,
-                    { backgroundColor: CIVS[info].color },
-                  ]}
+                  style={[styles.modalBtn, { backgroundColor: theme.gold }]}
                   onPress={() => {
                     tapCiv(info);
                     setInfo(null);
@@ -450,125 +437,50 @@ export default function CivSelect() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  back: { color: theme.dim, fontSize: 34, lineHeight: 36 },
-  header: { color: theme.gold, fontSize: 22, fontWeight: "800" },
   body: { paddingHorizontal: 12, paddingBottom: 30 },
-  section: {
-    color: theme.text,
-    fontSize: 17,
-    fontWeight: "800",
-    marginTop: 14,
-    marginBottom: 6,
-  },
-  group: {
-    color: theme.dim,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    marginTop: 6,
-    marginBottom: 6,
-  },
+  section: { color: theme.text, fontSize: 19, fontFamily: fonts.title, marginTop: 18, marginBottom: 8 },
+  group: { color: theme.dim, fontSize: 14, fontFamily: fonts.title, marginTop: 8, marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   card: {
-    width: "31.5%",
+    width: "31.6%",
     backgroundColor: theme.panel,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: "center",
-    paddingVertical: 8,
+    paddingTop: 10,
+    paddingBottom: 8,
     borderWidth: 2,
   },
   cardOn: { backgroundColor: theme.panel2 },
-  portrait: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardKing: {
-    color: theme.text,
-    fontWeight: "800",
-    fontSize: 11,
-    marginTop: 4,
-    paddingHorizontal: 4,
-    textAlign: "center",
-  },
-  cardTitle: { color: theme.gold, fontSize: 10, fontWeight: "700" },
-  cardCiv: { fontSize: 10, fontWeight: "700" },
-  badge: {
-    position: "absolute",
-    top: 4,
-    left: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 2,
-  },
-  badgeText: { color: "#fff", fontWeight: "900" },
-  error: { color: "#ff8a80", marginTop: 10, fontWeight: "700" },
-  help: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  helpText: { color: theme.gold, fontWeight: "900", fontSize: 14 },
+  portrait: { width: 76, height: 76, borderRadius: 38, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  cardKing: { color: theme.text, fontWeight: "700", fontSize: 12, marginTop: 6, paddingHorizontal: 4, textAlign: "center", lineHeight: 15 },
+  cardTitle: { color: theme.gold, fontSize: 11, fontWeight: "500", marginTop: 1 },
+  cardCiv: { fontSize: 11, fontWeight: "600", marginTop: 1 },
+  badge: { position: "absolute", top: 6, left: 6, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", zIndex: 2, borderWidth: 2, borderColor: theme.panel },
+  badgeText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  error: { color: "#ff8a80", marginTop: 10, fontWeight: "600" },
+  help: { position: "absolute", top: 5, right: 5 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  pill: {
-    backgroundColor: theme.panel,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    alignItems: "center",
-  },
-  num: {
-    backgroundColor: theme.panel,
-    borderRadius: 10,
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pillOn: { backgroundColor: theme.gold },
-  pillText: { color: theme.text, fontWeight: "800" },
+  pill: { backgroundColor: theme.panel, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12, alignItems: "center", borderWidth: 1, borderColor: theme.lineSoft },
+  num: { backgroundColor: theme.panel, borderRadius: 12, width: 42, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.lineSoft },
+  pillOn: { backgroundColor: theme.gold, borderColor: theme.gold },
+  pillText: { color: theme.text, fontWeight: "600" },
   pillSub: { color: theme.dim, fontSize: 10 },
-  pillTextOn: { color: theme.bg },
-  summary: { color: theme.dim, marginTop: 8 },
+  pillTextOn: { color: theme.onGold },
+  summary: { color: theme.dim, marginTop: 8, lineHeight: 19 },
   start: {
     marginHorizontal: 12,
     marginBottom: 8,
-    padding: 14,
-    borderRadius: 12,
+    height: 56,
+    borderRadius: 16,
     alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.gold,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.goldDeep,
   },
-  startText: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  modalBg: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    justifyContent: "flex-end",
-  },
-  modal: {
-    backgroundColor: theme.bg,
-    borderRadius: 18,
-    flexShrink: 1,
-    maxHeight: "100%",
-    overflow: "hidden",
-  },
+  startText: { color: theme.onGold, fontSize: 17, fontWeight: "800" },
+  modal: { backgroundColor: theme.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, flexShrink: 1, maxHeight: "100%", overflow: "hidden", borderWidth: 1, borderColor: theme.line },
   modalBtns: { flexDirection: "row", gap: 10, padding: 12 },
-  modalBtn: { flex: 1, padding: 12, borderRadius: 12, alignItems: "center" },
+  modalBtn: { flex: 1, height: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  modalBtnText: { color: theme.text, fontSize: 16, fontWeight: "700" },
 });
