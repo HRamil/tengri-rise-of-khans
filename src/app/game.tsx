@@ -71,12 +71,18 @@ import {
   villagerCap,
   unitStats,
   visibleTiles,
+  isFlammable,
+  raidTargets,
+  buildingHp,
+  buildingMaxHp,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
+import { OfferIcon } from "@/components/OfferIcon";
+import { BuildingHpBar, RaidButtons } from "@/components/RaidChoices";
 import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
 
 /** The player whose eyes we look through (changes between players in hotseat) */
@@ -305,6 +311,12 @@ function roundNotices(s: GameState, me: string): string[] {
           ? "🤝 " + t("{a} təklifini qəbul etdi", { a: name(e.playerId) }) + (e.treaty === "peace" ? " — " + t("sülh bağlandı") : e.treaty === "alliance" ? " — " + t("indi müttəfiqsiniz") : "")
           : "✋ " + t("{a} təklifini rədd etdi", { a: name(e.playerId) }),
       );
+    if (e.kind === "raid" && e.tileOwner === me && (e.destroyed || e.target === "villager"))
+      out.push(
+        e.target === "villager"
+          ? "🗡️ " + t("{a} kəndlini öldürdü ({b})", { a: name(e.playerId), b: buildingName(e.building) })
+          : (isFlammable(e.building) ? "🔥 " : "💥 ") + t("{a} binanı dağıtdı: {b}", { a: name(e.playerId), b: buildingName(e.building) }),
+      );
     if (e.kind === "commander" && e.playerId === me) out.push("🎖️ " + t("Yeni sərkərdə: {name}", { name: e.name }));
   }
   return out;
@@ -379,6 +391,8 @@ export default function Game() {
   const [replay, setReplay] = useState<Replay | null>(null);
   const [showDip, setShowDip] = useState(false);
   const [unload, setUnload] = useState<{ shipId: string; unitId: string } | null>(null);
+  /** an archer picked an enemy building: choose what to shoot */
+  const [raidPick, setRaidPick] = useState<{ unitId: string; x: number; y: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const dipShown = useRef<Set<string>>(new Set());
@@ -576,6 +590,11 @@ export default function Game() {
             dist(e.x, e.y, selUnit.x, selUnit.y) <= r
           )
             m.set(`${e.x},${e.y}`, "attack");
+        // archers and siege can also shoot enemy buildings and the villagers in them
+        if (r >= 2)
+          for (let yy = selUnit.y - r; yy <= selUnit.y + r; yy++)
+            for (let xx = selUnit.x - r; xx <= selUnit.x + r; xx++)
+              if (canSee(xx, yy) && raidTargets(preview, selUnit, xx, yy).length) m.set(`${xx},${yy}`, "attack");
       }
       m.set(`${selUnit.x},${selUnit.y}`, "select");
     } else if (sel?.kind === "tile") m.set(`${sel.x},${sel.y}`, "select");
@@ -623,6 +642,17 @@ export default function Game() {
           addOrder({ kind: "attack", unitId: selUnit.id, targetId: target.id });
           return;
         }
+        // an enemy building in an archer's range: ask what to shoot (the villager or the building)
+        if (
+          !target &&
+          !selUnit.attacked &&
+          unitStats(preview, selUnit).range >= 2 &&
+          canSee(x, y) &&
+          raidTargets(preview, selUnit, x, y).length
+        ) {
+          setRaidPick({ unitId: selUnit.id, x, y });
+          return;
+        }
         if (
           !target &&
           !selUnit.moved &&
@@ -637,7 +667,7 @@ export default function Game() {
         setSel({ kind: "unit", id: target.id });
       else setSel({ kind: "tile", x, y });
     },
-    [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload],
+    [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload, setRaidPick],
   );
 
   const showRoundReplay = (pid: string) => {
@@ -924,9 +954,13 @@ export default function Game() {
                 >
                   <Text style={styles.btnText}>📜 {t("Araşdırma")}</Text>
                 </Pressable>
-                <Pressable style={styles.btnSmall} onPress={() => setShowDip(true)}>
-                  <Text style={styles.btnText}>🤝{incoming ? ` ${incoming}` : ""}</Text>
-                  {incoming ? <View style={styles.badge} /> : null}
+                <Pressable style={[styles.btnSmall, styles.dipBtn]} onPress={() => setShowDip(true)} accessibilityLabel={t("Diplomatiya")}>
+                  <OfferIcon kind="ferman" size={22} />
+                  {incoming ? (
+                    <View style={styles.dipCount}>
+                      <Text style={styles.dipCountText}>{incoming}</Text>
+                    </View>
+                  ) : null}
                 </Pressable>
                 <Pressable
                   style={[styles.btnSmall, !orders.length && styles.disabled]}
@@ -951,6 +985,57 @@ export default function Game() {
             </>
           )}
         </View>
+
+        {(() => {
+          const ru = raidPick ? preview.units[raidPick.unitId] : undefined;
+          const rt = raidPick ? tileAt(preview, raidPick.x, raidPick.y) : undefined;
+          const canWalk = !!ru && !ru.moved && !!raidPick && reachable(preview, ru).has(`${raidPick.x},${raidPick.y}`);
+          return (
+            <Sheet visible={!!ru && !!rt?.building && !replay} onClose={() => setRaidPick(null)} animation="fade">
+              {ru && rt?.building && raidPick ? (
+                <View style={styles.raidBox}>
+                  <Text style={styles.panelTitle}>
+                    🎯 {buildingName(rt.building.type)}
+                    {rt.owner ? (
+                      <Text style={{ color: preview.players.find((pp) => pp.id === rt.owner)?.color }}>
+                        {" "}· {playerName(preview.players.find((pp) => pp.id === rt.owner)!)}
+                      </Text>
+                    ) : null}
+                  </Text>
+                  <Text style={styles.small}>
+                    {rt.building.worked ? "👨‍🌾 " + t("Burada kəndli işləyir") : "💤 " + t("Burada kəndli yoxdur")}
+                  </Text>
+                  <RaidButtons
+                    state={preview}
+                    unit={ru}
+                    x={raidPick.x}
+                    y={raidPick.y}
+                    onOrder={(o) => {
+                      setRaidPick(null);
+                      addOrder(o);
+                    }}
+                  />
+                  <View style={styles.row}>
+                    {canWalk ? (
+                      <Pressable
+                        style={styles.btnSmall}
+                        onPress={() => {
+                          setRaidPick(null);
+                          addOrder({ kind: "move", unitId: ru.id, x: raidPick.x, y: raidPick.y });
+                        }}
+                      >
+                        <Text style={styles.btnText}>👣 {t("Ora get")}</Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable style={styles.btnSmall} onPress={() => setRaidPick(null)}>
+                      <Text style={styles.btnText}>{t("Bağla")}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+            </Sheet>
+          );
+        })()}
 
         <DiplomacyModal
           visible={showDip && !replay && !cover}
@@ -1150,6 +1235,7 @@ function Panel({
               {tr("Şəhəri açmaq üçün yenidən toxun. Əsgər hazırlamaq üçün şəhər xanası boş olmalıdır.")}
             </Text>
           ) : null}
+          {u.owner === ME ? <RaidButtons state={state} unit={u} x={u.x} y={u.y} onOrder={addOrder} /> : null}
           {canCapture ? (
             <Pressable
               style={styles.btnSmall}
@@ -1314,6 +1400,15 @@ function Panel({
           : ""}
         {t.road ? " · yol" : ""}
       </Text>
+      {producing && b!.hp !== undefined ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+          <Text style={styles.small}>
+            ❤️ {buildingHp(b!)}/{buildingMaxHp(b!)}
+          </Text>
+          <BuildingHpBar hp={buildingHp(b!)} max={buildingMaxHp(b!)} width={80} />
+          <Text style={styles.small}>{t.owner === ME ? tr("düşmən vurub — hər tur +2 bərpa olur") : tr("zədələnib")}</Text>
+        </View>
+      ) : null}
       {t.resource && !b ? (
         <Text style={styles.small}>
           {tr("Burada {res} var. Qazanc üçün bina tik və ora kəndli göndər.", { res: resNames[t.resource] })}
@@ -1558,6 +1653,10 @@ const styles = StyleSheet.create({
   replayBar: { height: 4, borderRadius: 2, backgroundColor: theme.panel2, overflow: "hidden", marginBottom: 6 },
   replayFill: { height: 4, backgroundColor: theme.gold },
   replayLog: { color: theme.text, fontSize: 13, lineHeight: 18, marginVertical: 1 },
+  raidBox: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, margin: 16, borderWidth: 1, borderColor: "rgba(232,182,76,0.35)" },
+  dipBtn: { paddingVertical: 4, paddingHorizontal: 10, alignItems: "center", justifyContent: "center" },
+  dipCount: { position: "absolute", top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: theme.danger, borderWidth: 1.5, borderColor: theme.bg, alignItems: "center", justifyContent: "center" },
+  dipCountText: { color: "#fff", fontSize: 10, fontWeight: "900" },
   badge: { position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: 4, backgroundColor: theme.danger },
   bottom: {
     backgroundColor: theme.panel,

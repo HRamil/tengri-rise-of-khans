@@ -17,6 +17,7 @@ import {
   neighbors,
   player,
   previewCombat,
+  raidTargets,
   reachable,
   trainableUnits,
   freeVillagers,
@@ -182,6 +183,25 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (best) tryOrder({ kind: 'move', unitId: u.id, x: best[0], y: best[1] });
   };
 
+  // burn an enemy building or kill its villager: from the tile itself, or from range for archers and siege
+  const raid = (u: Unit): boolean => {
+    const me = s.units[u.id];
+    if (!me || me.attacked || me.type === 'king' || (diff === 'easy' && rnd() < 0.5)) return false;
+    const r = unitStats(s, me).range;
+    let best: { x: number; y: number; target: 'building' | 'villager'; d: number } | undefined;
+    for (let y = me.y - r; y <= me.y + r; y++)
+      for (let x = me.x - r; x <= me.x + r; x++) {
+        if (!vis.has(y * s.width + x)) continue;
+        const opts = raidTargets(s, me, x, y);
+        if (!opts.length) continue;
+        // a worked building: killing the villager hurts most; otherwise wear the building down
+        const target = opts.includes('villager') ? 'villager' : 'building';
+        const d = target === 'villager' ? 0 : 1;
+        if (!best || d < best.d) best = { x, y, target, d };
+      }
+    return !!best && tryOrder({ kind: 'raid', unitId: me.id, x: best.x, y: best.y, target: best.target });
+  };
+
   for (const u of unitsOf(s, pid)) {
     if (!s.units[u.id] || u.fresh) continue; // may have boarded a ship meanwhile
     const st = unitStats(s, u);
@@ -206,6 +226,7 @@ export function planAI(state: GameState, pid: string): Order[] {
         continue;
       }
     }
+    if (raid(u)) continue;
     if (u.type === 'king') {
       // the king guards the capital but steps off the city tile so it can train units
       if (here.cityId) {
@@ -269,6 +290,7 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
     const goal = nearest(u, goals);
     if (goal) stepToward(u, goal);
+    raid(u); // walked into an enemy field: burn it
   }
 
   // 4. train an army

@@ -38,6 +38,10 @@ import {
   canTrainShip,
   canTrainVillager,
   canEnter,
+  buildingHp,
+  buildingMaxHp,
+  raidDamage,
+  raidTargets,
   cargoRoom,
   isNaval,
   unitStats,
@@ -340,6 +344,34 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       ev.push({ kind: 'war', playerId: p.id, target: t.id });
       return;
     }
+    case 'raid': {
+      const u = s.units[o.unitId];
+      if (!u || u.owner !== p.id || u.fresh || u.attacked) return fail(ev, p, 'Hücum mümkün deyil');
+      const t = tileAt(s, o.x, o.y);
+      const b = t?.building;
+      if (!t || !b || !t.owner) return fail(ev, p, 'Burada vurulacaq bina yoxdur');
+      if (!hostile(s, p.id, t.owner)) return fail(ev, p, 'Bu xalqla sülh/ittifaq var — əvvəl müharibə elan et');
+      const can = raidTargets(s, u, o.x, o.y);
+      if (!can.length) return fail(ev, p, unitStats(s, u).range >= 2 ? 'Hədəf uzaqdadır' : 'Binanı yandırmaq üçün onun xanasında dayanmaq lazımdır');
+      if (!can.includes(o.target)) return fail(ev, p, 'Burada kəndli yoxdur');
+      const owner = player(s, t.owner);
+      u.attacked = true;
+      u.moved = true;
+      if (o.target === 'villager') {
+        b.worked = false;
+        owner.villagers = Math.max(0, owner.villagers - 1);
+        ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'villager', building: b.type, damage: 0, destroyed: false, tileOwner: owner.id });
+        return;
+      }
+      const damage = raidDamage(s, u, b);
+      const hp = buildingHp(b) - damage;
+      const destroyed = hp <= 0;
+      // the villager of a burned building runs home: they stay in the free pool
+      if (destroyed) delete t.building;
+      else b.hp = hp;
+      ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id });
+      return;
+    }
     case 'research': {
       if (!availableTechs(p).includes(o.techId)) return fail(ev, p, 'Bu araşdırma açıq deyil');
       const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId, p.techs);
@@ -508,7 +540,21 @@ function giveCommander(s: GameState, p: Player, c: City, ev: GameEvent[]) {
   const i = p.commandersUsed++;
   const round = Math.floor(i / names.length);
   const name = names[i % names.length] + (round > 0 ? ` ${'I'.repeat(round + 1)}` : '');
-  const spot = [tileAt(s, c.x, c.y)!, ...neighbors(s, c.x, c.y)].find(
+  // the commander appears in the city itself; our own unit standing there steps aside to a free tile next to it
+  const home = tileAt(s, c.x, c.y)!;
+  const occ = unitAt(s, c.x, c.y);
+  if (occ && occ.owner === p.id) {
+    const aside = neighbors(s, c.x, c.y).find((t) => !unitAt(s, t.x, t.y) && canEnter(s, occ, t));
+    if (aside) {
+      ev.push({ kind: 'move', playerId: p.id, unitId: occ.id, from: [occ.x, occ.y], to: [aside.x, aside.y] });
+      occ.x = aside.x;
+      occ.y = aside.y;
+      // the step aside is not the unit's own move: it keeps its right to act and to capture
+      occ.startX = aside.x;
+      occ.startY = aside.y;
+    }
+  }
+  const spot = [home, ...neighbors(s, c.x, c.y)].find(
     (t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y),
   );
   if (!spot) return;
@@ -527,6 +573,16 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
     }
     u.fresh = false;
     for (const c of u.cargo ?? []) c.fresh = false;
+  }
+
+  // damaged buildings mend when no enemy stands on them
+  for (const t of s.tiles) {
+    const b = t.building;
+    if (!b || b.hp === undefined) continue;
+    const occ = unitAt(s, t.x, t.y);
+    if (occ && t.owner && occ.owner !== t.owner && hostile(s, occ.owner, t.owner)) continue;
+    b.hp = Math.min(buildingMaxHp(b), b.hp + 2);
+    if (b.hp >= buildingMaxHp(b)) delete b.hp;
   }
 
   // the computer answers the offers it got this round; people answer next round

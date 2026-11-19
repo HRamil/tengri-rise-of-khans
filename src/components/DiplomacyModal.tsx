@@ -9,6 +9,7 @@ import { hasMet, score } from '@/game/rules';
 import type { Deal, GameState, Order, Resources, Treaty } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
 import { theme } from './theme';
+import { OfferIcon, offerKind } from './OfferIcon';
 
 const treatyText = (r: Treaty) => (r === 'war' ? '⚔️ ' + t('Müharibə') : r === 'peace' ? '🕊️ ' + t('Sülh') : '🤝 ' + t('İttifaq'));
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
@@ -86,21 +87,29 @@ export function DiplomacyModal({
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ flexShrink: 1 }}>
         <View style={styles.box}>
-          <Text style={styles.title}>🤝 {t('Diplomatiya')}</Text>
+          <View style={styles.titleRow}>
+            <OfferIcon kind="ferman" size={26} />
+            <Text style={styles.title}>{t('Diplomatiya')}</Text>
+          </View>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 8 }}>
             {incoming.length ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>📨 {t('Sənə gələn təkliflər')}</Text>
+                <Text style={styles.sectionTitle}>{t('Sənə gələn təkliflər')}</Text>
                 {incoming.map((o) => {
                   const from = state.players.find((p) => p.id === o.from)!;
                   return (
                     <View key={o.id} style={[styles.offer, { borderColor: from.color }]}>
-                      <Text style={styles.offerText}>
-                        {o.treaty === 'peace' ? '🕊️ ' + t('Sülh təklifi') : o.treaty === 'alliance' ? '🤝 ' + t('İttifaq təklifi') : '⚖️ ' + t('Ticarət təklifi')} —{' '}
-                        <Text style={{ color: from.color, fontWeight: '900' }}>
-                          {civTitle(from.civId)} {civKing(from.civId)}
+                      <View style={styles.offerHead}>
+                        <View style={styles.offerBadge}>
+                          <OfferIcon kind={offerKind(o.treaty)} size={24} />
+                        </View>
+                        <Text style={[styles.offerText, { flex: 1 }]}>
+                          {o.treaty === 'peace' ? t('Sülh təklifi') : o.treaty === 'alliance' ? t('İttifaq təklifi') : t('Ticarət təklifi')} —{' '}
+                          <Text style={{ color: from.color, fontWeight: '900' }}>
+                            {civTitle(from.civId)} {civKing(from.civId)}
+                          </Text>
                         </Text>
-                      </Text>
+                      </View>
                       {!dealEmpty(o.give) ? <Text style={styles.small}>{t('Sənə verir:')} {dealTextT(o.give, state)}</Text> : null}
                       {!dealEmpty(o.want) ? <Text style={styles.small}>{t('Səndən istəyir:')} {dealTextT(o.want, state)}</Text> : null}
                       <View style={styles.row}>
@@ -216,18 +225,21 @@ export function DiplomacyModal({
 
             {outgoing.length ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>📤 {t('Göndərdiyin təkliflər')}</Text>
+                <Text style={styles.sectionTitle}>{t('Göndərdiyin təkliflər')}</Text>
                 {outgoing.map((o) => {
                   const to = state.players.find((p) => p.id === o.to);
                   const bits = [
-                    o.treaty === 'peace' ? '🕊️' : o.treaty === 'alliance' ? '🤝' : '⚖️',
                     !dealEmpty(o.give) ? `${t('verirsən:')} ${dealTextT(o.give, state)}` : '',
                     !dealEmpty(o.want) ? `${t('istəyirsən:')} ${dealTextT(o.want, state)}` : '',
                   ].filter(Boolean);
                   return (
-                    <Text key={o.id} style={styles.small}>
-                      • {to ? civShort(to.civId) : '?'} — {bits.join(' · ')} — {t('cavab gözlənilir')}
-                    </Text>
+                    <View key={o.id} style={styles.outRow}>
+                      <OfferIcon kind={offerKind(o.treaty)} size={16} />
+                      <Text style={[styles.small, { flex: 1, marginTop: 0 }]}>
+                        {to ? civShort(to.civId) : '?'} — {bits.length ? bits.join(' · ') + ' — ' : ''}
+                        {t('cavab gözlənilir')}
+                      </Text>
+                    </View>
                   );
                 })}
               </View>
@@ -245,7 +257,11 @@ export function DiplomacyModal({
 const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 12 },
   box: { backgroundColor: theme.panel, borderRadius: 14, padding: 14, flexShrink: 1 },
-  title: { color: theme.gold, fontSize: 18, fontWeight: '900', marginBottom: 8 },
+  title: { color: theme.gold, fontSize: 18, fontWeight: '900' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  offerHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offerBadge: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.bg, borderWidth: 1, borderColor: 'rgba(232,182,76,0.45)', alignItems: 'center', justifyContent: 'center' },
+  outRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   section: { borderWidth: 1, borderColor: theme.panel2, borderRadius: 12, padding: 10, marginVertical: 6 },
   sectionTitle: { color: theme.text, fontWeight: '900', fontSize: 14, marginBottom: 6, marginTop: 4 },
   sub: { color: theme.gold, fontWeight: '800', fontSize: 12, marginTop: 10 },

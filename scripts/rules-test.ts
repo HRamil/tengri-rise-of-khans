@@ -176,5 +176,72 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(!!v2.tiles[spot.y * s.width + spot.x].building, 'its owner sees it');
 }
 
+// --- a new commander appears in the city; whoever stood there steps aside ---
+{
+  let s = fresh();
+  const p = s.players[0];
+  const cap = citiesOf(s, p.id)[0];
+  p.techs.push('agriculture', 'irrigation');
+  for (const u of Object.values(s.units)) if (u.x === cap.x && u.y === cap.y) delete s.units[u.id];
+  const guard = spawnUnit(s, p, 'warrior', cap.x, cap.y);
+  guard.fresh = false;
+  s.cities[cap.id].level = 3;
+  s.cities[cap.id].pop = 3;
+  const farm = s.tiles.find((t) => t.ownerCity === cap.id && t.terrain === 'field' && !t.cityId && !t.building)!;
+  farm.building = { type: 'farm', growIn: 0, worked: false, level: 1 };
+  s = round(s, { p0: [{ kind: 'upgrade', x: farm.x, y: farm.y }] }); // -> level 4
+  const onCity = unitAt(s, cap.x, cap.y);
+  const g = s.units[guard.id];
+  check(onCity?.type === 'commander', `commander stands in the city (got ${onCity?.type})`);
+  check(!!g && Math.max(Math.abs(g.x - cap.x), Math.abs(g.y - cap.y)) === 1, 'the warrior stepped to a tile next to the city');
+}
+
+// --- raids: burn a field, kill its villager, archers choose their target, fields mend ---
+{
+  let s = fresh();
+  const [a, b] = s.players;
+  const home = citiesOf(s, b.id)[0];
+  const field = s.tiles.find((t) => t.ownerCity === home.id && t.terrain === 'field' && !t.cityId && !unitAt(s, t.x, t.y))!;
+  field.building = { type: 'farm', growIn: 0, worked: true, level: 1 };
+  b.villagers = Math.max(b.villagers, 1);
+  const vill = b.villagers;
+  const w = spawnUnit(s, a, 'warrior', field.x, field.y);
+  w.fresh = false;
+  s = round(s, { p0: [{ kind: 'raid', unitId: w.id, x: field.x, y: field.y, target: 'villager' }] });
+  const f1 = tileAt(s, field.x, field.y)!.building!;
+  check(!f1.worked && s.players[1].villagers === vill - 1, 'killing the villager costs the rival one villager');
+  const hp0 = f1.hp ?? 10;
+  s = round(s, { p0: [{ kind: 'raid', unitId: w.id, x: field.x, y: field.y, target: 'building' }] });
+  const f2 = tileAt(s, field.x, field.y)!.building;
+  check(!!f2 && (f2.hp ?? 10) < hp0, `burning knocks health off the field (${hp0} -> ${f2?.hp})`);
+  let n = 0;
+  while (tileAt(s, field.x, field.y)!.building && n++ < 10) s = round(s, { p0: [{ kind: 'raid', unitId: w.id, x: field.x, y: field.y, target: 'building' }] });
+  check(!tileAt(s, field.x, field.y)!.building, `the field burned down (${n + 1} strikes)`);
+  check(s.lastEvents.some((e) => e.kind === 'raid' && e.destroyed), 'a raid event says it was destroyed');
+
+  // a melee unit next to the field cannot burn it; an archer two tiles away can shoot it
+  const orchard = s.tiles.find((t) => t.ownerCity === home.id && t.terrain === 'field' && !t.cityId && !t.building && !unitAt(s, t.x, t.y))!;
+  orchard.building = { type: 'gatherer', growIn: 0, worked: true, level: 1 };
+  const near = s.tiles.find((t) => Math.max(Math.abs(t.x - orchard.x), Math.abs(t.y - orchard.y)) === 2 && t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y) && !t.cityId)!;
+  const arch = spawnUnit(s, a, 'archer', near.x, near.y);
+  arch.fresh = false;
+  s.players[1].villagers += 1;
+  const villB = s.players[1].villagers;
+  s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'villager' }] });
+  check(s.players[1].villagers === villB - 1, 'the archer shot the villager from range');
+  s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'building' }] });
+  const hurt = tileAt(s, orchard.x, orchard.y)!.building!;
+  check(hurt.hp !== undefined && hurt.hp < 10, 'the archer hit the orchard');
+  const before = hurt.hp!;
+  s = round(s, {});
+  check((tileAt(s, orchard.x, orchard.y)!.building!.hp ?? 10) > before, 'a damaged building mends when no enemy stands on it');
+
+  // no raids during peace
+  s.diplomacy!.relations['p0|p1'] = 'peace';
+  const hpPeace = tileAt(s, orchard.x, orchard.y)!.building!.hp;
+  s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'building' }] });
+  check(tileAt(s, orchard.x, orchard.y)!.building!.hp !== undefined ? tileAt(s, orchard.x, orchard.y)!.building!.hp! >= (hpPeace ?? 10) : true, 'no raids at peace');
+}
+
 console.log(failed ? `${failed} FAILED` : 'all rules ok');
 process.exit(failed ? 1 : 0);

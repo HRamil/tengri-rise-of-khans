@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
 import { type Tech } from '@/game/techs';
@@ -15,6 +15,13 @@ const CORE = 84; // centre (ruler) circle size
 const PAD = 40; // empty space around the outer ring
 const BRANCH_GAP = 1; // empty leaf-slots between two branches
 const SKY = '#0d0b14';
+const MAX_ZOOM = 2.5;
+
+function touchDist(e: GestureResponderEvent) {
+  const [a, b] = e.nativeEvent.touches;
+  if (!a || !b) return 0;
+  return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+}
 
 const BRANCH_COLOR: Record<Tech['branch'], string> = {
   economy: '#c9a227',
@@ -139,79 +146,170 @@ export function TechTree({
   const { nodes, size } = useMemo(() => layout(tree), [tree]);
   const sky = useMemo(() => stars(size), [size]);
   const [picked, setPicked] = useState<Tech | null>(null);
-  const hScroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const vScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const c = size / 2;
+
+  // camera: drag to move, pinch or +/- to zoom (same feel as the map)
+  const [view, setView] = useState({ w: 0, h: 0 });
+  const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
+  const camRef = useRef(cam);
+  const viewRef = useRef(view);
+  const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, pinched: false });
+  const placed = useRef(false);
+  const minZoom = () => Math.min(0.6, Math.max(0.2, (Math.min(viewRef.current.w, viewRef.current.h) / size) * 0.95));
+  const clampZ = (z: number) => Math.min(MAX_ZOOM, Math.max(minZoom(), z));
+  const apply = (k: { x: number; y: number; z: number }) => {
+    camRef.current = k;
+    setCam(k);
+  };
+  const center = (z: number) => {
+    const v = viewRef.current;
+    apply({ x: v.w / 2 - c * z, y: v.h / 2 - c * z, z });
+  };
+  const zoomAround = (from: { x: number; y: number; z: number }, z: number) => {
+    const v = viewRef.current;
+    apply({ x: v.w / 2 - ((v.w / 2 - from.x) * z) / from.z, y: v.h / 2 - ((v.h / 2 - from.y) * z) / from.z, z });
+  };
+  const zoomBy = (f: number) => zoomAround(camRef.current, clampZ(camRef.current.z * f));
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    viewRef.current = { w: width, h: height };
+    setView({ w: width, h: height });
+    if (!placed.current) {
+      placed.current = true;
+      center(1);
+    }
+  };
+  const tapAt = (sx: number, sy: number) => {
+    const k = camRef.current;
+    const x = (sx - k.x) / k.z;
+    const y = (sy - k.y) / k.z;
+    let best: Placed | undefined;
+    let bd = (NODE / 2 + 8) ** 2;
+    for (const n of nodes) {
+      const d = (n.x - x) ** 2 + (n.y - y) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    setPicked(best ? best.tech : null);
+  };
+
+  /* eslint-disable react-hooks/refs */
+  // PanResponder handlers only read refs inside gesture callbacks, never during render.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          gesture.current = { ...camRef.current, dist: touchDist(e), pinched: false };
+        },
+        onPanResponderMove: (e, g) => {
+          const st = gesture.current;
+          if (e.nativeEvent.touches.length >= 2) {
+            const d = touchDist(e);
+            if (!st.dist) {
+              Object.assign(st, camRef.current, { dist: d });
+              return;
+            }
+            st.pinched = true;
+            zoomAround(st, clampZ(st.z * (d / st.dist)));
+            return;
+          }
+          if (st.pinched) return;
+          apply({ x: st.x + g.dx, y: st.y + g.dy, z: st.z });
+        },
+        onPanResponderRelease: (e, g) => {
+          if (!gesture.current.pinched && Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8) tapAt(e.nativeEvent.locationX, e.nativeEvent.locationY);
+        },
+      }),
+    [nodes], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  /* eslint-enable react-hooks/refs */
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.sky}>
-        <ScrollView
-          ref={hScroll}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          onLayout={(e) => hScroll.current?.scrollTo({ x: Math.max(0, (size - e.nativeEvent.layout.width) / 2), animated: false })}
-        >
-          <ScrollView
-            ref={vScroll}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ width: size, height: size }}
-            onLayout={(e) => vScroll.current?.scrollTo({ y: Math.max(0, (size - e.nativeEvent.layout.height) / 2), animated: false })}
-          >
-            <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-              {sky.map((st, i) => (
-                <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#ffffff" opacity={st.o} />
-              ))}
+      <View style={styles.sky} onLayout={onLayout}>
+        <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
+          {view.w > 0 && (
+            <View
+              style={{
+                pointerEvents: 'none',
+                position: 'absolute',
+                left: cam.x,
+                top: cam.y,
+                width: size,
+                height: size,
+                transformOrigin: 'top left',
+                transform: [{ scale: cam.z }],
+              }}
+            >
+              <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+                {sky.map((st, i) => (
+                  <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#ffffff" opacity={st.o} />
+                ))}
+                {nodes.map((n) => {
+                  const done = known.includes(n.tech.id);
+                  const fromR = n.tech.requires ? NODE / 2 : CORE / 2;
+                  const a = edge(n.parentX, n.parentY, n.x, n.y, fromR);
+                  const b = edge(n.x, n.y, n.parentX, n.parentY, NODE / 2);
+                  return (
+                    <Line
+                      key={n.tech.id}
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      stroke={done ? BRANCH_COLOR[n.tech.branch] : '#4a4258'}
+                      strokeWidth={done ? 5 : 3}
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+              </Svg>
+              <View style={[styles.core, { left: c - CORE / 2, top: c - CORE / 2 }]}>
+                <KingPortrait civ={civ} size={CORE - 6} />
+              </View>
               {nodes.map((n) => {
-                const done = known.includes(n.tech.id);
-                const fromR = n.tech.requires ? NODE / 2 : CORE / 2;
-                const a = edge(n.parentX, n.parentY, n.x, n.y, fromR);
-                const b = edge(n.x, n.y, n.parentX, n.parentY, NODE / 2);
+                const t = n.tech;
+                const done = known.includes(t.id);
+                const open = available.includes(t.id);
+                const col = BRANCH_COLOR[t.branch];
                 return (
-                  <Line
-                    key={n.tech.id}
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke={done ? BRANCH_COLOR[n.tech.branch] : '#4a4258'}
-                    strokeWidth={done ? 5 : 3}
-                    strokeLinecap="round"
-                  />
+                  <View
+                    key={t.id}
+                    style={[
+                      styles.node,
+                      { left: n.x - NODE / 2, top: n.y - NODE / 2, borderColor: col },
+                      done && { backgroundColor: col },
+                      open && styles.open,
+                      !done && !open && styles.locked,
+                      picked?.id === t.id && styles.picked,
+                    ]}
+                  >
+                    <Text style={styles.icon}>{t.unique ? '⭐' : BRANCH_ICON[t.branch]}</Text>
+                    <Text style={styles.name} numberOfLines={2}>
+                      {techName(t)}
+                    </Text>
+                    {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
+                  </View>
                 );
               })}
-            </Svg>
-            <View style={[styles.core, { left: c - CORE / 2, top: c - CORE / 2 }]}>
-              <KingPortrait civ={civ} size={CORE - 6} />
             </View>
-            {nodes.map((n) => {
-              const t = n.tech;
-              const done = known.includes(t.id);
-              const open = available.includes(t.id);
-              const col = BRANCH_COLOR[t.branch];
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => setPicked(t)}
-                  style={[
-                    styles.node,
-                    { left: n.x - NODE / 2, top: n.y - NODE / 2, borderColor: col },
-                    done && { backgroundColor: col },
-                    open && styles.open,
-                    !done && !open && styles.locked,
-                    picked?.id === t.id && styles.picked,
-                  ]}
-                >
-                  <Text style={styles.icon}>{t.unique ? '⭐' : BRANCH_ICON[t.branch]}</Text>
-                  <Text style={styles.name} numberOfLines={2}>
-                    {techName(t)}
-                  </Text>
-                  {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </ScrollView>
+          )}
+        </View>
+        <View style={styles.camButtons}>
+          <Pressable style={styles.camBtn} onPress={() => zoomBy(1.25)}>
+            <Text style={styles.camText}>＋</Text>
+          </Pressable>
+          <Pressable style={styles.camBtn} onPress={() => zoomBy(0.8)}>
+            <Text style={styles.camText}>－</Text>
+          </Pressable>
+          <Pressable style={styles.camBtn} onPress={() => center(Math.max(minZoom(), Math.min(1, camRef.current.z)))}>
+            <Text style={styles.camText}>🎯</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.info}>
         {picked ? (
@@ -238,7 +336,7 @@ export function TechTree({
             )}
           </>
         ) : (
-          <Text style={styles.infoText}>{tr('Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, toxun, öyrən.')}</Text>
+          <Text style={styles.infoText}>{tr('Ağac hökmdardan beş tərəfə budaqlanır: bir araşdırma açılanda onun budaqları açılır. Sürüşdür, iki barmaqla böyüt-kiçilt, toxun, öyrən.')}</Text>
         )}
       </View>
     </View>
@@ -283,4 +381,7 @@ const styles = StyleSheet.create({
   infoState: { color: theme.dim, fontSize: 12, marginTop: 6 },
   learn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: 6 },
   learnText: { color: theme.bg, fontWeight: '900' },
+  camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
+  camBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(27,20,16,0.8)', borderWidth: 1, borderColor: 'rgba(255,215,122,0.35)', alignItems: 'center', justifyContent: 'center' },
+  camText: { color: '#fff', fontSize: 18, fontWeight: '800' },
 });

@@ -2,6 +2,7 @@ import { BASE_UNITS, CIVS } from './civs';
 import { allies, hostile } from './diplomacy';
 import { ALL_TECHS, hasTech, techTreeFor } from './techs';
 import type {
+  Building,
   BuildingType,
   City,
   GameState,
@@ -357,6 +358,52 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
 /** Buildings that need a villager to produce (roads, walls and ports don't) */
 export function isWorkplace(type: BuildingType): boolean {
   return type !== 'road' && type !== 'walls' && type !== 'port';
+}
+
+// ---------- raids: burning fields and killing villagers ----------
+
+/** Buildings have health: 10 / 15 / 20 by level. Missing hp = full (older saves). */
+export function buildingMaxHp(b: Building): number {
+  return 5 + 5 * Math.min(MAX_BUILDING_LEVEL, Math.max(1, b.level ?? 1));
+}
+
+export function buildingHp(b: Building): number {
+  return b.hp ?? buildingMaxHp(b);
+}
+
+/** Fields, orchards, huts and lumber camps burn; stone and gold works must be torn down */
+const FLAMMABLE: Workplace[] = ['farm', 'gatherer', 'hunter', 'lumber'];
+export function isFlammable(type: BuildingType): boolean {
+  return (FLAMMABLE as BuildingType[]).includes(type);
+}
+
+/** Health a unit knocks off a building in one strike. Siege engines are made for this. */
+export function raidDamage(s: GameState, u: Unit, b: Building): number {
+  const st = unitStats(s, u);
+  const siege = u.type === 'catapult' ? 2 : 1;
+  return Math.max(1, Math.round(st.attack * (isFlammable(b.type) ? 3 : 2) * siege));
+}
+
+export type RaidTarget = 'building' | 'villager';
+
+/**
+ * What this unit may strike on that tile: the enemy building and/or the villager working it.
+ * Melee units must stand on the tile (in the enemy's field); archers and siege shoot from range.
+ * Ships may hit a fishery next to them.
+ */
+export function raidTargets(s: GameState, u: Unit, x: number, y: number): RaidTarget[] {
+  const t = tileAt(s, x, y);
+  const b = t?.building;
+  if (!t || !b || !isWorkplace(b.type) || !t.owner || t.owner === u.owner) return [];
+  if (!hostile(s, u.owner, t.owner)) return [];
+  const st = unitStats(s, u);
+  const d = dist(u.x, u.y, x, y);
+  const ok = st.range >= 2 ? d <= st.range : d === 0 || (!!st.naval && d === 1);
+  if (!ok) return [];
+  // an enemy soldier standing there must be dealt with first
+  const guard = unitAt(s, x, y);
+  if (guard && guard.owner !== u.owner) return [];
+  return b.worked ? ['building', 'villager'] : ['building'];
 }
 
 /** A port tile of this city with nobody standing on it */

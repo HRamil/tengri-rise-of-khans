@@ -1,6 +1,7 @@
 // Replay lines for the app, in the chosen language (the server never uses this file).
 import { ordinalAz, t } from '@/i18n';
 import { buildingName, civKing, civTitle, engineText, playerName, techNameById, unitName } from '@/i18n/data';
+import { isFlammable } from './rules';
 import type { GameEvent, GameState, Unit } from './types';
 
 function unitLabel(u: Unit | undefined): string {
@@ -81,6 +82,12 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     }
     case 'war':
       return `⚔️ ${t('{a} → {b}: müharibə elan olundu', { a: p, b: pname(e.target) })}`;
+    case 'raid': {
+      const b = buildingName(e.building);
+      if (e.target === 'villager') return `🗡️ ${t('{p}: kəndli öldürüldü ({b})', { p, b })}`;
+      if (e.destroyed) return isFlammable(e.building) ? `🔥 ${t('{p}: {b} yandırıldı', { p, b })}` : `💥 ${t('{p}: {b} dağıdıldı', { p, b })}`;
+      return `${isFlammable(e.building) ? '🔥' : '💥'} ${t('{p}: {b} vuruldu (−{n})', { p, b, n: e.damage })}`;
+    }
     case 'fail':
       return `✖ ${p}: ${engineText(e.text, e.params)}`;
   }

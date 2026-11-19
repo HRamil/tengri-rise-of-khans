@@ -26,6 +26,8 @@ export interface Building {
   worked: boolean;
   /** 1–3. Missing = 1 (older saves). Raised with an 'upgrade' order once the tech is known. */
   level?: number;
+  /** Health; missing = full. Enemies burn or tear it down; it mends +2 a round when no enemy stands on it. */
+  hp?: number;
 }
 
 export interface Tile {
@@ -230,7 +232,9 @@ export type Order =
   /** Answer an offer someone sent you */
   | { kind: 'respond'; offerId: string; accept: boolean }
   /** End peace or an alliance */
-  | { kind: 'declareWar'; target: string };
+  | { kind: 'declareWar'; target: string }
+  /** Strike an enemy building (burn the field, shoot the mine) or kill the villager working it */
+  | { kind: 'raid'; unitId: string; x: number; y: number; target: 'building' | 'villager' };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
@@ -265,6 +269,21 @@ export type GameEvent =
   | { kind: 'offer'; playerId: string; to: string; offerId: string }
   | { kind: 'deal'; playerId: string; from: string; accepted: boolean; treaty?: 'peace' | 'alliance'; text: string }
   | { kind: 'war'; playerId: string; target: string }
+  | {
+      kind: 'raid';
+      playerId: string;
+      unitId: string;
+      x: number;
+      y: number;
+      target: 'building' | 'villager';
+      building: BuildingType;
+      /** health knocked off the building (0 when the villager was the target) */
+      damage: number;
+      /** the building burned down / was torn down */
+      destroyed: boolean;
+      /** owner of the tile */
+      tileOwner: string;
+    }
   /** text = Azerbaijani template ("{city}: …"); the app translates it and fills in params */
   | { kind: 'fail'; playerId: string; text: string; params?: Record<string, string | number> };
 

@@ -38,6 +38,7 @@ function eventSpots(e: GameEvent, f: Frame, prev: Frame): [number, number][] {
     case "embark":
       return list(at(e.shipId));
     case "disembark":
+    case "raid":
       return [[e.x, e.y]];
     default:
       return [];

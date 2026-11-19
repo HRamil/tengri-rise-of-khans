@@ -3,6 +3,7 @@ import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderE
 import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
 
 import type { City, CivId, GameState, Tile, Unit } from '@/game/types';
+import { buildingHp, buildingMaxHp, isFlammable } from '@/game/rules';
 import { KingPortrait } from './KingPortrait';
 
 import { FACES } from './faces';
@@ -251,6 +252,8 @@ const Pieces = memo(function Pieces({
   const { width: w, height: h } = state;
   const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const cities = Object.values(state.cities).filter((c) => !fog || fog.explored[c.y * w + c.x]);
+  // buildings show their health only once hit (and only while we can see them)
+  const hurt = state.tiles.filter((t) => t.building?.hp !== undefined && (!fog || fog.visible.has(t.y * w + t.x)));
   const units = Object.values(state.units)
     .filter((u) => !fog || fog.visible.has(u.y * w + u.x))
     .sort((a, b) => a.x + a.y - (b.x + b.y));
@@ -267,6 +270,19 @@ const Pieces = memo(function Pieces({
                 {c.name}
               </Text>
               {c.owner ? <Text style={styles.cityLevel}>{c.level}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+      {hurt.map((t) => {
+        const pos = isoPos(t.x, t.y, h);
+        const b = t.building!;
+        const f = Math.max(0, Math.min(1, buildingHp(b) / buildingMaxHp(b)));
+        return (
+          <View key={`hp${t.x},${t.y}`} style={[styles.bHp, { left: pos.left + TW / 2 - 17, top: pos.top + TH - 6 }]}>
+            <Text style={styles.bHpIcon}>{isFlammable(b.type) ? '🔥' : '💥'}</Text>
+            <View style={styles.bHpBar}>
+              <View style={{ width: `${f * 100}%`, height: '100%', borderRadius: 2, backgroundColor: f > 0.5 ? '#6ab04c' : f > 0.25 ? '#f0b429' : '#e74c3c' }} />
             </View>
           </View>
         );
@@ -478,6 +494,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
+  bHp: { position: 'absolute', width: 34, flexDirection: 'row', alignItems: 'center', gap: 1 },
+  bHpIcon: { fontSize: 8 },
+  bHpBar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.6)', padding: 1 },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
   camBtn: {
     width: 40,
