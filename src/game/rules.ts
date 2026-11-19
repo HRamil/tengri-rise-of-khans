@@ -384,6 +384,13 @@ export function raidDamage(s: GameState, u: Unit, b: Building): number {
   return Math.max(1, Math.round(st.attack * (isFlammable(b.type) ? 3 : 2) * siege));
 }
 
+/** Repairing a damaged building to full: wood for fields and huts, stone for quarries, mines and fisheries */
+export function repairCost(b: Building): Partial<Resources> | undefined {
+  if (b.hp === undefined) return undefined;
+  const n = Math.max(1, Math.ceil((buildingMaxHp(b) - b.hp) / 4));
+  return isFlammable(b.type) ? { wood: n } : { stone: n };
+}
+
 export type RaidTarget = 'building' | 'villager';
 
 /**

@@ -1,9 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
 
 import type { City, CivId, GameState, Tile, Unit } from '@/game/types';
-import { buildingHp, buildingMaxHp, isFlammable } from '@/game/rules';
 import { KingPortrait } from './KingPortrait';
 
 import { FACES } from './faces';
@@ -96,7 +95,27 @@ const Borders = memo(
   (a, b) => a.sig === b.sig,
 );
 
-/** Terrain, decorations and cities, drawn back to front in one SVG */
+/**
+ * One diagonal band of the map (a few rows of x+y) in its own small SVG.
+ * The old single board-sized SVG was redrawn whole after every order, replay
+ * frame and poll — the main cause of the game freezing on phones. Now only the
+ * band whose tiles really changed is drawn again.
+ */
+const Band = memo(
+  function Band({ cells, left, top, width, height }: { cells: ReactNode[]; sig: string; left: number; top: number; width: number; height: number }) {
+    return (
+      <Svg width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} style={{ position: 'absolute', left, top }}>
+        {cells}
+      </Svg>
+    );
+  },
+  (a, b) => a.sig === b.sig && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height,
+);
+
+/** rows of x+y per band */
+const BAND = 4;
+
+/** Terrain, decorations and cities, drawn back to front in diagonal bands */
 const Ground = memo(function Ground({ state, sight, me }: { state: GameState; sight: Sightf; me: string }) {
   const { width: w, height: h } = state;
   const bw = (w + h) * (TW / 2);
@@ -109,17 +128,25 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
     return idx.sort((a, b) => (a % w) + Math.floor(a / w) - ((b % w) + Math.floor(b / w)) || (a % w) - (b % w));
   }, [w, h]);
 
-  const cells: ReactNode[] = [];
+  const bands: { cells: ReactNode[]; sig: string[]; minL: number; maxL: number; d0: number; d1: number }[] = [];
   let borderSig = '';
   for (const i of order) {
     const t = state.tiles[i];
+    const d = t.x + t.y;
+    const bi = Math.floor(d / BAND);
+    const band = (bands[bi] ??= { cells: [], sig: [], minL: Infinity, maxL: -Infinity, d0: d, d1: d });
     const p = isoPos(t.x, t.y, h);
+    band.minL = Math.min(band.minL, p.left);
+    band.maxL = Math.max(band.maxL, p.left);
+    band.d0 = Math.min(band.d0, d);
+    band.d1 = Math.max(band.d1, d);
     const cx = p.left + TW / 2;
     const cy = p.top + TH / 2;
     const sg = sight(t);
     if (sg > 0 && t.owner) borderSig += `${i}${t.owner};`;
     if (sg === 0) {
-      cells.push(<TileCell key={i} t={t} sig="0" sg={0} cx={cx} cy={cy} roads={[]} me={me} />);
+      band.cells.push(<TileCell key={i} t={t} sig="0" sg={0} cx={cx} cy={cy} roads={[]} me={me} />);
+      band.sig.push('0');
       continue;
     }
     const roads: [number, number][] = [];
@@ -151,19 +178,29 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
       t.owner === me ? 'm' : '',
       c ? `${c.owner}${c.level}${c.walls ? 'W' : ''}${c.isCapital ? 'C' : ''}${cityColor}` : '',
     ].join(':');
-    cells.push(<TileCell key={i} t={t} sig={sig} sg={sg} cx={cx} cy={cy} ownerColor={ownerColor} city={c} cityColor={cityColor} roads={roads} me={me} />);
+    band.cells.push(<TileCell key={i} t={t} sig={sig} sg={sg} cx={cx} cy={cy} ownerColor={ownerColor} city={c} cityColor={cityColor} roads={roads} me={me} />);
+    band.sig.push(sig);
   }
   return (
-    <Svg width={bw} height={bh} style={StyleSheet.absoluteFill}>
-      {cells}
-      <Borders state={state} sight={sight} sig={borderSig} />
-    </Svg>
+    <View style={[StyleSheet.absoluteFill, { width: bw, height: bh }]}>
+      {bands.map((band, bi) => {
+        // tall art (trees, towers, clouds) reaches up to PAD above its tile; land blocks hang DEPTH below
+        const top = Math.max(0, band.d0 * (TH / 2) - 14);
+        const bottom = Math.min(bh, band.d1 * (TH / 2) + PAD + TH + DEPTH + 4);
+        const left = Math.max(0, band.minL - 8);
+        const right = Math.min(bw, band.maxL + TW + 8);
+        return <Band key={bi} cells={band.cells} sig={band.sig.join('~')} left={left} top={top} width={right - left} height={bottom - top} />;
+      })}
+      <Svg width={bw} height={bh} style={StyleSheet.absoluteFill}>
+        <Borders state={state} sight={sight} sig={borderSig} />
+      </Svg>
+    </View>
   );
 });
 
 /** Selection, movement dots and attack targets */
 const Overlay = memo(function Overlay({ state, highlights }: { state: GameState; highlights: Map<string, 'move' | 'attack' | 'select'> }) {
-  const { width: w, height: h } = state;
+  const { height: h } = state;
   const els: ReactNode[] = [];
   for (const [k, kind] of highlights) {
     const [x, y] = k.split(',').map(Number);
@@ -178,8 +215,26 @@ const Overlay = memo(function Overlay({ state, highlights }: { state: GameState;
       els.push(<Polygon key={k} points={diamond(cx, cy, 2)} fill="#ffd54f" opacity={0.25} stroke="#ffd54f" strokeWidth={3} />);
     }
   }
+  if (!els.length) return null;
+  // a small SVG around the highlights instead of a board-sized one (that cost a full redraw per tap)
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const k of highlights.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    const p = isoPos(x, y, h);
+    x0 = Math.min(x0, p.left);
+    y0 = Math.min(y0, p.top);
+    x1 = Math.max(x1, p.left + TW);
+    y1 = Math.max(y1, p.top + TH);
+  }
+  x0 -= 6;
+  y0 -= 6;
+  const ow = x1 - x0 + 12;
+  const oh = y1 - y0 + 12;
   return (
-    <Svg width={(w + h) * (TW / 2)} height={(w + h) * (TH / 2) + PAD + DEPTH} style={StyleSheet.absoluteFill}>
+    <Svg width={ow} height={oh} viewBox={`${x0} ${y0} ${ow} ${oh}`} style={{ position: 'absolute', left: x0, top: y0 }}>
       {els}
     </Svg>
   );
@@ -275,16 +330,12 @@ const Pieces = memo(function Pieces({
         );
       })}
       {hurt.map((t) => {
+        // only a flame on the map; the health shows when the tile is tapped
         const pos = isoPos(t.x, t.y, h);
-        const b = t.building!;
-        const f = Math.max(0, Math.min(1, buildingHp(b) / buildingMaxHp(b)));
         return (
-          <View key={`hp${t.x},${t.y}`} style={[styles.bHp, { left: pos.left + TW / 2 - 17, top: pos.top + TH - 6 }]}>
-            <Text style={styles.bHpIcon}>{isFlammable(b.type) ? '🔥' : '💥'}</Text>
-            <View style={styles.bHpBar}>
-              <View style={{ width: `${f * 100}%`, height: '100%', borderRadius: 2, backgroundColor: f > 0.5 ? '#6ab04c' : f > 0.25 ? '#f0b429' : '#e74c3c' }} />
-            </View>
-          </View>
+          <Text key={`hp${t.x},${t.y}`} style={[styles.flame, { left: pos.left + TW / 2 - 9, top: pos.top - 4 }]}>
+            🔥
+          </Text>
         );
       })}
       {units.map((u) => (
@@ -318,18 +369,23 @@ function touchDist(e: GestureResponderEvent) {
   return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
 }
 
-export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapProps) {
+function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapProps) {
   const { width: w, height: h } = state;
   const [view, setView] = useState({ w: 0, h: 0 });
-  const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
-  const camRef = useRef(cam);
+  // the camera lives in native animated values: moving the map no longer re-renders React on every finger move
+  const camRef = useRef({ x: 0, y: 0, z: 1 });
+  const [camX] = useState(() => new Animated.Value(0));
+  const [camY] = useState(() => new Animated.Value(0));
+  const [camZ] = useState(() => new Animated.Value(1));
   const gesture = useRef({ x: 0, y: 0, z: 1, dist: 0, pinched: false });
   const placed = useRef(false);
   const viewRef = useRef(view);
 
   const apply = (c: { x: number; y: number; z: number }) => {
     camRef.current = c;
-    setCam(c);
+    camX.setValue(c.x);
+    camY.setValue(c.y);
+    camZ.setValue(c.z);
   };
 
   const centerOn = (fx: number, fy: number, z = camRef.current.z) => {
@@ -401,7 +457,7 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
           }
         },
       }),
-    [w, h, onTap],
+    [w, h, onTap], // eslint-disable-line react-hooks/exhaustive-deps -- apply only touches refs and animated values
   );
   /* eslint-enable react-hooks/refs */
 
@@ -420,22 +476,22 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
     <View style={styles.container} onLayout={onLayout}>
       <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
         {view.w > 0 && (
-          <View
+          <Animated.View
             style={{
               pointerEvents: 'none',
               position: 'absolute',
-              left: cam.x,
-              top: cam.y,
+              left: 0,
+              top: 0,
               width: bw,
               height: bh,
               transformOrigin: 'top left',
-              transform: [{ scale: cam.z }],
+              transform: [{ translateX: camX }, { translateY: camY }, { scale: camZ }],
             }}
           >
             <Ground state={state} sight={sight} me={me} />
             <Overlay state={state} highlights={highlights} />
             <Pieces state={state} fog={fog} maxHp={maxHp} />
-          </View>
+          </Animated.View>
         )}
       </View>
       <View style={styles.camButtons}>
@@ -452,6 +508,20 @@ export function IsoMap({ state, me, maxHp, highlights, onTap, focus, fog }: IsoM
     </View>
   );
 }
+
+/** Skips re-rendering when the screen re-renders for unrelated reasons (toasts, panels, timers) */
+export const IsoMap = memo(
+  IsoMapView,
+  (a, b) =>
+    a.state === b.state &&
+    a.me === b.me &&
+    a.maxHp === b.maxHp &&
+    a.highlights === b.highlights &&
+    a.onTap === b.onTap &&
+    a.fog === b.fog &&
+    a.focus[0] === b.focus[0] &&
+    a.focus[1] === b.focus[1],
+);
 
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: 'hidden', backgroundColor: '#2c6fae' },
@@ -494,9 +564,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
-  bHp: { position: 'absolute', width: 34, flexDirection: 'row', alignItems: 'center', gap: 1 },
-  bHpIcon: { fontSize: 8 },
-  bHpBar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.6)', padding: 1 },
+  flame: { position: 'absolute', fontSize: 16 },
   camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
   camBtn: {
     width: 40,

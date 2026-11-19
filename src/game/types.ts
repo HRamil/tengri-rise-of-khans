@@ -234,7 +234,9 @@ export type Order =
   /** End peace or an alliance */
   | { kind: 'declareWar'; target: string }
   /** Strike an enemy building (burn the field, shoot the mine) or kill the villager working it */
-  | { kind: 'raid'; unitId: string; x: number; y: number; target: 'building' | 'villager' };
+  | { kind: 'raid'; unitId: string; x: number; y: number; target: 'building' | 'villager' }
+  /** Mend a damaged building of ours to full health */
+  | { kind: 'repair'; x: number; y: number };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }

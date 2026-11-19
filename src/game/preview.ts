@@ -32,3 +32,15 @@ export function firstFail(state: GameState, pid: string, orders: Order[]): { tex
   const f = ev.find((e) => e.kind === 'fail');
   return f && f.kind === 'fail' ? { text: f.text, params: f.params } : undefined;
 }
+
+/**
+ * Add one order on top of an already planned board (one copy + one order,
+ * instead of replaying every order twice on each tap).
+ */
+export function planOneMore(planned: GameState, pid: string, o: Order): { state: GameState; fail?: { text: string; params?: Record<string, string | number> } } {
+  const s = clone(planned);
+  const ev: GameEvent[] = [];
+  applyOrder(s, player(s, pid), o, ev);
+  const f = ev.find((e) => e.kind === 'fail');
+  return f && f.kind === 'fail' ? { state: planned, fail: { text: f.text, params: f.params } } : { state: s };
+}

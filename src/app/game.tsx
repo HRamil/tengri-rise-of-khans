@@ -31,7 +31,7 @@ import { CIV_LIST, CIVS } from "@/game/civs";
 import { describeEvent } from "@/game/describe";
 import { relation } from "@/game/diplomacy";
 import { DIFFICULTIES, newGame } from "@/game/mapgen";
-import { firstFail, planPreview } from "@/game/preview";
+import { planOneMore, planPreview } from "@/game/preview";
 import {
   LEVEL_TECH,
   MAX_BUILDING_LEVEL,
@@ -75,6 +75,7 @@ import {
   raidTargets,
   buildingHp,
   buildingMaxHp,
+  repairCost,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
 import { resolveRound, type Frame } from "@/game/turn";
@@ -418,7 +419,7 @@ export default function Game() {
     error?: string;
   } | null>(null);
   const seenRound = useRef(0);
-  const [now, setNow] = useState(Date.now());
+  const lastView = useRef("");
 
   const flash = (t: string) => {
     setToast(t);
@@ -436,7 +437,12 @@ export default function Game() {
     try {
       const r = await api.state(params.id, seenRound.current + 1);
       setMe(r.me);
+      // polls usually bring the same board back: keep the old object so nothing is redrawn
+      const sig = JSON.stringify(r.view);
+      const same = sig === lastView.current;
+      lastView.current = sig;
       setGame((old) => {
+        if (same && old) return old;
         // a new round arrived: show what happened
         if (
           r.replay &&
@@ -456,11 +462,11 @@ export default function Game() {
         }
         return r.view;
       });
-      setOnline({
-        submitted: r.submitted,
-        waitingFor: r.waitingFor,
-        deadline: r.deadline,
-      });
+      setOnline((o) =>
+        o && !o.error && o.submitted === r.submitted && o.deadline === r.deadline && o.waitingFor.join("|") === r.waitingFor.join("|")
+          ? o
+          : { submitted: r.submitted, waitingFor: r.waitingFor, deadline: r.deadline },
+      );
     } catch (e) {
       setOnline((o) => ({
         submitted: o?.submitted ?? false,
@@ -475,18 +481,23 @@ export default function Game() {
     loadOnline();
     const stop = subscribe((gid) => gid === params.id && loadOnline());
     const poll = setInterval(loadOnline, 15000);
-    const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       stop();
       clearInterval(poll);
-      clearInterval(tick);
     };
   }, [mode, params.id, loadOnline]);
 
   const base = game ?? EMPTY;
+  // the board after my planned orders; a new order is added on top of the last one (no full replay per tap)
+  const [planned, setPlanned] = useState<{ game: GameState; orders: Order[]; me: string; state: GameState } | null>(null);
   const preview = useMemo(
-    () => (game ? planPreview(game, ME, orders).state : EMPTY),
-    [game, ME, orders],
+    () =>
+      !game
+        ? EMPTY
+        : planned && planned.game === game && planned.orders === orders && planned.me === ME
+          ? planned.state
+          : planPreview(game, ME, orders).state,
+    [game, ME, orders, planned],
   );
   const shown = replay ? replay.frames[replay.index].state : preview;
   const me = shown.players.find((p) => p.id === ME) ?? EMPTY.players[0];
@@ -503,11 +514,12 @@ export default function Game() {
       if (online?.submitted)
         return flash(t("Əmrlər artıq göndərilib — rəqiblər gözlənilir"));
       const next = [...orders, o];
-      const err = firstFail(game, ME, next);
-      if (err) return flash(engineText(err.text, err.params));
+      const r = planOneMore(preview, ME, o);
+      if (r.fail) return flash(engineText(r.fail.text, r.fail.params));
+      setPlanned({ game, orders: next, me: ME, state: r.state });
       setOrders(next);
     },
-    [orders, game, rebel, realMe.civId, ME, online?.submitted],
+    [orders, game, rebel, realMe.civId, ME, online?.submitted, preview],
   );
 
   // fog of war from my point of view (preview while planning, frame during replay)
@@ -809,15 +821,6 @@ export default function Game() {
   const coverPlayer = cover
     ? game.players.find((p) => p.id === cover)
     : undefined;
-  const left = online?.deadline
-    ? Math.max(0, Math.round((online.deadline - now) / 1000))
-    : undefined;
-  const leftText =
-    left === undefined
-      ? ""
-      : left > 3600
-        ? ` · ⏳ ${Math.ceil(left / 3600)} saat`
-        : ` · ⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   const winnerName = game.winner
     ? game.players.find((p) => p.id === game.winner)?.name
     : undefined;
@@ -845,7 +848,7 @@ export default function Game() {
             · 👨‍🌾{" "}
             {totalVillagers(preview, ME)}/{villagerCap(preview, ME)} · ⚔️{" "}
             {armyCount(preview, ME)}/{armyCap(preview, ME)}
-            {leftText}
+            <Countdown deadline={online?.deadline} />
           </Text>
         </View>
 
@@ -1097,7 +1100,7 @@ export default function Game() {
             <Text style={styles.waitingText}>
               {t("Əmrlərin göndərildi. Gözlənilir:")}{" "}
               {online.waitingFor.join(", ") || t("tur həll olunur…")}
-              {leftText}
+              <Countdown deadline={online?.deadline} />
             </Text>
           </View>
         ) : null}
@@ -1408,6 +1411,13 @@ function Panel({
           <BuildingHpBar hp={buildingHp(b!)} max={buildingMaxHp(b!)} width={80} />
           <Text style={styles.small}>{t.owner === ME ? tr("düşmən vurub — hər tur +2 bərpa olur") : tr("zədələnib")}</Text>
         </View>
+      ) : null}
+      {producing && b!.hp !== undefined && t.owner === ME ? (
+        <Pressable style={[styles.btnSmall, { alignSelf: "flex-start", marginTop: 4 }]} onPress={() => addOrder({ kind: "repair", x: t.x, y: t.y })}>
+          <Text style={styles.btnText}>
+            🔨 {tr("Təmir et")} · {costText(repairCost(b!)!)}
+          </Text>
+        </Pressable>
       ) : null}
       {t.resource && !b ? (
         <Text style={styles.small}>
@@ -1765,3 +1775,20 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
 });
+
+/** Time left in an online round. Ticks by itself so the whole screen doesn't re-render every second. */
+function Countdown({ deadline }: { deadline?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!deadline) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [deadline]);
+  if (!deadline) return null;
+  const left = Math.max(0, Math.round((deadline - now) / 1000));
+  return (
+    <Text>
+      {left > 3600 ? ` · ⏳ ${Math.ceil(left / 3600)} saat` : ` · ⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+    </Text>
+  );
+}

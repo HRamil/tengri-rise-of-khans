@@ -183,6 +183,9 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (best) tryOrder({ kind: 'move', unitId: u.id, x: best[0], y: best[1] });
   };
 
+  // mend our burned fields and mines
+  for (const t of s.tiles) if (t.owner === pid && t.building?.hp !== undefined) tryOrder({ kind: 'repair', x: t.x, y: t.y });
+
   // burn an enemy building or kill its villager: from the tile itself, or from range for archers and siege
   const raid = (u: Unit): boolean => {
     const me = s.units[u.id];

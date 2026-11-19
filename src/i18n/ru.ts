@@ -468,4 +468,7 @@ export const RU: Record<string, string> = {
   "{p}: {b} vuruldu (−{n})": "{p}: {b} — урон −{n}",
   "Burada vurulacaq bina yoxdur": "Здесь нет здания для удара",
   "Binanı yandırmaq üçün onun xanasında dayanmaq lazımdır": "Чтобы сжечь здание, нужно стоять на его клетке",
+  "Təmir et": "Починить",
+  "Bina salamatdır": "Здание не повреждено",
+  "Düşmən binanın üstündədir — əvvəl onu qov": "На здании враг — сначала прогоните его",
 };

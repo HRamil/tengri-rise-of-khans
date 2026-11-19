@@ -41,6 +41,7 @@ import {
   buildingHp,
   buildingMaxHp,
   raidDamage,
+  repairCost,
   raidTargets,
   cargoRoom,
   isNaval,
@@ -370,6 +371,19 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (destroyed) delete t.building;
       else b.hp = hp;
       ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id });
+      return;
+    }
+    case 'repair': {
+      const t = tileAt(s, o.x, o.y);
+      const b = t?.building;
+      if (!t || !b || t.owner !== p.id) return fail(ev, p, 'Burada bina yoxdur');
+      const cost = repairCost(b);
+      if (!cost) return fail(ev, p, 'Bina salamatdır');
+      const occ = unitAt(s, t.x, t.y);
+      if (occ && occ.owner !== p.id && hostile(s, occ.owner, p.id)) return fail(ev, p, 'Düşmən binanın üstündədir — əvvəl onu qov');
+      if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, cost);
+      delete b.hp;
       return;
     }
     case 'research': {

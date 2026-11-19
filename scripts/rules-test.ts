@@ -236,6 +236,14 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   s = round(s, {});
   check((tileAt(s, orchard.x, orchard.y)!.building!.hp ?? 10) > before, 'a damaged building mends when no enemy stands on it');
 
+  // the owner repairs the orchard (costs wood) unless an enemy stands on it
+  s.players[1].resources.wood = 20;
+  s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'building' }] });
+  const wood0 = s.players[1].resources.wood;
+  s = round(s, { p1: [{ kind: 'repair', x: orchard.x, y: orchard.y }] });
+  check(tileAt(s, orchard.x, orchard.y)!.building!.hp === undefined && s.players[1].resources.wood < wood0 + 20, 'repair mends the building to full');
+  s = round(s, { p0: [{ kind: 'raid', unitId: arch.id, x: orchard.x, y: orchard.y, target: 'building' }] });
+
   // no raids during peace
   s.diplomacy!.relations['p0|p1'] = 'peace';
   const hpPeace = tileAt(s, orchard.x, orchard.y)!.building!.hp;

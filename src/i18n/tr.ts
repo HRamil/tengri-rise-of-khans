@@ -468,4 +468,7 @@ export const TR: Record<string, string> = {
   "{p}: {b} vuruldu (−{n})": "{p}: {b} vuruldu (−{n})",
   "Burada vurulacaq bina yoxdur": "Burada vurulacak bina yok",
   "Binanı yandırmaq üçün onun xanasında dayanmaq lazımdır": "Binayı yakmak için onun karesinde durmak gerekir",
+  "Təmir et": "Onar",
+  "Bina salamatdır": "Bina hasarsız",
+  "Düşmən binanın üstündədir — əvvəl onu qov": "Düşman binanın üstünde — önce onu kov",
 };
