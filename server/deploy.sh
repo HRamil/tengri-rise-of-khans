@@ -66,7 +66,14 @@ done
 if [ "$OK" = 1 ]; then
   cat /tmp/tengri-health
   echo
-  echo "Hazırdır! Tətbiqdə server ünvanı: http://$(curl -fsS https://api.ipify.org 2>/dev/null || echo SERVER_IP):$PORT"
+  # the app talks to the public HTTPS address (the ocaq.net proxy forwards it to this port)
+  PUBLIC_URL="${PUBLIC_URL:-https://api.ocaq.net/ramilisaugur}"
+  if curl -fsS -m 10 "$PUBLIC_URL/api/health" >/dev/null 2>&1; then
+    echo "Hazırdır! Tətbiq bu ünvanla işləyir: $PUBLIC_URL (yoxlandı ✓)"
+  else
+    echo "Server bu kompüterdə işləyir (port $PORT), amma $PUBLIC_URL cavab vermədi."
+    echo "HTTPS proksinin bu porta yönləndiyini yoxla."
+  fi
 else
   echo "Server cavab vermədi. Loglara bax:"
   echo "  docker compose -f server/docker-compose.yml logs   (Docker ilə)"
