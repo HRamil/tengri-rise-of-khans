@@ -407,10 +407,11 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       let lostIn: string | undefined;
       if (destroyed) {
         delete t.building;
-        // the city loses the growth the building gave it (1 per level), but never a level
+        // the city loses the growth the building gave it (1 per level), but never a level:
+        // growth may go below zero, and new buildings must first pay that debt back
         const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
         if (c && c.owner === owner.id) {
-          growthLost = Math.min(c.pop, b.level ?? 1);
+          growthLost = b.level ?? 1;
           c.pop -= growthLost;
           lostIn = c.id;
         }

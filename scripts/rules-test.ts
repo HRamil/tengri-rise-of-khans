@@ -376,14 +376,14 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const [a, b] = s.players;
   const home = citiesOf(s, b.id)[0];
   home.level = 3;
-  home.pop = 3;
+  home.pop = 1;
   const field = s.tiles.find((t) => t.ownerCity === home.id && t.terrain === 'field' && !t.cityId && !unitAt(s, t.x, t.y))!;
   field.building = { type: 'farm', growIn: 0, worked: false, level: 3, hp: 1 };
   const w = spawnUnit(s, a, 'warrior', field.x, field.y);
   w.fresh = false;
   s = round(s, { p0: [{ kind: 'raid', unitId: w.id, x: field.x, y: field.y, target: 'building' }] });
   const c = s.cities[home.id];
-  check(!tileAt(s, field.x, field.y)!.building && c.pop === 0 && c.level === 3, `a burned level-3 farm: growth 3 -> ${c.pop}, level stays ${c.level}`);
+  check(!tileAt(s, field.x, field.y)!.building && c.pop === -2 && c.level === 3, `a burned level-3 farm: growth 1 -> ${c.pop}, level stays ${c.level}`);
   check(s.lastEvents.some((e) => e.kind === 'raid' && e.growthLost === 3), 'the raid event tells the growth lost');
 }
 
