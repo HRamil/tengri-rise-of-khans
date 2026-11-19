@@ -76,7 +76,7 @@ import {
   ROAD_LINK_GOLD,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
-import { resolveRound, type Frame } from "@/game/turn";
+import { refloatShips, resolveRound, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
@@ -402,6 +402,7 @@ export default function Game() {
       setMe(sv.me);
       setOrders(sv.orders ?? []);
       if (sv.mode === "hotseat") setCover(sv.me);
+      refloatShips(sv.game);
       setGame(sv.game);
       setLoaded(true);
     });

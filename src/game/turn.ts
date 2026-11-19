@@ -46,6 +46,7 @@ import {
   EXCHANGE_RATE,
   raidTargets,
   cargoRoom,
+  isLand,
   isNaval,
   unitStats,
   unitsOf,
@@ -107,6 +108,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     });
   };
 
+  refloatShips(s);
   for (const u of Object.values(s.units)) {
     for (const x of [u, ...(u.cargo ?? [])]) {
       x.startX = u.x;
@@ -137,6 +139,32 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   s.lastEvents = ev;
   snap();
   return s;
+}
+
+/**
+ * Older rules let ships sail into their own cities, so old saves may have ships on land.
+ * Each one is moved to the nearest free water tile (or lost if there is none).
+ */
+export function refloatShips(s: GameState) {
+  for (const u of Object.values(s.units)) {
+    if (!isNaval(u.type)) continue;
+    const here = tileAt(s, u.x, u.y);
+    if (here && !isLand(here)) continue;
+    let best: Tile | undefined;
+    let bd = Infinity;
+    for (const t of s.tiles) {
+      if (isLand(t) || unitAt(s, t.x, t.y)) continue;
+      const d = dist(u.x, u.y, t.x, t.y);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    if (best) {
+      u.x = best.x;
+      u.y = best.y;
+    } else killUnit(s, u, []);
+  }
 }
 
 /** `text` is an Azerbaijani template; the app translates it and fills in `params` */

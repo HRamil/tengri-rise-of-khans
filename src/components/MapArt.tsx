@@ -702,8 +702,8 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
     // the level shows in the building itself (no stars under it)
     out.push(<Building key="b" type={b.type} grow={b.growIn > 0} level={b.level ?? 1} x={cx} y={cy} />);
-    if (b.worked) out.push(<G key="v" transform={`translate(${cx + 16} ${cy + 10}) scale(0.62)`}><UnitFigure type="villager" color="#8d6e4a" /></G>);
-    else if (t.owner === me && isWorkplaceType(b.type)) out.push(<Idle key="w" cx={cx} cy={cy} />);
+    // a worked building needs no extra figure (dozens of tiny villagers cluttered the map); only empty ones are marked
+    if (!b.worked && t.owner === me && isWorkplaceType(b.type)) out.push(<Idle key="w" cx={cx} cy={cy} />);
   }
   return out.length ? <G key={`dec${k}`}>{out}</G> : null;
 }

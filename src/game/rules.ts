@@ -523,7 +523,8 @@ export function neighbors(s: GameState, x: number, y: number): Tile[] {
 }
 
 export function canEnter(s: GameState, u: Unit, t: Tile, st: UnitStats = unitStats(s, u)): boolean {
-  if (st.naval) return !isLand(t) || (!!t.cityId && s.cities[t.cityId].owner === u.owner);
+  // ships stay on water: never on land, not even in a city (they dock at its port)
+  if (st.naval) return !isLand(t);
   return isLand(t) || (t.terrain === 'water' && !!t.road); // bridges
 }
 

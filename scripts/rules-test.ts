@@ -3,10 +3,10 @@
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, reachable, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
-import { resolveRound, spawnUnit, type Frame } from '../src/game/turn';
+import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
 import type { GameState, Order } from '../src/game/types';
 
 let failed = 0;
@@ -347,6 +347,25 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   for (const c of citiesOf(s, 'p2')) c.owner = 'p0';
   s = round(s, {});
   check(!!s.over && (s.winners ?? []).includes('p0') && (s.winners ?? []).includes('p1'), 'the last team wins together');
+}
+
+// --- ships stay on water: never into a city, old stranded ships are moved back to sea ---
+{
+  const s = newGame({ seed: 3, size: 16, mapType: 'continents', players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const p = s.players[0];
+  const cap = citiesOf(s, 'p0')[0];
+  const sea = s.tiles.filter((t) => (t.terrain === 'water' || t.terrain === 'ocean') && !unitAt(s, t.x, t.y)).sort((a, b) => Math.hypot(a.x - cap.x, a.y - cap.y) - Math.hypot(b.x - cap.x, b.y - cap.y))[0];
+  const ship = spawnUnit(s, p, 'bigShip', sea.x, sea.y);
+  const lands = [...reachable(s, ship).keys()].map((k) => k.split(',').map(Number)).filter(([x, y]) => { const t = tileAt(s, x, y)!; return t.terrain !== 'water' && t.terrain !== 'ocean'; });
+  check(lands.length === 0, 'a ship can not sail onto land, not even its own city');
+  const land = freeLand(s, cap.x, cap.y);
+  ship.x = land.x;
+  ship.y = land.y;
+  refloatShips(s);
+  const t = tileAt(s, ship.x, ship.y)!;
+  check(t.terrain === 'water' || t.terrain === 'ocean', 'a ship stranded on land (old save) goes back to sea');
+  const big = newGame({ seed: 11, size: 32, mapType: 'continents', players: Array.from({ length: 8 }, (_, i) => ({ civId: (['ottoman', 'rome', 'china', 'persia', 'russia', 'spain', 'france', 'england'] as const)[i], isAI: true })) });
+  check(big.tiles.filter((x) => x.terrain === 'ocean').length / big.tiles.length < 0.08, 'continents maps have islets instead of a big empty sea');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

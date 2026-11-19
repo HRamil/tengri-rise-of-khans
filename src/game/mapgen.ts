@@ -170,6 +170,7 @@ export function newGame(opts: NewGameOptions): GameState {
   const homeR = s.mapType === 'waterWorld' || s.mapType === 'archipelago' ? 1.5 : 1;
   for (const [sx, sy] of capitalSpots)
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - sx, y - sy) <= homeR) land[y * size + x] = true;
+  if (s.mapType === 'continents' || s.mapType === 'pangea') sprinkleIslets(s, size, land);
 
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -308,6 +309,39 @@ export function newGame(opts: NewGameOptions): GameState {
   }
   for (const p of s.players) updateExplored(s, p.id);
   return s;
+}
+
+/**
+ * Big empty seas are dull: drop small islets (1–4 tiles) into open water far from land.
+ * Every islet keeps at least two water tiles to any other land, so ships always get through,
+ * and some open sea is left for pearl beds.
+ */
+function sprinkleIslets(s: GameState, size: number, land: boolean[]) {
+  const clear = (x: number, y: number, r: number) => {
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < size && yy < size && land[yy * size + xx]) return false;
+      }
+    return true;
+  };
+  const spots: [number, number][] = [];
+  for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) spots.push([x, y]);
+  spots.sort(() => rand(s) - 0.5);
+  for (const [x, y] of spots) {
+    if (!clear(x, y, 3) || rand(s) < 0.35) continue;
+    land[y * size + x] = true;
+    // grow a little: up to three more tiles right next to the first one
+    const extra = Math.floor(rand(s) * 4);
+    const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+    dirs.sort(() => rand(s) - 0.5);
+    for (const [dx, dy] of dirs.slice(0, extra)) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx >= 1 && yy >= 1 && xx < size - 1 && yy < size - 1) land[yy * size + xx] = true;
+    }
+  }
 }
 
 /** Capital spots as far apart as possible, preferring land (works for 2 to 16 players) */

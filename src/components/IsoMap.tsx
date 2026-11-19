@@ -319,13 +319,10 @@ const UnitView = memo(
             <KingPortrait civ={civ} size={18} />
           </View>
         ) : null}
-        <HpBar hp={unit.hp} max={maxHp} width={26} />
+        {/* health bar only on wounded units: a full bar on every figure made big armies hard to read */}
+        {unit.hp < maxHp ? <HpBar hp={unit.hp} max={maxHp} width={26} /> : null}
       </View>
-      {unit.name && !king ? (
-        <Text style={[styles.unitName, { backgroundColor: shade(color, 0.2) }]} numberOfLines={1}>
-          {unit.name}
-        </Text>
-      ) : null}
+      {/* names (commanders and others) show in the panel when the unit is tapped, not on the map */}
       {pearl ? (
         <View style={styles.pearl}>
           <Icon name="gold" size={12} />
@@ -620,7 +617,6 @@ const styles = StyleSheet.create({
   unitInfo: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: -6 },
   kingBadge: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, backgroundColor: '#fdf6e3', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   hpBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.55)', padding: 1 },
-  unitName: { fontSize: 7, color: '#fff', fontWeight: '800', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1, maxWidth: 70 },
   unitWrap: { position: 'absolute', width: 32, alignItems: 'center' },
   cargo: { fontSize: 8, color: '#fff', fontWeight: '900', paddingHorizontal: 3, borderRadius: 3, overflow: 'hidden', marginTop: 1 },
   king: {
