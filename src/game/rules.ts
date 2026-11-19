@@ -592,7 +592,7 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
 
 // ---------- combat (Polytopia formula) ----------
 
-const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik'];
+export const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik'];
 const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'cossack', 'conquistador', 'bargir'];
 const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard', 'grenadier', 'samurai'];
 const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal', 'longbowman', 'chukonu', 'keshik'];

@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { initSound } from '@/audio/sound';
 import { loadLang } from '@/components/LangPicker';
 import { theme } from '@/components/theme';
 import { useLang } from '@/i18n';
@@ -30,6 +31,7 @@ export default function RootLayout() {
   useLang();
   useEffect(() => {
     loadLang().finally(() => setReady(true));
+    initSound();
   }, []);
   // without the fonts the app still works (system font), it just waits for them first
   if (!ready || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, backgroundColor: theme.bg }} />;

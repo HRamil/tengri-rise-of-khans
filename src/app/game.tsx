@@ -76,6 +76,8 @@ import { resolveRound, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
 import { api, subscribe } from "@/net/api";
+import { attackSound, sayReady } from "@/audio/sound";
+import { clearLocal, loadLocal, saveLocal } from "@/game/save";
 import { Icon, type IconName } from "@/components/Icon";
 import { BuildingHpBar, RaidButtons } from "@/components/RaidChoices";
 import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
@@ -350,6 +352,8 @@ export default function Game() {
     winMode?: string;
     scoreLimit?: string;
     difficulty?: string;
+    /** continue the saved offline game */
+    resume?: string;
   }>();
   const mode: Mode =
     params.mode === "hotseat"
@@ -358,8 +362,9 @@ export default function Game() {
         ? "online"
         : "ai";
 
+  const resume = mode !== "online" && params.resume === "1";
   const [game, setGame] = useState<GameState | null>(() =>
-    mode === "online" ? null : localGame(mode, params),
+    mode === "online" || resume ? null : localGame(mode, params),
   );
   const [ME, setMe] = useState("p0");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -381,6 +386,21 @@ export default function Game() {
     mode === "hotseat" ? "p0" : null,
   );
   const pending = useRef<Record<string, Order[]>>({});
+
+  // offline games: pick up the saved one, and keep saving as the game goes on
+  const [loaded, setLoaded] = useState(!resume);
+  useEffect(() => {
+    if (!resume) return;
+    loadLocal().then((sv) => {
+      if (!sv) return router.replace("/");
+      pending.current = sv.pending ?? {};
+      setMe(sv.me);
+      setOrders(sv.orders ?? []);
+      if (sv.mode === "hotseat") setCover(sv.me);
+      setGame(sv.game);
+      setLoaded(true);
+    });
+  }, [resume]);
   const roundReplay = useRef<{
     frames: Frame[];
     before: GameState;
@@ -495,6 +515,10 @@ export default function Game() {
       if (r.fail) return flash(engineText(r.fail.text, r.fail.params));
       setPlanned({ game, orders: next, me: ME, state: r.state });
       setOrders(next);
+      if (o.kind === "attack" || o.kind === "raid") {
+        const u = preview.units[o.unitId];
+        if (u) attackSound(u.type, unitStats(preview, u).range);
+      }
     },
     [orders, game, rebel, realMe.civId, ME, online?.submitted, preview],
   );
@@ -652,9 +676,10 @@ export default function Game() {
         }
       }
       // tapping the selected unit again opens the tile/city under it
-      if (target && !(selUnit && selUnit.id === target.id))
+      if (target && !(selUnit && selUnit.id === target.id)) {
         setSel({ kind: "unit", id: target.id });
-      else setSel({ kind: "tile", x, y });
+        if (target.owner === ME) sayReady();
+      } else setSel({ kind: "tile", x, y });
     },
     [preview, selUnit, addOrder, replay, canSee, fog, game, ME, unload, setRaidPick],
   );
@@ -747,6 +772,39 @@ export default function Game() {
       if (timer.current) clearInterval(timer.current);
     };
   }, [replay?.after, finishReplay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // save the offline game a moment after each change (orders, turns, rounds)
+  useEffect(() => {
+    if (mode === "online" || !game || !loaded) return;
+    if (game.over) {
+      clearLocal();
+      return;
+    }
+    const id = setTimeout(() => {
+      saveLocal({ mode, game, me: ME, orders, pending: pending.current });
+    }, 600);
+    return () => clearTimeout(id);
+  }, [mode, game, ME, orders, loaded]);
+
+  // the replay plays the sound of each fight the player can see
+  const heard = useRef(0);
+  useEffect(() => {
+    if (!replay) {
+      heard.current = 0;
+      return;
+    }
+    const upTo = replay.frames[replay.index].events;
+    const evs = replay.after.lastEvents;
+    for (let i = heard.current; i < upTo; i++) {
+      const e = evs[i];
+      if (!replay.seen.has(i) || (e.kind !== "attack" && e.kind !== "raid")) continue;
+      const st = replay.frames[Math.max(0, replay.index - 1)].state;
+      const u = st.units[e.unitId] ?? replay.before.units[e.unitId];
+      if (u) attackSound(u.type, unitStats(st, u).range, 0.8);
+      break; // one sound per step, or they pile up
+    }
+    heard.current = upTo;
+  }, [replay]);
 
   const maxHp = useCallback((u: Unit) => unitStats(shown, u).hp, [shown]);
   setMessageState(shown);

@@ -471,4 +471,8 @@ export const TR: Record<string, string> = {
   "Təmir et": "Onar",
   "Bina salamatdır": "Bina hasarsız",
   "Düşmən binanın üstündədir — əvvəl onu qov": "Düşman binanın üstünde — önce onu kov",
+  "Yeni oyun: kompüterə qarşı": "Yeni oyun: bilgisayara karşı",
+  "Səs": "Ses",
+  "Döyüş səsləri": "Savaş sesleri",
+  "Əsgərlərin cavabı (\"Əmrə hazırıq!\")": "Askerlerin cevabı (\"Emrinize hazırız!\")",
 };

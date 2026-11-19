@@ -471,4 +471,8 @@ export const EN: Record<string, string> = {
   "Təmir et": "Repair",
   "Bina salamatdır": "The building is not damaged",
   "Düşmən binanın üstündədir — əvvəl onu qov": "An enemy stands on the building — drive them off first",
+  "Yeni oyun: kompüterə qarşı": "New game vs computer",
+  "Səs": "Sound",
+  "Döyüş səsləri": "Battle sounds",
+  "Əsgərlərin cavabı (\"Əmrə hazırıq!\")": "Soldiers answer (\"Ready for orders!\")",
 };

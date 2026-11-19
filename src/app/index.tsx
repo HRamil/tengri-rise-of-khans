@@ -6,6 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Emblem, Steppe } from '@/components/Emblem';
 import { Icon } from '@/components/Icon';
+import { KingPortrait } from '@/components/KingPortrait';
+import { civShort } from '@/i18n/data';
+import { loadLocal, type LocalSave } from '@/game/save';
 import { fonts, theme } from '@/components/theme';
 import { t, useLang } from '@/i18n';
 import { api, checkLogin, loadSession, subscribe } from '@/net/api';
@@ -15,6 +18,9 @@ export default function Menu() {
   // nobody plays without a login confirmed by an e-mail code
   const [me, setMe] = useState<string | null>(null);
   const [badge, setBadge] = useState(0);
+  const [saved, setSaved] = useState<LocalSave | null>(null);
+  // the human ruler of the saved offline game (the first one in hotseat)
+  const savedHuman = saved?.game.players.find((p) => p.id === saved.me && !p.isAI) ?? saved?.game.players.find((p) => !p.isAI);
   const refreshBadge = useCallback(() => {
     api
       .friends()
@@ -27,6 +33,7 @@ export default function Menu() {
       loadSession().then((s) => {
         if (!live) return;
         if (!s.token) return router.replace('/register');
+        loadLocal().then((sv) => live && setSaved(sv));
         setMe(s.name ?? '');
         checkLogin().then((r) => {
           if (live && r === 'invalid') router.replace('/register');
@@ -76,9 +83,26 @@ export default function Menu() {
         <Text style={styles.title}>Tengri</Text>
         <Text style={styles.subtitle}>{t('Xaqanların Yüksəlişi')}</Text>
         <View style={styles.menu}>
-          <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={() => router.push('/civ')}>
+          {savedHuman ? (
+            <Pressable
+              style={({ pressed }) => [styles.resume, pressed && styles.pressed]}
+              onPress={() => router.push({ pathname: '/game', params: { resume: '1', mode: saved!.mode } })}
+            >
+              <View style={[styles.resumeFace, { backgroundColor: savedHuman.color }]}>
+                <KingPortrait civ={savedHuman.civId} size={40} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.buttonText}>{t('Davam et')}</Text>
+                <Text style={styles.resumeSub} numberOfLines={1}>
+                  {saved!.mode === 'hotseat' ? t('Bir telefonda') : civShort(savedHuman.civId)} · {t('Tur {n}', { n: saved!.game.round })}
+                </Text>
+              </View>
+              <Icon name="g-next" size={20} color={theme.onGold} />
+            </Pressable>
+          ) : null}
+          <Pressable style={({ pressed }) => [savedHuman ? styles.button2 : styles.button, pressed && styles.pressed]} onPress={() => router.push('/civ')}>
             <Icon name="crown" size={24} />
-            <Text style={styles.buttonText}>{t('Kompüterə qarşı')}</Text>
+            <Text style={savedHuman ? styles.button2Text : styles.buttonText}>{savedHuman ? t('Yeni oyun: kompüterə qarşı') : t('Kompüterə qarşı')}</Text>
           </Pressable>
           <Pressable style={({ pressed }) => [styles.button2, pressed && styles.pressed]} onPress={() => router.push({ pathname: '/civ', params: { mode: 'hotseat' } })}>
             <Icon name="people" size={22} />
@@ -138,6 +162,20 @@ const styles = StyleSheet.create({
   button2Text: { fontSize: 16, fontWeight: '700', color: theme.text },
   link: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 44 },
   linkText: { fontSize: 15, fontWeight: '600', color: theme.gold },
+  resume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.gold,
+    minHeight: 64,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.goldDeep,
+  },
+  resumeFace: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: theme.onGold },
+  resumeSub: { color: theme.onGold, fontSize: 12, fontWeight: '500', opacity: 0.8 },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
   note: { color: theme.dim, marginTop: 14, fontSize: 12 },
 });

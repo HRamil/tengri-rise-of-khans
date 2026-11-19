@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { setSoundSetting, soundSettings } from '@/audio/sound';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/IText';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -11,6 +12,25 @@ import { Sheet } from '@/components/Sheet';
 import { fonts, theme } from '@/components/theme';
 import { getLang, t, useLang } from '@/i18n';
 import { api, loadSession, logout, type Me } from '@/net/api';
+
+/** One sound switch, saved on the phone */
+function SoundRow({ k, label }: { k: 'sfx' | 'voice'; label: string }) {
+  const [on, setOn] = useState(() => soundSettings()[k]);
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowText}>{label}</Text>
+      <Switch
+        value={on}
+        onValueChange={(v) => {
+          setOn(v);
+          setSoundSetting(k, v);
+        }}
+        trackColor={{ false: theme.panel2, true: theme.turqDeep }}
+        thumbColor={on ? theme.gold : theme.dim}
+      />
+    </View>
+  );
+}
 
 /** Profile: who you are, your online record, language, friends, log out, delete account */
 export default function Profile() {
@@ -75,6 +95,10 @@ export default function Profile() {
 
         <Text style={styles.section}>🌐 {t('Dil')}</Text>
         <LangPicker />
+
+        <Text style={styles.section}>{t('Səs')}</Text>
+        <SoundRow k="sfx" label={t('Döyüş səsləri')} />
+        <SoundRow k="voice" label={t('Əsgərlərin cavabı ("Əmrə hazırıq!")')} />
 
         <Text style={styles.section}>{t('Hesab')}</Text>
         <Pressable
