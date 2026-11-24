@@ -42,31 +42,23 @@ export const LotChip = memo(function LotChip({ value, size = 28, on }: { value?:
 // ---------- the panel on the right of the map ----------
 
 /**
- * Small portraits down the right side of the map, in turn order.
- * `current` gets the gold frame; a computer-played seat shows a bot badge.
- * `room` = height available (px), so a long list folds into "+N" on small screens.
+ * A small label in the top-right corner of the map: your place in the order ("Sıran 2/4"),
+ * and whose turn it is while rounds are being played out. Tap it for the whole order.
  */
-export function TurnOrderRail({ state, current, me, room, onPress }: { state: GameState; current?: string; me: string; room: number; onPress: () => void }) {
+export function TurnOrderRail({ state, current, me, onPress }: { state: GameState; current?: string; me: string; room?: number; onPress: () => void }) {
   const list = ordered(state).filter((x) => x.p.alive);
-  const size = list.length > 5 ? 28 : 32;
-  const fit = Math.max(2, Math.floor((room - 8) / (size + 6)));
-  const shown = list.length > fit ? list.slice(0, fit - 1) : list;
-  const extra = list.length - shown.length;
+  const mine = list.find((x) => x.p.id === me)?.place;
+  const now = current && current !== me ? list.find((x) => x.p.id === current)?.p : undefined;
   return (
-    <Pressable style={styles.rail} onPress={onPress} accessibilityLabel={t('Oyun sırası')} hitSlop={6}>
-      {shown.map(({ p, place }) => {
-        const on = p.id === current;
-        return (
-          <View key={p.id} style={[styles.railItem, { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2, borderColor: on ? theme.gold : p.id === me ? theme.turq : 'transparent' }, on && styles.railOn]}>
-            <View style={[styles.railFace, { width: size, height: size, borderRadius: size / 2, backgroundColor: p.color }]}>
-              <KingPortrait civ={p.civId} size={size} />
-            </View>
-            <Text style={styles.railPlace}>{place}</Text>
-            {isBot(p) && !p.isAI ? <Text style={styles.railBot}>🤖</Text> : null}
-          </View>
-        );
-      })}
-      {extra > 0 ? <Text style={styles.railMore}>+{extra}</Text> : null}
+    <Pressable style={styles.rail} onPress={onPress} accessibilityLabel={t('Oyun sırası')} hitSlop={8}>
+      <Text style={styles.railText}>
+        {t('Sıran')} <Text style={styles.railNum}>{mine ?? '–'}</Text>/{list.length}
+      </Text>
+      {now ? (
+        <Text style={styles.railNow} numberOfLines={1}>
+          ▶ {civShort(now.civId)}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -279,13 +271,10 @@ const styles = StyleSheet.create({
   cellMine: { borderColor: theme.turqDeep },
   rowSmall: { paddingVertical: 2 },
   faceSmall: { width: 30, height: 30, borderRadius: 15 },
-  rail: { position: 'absolute', right: 10, top: 160, alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 2, backgroundColor: 'rgba(18,23,51,0.72)', borderRadius: 22, borderWidth: 1, borderColor: theme.line },
-  railItem: { borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  railOn: { shadowColor: theme.gold, shadowOpacity: 0.8, shadowRadius: 6, elevation: 4 },
-  railFace: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  railPlace: { position: 'absolute', left: -4, top: -4, minWidth: 15, height: 15, borderRadius: 8, overflow: 'hidden', backgroundColor: theme.panel, color: theme.gold, fontSize: 9, fontWeight: '800', textAlign: 'center', lineHeight: 15 },
-  railBot: { position: 'absolute', right: -5, bottom: -5, fontSize: 12 },
-  railMore: { color: theme.dim, fontSize: 11, fontWeight: '700', paddingBottom: 2 },
+  rail: { position: 'absolute', right: 10, top: 10, maxWidth: 140, alignItems: 'flex-end', paddingVertical: 5, paddingHorizontal: 10, backgroundColor: 'rgba(18,23,51,0.78)', borderRadius: 12, borderWidth: 1, borderColor: theme.line },
+  railText: { color: theme.dim, fontSize: 12, fontWeight: '700' },
+  railNum: { color: theme.gold, fontSize: 13, fontWeight: '800' },
+  railNow: { color: theme.text, fontSize: 11, marginTop: 1 },
   box: { backgroundColor: theme.panel, borderRadius: 18, borderWidth: 1, borderColor: theme.line, padding: 14, gap: 6, maxWidth: 440, width: '100%', alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: theme.gold, fontSize: 22, fontFamily: fonts.title, flex: 1 },

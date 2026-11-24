@@ -1,30 +1,32 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@/components/IText";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CivDetails } from "@/components/CivDetails";
-import { KingPortrait } from "@/components/KingPortrait";
+import { FLAGS } from "@/components/flags";
 import { Icon } from "@/components/Icon";
 import { fonts, theme } from "@/components/theme";
 import { CIV_LIST, CIVS } from "@/game/civs";
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
 import type { CivId, Difficulty, MapType, WinMode } from "@/game/types";
 import { t as tr, useLang } from "@/i18n";
-import { civKing, civShort, civTitle } from "@/i18n/data";
+import { rulersOf } from "@/game/rulers";
+import { civKing, civName, civShort } from "@/i18n/data";
 import { Sheet } from "@/components/Sheet";
 import { api, TURN_TIMES } from "@/net/api";
 
 type Mode = "ai" | "hotseat" | "create" | "join";
 
 /**
- * Game setup: pick a ruler from the grid (❔ shows details), map size and rivals.
+ * Game setup in two steps: first the game settings (map, victory, rivals…), then the state:
+ * a grid of flags; tapping one shows its three rulers (❔ shows the details).
  * Modes: vs computer, several players on one phone (hotseat), create or join an online game.
  */
 export default function CivSelect() {
-  useLang();
+  const lang = useLang();
   const params = useLocalSearchParams<{ mode?: string; code?: string }>();
   const mode = (
     ["hotseat", "create", "join"].includes(params.mode ?? "")
@@ -38,6 +40,8 @@ export default function CivSelect() {
   const [teamSize, setTeamSize] = useState(0);
   const [turnSeconds, setTurnSeconds] = useState(180);
   const [busy, setBusy] = useState(false);
+  /** 0 = game settings, 1 = choose the state (joining skips the settings: the host made them) */
+  const [step, setStep] = useState<0 | 1>(params.mode === "join" ? 1 : 0);
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<CivId | null>(null);
   const [sizeId, setSizeId] = useState("medium");
@@ -65,7 +69,8 @@ export default function CivSelect() {
   };
 
   const tapCiv = (id: CivId) => {
-    if (mode !== "hotseat") return setSel(id);
+    setSel(id); // the rulers panel shows the last tapped state
+    if (mode !== "hotseat") return;
     setPicked((p) => {
       const next = p.includes(id)
         ? p.filter((x) => x !== id)
@@ -158,12 +163,14 @@ export default function CivSelect() {
       style={styles.root}
       edges={["top", "left", "right", "bottom"]}
     >
-      <ScreenHeader title={titles[mode]} />
+      <ScreenHeader title={titles[mode]} onBack={step === 1 && mode !== "join" ? () => setStep(0) : undefined} />
       <ScrollView contentContainerStyle={styles.body}>
+        {step === 1 ? (
+        <>
         <Text style={styles.section}>
           {mode === "hotseat"
-            ? tr("Oyunçuların hökmdarlarına ardıcıllıqla toxun")
-            : tr("Hökmdarını seç")}
+            ? tr("Oyunçuların dövlətlərinə ardıcıllıqla toxun")
+            : tr("Dövlətini seç")}
         </Text>
         {mode === "join" ? (
           <Text style={styles.summary}>{tr("Kod: {code}", { code: params.code ?? "" })}</Text>
@@ -193,18 +200,10 @@ export default function CivSelect() {
                         <Text style={styles.badgeText}>{order + 1}</Text>
                       </View>
                     ) : null}
-                    <View
-                      style={[styles.portrait, { backgroundColor: c.color }]}
-                    >
-                      <KingPortrait civ={id} size={72} />
-                    </View>
-                    <Text style={styles.cardKing} numberOfLines={2}>
-                      {civKing(id)}
-                    </Text>
-                    <Text style={styles.cardTitle}>👑 {civTitle(id)}</Text>
+                    <Image source={FLAGS[id]} style={styles.flag} />
                     <Text
-                      style={[styles.cardCiv, { color: c.color }]}
-                      numberOfLines={1}
+                      style={[styles.cardCiv, { color: on ? c.color : theme.text }]}
+                      numberOfLines={2}
                     >
                       {civShort(id)}
                     </Text>
@@ -221,8 +220,10 @@ export default function CivSelect() {
             </View>
           </View>
         ))}
+        </>
+        ) : null}
 
-        {mode === "join" ? null : (
+        {step === 1 || mode === "join" ? null : (
           <>
             {mode === "create" ? (
               <>
@@ -418,17 +419,34 @@ export default function CivSelect() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </ScrollView>
 
+      {step === 1 ? (
+        <View style={styles.rulers}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rulersCiv, { color: civ.color }]} numberOfLines={1}>{civName(civ.id)}</Text>
+            {rulersOf(civ.id, lang).map((name, i) => (
+              <Text key={name} style={styles.rulerLine} numberOfLines={1}>
+                <Text style={styles.rulerLevel}>{i + 1}. </Text>
+                {name}
+              </Text>
+            ))}
+          </View>
+          <Pressable style={styles.rulersHelp} onPress={() => setInfo(civ.id)} hitSlop={8}>
+            <Icon name="question" size={26} />
+          </Pressable>
+        </View>
+      ) : null}
+
       <Pressable
         style={[
           styles.start,
         ]}
-        onPress={start}
+        onPress={step === 0 ? () => setStep(1) : start}
         disabled={busy}
       >
         {busy ? (
           <ActivityIndicator color={theme.onGold} />
         ) : (
-          <Text style={styles.startText}>{startText[mode]}</Text>
+          <Text style={styles.startText}>{step === 0 ? tr("Davam et") : startText[mode]}</Text>
         )}
       </Pressable>
 
@@ -469,7 +487,7 @@ const styles = StyleSheet.create({
   group: { color: theme.dim, fontSize: 14, fontFamily: fonts.title, marginTop: 8, marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   card: {
-    width: "31.6%",
+    width: "23.2%",
     backgroundColor: theme.panel,
     borderRadius: 16,
     alignItems: "center",
@@ -478,10 +496,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   cardOn: { backgroundColor: theme.panel2 },
-  portrait: { width: 76, height: 76, borderRadius: 38, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  cardKing: { color: theme.text, fontWeight: "700", fontSize: 12, marginTop: 6, paddingHorizontal: 4, textAlign: "center", lineHeight: 15 },
-  cardTitle: { color: theme.gold, fontSize: 11, fontWeight: "500", marginTop: 1 },
-  cardCiv: { fontSize: 11, fontWeight: "600", marginTop: 1 },
+  flag: { width: 64, height: 64, borderRadius: 32 },
+  cardCiv: { fontSize: 12, fontWeight: "700", marginTop: 6, paddingHorizontal: 4, textAlign: "center", lineHeight: 15 },
+  rulers: { flexDirection: "row", alignItems: "center", marginHorizontal: 12, marginBottom: 8, padding: 12, borderRadius: 16, backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.lineSoft },
+  rulersCiv: { fontSize: 16, fontFamily: fonts.title, marginBottom: 4 },
+  rulerLine: { color: theme.text, fontSize: 14, lineHeight: 21 },
+  rulerLevel: { color: theme.gold, fontWeight: "800" },
+  rulersHelp: { paddingLeft: 10 },
   badge: { position: "absolute", top: 6, left: 6, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", zIndex: 2, borderWidth: 2, borderColor: theme.panel },
   badgeText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   error: { color: "#ff8a80", marginTop: 10, fontWeight: "600" },

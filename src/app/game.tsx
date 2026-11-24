@@ -187,7 +187,7 @@ function PopulationCard({ state }: { state: GameState }) {
  * Polytopia-style scoreboard: everyone's place, score and city count.
  * Rivals you haven't met yet stay anonymous.
  */
-function RankCard({ state }: { state: GameState }) {
+function RankCard({ state, room }: { state: GameState; room: number }) {
   const ME = useMe();
   const [open, setOpen] = useState(false);
   const rows = ranking(state);
@@ -199,8 +199,10 @@ function RankCard({ state }: { state: GameState }) {
         <Text style={styles.popSmall}>/{rows.length}</Text>
       </Text>
       <Text style={styles.popSub}>{t("{n} xal", { n: mine?.score ?? 0 })}</Text>
-      {open
-        ? rows.map((r) => {
+      {open ? (
+        // with many states the list scrolls inside the map instead of running off the screen
+        <ScrollView style={{ maxHeight: Math.max(120, room) }} nestedScrollEnabled showsVerticalScrollIndicator>
+        {rows.map((r) => {
             const pl = state.players.find((p) => p.id === r.id)!;
             // a fallen kingdom's name is no secret any more
             const known = hasMet(state, ME, r.id) || !pl.alive;
@@ -226,8 +228,9 @@ function RankCard({ state }: { state: GameState }) {
                 </Text>
               </View>
             );
-          })
-        : null}
+          })}
+        </ScrollView>
+      ) : null}
       {open ? (
         <Text style={styles.popSub}>
           {state.winMode === "score" && state.scoreLimit ? t("Hədəf: {n} xal.", { n: state.scoreLimit }) + " " : state.winMode === "conquest" ? t("Hədəf: bütün şəhərləri fəth et.") + " " : ""}
@@ -1033,9 +1036,9 @@ export default function Game() {
           />
           <View style={styles.leftCol} pointerEvents="box-none">
             <PopulationCard state={shown} />
-            <RankCard state={shown} />
+            <RankCard state={shown} room={mapH - 190} />
           </View>
-          <TurnOrderRail state={shown} current={orderCurrent} me={ME} room={mapH - 168} onPress={() => setShowOrder(true)} />
+          <TurnOrderRail state={shown} current={replay ? orderCurrent : undefined} me={ME} onPress={() => setShowOrder(true)} />
           {botMe && !replay ? (
             <View style={styles.awayWrap}>
               <View style={styles.awayCard}>

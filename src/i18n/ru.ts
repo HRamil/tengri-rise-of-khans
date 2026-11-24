@@ -563,4 +563,9 @@ export const RU: Record<string, string> = {
   "Bu yol bağlanıb — seçimin: \"{tech}\"": "Этот путь закрыт — ваш выбор: «{tech}»",
   // doctrines
   "Doktrina": "Доктрина",
+  // setup: settings first, then flags
+  "Dövlətini seç": "Выбери государство",
+  "Oyunçuların dövlətlərinə ardıcıllıqla toxun": "Нажимайте на государства игроков по очереди",
+  // turn order label
+  "Sıran": "Твоё место",
 };

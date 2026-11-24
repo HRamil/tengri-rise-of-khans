@@ -563,4 +563,9 @@ export const TR: Record<string, string> = {
   "Bu yol bağlanıb — seçimin: \"{tech}\"": "Bu yol kapandı — seçimin: \"{tech}\"",
   // doctrines
   "Doktrina": "Doktrin",
+  // setup: settings first, then flags
+  "Dövlətini seç": "Devletini seç",
+  "Oyunçuların dövlətlərinə ardıcıllıqla toxun": "Oyuncuların devletlerine sırayla dokun",
+  // turn order label
+  "Sıran": "Sıran",
 };

@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Animated, PanResponder, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { caravanLinks, connectedToCapital, isCoast, isNaval, PEARL_GOLD, tileAt } from '@/game/rules';
 import { theme } from '@/components/theme';
@@ -508,14 +508,6 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
     if (placed.current) centerOn(focus[0], focus[1]);
   }, [focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zoomBy = (factor: number) => {
-    const c = camRef.current;
-    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.z * factor));
-    const v = viewRef.current;
-    // keep the screen centre fixed
-    apply({ x: v.w / 2 - ((v.w / 2 - c.x) * z) / c.z, y: v.h / 2 - ((v.h / 2 - c.y) * z) / c.z, z });
-  };
-
   /* eslint-disable react-hooks/refs */
   // PanResponder handlers only read refs inside gesture callbacks, never during render.
   const pan = useMemo(
@@ -594,17 +586,6 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
           </Animated.View>
         )}
       </View>
-      <View style={styles.camButtons}>
-        <Pressable style={styles.camBtn} onPress={() => zoomBy(1.25)}>
-          <Icon name="g-plus" size={20} color={theme.text} />
-        </Pressable>
-        <Pressable style={styles.camBtn} onPress={() => zoomBy(0.8)}>
-          <Icon name="g-minus" size={20} color={theme.text} />
-        </Pressable>
-        <Pressable style={styles.camBtn} onPress={() => centerOn(focus[0], focus[1])}>
-          <Icon name="g-center" size={20} color={theme.text} />
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -667,15 +648,4 @@ const styles = StyleSheet.create({
   // a ship gathering pearls: gold it earns each round
   pearl: { position: 'absolute', top: -6, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#1d1733', borderRadius: 9, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: theme.gold },
   pearlText: { color: theme.gold, fontSize: 10, fontWeight: '700' },
-  camButtons: { position: 'absolute', right: 10, top: 10, gap: 8 },
-  camBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(18,23,51,0.88)',
-    borderWidth: 1,
-    borderColor: theme.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
