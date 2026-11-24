@@ -556,4 +556,6 @@ export const TR: Record<string, string> = {
   "Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var": "Gemi sınırı dolu — her liman seviyesi kadar gemi yeri verir",
   "Gəmi tapılmadı": "Gemi bulunamadı",
   "Bu tur gəmi artıq hərəkət edib": "Bu gemi bu tur zaten hareket etti",
+  // Teppo
+  "Teppo hərəkət etdiyi tur atəş aça bilmir": "Teppo hareket ettiği tur ateş edemez",
 };

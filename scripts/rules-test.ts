@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -732,6 +732,91 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     me.techs.push('spyNetwork');
     check(visibleTiles(g, me.id).has(li) && !!viewFor(g, me.id).units[spy.id], 'Casus şəbəkəsi: units on rival land are seen');
   } else check(false, 'test setup: rival land tile');
+}
+
+// --- stage 5: the special techs that used to copy each other ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 9, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const foe = g.players[1];
+    g.diplomacy = g.diplomacy ?? ({ relations: {}, offers: [] } as never);
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; t.road = false; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+    return { g, p, foe, fx, fy };
+  };
+  {
+    const { g, p, foe, fx, fy } = mk('japan');
+    p.techs.push('tanegashima');
+    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('teppo'), 'Tanegaşima: Teppo musketeers');
+    const t = spawnUnit(g, p, 'teppo', fx, fy);
+    check(unitStats(g, t).attack === 3 && unitStats(g, t).range === 2, 'Teppo: attack 3, range 2');
+    const d = spawnUnit(g, foe, 'warrior', fx + 2, fy);
+    t.fresh = false; t.moved = true; t.attacked = false;
+    const ev: import('../src/game/types').GameEvent[] = [];
+    const g2 = round(g, { [p.id]: [{ kind: 'move', unitId: t.id, x: fx, y: fy + 1 }, { kind: 'attack', unitId: t.id, targetId: d.id }] });
+    check(g2.lastEvents.some((e) => e.kind === 'fail' && e.text.includes('Teppo')) || (g2.units[d.id]?.hp ?? 0) === d.hp, 'Teppo cannot fire after moving');
+    void ev;
+    const cat = spawnUnit(g, p, 'catapult', fx, fy - 1);
+    check(unitStats(g, cat).attack === 4, 'Tanegaşima no longer boosts cannons');
+  }
+  {
+    const { g, p, fx, fy } = mk('france');
+    p.techs.push('artilleryCorps');
+    const a = spawnUnit(g, p, 'catapult', fx, fy);
+    const lone = unitStats(g, a).attack;
+    p.techs = p.techs.filter((t) => t !== 'artilleryCorps');
+    const noTech = unitStats(g, a).attack;
+    p.techs.push('artilleryCorps');
+    check(cannonBonus(g, a) === 0 && lone === noTech, 'Böyük batareya: a lone cannon gets nothing (no flat +3 any more)');
+    spawnUnit(g, p, 'catapult', fx + 1, fy);
+    check(cannonBonus(g, a) === 2, 'Böyük batareya: a cannon next to another +2');
+  }
+  {
+    const { g, p, fx, fy } = mk('mughal');
+    p.techs.push('mughalArtillery');
+    const a = spawnUnit(g, p, 'catapult', fx, fy);
+    check(cannonBonus(g, a) === 0, 'Fil topları: no elephant, no bonus');
+    spawnUnit(g, p, 'elephant', fx, fy + 1);
+    check(cannonBonus(g, a) === 2, 'Fil topları: a cannon next to a war elephant +2');
+  }
+  {
+    const { g, p, foe, fx, fy } = mk('greatHuns');
+    p.techs.push('whistlingArrow');
+    const ar = spawnUnit(g, p, 'archer', fx, fy);
+    ar.fresh = false;
+    const r = spawnUnit(g, foe, 'rider', fx + 2, fy);
+    r.fresh = false;
+    const withArrow = unitStats(g, ar).attack;
+    p.techs = p.techs.filter((t) => t !== 'whistlingArrow');
+    const plainAtk = unitStats(g, ar).attack;
+    p.techs.push('whistlingArrow');
+    check(withArrow === plainAtk, 'Fit verən ox no longer adds attack');
+    const before = reachable(g, r).size;
+    const g2 = round(g, { [p.id]: [{ kind: 'attack', unitId: ar.id, targetId: r.id }] });
+    const hit = g2.units[r.id];
+    if (hit) {
+      hit.fresh = false;
+      check(hit.slowedRound === g2.round && reachable(g2, hit).size < before, `Fit verən ox: the target moves less next round (${reachable(g2, hit).size} < ${before})`);
+    } else check(true, 'Fit verən ox: target fell');
+  }
+  {
+    const { g, p, fx, fy } = mk('persia');
+    p.techs.push('royalRoad');
+    const w = spawnUnit(g, p, 'warrior', fx, fy);
+    const far = tileAt(g, fx, fy + 2) ?? tileAt(g, fx, fy - 2);
+    const fi = far!.y * g.width + far!.x;
+    const without = visibleTiles(g, p.id).has(fi);
+    tileAt(g, w.x, w.y)!.road = true;
+    check(!without && visibleTiles(g, p.id).has(fi), 'Şah yolu: a unit on a road sees 1 tile farther');
+    p.rebellion = 2;
+    check(playerIncome(g, p).gold > 0, 'Şah yolu: the capital still pays in rebellion');
+    p.techs = p.techs.filter((t) => t !== 'royalRoad');
+    check(playerIncome(g, p).gold === 0, 'without Şah yolu: nothing in rebellion');
+  }
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

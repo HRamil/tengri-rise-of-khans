@@ -43,6 +43,7 @@ const ORDER: (UnitType | "villager")[] = [
   "chukonu",
   "keshik",
   "samurai",
+  "teppo",
   "commander",
   "king",
 ];

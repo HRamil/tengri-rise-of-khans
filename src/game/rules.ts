@@ -27,6 +27,7 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
   ship: { wood: 5, gold: 2 },
   bigShip: { wood: 8, gold: 4 },
   janissary: { food: 3, gold: 3 },
+  teppo: { food: 2, wood: 1, gold: 2 },
   qizilbash: { food: 3, gold: 3 },
   boru: { food: 3, stone: 1, gold: 3 },
   ghulam: { food: 3, gold: 3 },
@@ -295,9 +296,13 @@ export function visibleTiles(s: GameState, pid: string, withIntel = true): Set<n
   for (const id of [pid, ...allies(s, pid)]) {
     const me = s.players.find((p) => p.id === id);
     const extra = me?.techs.includes('courier') ? 1 : 0;
-    // Gözətçi qülləsi: units on a mountain see one tile farther
+    // Gözətçi qülləsi: units on a mountain see one tile farther; Şah yolu: units on a road too
     const tower = me && hasTech(me.techs, me.civId, 'watchtower') ? 1 : 0;
-    for (const u of unitsOf(s, id)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 + tower : 1) + extra);
+    const royal = me?.techs.includes('royalRoad') ? 1 : 0;
+    for (const u of unitsOf(s, id)) {
+      const ut = tileAt(s, u.x, u.y);
+      reveal(u.x, u.y, (ut?.terrain === 'mountain' ? 2 + tower : 1) + extra + (ut?.road ? royal : 0));
+    }
     for (const c of citiesOf(s, id)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
     if (me && withIntel) for (const i of intelSight(s, me)) vis.add(i);
   }
@@ -403,12 +408,12 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
   const st: UnitStats = { ...BASE_UNITS[u.type], ...(civ.units[u.type] ?? {}) };
   const t = p.techs;
   if (!st.naval && u.type !== 'king' && u.type !== 'commander' && hasTech(t, p.civId, 'armor')) st.defense += 1;
-  if (u.type === 'archer' && t.includes('whistlingArrow')) st.attack += 1;
   if ((u.type === 'king' || u.type === 'commander') && t.includes('orkhonOath')) st.hp += 5;
   if (t.includes('goldenArmor') && ['rider', 'horseArcher', 'sakaArcher'].includes(u.type)) st.hp += 2;
   if (u.type === 'catapult') {
-    if (t.includes('shahiCannon') || t.includes('artilleryCorps') || t.includes('mughalArtillery')) st.attack += 3;
-    else if (t.includes('gunpowder') || t.includes('tanegashima')) st.attack += 2;
+    // Böyük batareya and Fil topları work by position (see cannonBonus); Tanegaşima gives muskets, not cannon power
+    if (t.includes('shahiCannon')) st.attack += 3;
+    else if (t.includes('gunpowder')) st.attack += 2;
     if (t.includes('siegeEngineers')) st.attack += 2;
   }
   if (st.naval) {
@@ -703,7 +708,8 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
   const p = player(s, u.owner);
   const nomad = p.techs.includes('nomadMarch');
   // Köçəri həyat: land units setting out from their own land move one tile farther
-  const move = st.move + (!st.naval && p.techs.includes('nomad') && tileAt(s, u.x, u.y)?.owner === u.owner ? 1 : 0);
+  const slowed = u.slowedRound === s.round ? 1 : 0; // Fit verən ox
+  const move = Math.max(0, st.move + (!st.naval && p.techs.includes('nomad') && tileAt(s, u.x, u.y)?.owner === u.owner ? 1 : 0) - slowed);
   const best = new Map<string, number>();
   const key = (x: number, y: number) => `${x},${y}`;
   best.set(key(u.x, u.y), move);
@@ -751,7 +757,7 @@ export function chargeBonus(s: GameState, a: Unit, d: Unit): number {
   const t = tileAt(s, d.x, d.y);
   return t && t.terrain === 'field' && !t.cityId ? 1.5 : 1;
 }
-const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard', 'grenadier', 'samurai'];
+const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard', 'grenadier', 'samurai', 'teppo'];
 const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal', 'longbowman', 'chukonu', 'keshik'];
 const PIKES: UnitType[] = ['spearman', 'janissary', 'phalanx', 'guard'];
 
@@ -790,6 +796,26 @@ export function mountainDefense(s: GameState, owner: string): number {
   return tower ? 1.75 : 1.5;
 }
 
+/**
+ * Cannons by position: Böyük batareya (Fransa) — a cannon with another friendly cannon next to it +2;
+ * Fil topları (Baburlular) — a cannon next to a friendly war elephant +2.
+ */
+export function cannonBonus(s: GameState, u: Unit): number {
+  if (u.type !== 'catapult') return 0;
+  const t = player(s, u.owner).techs;
+  const battery = t.includes('artilleryCorps');
+  const elephants = t.includes('mughalArtillery');
+  if (!battery && !elephants) return 0;
+  let bonus = 0;
+  const next = neighbors(s, u.x, u.y).map((n) => unitAt(s, n.x, n.y)).filter((o): o is Unit => !!o && o.owner === u.owner);
+  if (battery && next.some((o) => o.type === 'catapult')) bonus += 2;
+  if (elephants && next.some((o) => o.type === 'elephant')) bonus += 2;
+  return bonus;
+}
+
+/** Fit verən ox (Böyük Hun): archers' hits slow the target by 1 move next round */
+export const WHISTLING: UnitType[] = ['archer', 'horseArcher'];
+
 function decimalBonus(s: GameState, u: Unit): number {
   const p = player(s, u.owner);
   if (!p.techs.includes('decimalArmy')) return 0;
@@ -811,7 +837,7 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const dTile = tileAt(s, d.x, d.y);
   const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
-  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a)) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
   const holy = dTile?.cityId && s.cities[dTile.cityId].owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 1 : 0;
   const dDef = (ds.defense + decimalBonus(s, d) + holy) * typeBonus(d.type, a.type);
   const aForce = aAtk * (a.hp / as.hp);
@@ -919,8 +945,11 @@ export interface Income {
 
 export function playerIncome(s: GameState, p: Player): Resources {
   const r: Resources = { food: 0, wood: 0, stone: 0, gold: 0 };
-  if (p.rebellion > 0) return r;
+  // in rebellion nothing comes in — except, with Şah yolu, from towns tied to the capital by road
+  const loyalOnly = p.rebellion > 0 && p.techs.includes('royalRoad');
+  if (p.rebellion > 0 && !loyalOnly) return r;
   for (const c of citiesOf(s, p.id)) {
+    if (loyalOnly && !c.isCapital && !connectedToCapital(s, c)) continue;
     r.gold += 1 + Math.floor(c.level / 2);
     if (hasTech(p.techs, p.civId, 'market')) r.gold += 1;
     if (p.techs.includes('registan')) r.gold += 1;

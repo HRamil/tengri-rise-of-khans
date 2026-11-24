@@ -25,6 +25,7 @@ export const BASE_UNITS: Record<UnitType, UnitStats> = {
   cossack: { hp: 11, attack: 3, defense: 1, move: 2, range: 1 },
   conquistador: { hp: 12, attack: 3, defense: 2, move: 2, range: 1 },
   lancer: { hp: 12, attack: 3, defense: 1, move: 2, range: 1 },
+  teppo: { hp: 10, attack: 3, defense: 1, move: 1, range: 2 },
   grenadier: { hp: 12, attack: 3, defense: 3, move: 1, range: 1 },
   bargir: { hp: 9, attack: 2, defense: 1, move: 3, range: 1 },
   longbowman: { hp: 10, attack: 3, defense: 1, move: 1, range: 3 },
@@ -50,6 +51,7 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   boru: 'Börü atlısı',
   ghulam: 'Qulam',
   lancer: 'Nizəli atlı',
+  teppo: 'Teppo tüfəngçisi',
   elephant: 'Döyüş fili',
   kipchak: 'Qıpçaq atlısı',
   legionary: 'Legioner',
@@ -392,7 +394,7 @@ export const CIVS: Record<CivId, Civ> = {
       rider: { hp: 9 },
     },
     shipName: 'Finikiya gəmisi',
-    strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol + ticarət qızılı', 'Kəndlərdən +3 qızıl'],
+    strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol, yolda +1 görüş, bağlı şəhərlər üsyanda da işləyir', 'Kəndlərdən +3 qızıl'],
     weakness: 'Atlılar zəif',
     villageReward: 3,
     commanders: [
@@ -509,7 +511,7 @@ export const CIVS: Record<CivId, Civ> = {
       ship: { hp: 9 },
     },
     shipName: 'Qanq gəmisi',
-    strengths: ['Döyüş filləri əvvəldən açıq', 'Güclü top (hücum 5, Moğol artilleriyası +3)', 'Teymuri nəslindən: türk-fars mədəniyyəti'],
+    strengths: ['Döyüş filləri əvvəldən açıq', 'Güclü top (hücum 5), Fil topları: filin yanında top +2', 'Teymuri nəslindən: türk-fars mədəniyyəti'],
     weakness: 'Fillər yavaşdır',
     commanders: [
       'Humayun', 'Əkbər', 'Bayram Xan', 'Cahangir', 'Şah Cahan', 'Övrəngzeb', 'Mir Cumla', 'Man Sinqh', 'Asaf Xan', 'Əbdürrəhim Xan-i Xanan', 'Mirzə Əziz Koka', 'Raca Todar Mal', 'Mahabat Xan', 'Şaista Xan', 'Zülfüqar Xan Nüsrət Cəng',
@@ -727,7 +729,7 @@ export const CIVS: Record<CivId, Civ> = {
       ship: { hp: 10 },
     },
     shipName: 'Atakebune',
-    strengths: ['Samuray: ən güclü piyada (hücum 4)', 'Döyüşçülər hücum 3', 'Tanegaşima tüfəngləri: toplar +2'],
+    strengths: ['Samuray: ən güclü piyada (hücum 4)', 'Döyüşçülər hücum 3', 'Tanegaşima: Teppo tüfəngçisi (hücum 3, məsafə 2)'],
     weakness: 'Atlılar zəif',
     commanders: [
       'Toyotomi Hideyoşi', 'Tokuqava İeyasu', 'Takeda Şinqen', 'Uesuqi Kenşin', 'Akeçi Mitsuhide', 'Şibata Katsuie', 'Maeda Toşiie', 'Date Masamune', 'Oda Nobutada', 'Kato Kiyomasa', 'Konişi Yukinaqa', 'Honda Tadakatsu', 'Sanada Yukimura', 'Şimazu Yoşihiro', 'İi Naomasa',

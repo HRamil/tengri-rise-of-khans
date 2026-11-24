@@ -13,6 +13,7 @@ import {
   upgradeCost,
   availableTechs,
   canClimb,
+  WHISTLING,
   portLevel,
   shipUpgradeInfo,
   SHIP_PORT_LEVEL,
@@ -524,8 +525,12 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
     moveUnit(s, p, u, best[0], best[1], ev);
     if (bd > range) return;
   }
+  // Teppo: the musket needs a standing shot — no firing in a turn it moved
+  if (u.type === 'teppo' && u.moved) return fail(ev, p, 'Teppo hərəkət etdiyi tur atəş aça bilmir');
   const { damage, retaliation } = previewCombat(s, u, target);
   target.hp -= damage;
+  // Fit verən ox: the hit unit moves one tile less next round
+  if (WHISTLING.includes(u.type) && p.techs.includes('whistlingArrow')) target.slowedRound = s.round + 1;
   const killed = target.hp <= 0;
   let attackerDied = false;
   if (!killed) {

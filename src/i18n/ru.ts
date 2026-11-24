@@ -556,4 +556,6 @@ export const RU: Record<string, string> = {
   "Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var": "Лимит кораблей — каждый порт даёт столько мест, каков его уровень",
   "Gəmi tapılmadı": "Корабль не найден",
   "Bu tur gəmi artıq hərəkət edib": "Этот корабль уже действовал в этом ходу",
+  // Teppo
+  "Teppo hərəkət etdiyi tur atəş aça bilmir": "Тэппо не может стрелять в ход, когда двигался",
 };

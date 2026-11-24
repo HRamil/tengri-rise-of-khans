@@ -10,7 +10,7 @@ import { ordinalAz, t, useLang } from '@/i18n';
 import { branchName, civKing, civLevels, civName, civStrengths, civTitle, civWeakness, techName, techNameById, techText, unitName } from '@/i18n/data';
 
 const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'boat', 'ship', 'bigShip'];
-const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai'];
+const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai', 'teppo'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
   ['attack', 'Hücum'],

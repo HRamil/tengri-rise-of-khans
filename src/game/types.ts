@@ -86,6 +86,7 @@ export type UnitType =
   | 'cossack' // Kazak (Rusiya)
   | 'conquistador' // Konkistador (İspaniya)
   | 'lancer' // Nizəli atlı (Üzəngi ilə, hamıda)
+  | 'teppo' // Teppo tüfəngçisi (Yaponiya, Tanegaşima)
   | 'grenadier' // Qrenadir (Prussiya)
   | 'bargir' // Bargir atlısı (Maratha)
   | 'longbowman' // Uzun yaylı oxçu (İngiltərə)
@@ -120,6 +121,8 @@ export interface Unit {
   attacked: boolean;
   /** Spawned this round — cannot act */
   fresh: boolean;
+  /** Fit verən ox: hit by a whistling arrow — one move less in this round (the round number) */
+  slowedRound?: number;
   /** Soldiers on board (ships only). They are off the map until they land. */
   cargo?: Unit[];
 }
