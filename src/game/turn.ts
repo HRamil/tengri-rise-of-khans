@@ -80,7 +80,7 @@ export interface Frame {
 }
 
 /** Events that change tiles (buildings, borders) — only then the replay copies the tiles again */
-const TILE_EVENTS = new Set<GameEvent['kind']>(['build', 'upgrade', 'capture', 'levelUp', 'assign', 'deal', 'eliminated']);
+const TILE_EVENTS = new Set<GameEvent['kind']>(['build', 'upgrade', 'capture', 'levelUp', 'assign', 'deal', 'eliminated', 'demolish']);
 
 export function resolveRound(prev: GameState, orders: Record<string, Order[]>, frames?: Frame[]): GameState {
   const s = clone(prev);
@@ -468,6 +468,21 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       delete b.hp;
+      return;
+    }
+    case 'demolish': {
+      const t = tileAt(s, o.x, o.y);
+      const b = t?.building;
+      if (!t || !b || t.owner !== p.id) return fail(ev, p, 'Burada sənin binan yoxdur');
+      // like a burned building: the villager goes back to the free pool, and the city loses the
+      // growth the building gave it (1 per level) but never a level — growth may go below zero
+      delete t.building;
+      const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
+      if (c && c.owner === p.id) {
+        const growthLost = b.level ?? 1;
+        c.pop -= growthLost;
+        ev.push({ kind: 'demolish', playerId: p.id, x: t.x, y: t.y, building: b.type, cityId: c.id, growthLost });
+      } else ev.push({ kind: 'demolish', playerId: p.id, x: t.x, y: t.y, building: b.type });
       return;
     }
     case 'research': {

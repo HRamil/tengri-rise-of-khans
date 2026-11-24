@@ -8,10 +8,10 @@ import { newGame } from '../src/game/mapgen';
 import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt, buildingCost, rebellionRounds, exchangeRate, raidDamage } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
-import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
+import { applyOrder, refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
 import { drawTurnOrder, isBot, seededPick } from '../src/game/order';
 import { planAI } from '../src/game/ai';
-import type { CivId, GameState, Order } from '../src/game/types';
+import type { CivId, GameEvent, GameState, Order } from '../src/game/types';
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -940,6 +940,29 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const g1 = upgradeCost({ ...p, techs: p.techs.filter((t) => t !== 'granary') }, farm)?.wood ?? 0;
   p.techs.push('granary');
   check((upgradeCost(p, farm)?.wood ?? 0) === g1 + 1, 'Taxıl anbarı: farm upgrades +1 wood');
+}
+
+// --- tearing down a building of ours: gone, the villager is free again, the city loses 1 growth per level ---
+{
+  const g = newGame({ seed: 21, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const p = g.players[0];
+  const cap = citiesOf(g, p.id)[0];
+  const t = g.tiles.find((x) => x.owner === p.id && x.ownerCity === cap.id && !x.cityId)!;
+  t.building = { type: 'farm', growIn: 0, worked: true, level: 2 };
+  const pop = cap.pop;
+  const lvl = cap.level;
+  const ev: GameEvent[] = [];
+  applyOrder(g, p, { kind: 'demolish', x: t.x, y: t.y }, ev);
+  check(!t.building, 'demolish: the building is gone');
+  check(cap.pop === pop - 2 && cap.level === lvl, 'demolish: the city loses 2 growth (level 2), keeps its level');
+  const e = ev.find((x) => x.kind === 'demolish');
+  check(!!e && e.kind === 'demolish' && e.growthLost === 2 && e.cityId === cap.id, 'demolish: the event names the city and the loss');
+  const other = g.players[1];
+  const theirs = g.tiles.find((x) => x.owner === other.id && !x.cityId)!;
+  theirs.building = { type: 'farm', growIn: 0, worked: false, level: 1 };
+  const ev2: GameEvent[] = [];
+  applyOrder(g, p, { kind: 'demolish', x: theirs.x, y: theirs.y }, ev2);
+  check(!!theirs.building && ev2.some((x) => x.kind === 'fail'), 'demolish: a rival building cannot be torn down');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

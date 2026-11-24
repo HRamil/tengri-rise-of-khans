@@ -209,7 +209,73 @@ func order(o: Dictionary) -> bool:
 	_redraw()
 	if o.kind == "move" or o.kind == "attack":
 		_animate_events(ev, before)
+	_float_losses(ev, plan)
 	return true
+
+
+## "Dağıt" asks first: the building is gone and its city loses growth (1 per level)
+func ask_demolish(t: Dictionary) -> void:
+	var b: Dictionary = t.building
+	var lvl: int = int(b.get("level", 1))
+	var c = plan.cities.get(t.ownerCity) if t.get("ownerCity") != null else null
+	var body := I18n.t("{b} dağıdılacaq.", {"b": I18n.building_name(b.type)})
+	if c != null and c.owner == ME:
+		body += "\n" + I18n.t("{city} şəhəri −{n} inkişaf itirəcək.", {"city": c.name, "n": lvl})
+	confirm(I18n.t("Əminsən?"), body, "🔨 " + I18n.t("Bəli, dağıt"), func(): order({"kind": "demolish", "x": t.x, "y": t.y}))
+
+
+## A yes / no question over the map
+func confirm(title: String, body: String, yes: String, cb: Callable) -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.55)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.DANGER))
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(560, 0)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	bg.add_child(box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	box.add_child(v)
+	v.add_child(UiKit.title(title, 32, Color("ff8a80")))
+	v.add_child(UiKit.label(body, 21, UiKit.TEXT))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var no := UiKit.button(I18n.t("Ləğv et"), func(): bg.queue_free())
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(no)
+	var ok := UiKit.button(yes, func(): bg.queue_free(); cb.call(), "danger")
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(ok)
+	_ui.add_child(bg)
+
+
+## A red "−N" rises over a city that lost growth (a building of it was torn down or burned)
+func _float_losses(ev: Array, s: Dictionary) -> void:
+	for e in ev:
+		if not (e.kind == "demolish" or (e.kind == "raid" and e.get("destroyed"))) or not e.get("cityId") or not e.get("growthLost"):
+			continue
+		var c = s.cities.get(e.cityId)
+		if c == null or not sees(Vector2i(c.x, c.y)):
+			continue
+		var l := Label3D.new()
+		l.text = "−%d" % int(e.growthLost)
+		l.font = UiKit.font("Commissioner_700Bold")
+		l.font_size = 96
+		l.outline_size = 18
+		l.modulate = Color("ff5a4e")
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		add_child(l)
+		var at := map.grid.to_world(Vector2i(c.x, c.y), map.top_at(Vector2i(c.x, c.y))) + Vector3(0, 0.9, 0)
+		l.position = at
+		var tw := create_tween()
+		tw.tween_property(l, "position", at + Vector3(0, 0.8, 0), 1.4)
+		tw.parallel().tween_property(l, "modulate:a", 0.0, 1.4).set_delay(0.6)
+		tw.tween_callback(l.queue_free)
 
 
 ## Take the last order back: the plan is made again from the round's start
@@ -537,6 +603,7 @@ func _replay_step() -> void:
 		if e.kind == "move":
 			_animate_events([e], prev)
 		say(_event_line([e], fs))
+		_float_losses([e], fs)
 		_replay_t = STEP
 		return
 	_finish_replay()
@@ -630,6 +697,11 @@ func _event_line(ev: Array, s := {}) -> String:
 				return I18n.t("{c} böyüdü: səviyyə {n}", {"c": s.cities[e.cityId].name, "n": e.level})
 			"raid":
 				return I18n.t("{p}: basqın", {"p": who})
+			"demolish":
+				var line := I18n.t("{p}: {b} dağıdıldı", {"p": who, "b": I18n.building_name(e.building)})
+				if e.get("cityId") and s.cities.has(e.cityId):
+					line += " · " + I18n.t("{city}: inkişaf −{n}", {"city": s.cities[e.cityId].name, "n": e.growthLost})
+				return line
 			"kingDied":
 				return I18n.t("{p} hökmdarını itirdi!", {"p": who})
 			"war":

@@ -636,7 +636,12 @@
   "Təsdiqlə": "Confirm",
   "Şifrəni yaz": "Enter your password",
   "{p}: ordaya yeni sərkərdə qoşuldu": "{p}: a new commander joined the army",
-  "Yeni sərkərdə": "New commander"
+  "Yeni sərkərdə": "New commander",
+  "{b} dağıdılacaq.": "{b} will be torn down.",
+  "{city} şəhəri −{n} inkişaf itirəcək.": "{city} will lose −{n} growth.",
+  "Əminsən?": "Are you sure?",
+  "Bəli, dağıt": "Yes, tear it down",
+  "Burada sənin binan yoxdur": "You have no building here"
  },
  "data": {
   "civs": {

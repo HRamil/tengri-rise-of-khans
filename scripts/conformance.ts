@@ -53,7 +53,8 @@ function games(): { opts: NewGameOptions; rounds: number }[] {
 
 /**
  * A person's orders, made up deterministically: the computer's plan, plus answers to the offers
- * they got (yes / no in turn), a war now and then, a market swap, and a few orders that must fail.
+ * they got (yes / no in turn), a war now and then, a market swap, a building torn down, and a few
+ * orders that must fail.
  */
 function personOrders(s: GameState, pid: string): Order[] {
   const out = planAI(s, pid);
@@ -63,6 +64,13 @@ function personOrders(s: GameState, pid: string): Order[] {
   if (other && s.round % 9 === 0) out.push({ kind: 'declareWar', target: other.id });
   if (other && s.round % 7 === 0) out.push({ kind: 'offer', to: other.id, give: { gold: 1 }, want: {}, treaty: 'peace' });
   if (s.round % 5 === 0) out.push({ kind: 'exchange', give: 'wood', get: 'gold' });
+  // now and then tear down one of our buildings (the city loses its growth), and try one that isn't ours
+  if (s.round % 11 === 0) {
+    const mine = s.tiles.find((t) => t.owner === pid && t.building);
+    if (mine) out.push({ kind: 'demolish', x: mine.x, y: mine.y });
+    const theirs = s.tiles.find((t) => t.owner && t.owner !== pid && t.building);
+    if (theirs) out.push({ kind: 'demolish', x: theirs.x, y: theirs.y });
+  }
   out.push({ kind: 'move', unitId: 'nope', x: 0, y: 0 }, { kind: 'research', techId: 'gunpowder' }, { kind: 'respond', offerId: 'o0', accept: true });
   return out;
 }

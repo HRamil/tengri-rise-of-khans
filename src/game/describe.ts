@@ -94,6 +94,11 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
       }
       return `${isFlammable(e.building) ? '🔥' : '💥'} ${t('{p}: {b} vuruldu (−{n})', { p, b, n: e.damage })}`;
     }
+    case 'demolish': {
+      const head = `🔨 ${t('{p}: {b} dağıdıldı', { p, b: buildingName(e.building) })}`;
+      const c = e.cityId ? after.cities[e.cityId] ?? before.cities[e.cityId] : undefined;
+      return c && e.growthLost ? `${head} · ${t('{city}: inkişaf −{n}', { city: c.name, n: e.growthLost })}` : head;
+    }
     case 'fail':
       return `✖ ${p}: ${engineText(e.text, e.params)}`;
   }

@@ -193,6 +193,8 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 				flow.add_child(UiKit.button("⏫ %s · %s" % [I18n.t("Yüksəlt"), UiKit.cost_text(cost)], func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
 			elif b.get("level", 1) < Rules.max_level():
 				box.add_child(UiKit.label(I18n.t(why.text, why.get("params", {})), 18, UiKit.DIM))
+		if t.get("owner") == g.ME:
+			flow.add_child(UiKit.button("🔨 " + I18n.t("Dağıt"), func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
 		var cost := Rules.building_cost(me, kind)
 		flow.add_child(UiKit.button("🧱 %s · %s" % [I18n.building_name(kind), UiKit.cost_text(cost)], func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, cost)))

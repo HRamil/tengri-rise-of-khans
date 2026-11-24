@@ -3,7 +3,7 @@ extends RefCounted
 ## Port of src/game/turn.ts: one round is resolved from everyone's orders, player by player in the
 ## fixed turn order, and every step is recorded as an event (lastEvents) for the replay.
 
-const TILE_EVENTS := ["build", "upgrade", "capture", "levelUp", "assign", "deal", "eliminated"]
+const TILE_EVENTS := ["build", "upgrade", "capture", "levelUp", "assign", "deal", "eliminated", "demolish"]
 
 
 static func clone(s: Dictionary) -> Dictionary:
@@ -439,6 +439,21 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Resurs çatmır")
 			Rules.pay(p.resources, cost)
 			b.erase("hp")
+		"demolish":
+			var t = Rules.tile_at(s, o.x, o.y)
+			var b = t.get("building") if t != null else null
+			if t == null or b == null or t.get("owner") != p.id:
+				return _fail(ev, p, "Burada sənin binan yoxdur")
+			# like a burned building: the villager goes back to the pool; the city loses 1 growth per level
+			t.erase("building")
+			var c = s.cities.get(t.ownerCity) if t.get("ownerCity") != null else null
+			var e := {"kind": "demolish", "playerId": p.id, "x": t.x, "y": t.y, "building": b.type}
+			if c != null and c.owner == p.id:
+				var lost: int = int(b.get("level", 1))
+				c.pop -= lost
+				e.cityId = c.id
+				e.growthLost = lost
+			ev.append(e)
 		"research":
 			var fork = Data.locked_by(p.techs, p.civId, o.techId)
 			if fork != null:

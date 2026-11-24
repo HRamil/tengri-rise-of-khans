@@ -1430,6 +1430,42 @@ function PortRow({ state, t, addOrder }: { state: GameState; t: Tile; addOrder: 
   );
 }
 
+/** "Dağıt" asks first: the building goes and its city loses growth (1 per level) */
+function DemolishButton({ state, t, addOrder }: { state: GameState; t: Tile; addOrder: (o: Order) => void }) {
+  const [ask, setAsk] = useState(false);
+  const b = t.building!;
+  const c = t.ownerCity ? state.cities[t.ownerCity] : undefined;
+  if (!ask)
+    return (
+      <Pressable style={[styles.btnSmall, { alignSelf: "flex-start", marginTop: 4, backgroundColor: theme.danger }]} onPress={() => setAsk(true)}>
+        <Text style={[styles.btnText, { color: theme.text }]}>🔨 {tr("Dağıt")}</Text>
+      </Pressable>
+    );
+  return (
+    <View style={{ marginTop: 6, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.danger }}>
+      <Text style={[styles.panelTitle, { color: "#ff8a80" }]}>{tr("Əminsən?")}</Text>
+      <Text style={styles.small}>
+        {tr("{b} dağıdılacaq.", { b: buildingName(b.type) })}
+        {c ? " " + tr("{city} şəhəri −{n} inkişaf itirəcək.", { city: c.name, n: b.level ?? 1 }) : ""}
+      </Text>
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+        <Pressable style={styles.btnSmall} onPress={() => setAsk(false)}>
+          <Text style={styles.btnText}>{tr("Ləğv et")}</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.btnSmall, { backgroundColor: theme.danger }]}
+          onPress={() => {
+            setAsk(false);
+            addOrder({ kind: "demolish", x: t.x, y: t.y });
+          }}
+        >
+          <Text style={[styles.btnText, { color: theme.text }]}>🔨 {tr("Bəli, dağıt")}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function Panel({
   state,
   sel,
@@ -1717,6 +1753,7 @@ function Panel({
           </Text>
         </Pressable>
       ) : null}
+      {b && t.owner === ME ? <DemolishButton state={state} t={t} addOrder={addOrder} /> : null}
       {t.resource === "pearl" ? (
         <Text style={styles.small}>
           🪙 {tr("Mirvari yatağı: gəmin burada dayandıqca hər tur +{g} qızıl. Düşmən gəmisi gəlib tuta bilər.", { g: PEARL_GOLD })}

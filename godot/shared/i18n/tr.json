@@ -636,7 +636,12 @@
   "Təsdiqlə": "Onayla",
   "Şifrəni yaz": "Şifreni yaz",
   "{p}: ordaya yeni sərkərdə qoşuldu": "{p}: orduya yeni komutan katıldı",
-  "Yeni sərkərdə": "Yeni komutan"
+  "Yeni sərkərdə": "Yeni komutan",
+  "{b} dağıdılacaq.": "{b} yıkılacak.",
+  "{city} şəhəri −{n} inkişaf itirəcək.": "{city} şehri −{n} gelişim kaybedecek.",
+  "Əminsən?": "Emin misin?",
+  "Bəli, dağıt": "Evet, yık",
+  "Burada sənin binan yoxdur": "Burada senin binan yok"
  },
  "data": {
   "civs": {

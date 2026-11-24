@@ -280,7 +280,9 @@ export type Order =
   /** Strike an enemy building (burn the field, shoot the mine) or kill the villager working it */
   | { kind: 'raid'; unitId: string; x: number; y: number; target: 'building' | 'villager' }
   /** Mend a damaged building of ours to full health */
-  | { kind: 'repair'; x: number; y: number };
+  | { kind: 'repair'; x: number; y: number }
+  /** Tear down a building of ours: the city loses the growth it gave (1 per level) */
+  | { kind: 'demolish'; x: number; y: number };
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
@@ -334,6 +336,8 @@ export type GameEvent =
       cityId?: string;
       growthLost?: number;
     }
+  /** we tore down a building of ours: the city loses its growth (1 per level, never a level) */
+  | { kind: 'demolish'; playerId: string; x: number; y: number; building: BuildingType; cityId?: string; growthLost?: number }
   /** text = Azerbaijani template ("{city}: …"); the app translates it and fills in params */
   | { kind: 'fail'; playerId: string; text: string; params?: Record<string, string | number> };
 
