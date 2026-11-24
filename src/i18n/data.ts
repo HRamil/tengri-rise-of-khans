@@ -4,6 +4,7 @@
  * Commanders' and cities' names are proper names and stay as they are.
  */
 import { CIVS, UNIT_NAMES } from '@/game/civs';
+import { DOCTRINES } from '@/game/doctrines';
 import { BUILDING_NAMES } from '@/game/rules';
 import { ALL_TECHS, BRANCH_NAMES, type Branch, type Tech } from '@/game/techs';
 import type { BuildingType, CivId, GameState, Player, UnitType } from '@/game/types';
@@ -29,6 +30,8 @@ export function civStrengths(id: CivId): string[] {
   return r ? [r[5], r[6], r[7]] : CIVS[id].strengths;
 }
 export const civWeakness = (id: CivId) => table()?.civs[id]?.[8] ?? CIVS[id].weakness;
+/** The civ's doctrine: [advantage, drawback] in the chosen language */
+export const civDoctrine = (id: CivId): [string, string] | undefined => DOCTRINES[id]?.[getLang()];
 export function civLevels(id: CivId): { level: number; title: string; hero: string; text: string }[] {
   const r = table()?.civs[id];
   return CIVS[id].levels.map((l, i) => (r ? { level: l.level, title: r[9 + i * 3], hero: r[10 + i * 3], text: r[11 + i * 3] } : l));

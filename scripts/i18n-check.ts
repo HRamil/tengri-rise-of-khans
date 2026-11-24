@@ -6,6 +6,10 @@ import path from 'node:path';
 import { EN } from '../src/i18n/en';
 import { RU } from '../src/i18n/ru';
 import { TR } from '../src/i18n/tr';
+import { DATA_EN } from '../src/i18n/data/en';
+import { DATA_RU } from '../src/i18n/data/ru';
+import { DATA_TR } from '../src/i18n/data/tr';
+import { ALL_TECHS } from '../src/game/techs';
 
 const root = path.join(__dirname, '..');
 const files: string[] = [];
@@ -59,5 +63,15 @@ for (const [name, dict] of [['en', EN], ['ru', RU], ['tr', TR]] as const) {
     }
   }
 }
-console.log(bad ? `${bad} problems` : `all ${keys.size} texts translated in en, ru, tr`);
+// every research (name + text) in the data tables of every language
+for (const [name, data] of [['en', DATA_EN], ['ru', DATA_RU], ['tr', DATA_TR]] as const) {
+  for (const id of Object.keys(ALL_TECHS)) {
+    const row = data.techs[id];
+    if (!row || !row[0] || !row[1]) {
+      console.log(`missing ${name} tech: ${id}`);
+      bad++;
+    }
+  }
+}
+console.log(bad ? `${bad} problems` : `all ${keys.size} texts and ${Object.keys(ALL_TECHS).length} techs translated in en, ru, tr`);
 process.exit(bad ? 1 : 0);

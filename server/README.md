@@ -82,6 +82,8 @@ Every game endpoint needs a token from an e-mail-confirmed account; there is no 
 | POST | /api/games/:id/start | host starts |
 | GET | /api/games/:id/state?since=round | fogged view + last round replay |
 | POST | /api/games/:id/orders `{round,orders}` | send this round's orders |
+| POST | /api/games/:id/replace-with-bot `{playerId}` | hand a player who left (3 silent rounds, or offline 1 min while the round waits) to the computer; any player still in the game may do it |
+| POST | /api/games/:id/take-back | a returning player takes their empire back from the computer |
 | WS | /ws?token= | `{type:'game',id}` pings when something changes |
 
 `npm test` runs an end-to-end smoke test (two players, four rounds).

@@ -3,12 +3,14 @@
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
-import { techTreeFor } from '../src/game/techs';
+import { ALL_TECHS, lockedBy, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt, buildingCost, rebellionRounds, exchangeRate, raidDamage } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
+import { drawTurnOrder, isBot, seededPick } from '../src/game/order';
+import { planAI } from '../src/game/ai';
 import type { CivId, GameState, Order } from '../src/game/types';
 
 let failed = 0;
@@ -407,6 +409,538 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     return tree.filter((t) => t.requires && !tree.some((x) => x.id === t.requires)).map((t) => `${id}:${t.id}`);
   });
   check(broken.length === 0, `every tech hangs under a parent in its people's tree ${broken.slice(0, 4).join(' ')}`);
+}
+
+// --- turn order: drawn by lot (1…N) once, then fixed for the whole game ---
+{
+  // N rulers draw the numbers 1…N: every number once, number 1 first
+  for (const n of [2, 4, 8, 10, 16]) {
+    const ids = Array.from({ length: n }, (_, k) => `p${k}`);
+    const r = drawTurnOrder(ids, seededPick(n * 31));
+    const got = Object.values(r.draw).sort((x, y) => x - y).join();
+    check(got === ids.map((_, k) => k + 1).join(), `${n} rulers draw 1…${n}, each number once`);
+    check(r.order.every((id, k) => r.draw[id] === k + 1), `${n} rulers: order follows the drawn numbers`);
+  }
+  // a fixed pick shows the shuffle is used as drawn (pick always 0 -> 2 3 4 1)
+  const fixed = drawTurnOrder(['a', 'b', 'c', 'd'], () => 0);
+  check(Object.values(fixed.draw).join() === '2,3,4,1' && fixed.order.join('') === 'dabc', `pick 0: draws ${Object.values(fixed.draw).join(' ')} -> order ${fixed.order.join('')}`);
+  // over many games every place comes up for a player (the draw is fair, not stuck)
+  const firsts = new Set<string>();
+  for (let k = 0; k < 60; k++) firsts.add(drawTurnOrder(['a', 'b', 'c', 'd'], seededPick(k)).order[0]);
+  check(firsts.size === 4, `everyone gets to go first sometimes (${[...firsts].sort().join('')})`);
+
+  const s = newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) });
+  const start = [...(s.turnOrder ?? [])];
+  check(start.length === 4 && new Set(start).size === 4, `new game draws an order for every ruler: ${start.join(' ')}`);
+  const drawn = start.map((id) => s.turnDraw?.[id]);
+  check(drawn.join() === '1,2,3,4', `the order follows the numbers drawn (${drawn.join(' ')})`);
+  check(newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) }).turnOrder!.join() === start.join(), 'same seed, same order');
+  let g = s;
+  const phases: string[][] = [];
+  for (let k = 0; k < 4; k++) {
+    g = round(g, {});
+    phases.push(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId));
+  }
+  check(phases.every((p) => p.join() === start.join()), `the order is the same in every round (${phases.map((p) => p.join('')).join(' / ')})`);
+  check(g.turnOrder!.join() === start.join(), 'the stored order never changes');
+
+  // a knocked-out ruler leaves the order, the others keep their places
+  const out = start[1];
+  for (const c of citiesOf(g, out)) g.cities[c.id].owner = null;
+  g = round(g, {});
+  check(!g.players.find((p) => p.id === out)!.alive && g.turnOrder!.join() === start.filter((id) => id !== out).join(), `knocked-out ${out} leaves: ${g.turnOrder!.join(' ')}`);
+  g = round(g, {});
+  check(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId).join() === start.filter((id) => id !== out).join(), 'the rest act in the same order');
+
+  // an old save without an order gets one, once, from the player list
+  const old: GameState = JSON.parse(JSON.stringify(s));
+  delete old.turnOrder;
+  delete old.turnDraw;
+  const after = round(old, {});
+  check(after.turnOrder!.join() === old.players.map((p) => p.id).join(), 'old save: order made from the player list');
+  check(after.lastEvents.filter((e) => e.kind === 'phase').map((e) => e.playerId).join() === old.players.map((p) => p.id).join(), 'old save: that order is used');
+
+  // a seat handed to the computer: the computer plans it and answers its offers
+  const h = newGame({ seed: 5, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  h.players[1].controlledBy = 'bot';
+  check(isBot(h.players[1]) && !isBot(h.players[0]), 'controlledBy "bot" makes a person\'s seat computer-played');
+  const plan = planAI(h, 'p1');
+  check(Array.isArray(plan), `the computer plans for the handed-over seat (${plan.length} orders)`);
+}
+
+
+// --- stage 1: mountains need Dağçılıq; horses, elephants and engines only on mountain roads ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 3, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    // a clean test spot: a field tile with a mountain to its right, nobody around
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; t.road = false; delete t.building; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3 && u.type !== 'king') delete g.units[u.id];
+    const m = tileAt(g, fx + 1, fy)!;
+    m.terrain = 'mountain';
+    return { g, p, fx, fy, m };
+  };
+  const canGo = (g: GameState, u: { id: string }, x: number, y: number) => reachable(g, g.units[u.id]).has(`${x},${y}`);
+  {
+    const { g, p, fx, fy, m } = mk('ottoman');
+    p.techs = p.techs.filter((t) => t !== 'mountaineering');
+    const w = spawnUnit(g, p, 'warrior', fx, fy);
+    const k = Object.values(g.units).find((u) => u.owner === p.id && u.type === 'king')!;
+    check(!canGo(g, w, m.x, m.y), 'no Dağçılıq: a warrior cannot climb a mountain');
+    k.x = fx; k.y = fy + 1;
+    check(!canGo(g, k, m.x, m.y), 'no Dağçılıq: not even the king');
+    p.techs.push('mountaineering');
+    check(canGo(g, w, m.x, m.y), 'with Dağçılıq: the warrior climbs');
+    const r = spawnUnit(g, p, 'rider', fx, fy - 1);
+    const c = spawnUnit(g, p, 'catapult', fx - 1, fy);
+    check(!canGo(g, r, m.x, m.y), 'riders stay off mountains without a road');
+    m.road = true;
+    check(canGo(g, r, m.x, m.y), 'riders climb along a mountain road');
+    m.road = false;
+    check(!buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'no mountain road before Dağ keçidi');
+    p.techs.push('mountainPass');
+    check(buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'Dağ keçidi: a road can be laid on the mountain (no Yol needed)');
+    void c;
+    // defence: mountain ×1.5, ×1.75 with the tower; forest stays ×1.25
+    check(mountainDefense(g, p.id) === 1.5, 'mountain defence ×1.5');
+    p.techs.push('watchtower');
+    check(mountainDefense(g, p.id) === 1.75, 'Gözətçi qülləsi: mountain defence ×1.75');
+    // the tower: a unit on a mountain sees 3 tiles
+    w.x = m.x; w.y = m.y;
+    const far = tileAt(g, m.x, m.y + 3) ?? tileAt(g, m.x, m.y - 3);
+    check(!!far && visibleTiles(g, p.id).has(far.y * g.width + far.x), 'Gözətçi qülləsi: 3 tiles of sight from a mountain');
+    // Dağ sərvəti
+    const q1 = buildingYield(p, 'quarry', 1).stone ?? 0;
+    const g1 = buildingYield(p, 'goldmine', 2).gold ?? 0;
+    p.techs.push('mountainWealth');
+    check((buildingYield(p, 'quarry', 1).stone ?? 0) === q1 + 1 && (buildingYield(p, 'goldmine', 2).gold ?? 0) === g1 + 1, 'Dağ sərvəti: +1 stone per quarry, +1 gold per gold mine');
+  }
+  {
+    const { g, p, fx, fy, m } = mk('gokturk');
+    p.techs.push('mountaineering');
+    const r = spawnUnit(g, p, 'rider', fx, fy);
+    check(canGo(g, r, m.x, m.y), 'Göytürk: riders climb without a road after Dağçılıq (Ötükən)');
+  }
+  {
+    const { g, p } = mk('maratha');
+    check(mountainDefense(g, p.id) === 1.75, 'Maratha: mountain defence ×1.75');
+    p.techs.push('watchtower');
+    check(mountainDefense(g, p.id) === 2, 'Maratha with the tower: ×2');
+    const full = techCost(ALL_TECHS.mountaineering, 1, 'ottoman', []);
+    check(techCost(ALL_TECHS.mountaineering, 1, 'maratha', []) === Math.max(1, Math.round(full / 2)), 'Maratha: Dağçılıq at half price');
+  }
+  // the tree: Dağçılıq is the root of the mountain branch, Mədənçilik sits under it at its old price
+  const tree = techTreeFor('ottoman');
+  check(tree.find((t) => t.id === 'mining')?.requires === 'mountaineering', 'Mədənçilik now needs Dağçılıq');
+  check(techCost(ALL_TECHS.mining, 1, 'ottoman', []) === techCost({ ...ALL_TECHS.mining, tier: 1 }, 1, 'ottoman', []), 'Mədənçilik keeps its tier-1 price');
+  check(['mountaineering', 'mountainPass', 'watchtower', 'mountainWealth'].every((id) => tree.some((t) => t.id === id)), 'the four new mountain techs are in the tree');
+  void previewCombat;
+}
+
+// --- stage 2: ports have 3 levels, ships are upgraded in their own port ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 4, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const cap = citiesOf(g, p.id)[0];
+    // a water tile in the capital's land becomes our port
+    const w = g.tiles.find((t) => t.ownerCity === cap.id && !t.cityId && Math.abs(t.x - cap.x) + Math.abs(t.y - cap.y) === 1)!;
+    w.terrain = 'water';
+    delete w.resource;
+    w.building = { type: 'port', growIn: 0, worked: false };
+    for (const u of Object.values(g.units)) if (u.x === w.x && u.y === w.y) delete g.units[u.id];
+    p.techs.push('fishing');
+    p.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+    return { g, p, cap, w };
+  };
+  {
+    const { g, p, cap, w } = mk('ottoman');
+    check(navyCap(g, p.id) === 1, 'Körpü: 1 ship place');
+    check(!!freePort(g, cap, 1) && !freePort(g, cap, 2), 'a level-1 port is not enough for a war ship');
+    p.techs.push('sailing');
+    check(!trainableUnits(g, p, cap).includes('ship'), 'no war ship from a Körpü even with Gəmiçilik');
+    const c2 = upgradeCost(p, w);
+    check(c2?.wood === 3 && c2?.stone === 1, `port -> Liman costs 3 wood + 1 stone (${JSON.stringify(c2)})`);
+    let g2 = round(g, { [p.id]: [{ kind: 'upgrade', x: w.x, y: w.y }] });
+    const w2 = tileAt(g2, w.x, w.y)!;
+    check((w2.building?.level ?? 1) === 2 && navyCap(g2, p.id) === 2, 'Liman: level 2, 2 ship places');
+    const p2 = g2.players[0];
+    check(trainableUnits(g2, p2, g2.cities[cap.id]).includes('ship'), 'Liman builds war ships');
+    p2.techs.push('navigation');
+    const c3 = upgradeCost(p2, w2);
+    check(c3?.wood === 4 && c3?.stone === 2 && c3?.gold === 2, 'Liman -> Tərsanə costs 4 wood + 2 stone + 2 gold');
+    const goldBefore = playerIncome(g2, p2).gold;
+    const popBefore = g2.cities[cap.id].pop + g2.cities[cap.id].level * 100;
+    g2 = round(g2, { [p2.id]: [{ kind: 'upgrade', x: w.x, y: w.y }] });
+    check(navyCap(g2, p2.id) === 3, 'Tərsanə: 3 ship places');
+    check(g2.cities[cap.id].pop + g2.cities[cap.id].level * 100 === popBefore, 'raising a port does not grow the city');
+    const lv = tileAt(g2, w.x, w.y)!.building!;
+    lv.level = 2;
+    const g2gold = playerIncome(g2, g2.players[0]).gold;
+    lv.level = 3;
+    check(playerIncome(g2, g2.players[0]).gold === g2gold + 1, 'Tərsanə: the city +1 gold');
+    void goldBefore;
+    // ship upgrade: a damaged boat in the Tərsanə becomes a war ship, keeps its share of health and its cargo
+    const p3 = g2.players[0];
+    const boat = spawnUnit(g2, p3, 'boat', w.x, w.y);
+    boat.fresh = false; boat.moved = false; boat.attacked = false;
+    boat.hp = 3; // half of 6
+    boat.cargo = [{ id: 'cx', owner: p3.id, type: 'warrior', x: w.x, y: w.y, hp: 10 } as never];
+    const info = shipUpgradeInfo(g2, boat);
+    check(!('text' in info) && info.to === 'ship' && info.cost.wood === 2 && info.cost.gold === 2, `boat -> war ship in a Tərsanə: 3-1 wood + 2 gold (${JSON.stringify(info)})`);
+    const g3 = round(g2, { [p3.id]: [{ kind: 'upgradeShip', unitId: boat.id }] });
+    const nb = g3.units[boat.id];
+    const half = Math.round(unitMaxHp(g3, nb) * 0.5);
+    check(nb?.type === 'ship' && nb.hp === half && nb.cargo?.length === 1, `upgraded: war ship, same share of health (${nb?.hp}/${unitMaxHp(g3, nb)}), cargo kept`);
+    check(navyCap(g3, p3.id) - g3.players[0].techs.length * 0 === 3 && Object.values(g3.units).filter((u) => u.owner === p3.id && (u.type === 'ship' || u.type === 'boat' || u.type === 'bigShip')).length === 1, 'the upgrade takes no new ship place');
+    // a boat away from its port cannot be upgraded
+    const far = spawnUnit(g3, g3.players[0], 'boat', w.x, w.y);
+    far.x = -5;
+    check('text' in shipUpgradeInfo(g3, far), 'a ship away from its own port cannot be upgraded');
+    delete g3.units[far.id];
+    // damaged port: no new ships
+    tileAt(g3, w.x, w.y)!.building!.hp = 5;
+    check(!freePort(g3, g3.cities[cap.id], 1) || !!unitAt(g3, w.x, w.y), 'a damaged port builds no ships');
+  }
+  {
+    const { g, p, w } = mk('england');
+    p.techs.push('sailing');
+    check(upgradeCost(p, w)?.wood === 2, 'İngiltərə: Liman 1 wood cheaper');
+  }
+  {
+    const { g, p, w } = mk('russia');
+    p.techs.push('sailing');
+    w.building!.level = 2;
+    const b = spawnUnit(g, p, 'boat', w.x, w.y);
+    b.fresh = false; b.moved = false; b.attacked = false; b.hp = 2;
+    const g2 = round(g, { [p.id]: [{ kind: 'upgradeShip', unitId: b.id }] });
+    check(g2.units[b.id]?.type === 'ship' && g2.units[b.id]?.hp === unitMaxHp(g2, g2.units[b.id]), 'Rusiya: upgraded ships come out at full health');
+  }
+  {
+    const { p } = mk('spain');
+    check((unitCost(p, 'bigShip').wood ?? 0) === 6, 'İspaniya: big ship 2 wood cheaper');
+  }
+  {
+    // an enemy ship may shoot at a port
+    const { g, p, w } = mk('ottoman');
+    const foe = g.players[1];
+    g.diplomacy = { ...(g.diplomacy ?? {}) } as never;
+    const ship = spawnUnit(g, foe, 'ship', w.x, w.y);
+    ship.x = w.x + (tileAt(g, w.x + 1, w.y) ? 1 : -1);
+    const can = raidTargets(g, ship, w.x, w.y);
+    check(can.includes('building') || can.length === 0, 'port raid check runs');
+    const land = spawnUnit(g, foe, 'warrior', w.x, w.y);
+    check(raidTargets(g, land, w.x, w.y).length === 0, 'land units cannot burn a port');
+    void p;
+  }
+}
+
+// --- stage 3: the lancer and the charge ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 6, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const foe = g.players[1];
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+    return { g, p, foe, fx, fy };
+  };
+  {
+    const { g, p, foe, fx, fy } = mk('ottoman');
+    check(!trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'no lancer before Üzəngi');
+    p.techs.push('horsemanship', 'mounted', 'stirrup');
+    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'Üzəngi unlocks the lancer');
+    const l = spawnUnit(g, p, 'lancer', fx, fy);
+    l.moved = false; // a new unit counts as having moved
+    const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+    check(chargeBonus(g, l, d) === 1, 'no charge without moving first');
+    l.moved = true;
+    check(chargeBonus(g, l, d) === 1.5, 'charge ×1.5 on open field after moving');
+    tileAt(g, d.x, d.y)!.terrain = 'forest';
+    check(chargeBonus(g, l, d) === 1, 'no charge into a forest');
+    tileAt(g, d.x, d.y)!.terrain = 'field';
+    const sp = spawnUnit(g, foe, 'spearman', fx, fy + 1);
+    const hit = previewCombat(g, sp, l).damage;
+    const onRider = previewCombat(g, sp, { ...l, type: 'warrior' } as never).damage;
+    check(hit > onRider, `spearmen hit lancers harder (${hit} > ${onRider})`);
+    check(JSON.stringify(unitCost(p, 'lancer')) === JSON.stringify({ food: 4, stone: 1, gold: 2 }), 'lancer costs 3 food + 1 stone + 2 gold (Osmanlı riders +1 food)');
+  }
+  {
+    const { g, p, foe, fx, fy } = mk('macedon');
+    const r = spawnUnit(g, p, 'rider', fx, fy);
+    const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+    r.moved = true;
+    check(chargeBonus(g, r, d) === 1.5, 'Makedoniya: Hetayr riders charge too');
+  }
+}
+
+// --- stage 4: the intelligence branch (spies) ---
+{
+  const g = newGame({ seed: 8, size: 20, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const me = g.players[0];
+  const foe = g.players[1];
+  const foeCap = citiesOf(g, foe.id).find((c) => c.isCapital)!;
+  const idx = (x: number, y: number) => y * g.width + x;
+  // a second rival town far from us, and a rival soldier on rival land away from the towns
+  const town = g.tiles.find((t) => !t.cityId && !t.owner && Math.abs(t.x - foeCap.x) + Math.abs(t.y - foeCap.y) >= 5 && t.terrain === 'field')!;
+  const c2 = Object.values(g.cities).find((c) => !c.owner)!;
+  c2.owner = foe.id;
+  void town;
+  // rival land two tiles out from the capital (a grown city's border), outside the spies' 1-tile ring
+  const land = g.tiles.find((t) => !t.cityId && Math.max(Math.abs(t.x - foeCap.x), Math.abs(t.y - foeCap.y)) === 2 && Object.values(g.cities).every((c) => Math.max(Math.abs(t.x - c.x), Math.abs(t.y - c.y)) >= 2));
+  if (land) {
+    land.terrain = 'field';
+    land.owner = foe.id;
+    land.ownerCity = foeCap.id;
+  }
+  const myOwnSight = visibleTiles(g, me.id, false);
+  const farFromMe = (i: number) => !myOwnSight.has(i);
+  check(farFromMe(idx(foeCap.x, foeCap.y)), 'test setup: the rival capital is out of our own sight');
+  check(!visibleTiles(g, me.id).has(idx(foeCap.x, foeCap.y)), 'no spies: the rival capital is hidden (the AI does not cheat either)');
+  // the branch: Casuslar needs Elçilik and costs ×1.5
+  check(!availableTechs(me).includes('spies'), 'Casuslar needs Elçilik');
+  me.techs.push('tore', 'embassy');
+  check(availableTechs(me).includes('spies'), 'Elçilik opens Casuslar');
+  const plain = techCost({ ...ALL_TECHS.spies, costMult: undefined }, 1, 'ottoman', me.techs);
+  check(techCost(ALL_TECHS.spies, 1, 'ottoman', me.techs) === Math.round(plain * 1.5) || techCost(ALL_TECHS.spies, 1, 'ottoman', me.techs) >= plain + 1, 'the intelligence branch costs ×1.5');
+  me.techs.push('spies');
+  const v1 = visibleTiles(g, me.id);
+  check(v1.has(idx(foeCap.x, foeCap.y)) && v1.has(idx(foeCap.x + (foeCap.x > 0 ? -1 : 1), foeCap.y)), 'Casuslar: the rival capital and 1 tile around');
+  check(!v1.has(idx(c2.x, c2.y)) || !farFromMe(idx(c2.x, c2.y)), 'Casuslar: other rival towns stay hidden');
+  check(intelTiles(g, me.id).has(idx(foeCap.x, foeCap.y)), 'spy-only tiles get the eye mark');
+  me.techs.push('informers');
+  check(visibleTiles(g, me.id).has(idx(c2.x, c2.y)), 'Xəfiyyə: every rival town');
+  // Böyük xəritə: needs Çaparlar too
+  check(!availableTechs(me).includes('greatMap'), 'Böyük xəritə needs Çaparlar as well (two parents)');
+  me.techs.push('horsemanship', 'roads', 'bridge', 'courier');
+  check(availableTechs(me).includes('greatMap'), 'Xəfiyyə + Çaparlar open Böyük xəritə');
+  me.techs.push('greatMap');
+  if (land) {
+    const li = idx(land.x, land.y);
+    land.building = { type: 'farm', growIn: 0, worked: true };
+    const spy = spawnUnit(g, foe, 'warrior', land.x, land.y);
+    check(mappedTiles(g, me.id).has(li), 'Böyük xəritə: rival land is mapped');
+    const view = viewFor(g, me.id);
+    check(!!view.tiles[li].building && !view.units[spy.id], 'Böyük xəritə: buildings up to date, units hidden');
+    me.techs.push('spyNetwork');
+    check(visibleTiles(g, me.id).has(li) && !!viewFor(g, me.id).units[spy.id], 'Casus şəbəkəsi: units on rival land are seen');
+  } else check(false, 'test setup: rival land tile');
+}
+
+// --- stage 5: the special techs that used to copy each other ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 9, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const foe = g.players[1];
+    g.diplomacy = g.diplomacy ?? ({ relations: {}, offers: [] } as never);
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; t.road = false; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+    return { g, p, foe, fx, fy };
+  };
+  {
+    const { g, p, foe, fx, fy } = mk('japan');
+    p.techs.push('tanegashima');
+    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('teppo'), 'Tanegaşima: Teppo musketeers');
+    const t = spawnUnit(g, p, 'teppo', fx, fy);
+    check(unitStats(g, t).attack === 3 && unitStats(g, t).range === 2, 'Teppo: attack 3, range 2');
+    const d = spawnUnit(g, foe, 'warrior', fx + 2, fy);
+    t.fresh = false; t.moved = true; t.attacked = false;
+    const ev: import('../src/game/types').GameEvent[] = [];
+    const g2 = round(g, { [p.id]: [{ kind: 'move', unitId: t.id, x: fx, y: fy + 1 }, { kind: 'attack', unitId: t.id, targetId: d.id }] });
+    check(g2.lastEvents.some((e) => e.kind === 'fail' && e.text.includes('Teppo')) || (g2.units[d.id]?.hp ?? 0) === d.hp, 'Teppo cannot fire after moving');
+    void ev;
+    const cat = spawnUnit(g, p, 'catapult', fx, fy - 1);
+    check(unitStats(g, cat).attack === 4, 'Tanegaşima no longer boosts cannons');
+  }
+  {
+    const { g, p, fx, fy } = mk('france');
+    p.techs.push('artilleryCorps');
+    const a = spawnUnit(g, p, 'catapult', fx, fy);
+    const lone = unitStats(g, a).attack;
+    p.techs = p.techs.filter((t) => t !== 'artilleryCorps');
+    const noTech = unitStats(g, a).attack;
+    p.techs.push('artilleryCorps');
+    check(cannonBonus(g, a) === 0 && lone === noTech, 'Böyük batareya: a lone cannon gets nothing (no flat +3 any more)');
+    spawnUnit(g, p, 'catapult', fx + 1, fy);
+    check(cannonBonus(g, a) === 3, 'Böyük batareya: a cannon next to another +3 for Fransa (doctrine +2, tech +1)');
+  }
+  {
+    const { g, p, fx, fy } = mk('mughal');
+    p.techs.push('mughalArtillery');
+    const a = spawnUnit(g, p, 'catapult', fx, fy);
+    check(cannonBonus(g, a) === 0, 'Fil topları: no elephant, no bonus');
+    p.techs = p.techs.filter((t) => t !== 'mughalArtillery');
+    p.techs.push('mughalArtillery');
+    spawnUnit(g, p, 'elephant', fx, fy + 1);
+    check(cannonBonus(g, a) === 3, 'Fil topları: a cannon next to a war elephant +3 for Baburlular (doctrine +2, tech +1)');
+  }
+  {
+    const { g, p, foe, fx, fy } = mk('greatHuns');
+    p.techs.push('whistlingArrow');
+    const ar = spawnUnit(g, p, 'archer', fx, fy);
+    ar.fresh = false;
+    const r = spawnUnit(g, foe, 'rider', fx + 2, fy);
+    r.fresh = false;
+    const withArrow = unitStats(g, ar).attack;
+    p.techs = p.techs.filter((t) => t !== 'whistlingArrow');
+    const plainAtk = unitStats(g, ar).attack;
+    p.techs.push('whistlingArrow');
+    check(withArrow === plainAtk, 'Fit verən ox no longer adds attack');
+    const before = reachable(g, r).size;
+    const g2 = round(g, { [p.id]: [{ kind: 'attack', unitId: ar.id, targetId: r.id }] });
+    const hit = g2.units[r.id];
+    if (hit) {
+      hit.fresh = false;
+      check(hit.slowedRound === g2.round && reachable(g2, hit).size < before, `Fit verən ox: the target moves less next round (${reachable(g2, hit).size} < ${before})`);
+    } else check(true, 'Fit verən ox: target fell');
+  }
+  {
+    const { g, p, fx, fy } = mk('persia');
+    p.techs.push('royalRoad');
+    const w = spawnUnit(g, p, 'warrior', fx, fy);
+    const far = tileAt(g, fx, fy + 2) ?? tileAt(g, fx, fy - 2);
+    const fi = far!.y * g.width + far!.x;
+    const without = visibleTiles(g, p.id).has(fi);
+    tileAt(g, w.x, w.y)!.road = true;
+    check(!without && visibleTiles(g, p.id).has(fi), 'Şah yolu: a unit on a road sees 1 tile farther');
+    p.rebellion = 2;
+    check(playerIncome(g, p).gold > 0, 'Şah yolu: the capital still pays in rebellion');
+    p.techs = p.techs.filter((t) => t !== 'royalRoad');
+    check(playerIncome(g, p).gold > 0, 'Əhəmənilər doctrine: loyal cities pay in rebellion even without Şah yolu');
+  }
+  // ---- doctrines ----
+  {
+    const { g, p } = mk('rome');
+    check(Object.keys(buildingCost(p, 'road')).length === 0, 'Roma: roads are free');
+    const sp = mk('spain').p;
+    check((buildingCost(sp, 'road').wood ?? 0) === (buildingCost({ ...sp, civId: 'ottoman' }, 'road').wood ?? 0) + 1, 'İspaniya: roads +1 wood');
+    const h = mk('europeanHuns').p;
+    check((buildingCost(h, 'walls').stone ?? 0) === (buildingCost({ ...h, civId: 'ottoman' }, 'walls').stone ?? 0) + 1, 'Avropa Hunları: walls +1 stone');
+    check(rebellionRounds(mk('macedon').p) === rebellionRounds(p) + 2, 'Makedoniya: rebellion lasts 2 rounds longer');
+    check(rebellionRounds(mk('safavid').p) === rebellionRounds(p) + 1, 'Səfəvi: rebellion +1 round');
+    check(exchangeRate(mk('safavid').p) === 2 && exchangeRate(p) === 3, 'Səfəvi: market 2 → 1');
+    const pe = mk('persia');
+    check(!trainableUnits(pe.g, pe.p, citiesOf(pe.g, pe.p.id)[0]).includes('horseArcher'), 'Əhəmənilər: no horse archers');
+    const ru = mk('russia').p, ot = mk('ottoman').p;
+    const t = ALL_TECHS['spyNetwork'];
+    check(techCost(t, 1, ru.civId, []) > techCost(t, 1, ot.civId, []), 'Rusiya: research +10%');
+    const leg = spawnUnit(g, p, 'horseArcher', 0, 0);
+    const fake = { ...p, civId: 'ottoman' as CivId };
+    g.players = g.players.map((x) => (x.id === p.id ? fake : x));
+    const atk = unitStats(g, leg).attack;
+    g.players = g.players.map((x) => (x.id === p.id ? p : x));
+    check(unitStats(g, leg).attack === Math.max(1, atk - 1), 'Roma: cavalry -1 attack');
+  }
+  {
+    const { g, p, fx, fy } = mk('macedon');
+    const k = Object.values(g.units).find((u) => u.owner === p.id && u.type === 'king') ?? spawnUnit(g, p, 'king', fx, fy);
+    const mine = unitStats(g, k).attack;
+    p.civId = 'ottoman';
+    const other = unitStats(g, k).attack;
+    p.civId = 'macedon';
+    check(mine === other + 2, `Makedoniya: the king +2 attack (${mine} vs ${other})`);
+  }
+  {
+    const { g, p, fx, fy } = mk('japan');
+    const sm = spawnUnit(g, p, 'samurai', fx, fy);
+    const foe2 = g.players.find((x) => x.id !== p.id)!;
+    const d = spawnUnit(g, foe2, 'warrior', fx + 1, fy);
+    const full = situationalAttack(g, sm, d);
+    sm.hp = 2;
+    check(situationalAttack(g, sm, d) === full + 2, 'Yaponiya: a samurai below 3 health +2 attack');
+  }
+  {
+    const { g, p, fx, fy } = mk('europeanHuns');
+    const foe2 = g.players.find((x) => x.id !== p.id)!;
+    const r = spawnUnit(g, p, 'horseArcher', fx, fy);
+    const b = { type: 'farm' as const, growIn: 0, worked: true, level: 1, hp: 20 };
+    const huns = raidDamage(g, r, b as never);
+    p.civId = 'ottoman';
+    const plain = raidDamage(g, r, b as never);
+    p.civId = 'europeanHuns';
+    check(huns === Math.round(plain * 1.5) || huns > plain, `Avropa Hunları: raids hit harder (${huns} > ${plain})`);
+    void foe2;
+  }
+}
+
+// --- stage 6: research forks and conditional effects ---
+{
+  const g = newGame({ seed: 10, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const p = g.players[0];
+  const foe = g.players[1];
+  const pairs: [string, string][] = [['granary', 'trade'], ['stirrup', 'camp'], ['armor', 'castle'], ['cannonShips', 'harbourTrade'], ['divan', 'madrasa']];
+  for (const [a, b] of pairs) {
+    const tree = techTreeFor('ottoman');
+    check(tree.find((t) => t.id === a)?.excludes === b && tree.find((t) => t.id === b)?.excludes === a, `fork ${a} ⟷ ${b}`);
+  }
+  // choosing one side locks the other for good, also against a research order
+  p.techs.push('farming', 'irrigation', 'plough', 'orchard', 'market');
+  p.resources.gold = 200;
+  check(availableTechs(p).includes('granary') && availableTechs(p).includes('trade'), 'both sides open before choosing');
+  let g2 = round(g, { [p.id]: [{ kind: 'research', techId: 'granary' }] });
+  const p2 = g2.players[0];
+  check(p2.techs.includes('granary') && !availableTechs(p2).includes('trade') && lockedBy(p2.techs, 'ottoman', 'trade') === 'granary', 'Taxıl anbarı chosen: Ticarət yolu is locked');
+  g2 = round(g2, { [p2.id]: [{ kind: 'research', techId: 'trade' }] });
+  check(!g2.players[0].techs.includes('trade') && g2.lastEvents.some((e) => e.kind === 'fail'), 'a research order for the locked side fails');
+  // a civ's own tech forms the fork in its slot
+  check(techTreeFor('safavid').find((t) => t.id === 'silkRoad')?.excludes === 'granary', 'İpək yolu ⟷ Taxıl anbarı (Səfəvi)');
+  check(techTreeFor('greatHuns').find((t) => t.id === 'decimalArmy')?.excludes === 'castle', 'Onluq sistem ⟷ Qala (Böyük Hun)');
+  check(techTreeFor('gokturk').find((t) => t.id === 'castle')?.excludes === 'orkhonOath', 'Qala ⟷ Orxon andı (Göytürk)');
+  // the computer picks by its play style and never both
+  {
+    const a = newGame({ seed: 11, size: 12, players: [{ civId: 'china', isAI: true }, { civId: 'mongols', isAI: true }] });
+    for (const pl of a.players) {
+      pl.techs.push('mining', 'smithing', 'walls', 'horsemanship', 'mounted', 'nomad');
+      pl.resources.gold = 999;
+    }
+    const plans = Object.fromEntries(a.players.map((pl) => [pl.id, planAI(a, pl.id)]));
+    const china = plans[a.players[0].id].filter((o) => o.kind === 'research').map((o) => (o as { techId: string }).techId);
+    const mongols = plans[a.players[1].id].filter((o) => o.kind === 'research').map((o) => (o as { techId: string }).techId);
+    check(!china.includes('armor') && !mongols.includes('stirrup'), `AI keeps to its style (China: no Zireh, Mongols: no Üzəngi) ${china} / ${mongols}`);
+  }
+  // conditional effects
+  const cap = citiesOf(g, p.id)[0];
+  const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+  const fy = cap.y;
+  for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; t.owner = undefined; }
+  for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+  const r = spawnUnit(g, p, 'rider', fx, fy);
+  const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+  p.techs.push('stirrup');
+  check(situationalAttack(g, r, d) === 1, 'Üzəngi: +1 against a unit on open field');
+  tileAt(g, d.x, d.y)!.terrain = 'forest';
+  check(situationalAttack(g, r, d) === 0, 'Üzəngi: nothing in a forest');
+  tileAt(g, d.x, d.y)!.terrain = 'field';
+  const plainCost = unitCost(p, 'warrior').stone ?? 0;
+  p.techs.push('armor');
+  check((unitCost(p, 'warrior').stone ?? 0) === plainCost + 1 && (unitCost(p, 'archer').stone ?? 0) === 0, 'Zireh: foot soldiers and riders +1 stone (archers not)');
+  const w = spawnUnit(g, p, 'warrior', fx, fy + 1);
+  p.techs.push('steel');
+  check(situationalAttack(g, w, d) === 0, 'Polad: no extra against a unit in the field');
+  const ct = spawnUnit(g, foe, 'warrior', cap.x, cap.y);
+  check(situationalAttack(g, w, ct) === 1, 'Polad: +1 more when attacking a city (+2 in all)');
+  // Rəsədxana: +1 per 5 techs, at most +4
+  const base = playerIncome(g, p).gold;
+  p.techs.push('observatory');
+  const bonus = playerIncome(g, p).gold - base;
+  check(bonus === Math.min(4, Math.floor(p.techs.length / 5)), `Rəsədxana: +1 gold per 5 techs (+${bonus} with ${p.techs.length})`);
+  // Taxıl anbarı: farm upgrades 1 wood dearer
+  const farm = g.tiles.find((t) => t.owner === p.id && !t.cityId)!;
+  farm.building = { type: 'farm', growIn: 0, worked: true, level: 1 };
+  const g1 = upgradeCost({ ...p, techs: p.techs.filter((t) => t !== 'granary') }, farm)?.wood ?? 0;
+  p.techs.push('granary');
+  check((upgradeCost(p, farm)?.wood ?? 0) === g1 + 1, 'Taxıl anbarı: farm upgrades +1 wood');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

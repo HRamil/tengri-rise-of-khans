@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
-import { ALL_TECHS, hasTech, techCost } from './techs';
+import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {
   COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -12,6 +12,13 @@ import {
   upgradeBlockerInfo,
   upgradeCost,
   availableTechs,
+  canClimb,
+  FOOT_TYPES,
+  buildingYield,
+  WHISTLING,
+  portLevel,
+  shipUpgradeInfo,
+  SHIP_PORT_LEVEL,
   buildableHere,
   canAfford,
   citiesOf,
@@ -43,7 +50,7 @@ import {
   raidDamage,
   repairCost,
   marketsOf,
-  EXCHANGE_RATE,
+  exchangeRate,
   raidTargets,
   cargoRoom,
   isLand,
@@ -52,27 +59,18 @@ import {
   unitsOf,
   updateExplored,
 } from './rules';
+import { dropFromOrder, ensureTurnOrder, isBot, turnOrder } from './order';
 import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
+
+export { turnOrder } from './order';
 
 export function clone(s: GameState): GameState {
   return JSON.parse(JSON.stringify(s));
 }
 
 /**
- * Player order for a round. Rotates every round so nobody is always first.
- * Round 1: A B C D, round 2: B C D A, ...
- */
-export function turnOrder(s: GameState): Player[] {
-  const alive = s.players.filter((p) => p.alive);
-  const n = alive.length;
-  if (!n) return [];
-  const shift = (s.round - 1) % n;
-  return [...alive.slice(shift), ...alive.slice(0, shift)];
-}
-
-/**
  * Resolve one round: everyone planned at the same time, now orders run
- * player by player (in rotating order) and every step is recorded as an event.
+ * player by player (in the fixed dice order) and every step is recorded as an event.
  */
 export interface Frame {
   state: GameState;
@@ -108,6 +106,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     });
   };
 
+  ensureTurnOrder(s);
   refloatShips(s);
   for (const u of Object.values(s.units)) {
     for (const x of [u, ...(u.cargo ?? [])]) {
@@ -233,16 +232,21 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const c = s.cities[o.cityId];
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
       const naval = isNaval(o.unitType);
-      const port = naval ? freePort(s, c) : undefined;
-      if (naval && !port) return fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
+      const port = naval ? freePort(s, c, SHIP_PORT_LEVEL[o.unitType] ?? 1) : undefined;
+      if (naval && !port)
+        return (SHIP_PORT_LEVEL[o.unitType] ?? 1) > 1
+          ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
+          : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
       if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
-        return fail(ev, p, naval ? 'Gəmi limiti doludur — hər liman 1 gəmi yeri verir' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
+        return fail(ev, p, naval ? 'Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
       const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       const u = port ? spawnUnit(s, p, o.unitType, port.x, port.y) : spawnUnit(s, p, o.unitType, c.x, c.y);
+      // Prussiya drill: foot soldiers are ready to act the round they are trained
+      if (p.civId === 'prussia' && FOOT_TYPES.includes(o.unitType)) u.fresh = false;
       ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
       return;
     }
@@ -294,9 +298,27 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const b = t.building!;
       b.level = (b.level ?? 1) + 1;
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
-      // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building
+      // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (c && c.owner === p.id) growCity(s, p, c, 1, ev);
+      if (c && c.owner === p.id && b.type !== 'port') growCity(s, p, c, 1, ev);
+      return;
+    }
+    case 'upgradeShip': {
+      const u = s.units[o.unitId];
+      if (!u || u.owner !== p.id) return fail(ev, p, 'Gəmi tapılmadı');
+      if (u.moved || u.attacked) return fail(ev, p, 'Bu tur gəmi artıq hərəkət edib');
+      const info = shipUpgradeInfo(s, u);
+      if ('text' in info) return fail(ev, p, info.text, info.params);
+      if (!canAfford(p.resources, info.cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, info.cost);
+      // the same ship, bigger: health keeps its share (Rusiya: full), cargo stays, no new ship place
+      const share = u.hp / unitStats(s, u).hp;
+      u.type = info.to;
+      const max = unitStats(s, u).hp;
+      u.hp = p.civId === 'russia' ? max : Math.max(1, Math.round(max * share));
+      u.moved = true;
+      u.attacked = true;
+      ev.push({ kind: 'upgradeShip', playerId: p.id, unitId: u.id, to: info.to });
       return;
     }
     case 'embark': {
@@ -416,6 +438,12 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
           lostIn = c.id;
         }
       } else b.hp = hp;
+      if (p.civId === 'europeanHuns') p.resources.gold += 2; // talan qızılı
+      if (p.civId === 'mongols') {
+        // loot: what the building yields in a round
+        const y = buildingYield(owner, b.type, b.level ?? 1);
+        (Object.keys(y) as (keyof typeof y)[]).forEach((k) => (p.resources[k] += y[k] ?? 0));
+      }
       ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id, ...(lostIn ? { cityId: lostIn, growthLost } : {}) });
       return;
     }
@@ -423,8 +451,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!marketsOf(s, p.id).length) return fail(ev, p, 'Mübadilə üçün bazar lazımdır');
       const RES: ResourceKind[] = ['food', 'wood', 'stone', 'gold'];
       if (!RES.includes(o.give) || !RES.includes(o.get) || o.give === o.get) return fail(ev, p, 'Belə mübadilə olmaz');
-      if (p.resources[o.give] < EXCHANGE_RATE) return fail(ev, p, 'Resurs çatmır');
-      p.resources[o.give] -= EXCHANGE_RATE;
+      if (p.resources[o.give] < exchangeRate(p)) return fail(ev, p, 'Resurs çatmır');
+      p.resources[o.give] -= exchangeRate(p);
       p.resources[o.get] += 1;
       return;
     }
@@ -442,6 +470,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       return;
     }
     case 'research': {
+      const fork = lockedBy(p.techs, p.civId, o.techId);
+      if (fork) return fail(ev, p, 'Bu yol bağlanıb — seçimin: "{tech}"', { tech: `@tech:${fork}` });
       if (!availableTechs(p).includes(o.techId)) return fail(ev, p, 'Bu araşdırma açıq deyil');
       const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId, p.techs);
       if (p.resources.gold < cost) return fail(ev, p, 'Qızıl çatmır');
@@ -507,8 +537,14 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
     moveUnit(s, p, u, best[0], best[1], ev);
     if (bd > range) return;
   }
+  // Teppo: the musket needs a standing shot — no firing in a turn it moved
+  if (u.type === 'teppo' && u.moved) return fail(ev, p, 'Teppo hərəkət etdiyi tur atəş aça bilmir');
   const { damage, retaliation } = previewCombat(s, u, target);
+  // Böyük Hun: a horse archer that has not moved yet may still ride after shooting
+  const skirmish = u.type === 'horseArcher' && p.civId === 'greatHuns' && !u.moved;
   target.hp -= damage;
+  // Fit verən ox: the hit unit moves one tile less next round
+  if (WHISTLING.includes(u.type) && p.techs.includes('whistlingArrow')) target.slowedRound = s.round + 1;
   const killed = target.hp <= 0;
   let attackerDied = false;
   if (!killed) {
@@ -516,7 +552,7 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
     attackerDied = u.hp <= 0;
   }
   u.attacked = true;
-  u.moved = true;
+  if (!skirmish) u.moved = true;
   ev.push({
     kind: 'attack',
     playerId: p.id,
@@ -544,6 +580,8 @@ function reachableOrAdjacent(s: GameState, u: Unit, x: number, y: number) {
   const t = tileAt(s, x, y)!;
   const naval = unitStats(s, u).naval;
   const ok = naval ? t.terrain === 'water' || t.terrain === 'ocean' : (t.terrain !== 'water' && t.terrain !== 'ocean') || (t.terrain === 'water' && !!t.road);
+  // no stepping onto a mountain the unit could not climb (Dağçılıq, roads for horses and engines)
+  if (ok && !naval && t.terrain === 'mountain' && !t.cityId && !canClimb(s, u, t)) return false;
   return ok && dist(u.x, u.y, x, y) === 1;
 }
 
@@ -590,8 +628,10 @@ function captureCity(s: GameState, p: Player, c: City, ev: GameEvent[]) {
 
 function growCity(s: GameState, p: Player, c: City, amount: number, ev: GameEvent[]) {
   c.pop += amount;
-  while (c.pop >= c.level + 1) {
-    c.pop -= c.level + 1;
+  // Prussiya grows slowly: one more growth per level
+  const need = () => c.level + 1 + (p.civId === 'prussia' ? 1 : 0);
+  while (c.pop >= need()) {
+    c.pop -= need();
     c.level += 1;
     claimTerritory(s, c);
     ev.push({ kind: 'levelUp', playerId: p.id, cityId: c.id, level: c.level });
@@ -638,7 +678,9 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       const t = tileAt(s, u.x, u.y)!;
       const inOwnCity = t.cityId && s.cities[t.cityId].owner === u.owner;
       const shaman = player(s, u.owner).techs.includes('shaman') ? 2 : 0;
-      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman);
+      // ships resting in their own Liman / Tərsanə mend 2 more
+      const dock = unitStats(s, u).naval && t.owner === u.owner && portLevel(t) >= 2 ? 2 : 0;
+      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman + dock);
     }
     u.fresh = false;
     for (const c of u.cargo ?? []) c.fresh = false;
@@ -658,7 +700,9 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
   if (s.diplomacy) {
     for (const o of [...s.diplomacy.offers]) {
       const to = s.players.find((pp) => pp.id === o.to);
-      if (!to?.isAI || o.round !== s.round) continue;
+      // Teymurilər: their offers reach the other court a round late
+      const late = player(s, o.from).civId === 'timurid' ? 1 : 0;
+      if (!to || !isBot(to) || o.round + late !== s.round) continue;
       removeOffer(s, o.id);
       answerOffer(s, o, aiAccepts(s, o), ev);
     }
@@ -702,6 +746,7 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       p.alive = false;
       p.eliminatedBy = p.lastLostTo;
       p.eliminatedRound = s.round;
+      dropFromOrder(s, p.id);
       for (const u of unitsOf(s, p.id)) delete s.units[u.id];
       ev.push({ kind: 'eliminated', playerId: p.id, by: p.lastLostTo });
     }

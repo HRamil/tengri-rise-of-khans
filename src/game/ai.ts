@@ -1,10 +1,13 @@
-import { ALL_TECHS, techCost } from './techs';
+import { isBot } from './order';
+import { CIVS, type PlayStyle } from './civs';
+import { ALL_TECHS, civTechId, techCost, techTreeFor } from './techs';
 import { aiDiplomacy, hostile, relation } from './diplomacy';
 import {
   armyCount,
   buildingCost,
   unitCost,
   upgradeBlocker,
+  shipUpgradeInfo,
   upgradeCost,
   availableTechs,
   buildableHere,
@@ -32,7 +35,7 @@ import {
   visibleTiles,
 } from './rules';
 import { applyOrder, clone } from './turn';
-import type { GameEvent, GameState, Order, Unit, UnitType } from './types';
+import type { GameEvent, GameState, Order, Player, Unit, UnitType } from './types';
 
 /** Land masses: tile index -> island number (water = -1) */
 function islands(s: GameState): Int32Array {
@@ -62,6 +65,27 @@ function islands(s: GameState): Int32Array {
  * Simple computer opponent. It plans against a private copy of the state and
  * keeps only orders that succeed there, so its plan is always self-consistent.
  */
+/**
+ * Research forks: the computer takes the side that fits its nation's play style and never
+ * the other one (Taxıl anbarı ⟷ Ticarət yolu, Üzəngi ⟷ Ordugah, Zireh ⟷ Qala,
+ * Toplu gəmi ⟷ Liman ticarəti, Divan ⟷ Mədrəsə; a civ's own tech stands in for its slot).
+ */
+const FORK_PICK: Record<PlayStyle, string[]> = {
+  military: ['granary', 'stirrup', 'armor', 'cannonShips', 'madrasa'],
+  economy: ['trade', 'stirrup', 'armor', 'harbourTrade', 'divan'],
+  defense: ['granary', 'stirrup', 'castle', 'harbourTrade', 'madrasa'],
+  maneuver: ['granary', 'camp', 'armor', 'harbourTrade', 'madrasa'],
+  naval: ['trade', 'stirrup', 'armor', 'cannonShips', 'divan'],
+};
+
+function forkSkip(p: Player, techId: string): boolean {
+  const t = techTreeFor(p.civId).find((x) => x.id === techId);
+  if (!t?.excludes) return false;
+  const want = FORK_PICK[CIVS[p.civId].style].map((id) => civTechId(p.civId, id));
+  // skip this side when the style wants the other one
+  return !want.includes(t.id) && want.includes(t.excludes);
+}
+
 export function planAI(state: GameState, pid: string): Order[] {
   const s = clone(state);
   for (const u of Object.values(s.units)) {
@@ -88,7 +112,8 @@ export function planAI(state: GameState, pid: string): Order[] {
     return seed / 4294967296;
   };
   for (const o of aiDiplomacy(s, pid, rnd)) tryOrder(o);
-  const diff = p.isAI ? (state.difficulty ?? 'normal') : 'normal';
+  // a seat handed to the computer plays at the game's difficulty too
+  const diff = isBot(p) ? (state.difficulty ?? 'normal') : 'normal';
   // easy rivals are slower and more careful; hard ones take more risks
   const lazy = () => diff === 'easy' && rnd() < 0.5;
 
@@ -96,6 +121,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   // at war and losing: learn diplomacy first, so peace can be offered
   const atWar = s.players.some((o) => o.alive && o.id !== pid && (p.met ?? []).includes(o.id) && relation(s, pid, o.id) === 'war');
   const techs = availableTechs(p)
+    .filter((id) => !forkSkip(p, id))
     .map((id) => ALL_TECHS[id])
     .sort((a, b) => (atWar && a.id === 'embassy' ? -1 : atWar && b.id === 'embassy' ? 1 : a.tier - b.tier));
   for (const t of techs) {
@@ -170,6 +196,18 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (t.owner !== pid || !t.building?.worked || upgradeBlocker(p, t)) continue;
     const cost = upgradeCost(p, t);
     if (cost && canAfford(p.resources, cost)) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
+  }
+  // 2d. ports: raise them once the sea techs allow (more ship places, bigger ships)
+  for (const t of s.tiles) {
+    if (t.owner !== pid || t.building?.type !== 'port' || upgradeBlocker(p, t)) continue;
+    const cost = upgradeCost(p, t);
+    if (cost && canAfford(p.resources, { ...cost, gold: (cost.gold ?? 0) + 2 })) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
+  }
+  // 2e. an old boat resting in its port is made bigger instead of building a new ship
+  for (const u of unitsOf(s, pid)) {
+    if (!isNaval(u.type) || u.fresh || u.moved || u.attacked) continue;
+    const info = shipUpgradeInfo(s, u);
+    if (!('text' in info) && canAfford(p.resources, { ...info.cost, gold: (info.cost.gold ?? 0) + 2 })) tryOrder({ kind: 'upgradeShip', unitId: u.id });
   }
 
   // 3. units: capture, attack, advance (the AI only knows what it has seen)
@@ -318,7 +356,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   const expanding = citiesOf(s, pid).length < 4 && Object.values(s.cities).some((c) => c.owner === null && p.explored[c.y * s.width + c.x]);
   const pref: UnitType[] = expanding
     ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
-    : ['samurai', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
+    : ['samurai', 'teppo', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'lancer', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   const fleetRoom = unitsOf(s, pid).filter((u) => isNaval(u.type)).reduce((a, u) => a + cargoRoom(u), 0);
   for (const c of citiesOf(s, pid)) {
     const can = trainableUnits(s, p, c);

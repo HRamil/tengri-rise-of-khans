@@ -63,6 +63,7 @@ export const ICONS = {
   "g-check": "<path d=\"M5 12.5 L10 17.5 L19 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
   "g-undo": "<path d=\"M9 7 L4.5 11.5 L9 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5 11.5 H14 C17.3 11.5 19.5 13.7 19.5 16.5 V18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
   "g-next": "<path d=\"M9.5 5 L16.5 12 L9.5 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "g-gear": "<path d=\"M18.6 12.0 L21.4 12.0 M16.7 16.7 L18.6 18.6 M12.0 18.6 L12.0 21.4 M7.3 16.7 L5.4 18.6 M5.4 12.0 L2.6 12.0 M7.3 7.3 L5.4 5.4 M12.0 5.4 L12.0 2.6 M16.7 7.3 L18.6 5.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"12\" cy=\"12\" r=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/><circle cx=\"12\" cy=\"12\" r=\"2.2\" fill=\"currentColor\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

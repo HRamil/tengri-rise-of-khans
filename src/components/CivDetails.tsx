@@ -7,10 +7,10 @@ import { BASE_UNITS, CIVS } from '@/game/civs';
 import { BRANCH_NAMES, techTreeFor, type Branch } from '@/game/techs';
 import type { CivId, UnitStats, UnitType } from '@/game/types';
 import { ordinalAz, t, useLang } from '@/i18n';
-import { branchName, civKing, civLevels, civName, civStrengths, civTitle, civWeakness, techName, techNameById, techText, unitName } from '@/i18n/data';
+import { branchName, civKing, civLevels, civName, civDoctrine, civStrengths, civTitle, civWeakness, techName, techNameById, techText, unitName } from '@/i18n/data';
 
 const SHOWN: UnitType[] = ['warrior', 'spearman', 'archer', 'rider', 'horseArcher', 'catapult', 'boat', 'ship', 'bigShip'];
-const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai'];
+const UNIQUE_UNITS: UnitType[] = ['janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai', 'teppo'];
 const STAT_LABEL: [keyof UnitStats, string][] = [
   ['hp', 'Can'],
   ['attack', 'Hücum'],
@@ -43,6 +43,14 @@ export function CivDetails({ civId }: { civId: CivId }) {
           <Text key={s} style={styles.line}>✅ {s}</Text>
         ))}
         <Text style={styles.line}>❌ {civWeakness(civ.id)}</Text>
+
+        {civDoctrine(civ.id) && (
+          <>
+            <Text style={styles.section}>{t('Doktrina')}</Text>
+            <Text style={styles.line}>➕ {civDoctrine(civ.id)![0]}</Text>
+            <Text style={styles.line}>➖ {civDoctrine(civ.id)![1]}</Text>
+          </>
+        )}
 
         <Text style={styles.section}>{t('Ordu (normal ilə müqayisə)')}</Text>
         {[...uniqueUnits, ...SHOWN].map((ut) => {

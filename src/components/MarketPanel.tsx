@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CARAVAN_GOLD, CARAVAN_MAX, caravanLinks, EXCHANGE_RATE } from '@/game/rules';
+import { CARAVAN_GOLD, CARAVAN_MAX, caravanLinks, exchangeRate } from '@/game/rules';
 import type { GameState, Order, ResourceKind, Tile } from '@/game/types';
 import { t } from '@/i18n';
 import { Icon, type IconName } from './Icon';
@@ -18,7 +18,7 @@ export function MarketPanel({ state, me, tile, onOrder }: { state: GameState; me
   const [get, setGet] = useState<ResourceKind>(give === 'gold' ? 'wood' : 'gold');
   const partners = caravanLinks(state, me).get(`${tile.x},${tile.y}`) ?? [];
   const gold = CARAVAN_GOLD * Math.min(CARAVAN_MAX, partners.length);
-  const can = give !== get && p.resources[give] >= EXCHANGE_RATE;
+  const can = give !== get && p.resources[give] >= exchangeRate(p);
   return (
     <View style={styles.box}>
       <View style={styles.caravan}>
@@ -29,7 +29,7 @@ export function MarketPanel({ state, me, tile, onOrder }: { state: GameState; me
             : t('Karvan yoxdur: bu bazarı yol ilə başqa bazara (öz və ya müttəfiq) bağla, hər bağlantı +{g} qızıl', { g: CARAVAN_GOLD })}
         </Text>
       </View>
-      <Text style={styles.label}>{t('Mübadilə: {n} ver → 1 al', { n: EXCHANGE_RATE })}</Text>
+      <Text style={styles.label}>{t('Mübadilə: {n} ver → 1 al', { n: exchangeRate(p) })}</Text>
       <View style={styles.pickRow}>
         <Text style={styles.side}>{t('Ver')}</Text>
         {RES.map((k) => (
@@ -49,7 +49,7 @@ export function MarketPanel({ state, me, tile, onOrder }: { state: GameState; me
       </View>
       <Pressable style={[styles.btn, !can && styles.off]} disabled={!can} onPress={() => onOrder({ kind: 'exchange', give, get })}>
         <Icon name={ICON[give]} size={18} />
-        <Text style={styles.btnText}>{EXCHANGE_RATE}</Text>
+        <Text style={styles.btnText}>{exchangeRate(p)}</Text>
         <Icon name="g-next" size={16} color={theme.onGold} />
         <Icon name={ICON[get]} size={18} />
         <Text style={styles.btnText}>1 · {t('Dəyiş')}</Text>

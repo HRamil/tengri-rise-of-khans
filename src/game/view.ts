@@ -1,4 +1,4 @@
-import { visibleTiles } from './rules';
+import { mappedTiles, visibleTiles } from './rules';
 import type { Frame } from './turn';
 import type { City, GameState, Tile, Unit } from './types';
 
@@ -11,7 +11,7 @@ export interface FogMemory {
 /** Note everything the player sees right now */
 export function remember(s: GameState, pid: string, mem: FogMemory): void {
   const vis = visibleTiles(s, pid);
-  for (const i of vis) {
+  for (const i of [...vis, ...mappedTiles(s, pid)]) {
     const t = s.tiles[i];
     mem.tiles[i] = { building: t.building ? { ...t.building } : undefined, road: t.road, owner: t.owner, ownerCity: t.ownerCity, resource: t.resource };
   }
@@ -27,6 +27,8 @@ export function viewFor(s: GameState, pid: string, mem?: FogMemory): GameState {
   const v: GameState = JSON.parse(JSON.stringify(s));
   const me = v.players.find((p) => p.id === pid);
   const vis = visibleTiles(s, pid);
+  // Böyük xəritə: rival land is known up to date, but its units are not shown
+  const mapped = mappedTiles(s, pid);
   for (const id of Object.keys(v.units)) {
     const u = v.units[id];
     if (u.owner !== pid && !vis.has(u.y * v.width + u.x)) delete v.units[id];
@@ -46,9 +48,9 @@ export function viewFor(s: GameState, pid: string, mem?: FogMemory): GameState {
   if (me) {
     for (const t of v.tiles) {
       const i = t.y * v.width + t.x;
-      if (me.explored[i]) {
+      if (me.explored[i] || mapped.has(i)) {
         // explored but out of sight: show it the way this player last saw it
-        const old = mem && !vis.has(i) ? mem.tiles[i] : undefined;
+        const old = mem && !vis.has(i) && !mapped.has(i) ? mem.tiles[i] : undefined;
         if (old) Object.assign(t, { building: old.building, road: old.road, owner: old.owner, ownerCity: old.ownerCity, resource: old.resource });
         continue;
       }

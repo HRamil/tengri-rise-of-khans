@@ -20,6 +20,7 @@ import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, distinctColors, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
+import { ensureTurnOrder, isBot } from '../src/game/order';
 import { refloatShips, resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
 import { compactFrames, remember, viewFor, type FogMemory } from '../src/game/view';
@@ -97,6 +98,10 @@ interface Seat {
   civId: CivId;
   /** team mode: the team this player joined in the lobby (missing = let the game place them) */
   team?: number;
+  /** rounds in a row this player sent no orders (reset when they send some) */
+  missed?: number;
+  /** when their last connection closed (missing = connected, or not known since a restart) */
+  awaySince?: number;
 }
 
 interface Game {
@@ -162,6 +167,8 @@ function load() {
     if (g.state) {
       distinctColors(g.state.players);
       refloatShips(g.state);
+      // games from before the fixed turn order: make it once from the player list
+      ensureTurnOrder(g.state);
     }
     games.set(g.id, g);
   }
@@ -205,6 +212,13 @@ function pingUser(userId: string, type = 'friends') {
 
 function ping(g: Game) {
   const msg = JSON.stringify({ type: 'game', id: g.id });
+  for (const s of g.seats) for (const ws of sockets.get(s.userId) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+}
+
+/** Tell everyone in the game who the computer plays for now (or who took their empire back) */
+function pingBot(g: Game, playerId: string, bot: boolean, by: string) {
+  const p = g.state?.players.find((pp) => pp.id === playerId);
+  const msg = JSON.stringify({ type: 'bot', id: g.id, playerId, name: p?.name ?? playerId, bot, by });
   for (const s of g.seats) for (const ws of sockets.get(s.userId) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
 }
 
@@ -254,6 +268,8 @@ function startGame(g: Game) {
       ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name, team: g.settings.teamSize ? s.team : undefined })),
       ...aiCivs.map((c) => ({ civId: c.id, isAI: true })),
     ],
+    // the turn order is drawn here, on the server, so nobody can pick their own number
+    pick: (n) => crypto.randomInt(0, n),
   });
   g.status = 'playing';
   g.orders = {};
@@ -264,7 +280,26 @@ function startGame(g: Game) {
 /** Humans who still have to send orders this round */
 function waitingFor(g: Game): string[] {
   const s = g.state!;
-  return s.players.filter((p) => !p.isAI && p.alive && p.rebellion === 0 && !(p.id in g.orders)).map((p) => p.id);
+  return s.players.filter((p) => !isBot(p) && p.alive && p.rebellion === 0 && !(p.id in g.orders)).map((p) => p.id);
+}
+
+/** A player counts as gone after this many silent rounds, or this long without a connection while the round waits for them */
+const AWAY_ROUNDS = 3;
+const AWAY_MS = 60_000;
+
+/** People who seem to have left: their seat can be handed to the computer */
+function awayPlayers(g: Game): string[] {
+  const s = g.state;
+  if (!s || g.status !== 'playing') return [];
+  const waiting = new Set(waitingFor(g));
+  const now = Date.now();
+  return g.seats.flatMap((seat, i) => {
+    const p = s.players[i];
+    if (!p || !p.alive || isBot(p)) return [];
+    const silent = (seat.missed ?? 0) >= AWAY_ROUNDS;
+    const gone = !!seat.awaySince && now - seat.awaySince >= AWAY_MS && waiting.has(p.id);
+    return silent || gone ? [p.id] : [];
+  });
 }
 
 function armDeadline(g: Game) {
@@ -276,8 +311,14 @@ function resolve(g: Game) {
   const all: Record<string, Order[]> = {};
   for (const p of s.players) {
     if (!p.alive) continue;
-    all[p.id] = p.isAI ? planAI(s, p.id) : (g.orders[p.id] ?? []);
+    all[p.id] = isBot(p) ? planAI(s, p.id) : (g.orders[p.id] ?? []);
   }
+  // count silent rounds: after a few the others may hand the seat to the computer
+  g.seats.forEach((seat, i) => {
+    const p = s.players[i];
+    if (!p || !p.alive || isBot(p) || p.rebellion > 0) return;
+    seat.missed = p.id in g.orders ? 0 : (seat.missed ?? 0) + 1;
+  });
   const frames: Frame[] = [{ state: s, events: 0 }];
   g.memoryBefore = JSON.parse(JSON.stringify(g.memory ?? {}));
   g.state = resolveRound(s, all, frames);
@@ -851,6 +892,9 @@ app.get('/api/games/:id/state', auth, (req, res) => {
     submitted: pid in g.orders,
     waitingFor: waitingFor(g).map((id) => g.state!.players.find((p) => p.id === id)?.name ?? id),
     deadline: g.deadline,
+    // people who seem to have left (their seat can be handed to the computer)
+    away: awayPlayers(g).filter((id) => id !== pid),
+    host: g.hostId === u.id,
     // replay of the last round, only if the client hasn't seen it yet
     replay:
       g.lastFrames && g.lastRound && g.lastRound >= sinceRound
@@ -866,12 +910,58 @@ app.post('/api/games/:id/orders', auth, (req, res) => {
   if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
   if (g.status !== 'playing') return bad(res, 'Oyun bitib');
   if (Number(req.body?.round) !== g.state.round) return bad(res, 'Bu tur artıq bitib', 409);
+  if (isBot(g.state.players.find((p) => p.id === pid)!)) return bad(res, 'Xalqını indi kompüter idarə edir. Əvvəlcə idarəni geri al', 409);
   const orders = Array.isArray(req.body?.orders) ? (req.body.orders as Order[]).slice(0, 300) : [];
   g.orders[pid] = orders;
+  g.seats[Number(pid.slice(1))].missed = 0;
   saveGame(g);
   maybeResolve(g);
   if (g.status === 'playing' && g.state.round === Number(req.body?.round)) ping(g);
   res.json({ ok: true, round: g.state.round });
+});
+
+// A player left: the computer plays their empire (units, cities, resources, treaties and team stay as they are).
+// Anyone still playing in the game may do it, but only for a seat that looks gone (silent rounds or no connection).
+app.post('/api/games/:id/replace-with-bot', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  const pid = g ? pidOf(g, u.id) : undefined;
+  if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'playing') return bad(res, 'Oyun bitib');
+  const me = g.state.players.find((p) => p.id === pid);
+  if (!me || !me.alive || isBot(me)) return bad(res, 'Bunu ancaq oyunda olan oyunçu edə bilər', 403);
+  const target = g.state.players.find((p) => p.id === String(req.body?.playerId ?? ''));
+  if (!target || target.isAI || !target.alive) return bad(res, 'Oyunçu tapılmadı', 404);
+  if (target.id === pid) return bad(res, 'Öz yerini kompüterə verə bilməzsən');
+  if (isBot(target)) return void res.json({ ok: true });
+  if (!awayPlayers(g).includes(target.id)) return bad(res, 'Bu oyunçu hələ oyundadır', 409);
+  target.controlledBy = 'bot';
+  delete g.orders[target.id];
+  saveGame(g);
+  pingBot(g, target.id, true, me.name);
+  ping(g);
+  maybeResolve(g);
+  res.json({ ok: true });
+});
+
+// back in the game: take your empire back from the computer (from the next orders on)
+app.post('/api/games/:id/take-back', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  const pid = g ? pidOf(g, u.id) : undefined;
+  if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'playing') return bad(res, 'Oyun bitib');
+  const me = g.state.players.find((p) => p.id === pid)!;
+  if (me.controlledBy === 'bot') {
+    me.controlledBy = 'human';
+    const seat = g.seats[Number(pid.slice(1))];
+    seat.missed = 0;
+    delete seat.awaySince;
+    saveGame(g);
+    pingBot(g, pid, false, me.name);
+    ping(g);
+  }
+  res.json({ ok: true });
 });
 
 // ---------- start ----------
@@ -1032,6 +1122,7 @@ app.get('/api/admin/games/:id', adminAuth, (req, res) => {
           civ: CIVS[p.civId].short,
           color: p.color,
           isAI: p.isAI,
+          bot: isBot(p),
           alive: p.alive,
           rebellion: p.rebellion,
           score: score(st, p.id),
@@ -1063,7 +1154,17 @@ wss.on('connection', (ws, req) => {
   if (!u || !u.email || u.banned) return ws.close(4001, 'auth');
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
-  ws.on('close', () => sockets.get(u.id)?.delete(ws));
+  for (const g of gamesOf(u.id)) for (const seat of g.seats) if (seat.userId === u.id) delete seat.awaySince;
+  ws.on('close', () => {
+    sockets.get(u.id)?.delete(ws);
+    if (online(u.id)) return;
+    // the last connection is gone: note the time, and tell the others once they may hand the seat over
+    for (const g of gamesOf(u.id)) {
+      if (g.status !== 'playing') continue;
+      for (const seat of g.seats) if (seat.userId === u.id) seat.awaySince = Date.now();
+      setTimeout(() => awayPlayers(g).length && ping(g), AWAY_MS + 1000);
+    }
+  });
   ws.send(JSON.stringify({ type: 'hello', name: u.name }));
 });
 // keep connections alive through proxies

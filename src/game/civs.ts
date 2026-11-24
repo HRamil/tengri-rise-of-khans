@@ -24,6 +24,8 @@ export const BASE_UNITS: Record<UnitType, UnitStats> = {
   sakaArcher: { hp: 11, attack: 3, defense: 1, move: 2, range: 2 },
   cossack: { hp: 11, attack: 3, defense: 1, move: 2, range: 1 },
   conquistador: { hp: 12, attack: 3, defense: 2, move: 2, range: 1 },
+  lancer: { hp: 12, attack: 3, defense: 1, move: 2, range: 1 },
+  teppo: { hp: 10, attack: 3, defense: 1, move: 1, range: 2 },
   grenadier: { hp: 12, attack: 3, defense: 3, move: 1, range: 1 },
   bargir: { hp: 9, attack: 2, defense: 1, move: 3, range: 1 },
   longbowman: { hp: 10, attack: 3, defense: 1, move: 1, range: 3 },
@@ -48,6 +50,8 @@ export const UNIT_NAMES: Record<UnitType, string> = {
   qizilbash: 'Qızılbaş',
   boru: 'Börü atlısı',
   ghulam: 'Qulam',
+  lancer: 'Nizəli atlı',
+  teppo: 'Teppo tüfəngçisi',
   elephant: 'Döyüş fili',
   kipchak: 'Qıpçaq atlısı',
   legionary: 'Legioner',
@@ -74,6 +78,9 @@ export interface CivLevel {
   text: string;
 }
 
+/** Hərbi, iqtisadi, müdafiə, manevr, dəniz */
+export type PlayStyle = 'military' | 'economy' | 'defense' | 'maneuver' | 'naval';
+
 export interface Civ {
   id: CivId;
   group: 'turk' | 'world';
@@ -84,6 +91,8 @@ export interface Civ {
   /** How the ruler is addressed: Sultan, Şah, Xan, Kraliça, Çar... */
   title: string;
   startTech: string;
+  /** How this nation plays: the computer picks its side of each research fork by this */
+  style: PlayStyle;
   /** commonTechId -> uniqueTechId */
   uniqueTechs: Record<string, string>;
   units: Partial<Record<UnitType, Partial<UnitStats>>>;
@@ -115,6 +124,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Atilla',
     title: 'Hökmdar',
     startTech: 'horsemanship',
+    style: 'maneuver',
     uniqueTechs: { archery: 'compositeBow', roads: 'nomadMarch' },
     units: {
       rider: { move: 3 },
@@ -146,6 +156,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Mete Xan',
     title: 'Tanhu',
     startTech: 'mining',
+    style: 'maneuver',
     uniqueTechs: { armor: 'decimalArmy', archery: 'whistlingArrow' },
     units: {
       rider: { hp: 11 },
@@ -175,6 +186,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Fatih Sultan Mehmet',
     title: 'Sultan',
     startTech: 'fishing',
+    style: 'military',
     uniqueTechs: { smithing: 'janissaryCorps', gunpowder: 'shahiCannon' },
     units: {
       rider: { hp: 11 },
@@ -206,6 +218,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Şah İsmayıl',
     title: 'Şah',
     startTech: 'qizilbashOrder',
+    style: 'economy',
     uniqueTechs: { trade: 'silkRoad', horsemanship: 'qizilbashOrder' },
     units: {
       rider: { attack: 3, hp: 11 },
@@ -235,6 +248,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Bilgə Xaqan',
     title: 'Xaqan',
     startTech: 'mining',
+    style: 'maneuver',
     uniqueTechs: { smithing: 'ironForge', armor: 'orkhonOath' },
     units: {
       rider: { hp: 11, defense: 2 },
@@ -263,6 +277,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Alp Arslan',
     title: 'Sultan',
     startTech: 'turkmenRaid',
+    style: 'military',
     uniqueTechs: { horsemanship: 'turkmenRaid', armor: 'ghulamGuard' },
     units: {
       horseArcher: { hp: 10, attack: 3 },
@@ -292,6 +307,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Əmir Teymur',
     title: 'Əmir',
     startTech: 'forestry',
+    style: 'military',
     uniqueTechs: { mounted: 'warElephants', walls: 'registan' },
     units: {
       catapult: { hp: 10, attack: 5 },
@@ -320,6 +336,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Batu Xan',
     title: 'Xan',
     startTech: 'kipchakHost',
+    style: 'economy',
     uniqueTechs: { horsemanship: 'kipchakHost', trade: 'yam' },
     units: {
       rider: { move: 3 },
@@ -351,6 +368,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Tomris',
     title: 'Kraliça',
     startTech: 'sakaHorse',
+    style: 'defense',
     uniqueTechs: { horsemanship: 'sakaHorse', armor: 'goldenArmor' },
     units: {
       rider: { hp: 11, attack: 3 },
@@ -382,6 +400,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Kir II',
     title: 'Şahənşah',
     startTech: 'farming',
+    style: 'economy',
     uniqueTechs: { archery: 'immortals', trade: 'royalRoad' },
     units: {
       archer: { hp: 11, attack: 3 },
@@ -390,7 +409,7 @@ export const CIVS: Record<CivId, Civ> = {
       rider: { hp: 9 },
     },
     shipName: 'Finikiya gəmisi',
-    strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol + ticarət qızılı', 'Kəndlərdən +3 qızıl'],
+    strengths: ['Ölümsüzlər (can 13) və güclü oxçular (hücum 3)', 'Şah yolu: yol, yolda +1 görüş, bağlı şəhərlər üsyanda da işləyir', 'Kəndlərdən +3 qızıl'],
     weakness: 'Atlılar zəif',
     villageReward: 3,
     commanders: [
@@ -412,6 +431,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Makedoniyalı İsgəndər',
     title: 'Kral',
     startTech: 'companions',
+    style: 'military',
     uniqueTechs: { horsemanship: 'companions', smithing: 'sarissa' },
     units: {
       rider: { attack: 3 },
@@ -440,6 +460,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Yuli Sezar',
     title: 'Diktator',
     startTech: 'mining',
+    style: 'defense',
     uniqueTechs: { roads: 'romanRoads', smithing: 'legion' },
     units: {
       warrior: { hp: 11, defense: 3 },
@@ -470,6 +491,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Napoleon Bonapart',
     title: 'İmperator',
     startTech: 'farming',
+    style: 'military',
     uniqueTechs: { smithing: 'imperialGuard', gunpowder: 'artilleryCorps' },
     units: {
       warrior: { attack: 1 },
@@ -501,13 +523,14 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Babur',
     title: 'Padşah',
     startTech: 'mansabdari',
+    style: 'military',
     uniqueTechs: { horsemanship: 'mansabdari', gunpowder: 'mughalArtillery' },
     units: {
       catapult: { attack: 5 },
       ship: { hp: 9 },
     },
     shipName: 'Qanq gəmisi',
-    strengths: ['Döyüş filləri əvvəldən açıq', 'Güclü top (hücum 5, Moğol artilleriyası +3)', 'Teymuri nəslindən: türk-fars mədəniyyəti'],
+    strengths: ['Döyüş filləri əvvəldən açıq', 'Güclü top (hücum 5), Fil topları: filin yanında top +2', 'Teymuri nəslindən: türk-fars mədəniyyəti'],
     weakness: 'Fillər yavaşdır',
     commanders: [
       'Humayun', 'Əkbər', 'Bayram Xan', 'Cahangir', 'Şah Cahan', 'Övrəngzeb', 'Mir Cumla', 'Man Sinqh', 'Asaf Xan', 'Əbdürrəhim Xan-i Xanan', 'Mirzə Əziz Koka', 'Raca Todar Mal', 'Mahabat Xan', 'Şaista Xan', 'Zülfüqar Xan Nüsrət Cəng',
@@ -528,6 +551,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Şivaji',
     title: 'Çatrapati',
     startTech: 'bargiri',
+    style: 'defense',
     uniqueTechs: { horsemanship: 'bargiri', walls: 'hillForts' },
     units: {
       rider: { move: 3, hp: 9 },
@@ -555,6 +579,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'I Pyotr',
     title: 'Çar',
     startTech: 'cossackHost',
+    style: 'defense',
     uniqueTechs: { horsemanship: 'cossackHost', sailing: 'balticFleet' },
     units: {
       warrior: { hp: 12 },
@@ -583,6 +608,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'V Karl',
     title: 'İmperator',
     startTech: 'fishing',
+    style: 'naval',
     uniqueTechs: { smithing: 'tercio', sailing: 'armada' },
     units: {
       spearman: { attack: 2 },
@@ -610,6 +636,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Böyük Fridrix',
     title: 'Kral',
     startTech: 'mining',
+    style: 'military',
     uniqueTechs: { smithing: 'prussianDrill', armor: 'obliqueOrder' },
     units: {
       spearman: { defense: 3 },
@@ -637,6 +664,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'I Elizabet',
     title: 'Kraliça',
     startTech: 'forestry',
+    style: 'naval',
     uniqueTechs: { archery: 'longbow', sailing: 'royalNavy' },
     units: {
       ship: { hp: 12 },
@@ -664,6 +692,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Qin Şi Huanq',
     title: 'İmperator',
     startTech: 'farming',
+    style: 'defense',
     uniqueTechs: { archery: 'chukonuTech', walls: 'greatWall' },
     units: {
       archer: { hp: 11 },
@@ -691,6 +720,7 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Çingiz Xan',
     title: 'Böyük Xan',
     startTech: 'keshikGuard',
+    style: 'maneuver',
     uniqueTechs: { horsemanship: 'keshikGuard', siege: 'siegeEngineers' },
     units: {
       horseArcher: { move: 3 },
@@ -719,13 +749,14 @@ export const CIVS: Record<CivId, Civ> = {
     king: 'Oda Nobunaqa',
     title: 'Daymyo',
     startTech: 'mining',
+    style: 'military',
     uniqueTechs: { smithing: 'bushido', gunpowder: 'tanegashima' },
     units: {
       warrior: { attack: 3 },
       ship: { hp: 10 },
     },
     shipName: 'Atakebune',
-    strengths: ['Samuray: ən güclü piyada (hücum 4)', 'Döyüşçülər hücum 3', 'Tanegaşima tüfəngləri: toplar +2'],
+    strengths: ['Samuray: ən güclü piyada (hücum 4)', 'Döyüşçülər hücum 3', 'Tanegaşima: Teppo tüfəngçisi (hücum 3, məsafə 2)'],
     weakness: 'Atlılar zəif',
     commanders: [
       'Toyotomi Hideyoşi', 'Tokuqava İeyasu', 'Takeda Şinqen', 'Uesuqi Kenşin', 'Akeçi Mitsuhide', 'Şibata Katsuie', 'Maeda Toşiie', 'Date Masamune', 'Oda Nobutada', 'Kato Kiyomasa', 'Konişi Yukinaqa', 'Honda Tadakatsu', 'Sanada Yukimura', 'Şimazu Yoşihiro', 'İi Naomasa',

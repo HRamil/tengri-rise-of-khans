@@ -85,6 +85,8 @@ export type UnitType =
   | 'sakaArcher' // Saka atlı oxçusu (Massagetlər)
   | 'cossack' // Kazak (Rusiya)
   | 'conquistador' // Konkistador (İspaniya)
+  | 'lancer' // Nizəli atlı (Üzəngi ilə, hamıda)
+  | 'teppo' // Teppo tüfəngçisi (Yaponiya, Tanegaşima)
   | 'grenadier' // Qrenadir (Prussiya)
   | 'bargir' // Bargir atlısı (Maratha)
   | 'longbowman' // Uzun yaylı oxçu (İngiltərə)
@@ -119,6 +121,8 @@ export interface Unit {
   attacked: boolean;
   /** Spawned this round — cannot act */
   fresh: boolean;
+  /** Fit verən ox: hit by a whistling arrow — one move less in this round (the round number) */
+  slowedRound?: number;
   /** Soldiers on board (ships only). They are off the map until they land. */
   cargo?: Unit[];
 }
@@ -149,6 +153,8 @@ export interface Player {
   lastLostTo?: string;
   /** Online team mode: players with the same team are allies for the whole game */
   team?: number;
+  /** Online: a person who left can hand their seat to the computer ('bot') and take it back. Missing = 'human'. */
+  controlledBy?: 'human' | 'bot';
 }
 
 /** war = default; peace = no fighting; alliance = no fighting + shared sight + shared victory */
@@ -226,6 +232,8 @@ export type Order =
   | { kind: 'assign'; x: number; y: number; on: boolean }
   /** Raise a building one level (needs that level's tech) */
   | { kind: 'upgrade'; x: number; y: number }
+  /** a boat -> war ship, or war ship -> big ship, in its own port */
+  | { kind: 'upgradeShip'; unitId: string }
   /** A soldier steps onto a ship next to it */
   | { kind: 'embark'; unitId: string; shipId: string }
   /** A soldier steps off a ship onto a land tile next to it */
@@ -265,6 +273,7 @@ export type GameEvent =
   | { kind: 'research'; playerId: string; techId: string }
   | { kind: 'assign'; playerId: string; x: number; y: number; on: boolean }
   | { kind: 'upgrade'; playerId: string; x: number; y: number; level: number }
+  | { kind: 'upgradeShip'; playerId: string; unitId: string; to: UnitType }
   | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
   | { kind: 'commander'; playerId: string; unitId: string; name: string }
   | { kind: 'kingDied'; playerId: string }
@@ -323,6 +332,13 @@ export interface GameState {
   /** Online team mode: alliances are fixed by team for the whole game */
   teamMode?: boolean;
   diplomacy?: Diplomacy;
+  /**
+   * Who acts first, second… Drawn by lot (numbers 1…N) when the game starts and never changed;
+   * knocked-out players are taken out. Missing = older save (made once from the player list).
+   */
+  turnOrder?: string[];
+  /** The number (1…N) each player drew for the order; 1 acts first */
+  turnDraw?: Record<string, number>;
   /** Events of the last resolved round (for replay) */
   lastEvents: GameEvent[];
 }

@@ -50,6 +50,8 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
       return t('{p}: {b} tikildi', { p, b: buildingName(e.building) });
     case 'assign':
       return `👨‍🌾 ${e.on ? t('{p}: kəndli işə göndərildi', { p }) : t('{p}: kəndli geri çağırıldı', { p })}`;
+    case 'upgradeShip':
+      return `⛵ ${t('{p}: gəmi böyüdü — {u}', { p, u: unitName(e.to) })}`;
     case 'upgrade': {
       const b = after.tiles[e.y * after.width + e.x]?.building;
       return `⏫ ${t('{p}: {b} {ord} səviyyəyə yüksəldi', { p, b: b ? buildingName(b.type) : t('bina'), ord: ordinalAz(e.level), n: e.level })}`;

@@ -731,6 +731,8 @@ export const UNIT_EMBLEM: Record<Unit['type'], Emblem> = {
   ghulam: 'shield',
   elephant: 'elephant',
   kipchak: 'horse',
+  lancer: 'spear',
+  teppo: 'musket',
   legionary: 'shield',
   guard: 'musket',
   phalanx: 'spear',
@@ -750,7 +752,7 @@ export const UNIT_EMBLEM: Record<Unit['type'], Emblem> = {
 
 export const ELITE: Unit['type'][] = [
   'janissary', 'qizilbash', 'boru', 'ghulam', 'elephant', 'kipchak', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher',
-  'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai', 'commander',
+  'cossack', 'conquistador', 'grenadier', 'bargir', 'longbowman', 'chukonu', 'keshik', 'samurai', 'teppo', 'commander',
 ];
 
 /** White emblem drawn in a 24x24 box centred at 0,0 */
@@ -1282,6 +1284,7 @@ const UNIT_COAT: Partial<Record<Unit['type'], keyof typeof COATS>> = {
   boru: 'grey',
   ghulam: 'black',
   kipchak: 'dun',
+  lancer: 'grey',
   sakaArcher: 'chestnut',
   cossack: 'black',
   conquistador: 'grey',
@@ -1400,6 +1403,8 @@ export const FIGURES: Record<Unit['type'] | 'villager', FigureSpec> = {
   ghulam: { mount: 'horse', hat: 'spike', weapon: 'sword', shield: 'round' },
   elephant: { mount: 'elephant', hat: 'fur', weapon: 'spear' },
   kipchak: { mount: 'horse', hat: 'fur', weapon: 'sword' },
+  lancer: { mount: 'horse', hat: 'helmet', weapon: 'spear', shield: 'round' },
+  teppo: { hat: 'helmet', weapon: 'musket' },
   legionary: { hat: 'crest', weapon: 'sword', shield: 'rect' },
   guard: { hat: 'bicorne', weapon: 'musket' },
   phalanx: { hat: 'crest', weapon: 'spear', shield: 'round' },

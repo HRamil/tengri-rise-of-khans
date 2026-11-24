@@ -1,0 +1,45 @@
+; Tengri: Rise of Khans — Godot 4 client (3D map, camera, units, effects).
+; Compatibility renderer (OpenGL ES 3 / WebGL 2): one path for weak Android phones, Windows and the web.
+
+config_version=5
+
+[application]
+
+config/name="Tengri: Rise of Khans"
+config/description="Turn-based tile strategy (Polytopia-like rules) with a 3D map."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+run/max_fps=60
+boot_splash/bg_color=Color(0.07, 0.09, 0.2, 1)
+
+[autoload]
+
+Settings="*res://scripts/settings.gd"
+FxPool="*res://scripts/fx_pool.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+window/vsync/vsync_mode=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[physics]
+
+common/physics_ticks_per_second=30
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+environment/defaults/default_clear_color=Color(0.79, 0.84, 0.87, 1)

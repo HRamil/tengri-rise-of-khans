@@ -19,6 +19,7 @@ const ORDER: (UnitType | "villager")[] = [
   "archer",
   "rider",
   "horseArcher",
+  "lancer",
   "catapult",
   "boat",
   "ship",
@@ -42,6 +43,7 @@ const ORDER: (UnitType | "villager")[] = [
   "chukonu",
   "keshik",
   "samurai",
+  "teppo",
   "commander",
   "king",
 ];

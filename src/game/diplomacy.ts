@@ -87,6 +87,11 @@ export function executeOffer(s: GameState, o: Offer, setOwner: (cityId: string, 
   if (why) return why;
   hand(s, from, to, o.give, setOwner);
   hand(s, to, from, o.want, setOwner);
+  // Qızıl Orda: tribute (gold handed over in a peace) +50%
+  if (o.treaty === 'peace') {
+    if (to.civId === 'goldenHorde' && o.give.gold) to.resources.gold += Math.floor(o.give.gold / 2);
+    if (from.civId === 'goldenHorde' && o.want.gold) from.resources.gold += Math.floor(o.want.gold / 2);
+  }
   if (o.treaty === 'peace' && relation(s, o.from, o.to) === 'war') setRelation(s, o.from, o.to, 'peace');
   if (o.treaty === 'alliance') setRelation(s, o.from, o.to, 'alliance');
   return undefined;
