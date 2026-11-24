@@ -1,30 +1,44 @@
 extends Node3D
 ## A game against the computer on the real rules (engine/*.gd, equal to the TS engine).
-## Tap your unit → lit tiles: tap one to move there, tap an enemy in range to attack, tap the unit
-## again on a town to capture it. Tap your town to train a soldier. "Turu bitir" ends the round:
-## the computer plans on a worker thread, so the screen never freezes.
-## First playable version: the full HUD (research tree, diplomacy, buildings) comes next.
+## Tap a tile → the sheet below shows what is there and every order you can give.
+## Your unit: lit tiles = where it can go, tap one to walk, tap an enemy to attack.
+## Orders are tried on a copy of the state first (like the app); "↶" takes the last one back.
+## "Turu bitir": the computer plans and the round is resolved on a worker thread (no freeze),
+## then the round is played back: moves, fights and captures you could see.
 
 const ME := "p0"
-const PREF := ["rider", "archer", "spearman", "warrior", "horseArcher", "catapult"]
+const STEP := 0.32 ## seconds per replay step
 
 var state: Dictionary ## the true state at the start of this round
-var plan: Dictionary ## state with my orders of this round already applied (what I see)
+var plan: Dictionary ## the state with my orders of this round applied (what I see)
 var orders: Array = []
 var map: GameMap
 var rig: CameraRig
 var units := {} ## unit id -> UnitView
 var selected_id := ""
+var selected_tile := Vector2i(-1, -1)
 var reach := {} ## "x,y" -> moves left (Rules.reachable)
 var busy := false
+var _vis := {}
 var _marks: MultiMeshInstance3D
 var _ring: MeshInstance3D
-var _top: Label
-var _msg: Label
-var _end_btn: Button
-var _research_btn: Button
-var _villager_btn: Button
+var _ui: Control
+var _top_res: Label
+var _top_info: Label
+var _sheet: PanelContainer
+var _sheet_body: Control
+var _toast: Label
+var _btn_end: Button
+var _btn_undo: Button
+var _btn_dip: Button
+var _btn_tech: Button
+var _screen: Control
+var _screen_kind := ""
 var _thread: Thread
+var _replay: Array = [] ## frames still to show
+var _replay_t := 0.0
+var _replay_final: Dictionary
+var _skip: Button
 
 
 func _ready() -> void:
@@ -44,9 +58,15 @@ func _ready() -> void:
 	others.shuffle()
 	for i in 3:
 		opts.players.append({"civId": others[i], "isAI": true})
-	state = MapGen.new_game(opts)
-	_new_round()
+	start(MapGen.new_game(opts))
+
+
+## Begin with a state (a new game or a loaded one)
+func start(s: Dictionary) -> void:
+	state = s
 	_markers()
+	_hud()
+	_new_round()
 	rig = CameraRig.new()
 	add_child(rig)
 	var r := map.grid.world_rect()
@@ -55,11 +75,10 @@ func _ready() -> void:
 	rig.max_distance = clampf(maxf(r.size.x, r.size.y) * 1.2, 12.0, 40.0)
 	rig.tapped.connect(_on_tap)
 	for c in Rules.cities_of(state, ME):
-		rig.focus_on(map.grid.to_world(Vector2i(c.x, c.y)))
+		if c.isCapital:
+			rig.focus_on(map.grid.to_world(Vector2i(c.x, c.y)))
 	rig.distance = 9.0
 	rig.snap()
-	_hud()
-	_refresh_hud()
 
 
 func _world() -> void:
@@ -79,183 +98,200 @@ func _world() -> void:
 	add_child(sun)
 
 
-## A new round begins: my plan starts as a copy of the true state
-func _new_round() -> void:
-	plan = Turn.clone(state)
-	for id in plan.units:
-		var u: Dictionary = plan.units[id]
+# ---------- the plan of this round ----------
+
+
+func _fresh_plan() -> Dictionary:
+	var p := Turn.clone(state)
+	for id in p.units:
+		var u: Dictionary = p.units[id]
 		u.startX = u.x
 		u.startY = u.y
 		u.moved = false
 		u.attacked = false
+	return p
+
+
+func _new_round() -> void:
+	plan = _fresh_plan()
 	orders = []
 	selected_id = ""
+	selected_tile = Vector2i(-1, -1)
 	_redraw()
 
 
-## Map and units drawn from the plan
+## Try an order on my plan; keep it only if it works. Returns true when it was kept.
+func order(o: Dictionary) -> bool:
+	if busy:
+		return false
+	var ev := []
+	var before := Turn.clone(plan)
+	Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
+	for e in ev:
+		if e.kind == "fail":
+			say(I18n.t(e.text, e.get("params", {})))
+			plan = before
+			_refresh()
+			return false
+	orders.append(o)
+	say(_event_line(ev))
+	_redraw()
+	if o.kind == "move" or o.kind == "attack":
+		_animate_events(ev, before)
+	return true
+
+
+## Take the last order back: the plan is made again from the round's start
+func undo() -> void:
+	if busy or orders.is_empty():
+		return
+	orders.pop_back()
+	var keep := orders.duplicate()
+	plan = _fresh_plan()
+	orders = []
+	for o in keep:
+		var ev := []
+		Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
+		orders.append(o)
+	selected_id = ""
+	say(I18n.t("Geri alındı"))
+	_redraw()
+
+
+func train_villager(city_id: String) -> void:
+	if order({"kind": "trainVillager", "cityId": city_id}):
+		# put the new villager to work right away on an idle building
+		for t in plan.tiles:
+			var b = t.get("building")
+			if t.get("owner") == ME and b != null and not b.worked and Rules.is_workplace(b.type):
+				order({"kind": "assign", "x": t.x, "y": t.y, "on": true})
+				break
+
+
+func sees(c: Vector2i) -> bool:
+	return _vis.has(c.y * int(plan.width) + c.x)
+
+
+func explored(c: Vector2i) -> bool:
+	var e: Array = Rules.player(plan, ME).explored
+	var i := c.y * int(plan.width) + c.x
+	return i < e.size() and e[i] == 1
+
+
+# ---------- drawing ----------
+
+
 func _redraw() -> void:
-	map.load_data(StateView.to_map(plan))
-	_sync_units()
+	_vis = Rules.visible_tiles(plan, ME)
+	map.load_data(StateView.to_map(plan, ME))
+	_sync_units(plan)
+	_refresh()
 
 
-func _sync_units() -> void:
+func _refresh() -> void:
+	_refresh_hud()
+	_refresh_sheet()
+	if _screen != null:
+		open_screen(_screen_kind)
+	if selected_id != "" and plan.units.has(selected_id):
+		var u: Dictionary = plan.units[selected_id]
+		_show_reach({} if u.moved or u.fresh else Rules.reachable(plan, u))
+	else:
+		selected_id = ""
+		_show_reach({})
+
+
+func _sync_units(s: Dictionary, vis := _vis) -> void:
 	for id in units.keys():
-		if not plan.units.has(id):
+		if not s.units.has(id):
 			units[id].queue_free()
 			units.erase(id)
-	for id in plan.units:
-		var u: Dictionary = plan.units[id]
+	for id in s.units:
+		var u: Dictionary = s.units[id]
 		var at := Vector2i(u.x, u.y)
+		var v: UnitView
 		if not units.has(id):
-			var v := UnitView.new()
+			v = UnitView.new()
 			add_child(v)
-			var p := Rules.player(plan, u.owner)
+			var p := Rules.player(s, u.owner)
 			v.setup(id, u.type, u.owner, Color(p.color), at, map)
-			v.position = _stand(at)
+			v.position = _stand(s, at)
 			units[id] = v
 		else:
-			var v: UnitView = units[id]
+			v = units[id]
 			if not v.is_walking():
 				v.tile = at
-				v.position = _stand(at)
+				v.position = _stand(s, at)
+		v.visible = u.owner == ME or vis.has(at.y * int(s.width) + at.x)
+		_hp_label(v, u, Rules.unit_stats(s, u).hp)
+
+
+func _hp_label(v: UnitView, u: Dictionary, max_hp: int) -> void:
+	var l: Label3D = v.get_node_or_null("hp")
+	if l == null:
+		l = Label3D.new()
+		l.name = "hp"
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.font_size = 36
+		l.pixel_size = 0.004
+		l.outline_size = 8
+		l.position = Vector3(0, 0.72, 0)
+		v.add_child(l)
+	var hurt: bool = u.hp < max_hp
+	var cargo: int = u.get("cargo", []).size()
+	l.visible = hurt or cargo > 0
+	l.text = ("❤%d" % u.hp if hurt else "") + (" ⛵%d" % cargo if cargo else "")
+	var f := float(u.hp) / maxf(1, max_hp)
+	l.modulate = UiKit.OK if f > 0.6 else (UiKit.GOLD if f > 0.3 else UiKit.DANGER)
 
 
 ## Where a unit stands on a tile: in a town, at its front edge, so the houses don't hide it
-func _stand(at: Vector2i) -> Vector3:
+func _stand(s: Dictionary, at: Vector2i) -> Vector3:
 	var p := map.grid.to_world(at, map.top_at(at))
-	if Rules.city_at(plan, at.x, at.y) != null:
+	if Rules.city_at(s, at.x, at.y) != null:
 		p += Vector3(0.0, 0.0, 0.36)
 	return p
 
 
-# ---------- orders ----------
-
-
-## Try an order on my plan; keep it only if it works (like the computer does)
-func _order(o: Dictionary) -> bool:
-	var ev := []
-	Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
-	for e in ev:
-		if e.kind == "fail":
-			_say(_t(e.text, e.get("params", {})))
-			return false
-	orders.append(o)
-	_say("")
-	return true
-
-
-func _t(text: String, params: Dictionary) -> String:
-	for k in params:
-		var v := String(params[k])
-		if v.begins_with("@tech:"):
-			v = Data.all_techs[v.substr(6)].name
-		text = text.replace("{" + k + "}", v)
-	return text
+# ---------- taps ----------
 
 
 func _on_tap(screen_pos: Vector2) -> void:
-	if busy:
+	if busy or _screen != null:
 		return
 	var c := map.grid.from_world(rig.ground_point(screen_pos))
 	if not map.grid.in_bounds(c):
-		_select("")
+		select_tile(Vector2i(-1, -1))
 		return
+	tap_tile(c)
+
+
+## A tap on a tile (also used by tests)
+func tap_tile(c: Vector2i) -> void:
 	var key := "%d,%d" % [c.x, c.y]
 	var here = Rules.unit_at(plan, c.x, c.y)
 	var sel = plan.units.get(selected_id)
-	if sel != null:
-		# attack an enemy in range
-		if here != null and here.owner != ME and Diplomacy.hostile(plan, ME, here.owner):
-			if _order({"kind": "attack", "unitId": sel.id, "targetId": here.id}):
-				_after_action()
+	if sel != null and sel.owner == ME:
+		if here != null and here.owner != ME and sees(c) and Diplomacy.hostile(plan, ME, here.owner) and not sel.attacked:
+			order({"kind": "attack", "unitId": sel.id, "targetId": here.id})
 			return
-		# capture: tap the unit itself while it stands on a town that is not mine
-		if here != null and here.id == sel.id:
-			var city = Rules.city_at(plan, c.x, c.y)
-			if city != null and city.get("owner") != ME:
-				if _order({"kind": "capture", "unitId": sel.id}):
-					_say("%s tutuldu!" % city.name)
-					_redraw()
-				_select("")
-				return
-		# move to a lit tile
-		if reach.has(key):
-			var from := Vector2i(sel.x, sel.y)
-			if _order({"kind": "move", "unitId": sel.id, "x": c.x, "y": c.y}):
-				var v: UnitView = units.get(sel.id)
-				if v != null:
-					v.walk(_path(from, Vector2i(plan.units[sel.id].x, plan.units[sel.id].y)))
-				_select("")
-				_refresh_hud()
+		if reach.has(key) and here == null:
+			var id: String = sel.id
+			if order({"kind": "move", "unitId": id, "x": c.x, "y": c.y}) and plan.units.has(id):
+				select_tile(Vector2i(plan.units[id].x, plan.units[id].y))
 			return
-	if here != null and here.owner == ME:
-		_select(here.id)
-		return
-	# my town without a unit on it: train a soldier
-	var town = Rules.city_at(plan, c.x, c.y)
-	if town != null and town.get("owner") == ME:
-		_train(town)
-		return
-	_select("")
+	select_tile(c)
 
 
-func _after_action() -> void:
-	_select("")
-	_redraw()
-	_refresh_hud()
-
-
-func _train(town: Dictionary) -> void:
-	var p := Rules.player(plan, ME)
-	var can := Rules.trainable_units(plan, p, town)
-	for t in PREF:
-		if can.has(t) and Rules.can_afford(p.resources, Rules.unit_cost(p, t)):
-			if _order({"kind": "train", "cityId": town.id, "unitType": t}):
-				_say("%s: %s hazırlandı" % [town.name, Data.units.names[t]])
-				_after_action()
-			return
-	_say("%s: resurs çatmır" % town.name)
-
-
-## Tiles from one tile to another through the lit tiles (for the walk animation)
-func _path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var ok := {from: true}
-	for k in reach:
-		var xy := Turn._xy(k)
-		ok[Vector2i(xy[0], xy[1])] = true
-	var came := {from: from}
-	var q: Array[Vector2i] = [from]
-	while q.size():
-		var c: Vector2i = q.pop_front()
-		if c == to:
-			break
-		for n in map.grid.neighbors(c):
-			if ok.has(n) and not came.has(n):
-				came[n] = c
-				q.append(n)
-	var out: Array[Vector2i] = []
-	if not came.has(to):
-		return [to]
-	var c := to
-	while c != from:
-		out.push_front(c)
-		c = came[c]
-	return out
-
-
-func _select(id: String) -> void:
-	selected_id = id
-	var u = plan.units.get(id)
-	if u == null:
-		_ring.visible = false
-		_show_reach({})
-		return
-	_ring.visible = true
-	_ring.position = map.grid.to_world(Vector2i(u.x, u.y), map.top_at(Vector2i(u.x, u.y)) + 0.03)
-	_show_reach({} if u.moved or u.fresh else Rules.reachable(plan, u))
-	var st := Rules.unit_stats(plan, u)
-	_say("%s · can %d/%d · hücum %d · müdafiə %d" % [u.get("name", Data.units.names[u.type]), u.hp, st.hp, st.attack, st.defense])
+func select_tile(c: Vector2i) -> void:
+	selected_tile = c
+	var u = Rules.unit_at(plan, c.x, c.y) if map.grid.in_bounds(c) and sees(c) else null
+	selected_id = u.id if u != null and u.owner == ME else ""
+	_refresh()
+	_ring.visible = map.grid.in_bounds(c)
+	if _ring.visible:
+		_ring.position = (_stand(plan, c) if u != null else map.grid.to_world(c, map.top_at(c))) + Vector3(0, 0.03, 0)
 
 
 func _show_reach(r: Dictionary) -> void:
@@ -269,99 +305,197 @@ func _show_reach(r: Dictionary) -> void:
 		var xy := Turn._xy(k)
 		var c := Vector2i(xy[0], xy[1])
 		mm.set_instance_transform(i, Transform3D(Basis(), map.grid.to_world(c, map.top_at(c) + 0.012)))
-		mm.set_instance_color(i, Color(1.0, 0.9, 0.5, 0.45))
+		mm.set_instance_color(i, Color(0.55, 0.95, 0.45, 0.45))
 		i += 1
 	mm.visible_instance_count = n
 
 
-# ---------- end of round ----------
+# ---------- end of round and replay ----------
 
 
-func _end_turn() -> void:
+func end_turn() -> void:
 	if busy or state.over:
 		return
 	busy = true
-	_select("")
-	_say("Rəqiblər düşünür…")
+	select_tile(Vector2i(-1, -1))
+	close_screen()
+	say(I18n.t("Rəqiblər düşünür…"))
 	_refresh_hud()
-	# the research trees are cached on first use: fill the cache here, not on the worker thread
 	for p in state.players:
-		Data.tree_for(p.civId)
+		Data.tree_for(p.civId) # filled here: the cache is not written from the worker thread
 	var mine := orders.duplicate(true)
-	var start := Turn.clone(state)
+	var start_state := Turn.clone(state)
 	_thread = Thread.new()
-	_thread.start(func() -> Dictionary:
+	_thread.start(func() -> Array:
 		var all := {ME: mine}
-		for p in start.players:
+		for p in start_state.players:
 			if p.alive and p.isAI:
-				all[p.id] = AI.plan(start, p.id)
-		return Turn.resolve_round(start, all))
-	set_process(true)
+				all[p.id] = AI.plan(start_state, p.id)
+		var frames := []
+		var next := Turn.resolve_round(start_state, all, frames)
+		return [next, frames])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _thread != null and not _thread.is_alive():
-		var next: Dictionary = _thread.wait_to_finish()
+		var res: Array = _thread.wait_to_finish()
 		_thread = null
-		state = next
-		busy = false
-		_new_round()
-		_refresh_hud()
-		_say(_round_summary())
+		_start_replay(res[0], res[1])
+	if _replay_final.size():
+		_replay_t -= delta
+		if _replay_t <= 0.0:
+			_replay_step()
 	if selected_id != "" and _ring.visible and units.has(selected_id):
 		_ring.position = units[selected_id].position + Vector3(0, 0.03, 0)
+
+
+func _start_replay(next: Dictionary, frames: Array) -> void:
+	_replay_final = next
+	_replay = frames
+	_replay_t = 0.0
+	_skip.visible = true
+	say(I18n.t("Tur oynanır…"))
+
+
+## One step of the round's replay: only steps something of ours could see are shown
+func _replay_step() -> void:
+	var evs: Array = _replay_final.lastEvents
+	var prev := plan
+	while _replay.size():
+		var f: Dictionary = _replay.pop_front()
+		var fs: Dictionary = f.state
+		var e = evs[f.events - 1] if f.events > 0 and f.events <= evs.size() else null
+		var vis := Rules.visible_tiles(fs, ME)
+		if e == null or not _event_seen(fs, e, vis):
+			continue
+		_vis = vis
+		plan = fs
+		if Turn.TILE_EVENTS.has(e.kind):
+			map.load_data(StateView.to_map(fs, ME))
+		_sync_units(fs, vis)
+		if e.kind == "move":
+			_animate_events([e], prev)
+		say(_event_line([e], fs))
+		_replay_t = STEP
+		return
+	_finish_replay()
+
+
+func _event_seen(fs: Dictionary, e: Dictionary, vis: Dictionary) -> bool:
+	if e.kind == "phase" or e.kind == "fail":
+		return false
+	if e.get("playerId") == ME:
+		return true
+	var w: int = fs.width
+	for k in ["from", "to"]:
+		var p = e.get(k)
+		if p is Array and vis.has(int(p[1]) * w + int(p[0])):
+			return true
+	if e.has("x") and vis.has(int(e.y) * w + int(e.x)):
+		return true
+	if e.get("cityId") and fs.cities.has(e.cityId):
+		var c: Dictionary = fs.cities[e.cityId]
+		return vis.has(int(c.y) * w + int(c.x))
+	if e.kind == "attack":
+		return e.targetOwner == ME
+	return e.kind in ["kingDied", "eliminated", "deal", "war", "offer"]
+
+
+func skip_replay() -> void:
+	_replay.clear()
+	_finish_replay()
+
+
+func _finish_replay() -> void:
+	if _replay_final.is_empty():
+		return
+	state = _replay_final
+	_replay_final = {}
+	_skip.visible = false
+	busy = false
+	_new_round()
+	say(_round_summary())
+
+
+## Walk the units of these move events (start excluded); s = the state before the moves
+func _animate_events(ev: Array, s: Dictionary) -> void:
+	for e in ev:
+		if e.kind != "move" or not units.has(e.unitId):
+			continue
+		var v: UnitView = units[e.unitId]
+		var from := Vector2i(e.from[0], e.from[1])
+		var to := Vector2i(e.to[0], e.to[1])
+		var path: Array[Vector2i] = []
+		var c := from
+		while c != to:
+			c += Vector2i(signi(to.x - c.x), signi(to.y - c.y))
+			path.append(c)
+		v.position = _stand(s, from)
+		v.tile = from
+		v.walk(path)
+
+
+func _event_line(ev: Array, s := {}) -> String:
+	if s.is_empty():
+		s = plan
+	for i in range(ev.size() - 1, -1, -1):
+		var e: Dictionary = ev[i]
+		var pl = Rules.find_player(s, e.get("playerId", ""))
+		var who := I18n.player_name(pl) if pl != null else ""
+		match e.kind:
+			"attack":
+				return I18n.t("{p}: hücum — {d} zərər", {"p": who, "d": e.damage}) + (" · " + I18n.t("düşmən həlak oldu") if e.killed else "")
+			"capture":
+				return I18n.t("{p} {c} şəhərini tutdu", {"p": who, "c": s.cities[e.cityId].name})
+			"train":
+				return I18n.t("{p}: yeni əsgər", {"p": who})
+			"trainVillager":
+				return I18n.t("{p}: yeni kəndli", {"p": who})
+			"build":
+				return I18n.t("{p}: {b} tikildi", {"p": who, "b": I18n.building_name(e.building)})
+			"research":
+				return I18n.t("{p}: {t} araşdırıldı", {"p": who, "t": I18n.tech_name(e.techId)})
+			"levelUp":
+				return I18n.t("{c} böyüdü: səviyyə {n}", {"c": s.cities[e.cityId].name, "n": e.level})
+			"raid":
+				return I18n.t("{p}: basqın", {"p": who})
+			"kingDied":
+				return I18n.t("{p} hökmdarını itirdi!", {"p": who})
+			"war":
+				return I18n.t("{p} müharibə elan etdi", {"p": who})
+			"offer":
+				return I18n.t("{p}: təklif göndərildi", {"p": who})
+			"deal":
+				return I18n.t("Razılaşma: {t}", {"t": e.text}) if e.accepted else I18n.t("Təklif rədd edildi")
+			"commander":
+				return I18n.t("Yeni sərkərdə: {n}", {"n": e.name})
+	return ""
 
 
 func _round_summary() -> String:
 	if state.over:
 		var w = state.get("winner")
-		return "Oyun bitdi: %s qalib gəldi" % (Rules.player(state, w).name if w != null else "heç kim")
-	var lines := PackedStringArray()
-	for e in state.lastEvents:
-		match e.kind:
-			"capture":
-				if e.playerId != ME:
-					lines.append("%s %s şəhərini tutdu" % [Rules.player(state, e.playerId).name, state.cities[e.cityId].name])
-			"kingDied":
-				lines.append("%s hökmdarını itirdi!" % Rules.player(state, e.playerId).name)
-			"attack":
-				if e.targetOwner == ME and e.killed:
-					lines.append("Vahidin həlak oldu")
-	return "Tur %d" % state.round + ("" if lines.is_empty() else " · " + " · ".join(lines))
+		var name := I18n.player_name(Rules.player(state, w)) if w != null else "—"
+		return I18n.t("Oyun bitdi: {p} qalib gəldi", {"p": name})
+	return I18n.t("Tur {n}", {"n": state.round})
 
 
-# ---------- simple research and villagers ----------
+# ---------- screens ----------
 
 
-func _research() -> void:
-	var p := Rules.player(plan, ME)
-	var best = null
-	var best_cost := 1 << 30
-	for id in Rules.available_techs(p):
-		var cost := Data.tech_cost(Data.all_techs[id], Rules.cities_of(plan, ME).size(), p.civId, p.techs)
-		if cost < best_cost:
-			best_cost = cost
-			best = id
-	if best == null:
-		return _say("Araşdırılacaq bir şey qalmayıb")
-	if _order({"kind": "research", "techId": best}):
-		_say("Araşdırıldı: %s" % Data.all_techs[best].name)
-	_refresh_hud()
+func open_screen(kind: String) -> void:
+	if _screen != null:
+		_screen.queue_free()
+	_screen_kind = kind
+	_screen = Screens.research(self) if kind == "research" else Screens.diplomacy(self)
+	_ui.add_child(_screen)
 
 
-func _villager() -> void:
-	var cs := Rules.cities_of(plan, ME)
-	if cs.is_empty():
-		return
-	if _order({"kind": "trainVillager", "cityId": cs[0].id}):
-		# put the new villager to work on the first idle building
-		for t in plan.tiles:
-			var b = t.get("building")
-			if t.get("owner") == ME and b != null and not b.worked and Rules.is_workplace(b.type):
-				_order({"kind": "assign", "x": t.x, "y": t.y, "on": true})
-				break
-		_say("Kəndli hazırlandı")
-	_refresh_hud()
+func close_screen() -> void:
+	if _screen != null:
+		_screen.queue_free()
+	_screen = null
+	_screen_kind = ""
 
 
 # ---------- HUD ----------
@@ -370,83 +504,112 @@ func _villager() -> void:
 func _hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var theme := Theme.new()
-	var font := FontFile.new()
-	font.load_dynamic_font("res://fonts/Commissioner_500Medium.ttf")
-	theme.default_font = font
-	theme.default_font_size = 18
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = theme
-	layer.add_child(root)
-	var bar := PanelContainer.new()
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.add_theme_stylebox_override("panel", _box(Color("1b2246")))
-	root.add_child(bar)
-	_top = Label.new()
-	_top.add_theme_color_override("font_color", Color("f3e9d2"))
-	bar.add_child(_top)
+	_ui = Control.new()
+	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.theme = UiKit.theme()
+	layer.add_child(_ui)
+
+	var top := PanelContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 0))
+	_ui.add_child(top)
+	var tv := VBoxContainer.new()
+	top.add_child(tv)
+	_top_res = UiKit.label("", 24, UiKit.TEXT, true)
+	tv.add_child(_top_res)
+	_top_info = UiKit.label("", 19, UiKit.DIM)
+	tv.add_child(_top_info)
+
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(bottom)
-	_msg = Label.new()
-	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_msg.add_theme_color_override("font_color", Color("121733"))
-	_msg.add_theme_font_size_override("font_size", 17)
-	bottom.add_child(_msg)
+	bottom.add_theme_constant_override("separation", 8)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(bottom)
+	_toast = UiKit.label("", 20, UiKit.ON_GOLD, true)
+	_toast.add_theme_stylebox_override("normal", UiKit.box(Color(0.95, 0.91, 0.82, 0.92), 12))
+	_toast.visible = false
+	bottom.add_child(_toast)
+	_skip = UiKit.button(I18n.t("Keç") + " ⏩", skip_replay)
+	_skip.visible = false
+	bottom.add_child(_skip)
+	_sheet = PanelContainer.new()
+	_sheet.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.LINE))
+	_sheet.visible = false
+	bottom.add_child(_sheet)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sheet.add_child(sc)
+	_sheet_body = MarginContainer.new()
+	_sheet_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_sheet_body)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bottom.add_child(row)
-	_research_btn = _button("Araşdır", Color("29315e"), _research)
-	_villager_btn = _button("Kəndli", Color("29315e"), _villager)
-	_end_btn = _button("Turu bitir", Color("e9b949"), _end_turn, Color("1d1733"))
-	for b in [_research_btn, _villager_btn, _end_btn]:
+	_btn_tech = UiKit.button("📜 " + I18n.t("Araşdırma"), func(): open_screen("research"))
+	_btn_dip = UiKit.button("🤝 " + I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
+	_btn_undo = UiKit.button("↶", undo)
+	_btn_end = UiKit.button(I18n.t("Turu bitir"), end_turn, "main")
+	for b in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(b)
-	_end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-
-func _box(c: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = c
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	return sb
-
-
-func _button(text: String, bg: Color, cb: Callable, fg := Color("f3e9d2")) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(120, 56)
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(st, _box(bg.darkened(0.15) if st == "pressed" else bg))
-	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(st, fg)
-	b.pressed.connect(cb)
-	return b
+	_btn_tech.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_dip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_end.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_end.size_flags_stretch_ratio = 1.3
 
 
 func _refresh_hud() -> void:
-	if _top == null:
+	if _top_res == null:
 		return
 	var p := Rules.player(plan, ME)
 	var inc := Rules.player_income(plan, p)
 	var r: Dictionary = p.resources
-	_top.text = "Tur %d   🍖 %d (+%d)   🪵 %d (+%d)   🪨 %d (+%d)   🪙 %d (+%d)   Kəndli %d/%d   Xal %d" % [
-		plan.round, r.food, inc.food, r.wood, inc.wood, r.stone, inc.stone, r.gold, inc.gold,
-		p.villagers, Rules.villager_cap(plan, ME), Rules.score(plan, ME)]
-	_end_btn.text = "Gözlə…" if busy else "Turu bitir"
-	_end_btn.disabled = busy or state.over
+	_top_res.text = "🍖%d +%d    🪵%d +%d    🪨%d +%d    🪙%d +%d" % [r.food, inc.food, r.wood, inc.wood, r.stone, inc.stone, r.gold, inc.gold]
+	var order_ids: Array = plan.get("turnOrder", [])
+	_top_info.text = "%s  ·  %s %d  ·  %s %d/%d  ·  %s %d/%d  ·  %s %d/%d" % [
+		I18n.t("Tur {n}", {"n": plan.round}), I18n.t("Xal"), Rules.score(plan, ME),
+		I18n.t("Sıran"), order_ids.find(ME) + 1, order_ids.size(),
+		I18n.t("Kəndli"), p.villagers, Rules.villager_cap(plan, ME),
+		I18n.t("Əsgər"), Rules.army_count(plan, ME), Rules.villager_cap(plan, ME)]
+	_btn_end.text = I18n.t("Gözlə…") if busy else I18n.t("Turu bitir")
+	_btn_end.disabled = busy or state.over
+	_btn_undo.text = "↶ %d" % orders.size() if orders.size() else "↶"
+	_btn_undo.disabled = busy or orders.is_empty()
+	var offers := 0
+	var d = plan.get("diplomacy")
+	if d != null:
+		for o in d.offers:
+			if o.to == ME:
+				offers += 1
+	_btn_dip.text = "🤝 " + I18n.t("Diplomatiya") + (" (%d)" % offers if offers else "")
 
 
-func _say(text: String) -> void:
-	if _msg:
-		_msg.text = text
+func _refresh_sheet() -> void:
+	if _sheet == null:
+		return
+	UiKit.clear(_sheet_body)
+	if busy or not map.grid.in_bounds(selected_tile):
+		_sheet.visible = false
+		return
+	_sheet.visible = true
+	var content := TilePanel.build(self, selected_tile)
+	_sheet_body.add_child(content)
+	# at most ~40% of the screen; the rest scrolls. Wrapped text knows its height only once it has a
+	# width, so the sheet is measured again after a frame
+	var sc: ScrollContainer = _sheet.get_child(0)
+	var most := get_viewport().get_visible_rect().size.y * 0.4
+	sc.custom_minimum_size.y = most
+	await get_tree().process_frame
+	if is_instance_valid(content) and content.get_parent() == _sheet_body:
+		sc.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + 8, most)
+
+
+func say(text: String) -> void:
+	if _toast:
+		_toast.text = text
+		_toast.visible = text != ""
 
 
 func _markers() -> void:
@@ -461,17 +624,17 @@ func _markers() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = quad
-	mm.instance_count = 96
+	mm.instance_count = 128
 	mm.visible_instance_count = 0
 	_marks = MultiMeshInstance3D.new()
 	_marks.multimesh = mm
 	add_child(_marks)
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.27
-	ring.outer_radius = 0.32
+	ring.inner_radius = 0.36
+	ring.outer_radius = 0.42
 	var rm := StandardMaterial3D.new()
 	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rm.albedo_color = Color("e9b949")
+	rm.albedo_color = UiKit.GOLD
 	ring.material = rm
 	_ring = MeshInstance3D.new()
 	_ring.mesh = ring

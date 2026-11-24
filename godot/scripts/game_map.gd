@@ -18,6 +18,7 @@ const TERRAIN := {
 	"mountain": {"h": 0.30, "color": Color("9a9282")},
 	"water": {"h": -0.04, "color": Color("63b4e6")},
 	"ocean": {"h": -0.12, "color": Color("3f8fd2")},
+	"fog": {"h": 0.34, "color": Color("e9edf1")}, ## not explored yet: a cloud
 }
 const PEAK := 0.75 ## how high a mountain rises above its tile
 const BLOCK_DEPTH := 1.0
@@ -138,6 +139,8 @@ func _build() -> void:
 		var own := _owner_color(t["owner"])
 		if own.a > 0.0:
 			col = col.lerp(own, 0.22)
+		if t.get("dim", false):
+			col = col.darkened(0.28) # explored, but nobody of ours sees it now
 		blocks.set_instance_color(i, col)
 		if t["terrain"] == "forest":
 			trees += 3
@@ -193,6 +196,8 @@ func _build() -> void:
 
 	# --- towns (placeholders): houses around a tall keep, owner-coloured roofs ---
 	_build_towns()
+	# --- buildings, roads, resources, walls, town names ---
+	MapDecor.new(self).build()
 
 
 func _build_towns() -> void:
@@ -217,8 +222,13 @@ func _build_towns() -> void:
 		var tint := _owner_color(city["owner"])
 		var roof_col := tint if tint.a > 0.0 else Color("b8a58a")
 		var spots := [Vector3(-0.22, 0, -0.2), Vector3(0.22, 0, -0.18), Vector3(-0.2, 0, 0.22), Vector3(0.21, 0, 0.2), Vector3.ZERO]
+		# the town grows with its level: 2 houses at level 1 … 4 at level 3+, a big keep from level 3 or in a capital
+		var houses := mini(4, int(city.get("level", 1)) + 1)
+		var keep: bool = city["capital"] or int(city.get("level", 1)) >= 3
 		for j in spots.size():
 			var big := j == spots.size() - 1
+			if (big and not keep) or (not big and j >= houses):
+				continue
 			var s := 1.6 if big and city["capital"] else (1.25 if big else 1.0)
 			var b := Basis().scaled(Vector3(s, s * (1.6 if big else 1.0), s))
 			var hy := 0.08 * s * (1.6 if big else 1.0)
@@ -228,3 +238,5 @@ func _build_towns() -> void:
 			roof_mm.set_instance_transform(k, Transform3D(rb, base + spots[j] + Vector3(0, hy * 2.0 + 0.07 * s, 0)))
 			roof_mm.set_instance_color(k, roof_col)
 			k += 1
+	house_mm.visible_instance_count = k
+	roof_mm.visible_instance_count = k

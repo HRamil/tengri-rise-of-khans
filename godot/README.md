@@ -68,14 +68,20 @@ xvfb-run godot --path godot --rendering-driver opengl3 res://tests/shots.tscn   
 
 ## The game screen (scenes/game.tscn — the main scene)
 
-A game against three computer rivals on the real rules: tap your unit → lit tiles (from
-`Rules.reachable`), tap one to move, tap an enemy to attack, tap the unit again on a town to take it,
-tap your town to train a soldier; "Araşdır" researches the cheapest tech, "Kəndli" trains a villager
-and puts them to work. Orders are tried on a copy of the state first, exactly like the app.
-"Turu bitir" runs the computer and the round on a worker thread — the screen never waits for it.
+A game against three computer rivals on the real rules, seen through your own eyes (fog of war:
+clouds where nobody has been, dim where nobody of yours looks now).
+
+| File | What it does |
+| --- | --- |
+| `scripts/game.gd` | the screen: plan of the round (orders tried on a copy, like the app), taps, "↶" undo, end of round on a worker thread, replay of what you could see ("Keç" skips) |
+| `scripts/ui/tile_panel.gd` | sheet for the tapped tile: land, unit, town, building and every order there (move/attack hints, capture, burn/kill villager, board/land ships, train, villagers, build, upgrade, repair, market) |
+| `scripts/ui/screens.gd` | research tree (branches, prices, forks, the civ's own techs ★) and diplomacy (offers to answer, peace / alliance / war) |
+| `scripts/map_decor.gd` | buildings by level, markets growing with their caravan partners, roads, resources, walls, town names |
+| `scripts/state_view.gd` | engine state → what the map draws, for one player's eyes |
+| `scripts/ui/ui_kit.gd`, `scripts/i18n.gd` | Tengri look (claude/tengri-dizayn.md) and texts from `shared/i18n` (same tables as the app) |
 
 ```bash
-xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/game_shots.tscn   # plays 6 rounds, screenshots to /tmp/godot_game
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/game_shots.tscn   # plays 10 rounds through the panel, screenshots to /tmp/godot_game
 ```
 
 Fonts: Commissioner and Alegreya (SIL Open Font License), the same as the app — they have ə.

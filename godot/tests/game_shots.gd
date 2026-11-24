@@ -1,49 +1,115 @@
 extends Node
-## Plays a few rounds of the real game screen and saves screenshots:
-## xvfb-run godot --path godot --rendering-driver opengl3 res://tests/game_shots.tscn
+## Plays the real game screen through its own panel and buttons and saves screenshots:
+## xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/game_shots.tscn
 const OUT := "/tmp/godot_game/"
+var g: Node
+
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	get_window().size = Vector2i(540, 1170)
-	var g: Node = load("res://scenes/game.tscn").instantiate()
+	g = load("res://scenes/game.tscn").instantiate()
 	add_child(g)
 	await _frames(20)
-	for id in g.units:
-		var v = g.units[id]
-		print("unit ", id, " ", v.unit_type, " ", v.owner_id, " tile ", v.tile, " pos ", v.position, " vis ", v.visible, " kids ", v.get_child_count())
 	await _shot("1_start")
-	# select the king and show where it can go
-	for id in g.plan.units:
-		if g.plan.units[id].owner == "p0":
-			g._select(id)
-	g.rig.distance = 6.0
-	await _frames(40)
-	await _shot("2_selected")
-	# play 6 rounds: research, villagers, move the king, end the turn
-	for r in 6:
-		g._research()
-		g._villager()
-		for id in g.plan.units.keys():
-			var u = g.plan.units.get(id)
-			if u != null and u.owner == "p0" and not u.moved:
-				g._select(id)
-				if g.reach.size():
-					var k: String = g.reach.keys()[0]
-					var xy := Turn._xy(k)
-					g._order({"kind": "move", "unitId": id, "x": xy[0], "y": xy[1]})
-		var t0 := Time.get_ticks_msec()
-		g._end_turn()
-		while g.busy:
-			await _frames(1)
-		print("round %d: %d ms, %s" % [r + 1, Time.get_ticks_msec() - t0, g._msg.text])
+	var cap := _my_city()
+	var king: Dictionary = _my_king()
+	# the king's tile: unit sheet and lit tiles
+	g.rig.distance = 7.0
+	g.select_tile(Vector2i(king.x, king.y))
 	await _frames(30)
-	await _shot("3_after_6_rounds")
+	await _shot("2_king")
+	# walk the king off the town, then open the town sheet
+	g.tap_tile(_v(g.reach.keys()[0]))
+	await _frames(40)
+	g.select_tile(Vector2i(cap.x, cap.y))
+	await _frames(10)
+	await _shot("3_town")
+	g.open_screen("research")
+	await _frames(10)
+	await _shot("4_research")
+	g.close_screen()
+	g.open_screen("diplomacy")
+	await _frames(10)
+	await _shot("5_diplomacy")
+	g.close_screen()
+	# play rounds like a person: research, build on own land, villagers, soldiers, explore
+	for r in 10:
+		_play_round()
+		var n: int = g.orders.size()
+		var t0 := Time.get_ticks_msec()
+		g.end_turn()
+		while g._thread != null:
+			await _frames(1)
+		var think := Time.get_ticks_msec() - t0
+		if r == 4:
+			await _frames(25)
+			await _shot("6_replay")
+		g.skip_replay()
+		await _frames(2)
+		print("round %d: %d orders, computer + round %d ms · %s" % [r + 1, n, think, g._top_res.text])
+	# a building tile sheet
+	for t in g.plan.tiles:
+		if t.get("owner") == "p0" and t.get("building") != null:
+			g.select_tile(Vector2i(t.x, t.y))
+			break
+	await _frames(20)
+	await _shot("7_building")
+	g.select_tile(Vector2i(-1, -1))
+	g.rig.distance = g.rig.max_distance * 0.8
+	await _frames(40)
+	await _shot("8_overview")
 	get_tree().quit()
+
+
+func _v(k: String) -> Vector2i:
+	var xy := Turn._xy(k)
+	return Vector2i(xy[0], xy[1])
+
+
+func _my_city() -> Dictionary:
+	return Rules.cities_of(g.plan, "p0")[0]
+
+
+func _my_king():
+	for id in g.plan.units:
+		var u: Dictionary = g.plan.units[id]
+		if u.owner == "p0" and u.type == "king":
+			return u
+	return null
+
+
+func _play_round() -> void:
+	var s: Dictionary = g.plan
+	var me := Rules.player(s, "p0")
+	var avail := Rules.available_techs(me)
+	if avail.size():
+		g.order({"kind": "research", "techId": avail[0]})
+	for t in s.tiles:
+		if t.get("owner") == "p0" and not t.get("cityId"):
+			for b in Rules.buildable_here(s, me, t):
+				if b != "road" and Rules.can_afford(me.resources, Rules.building_cost(me, b)):
+					g.order({"kind": "build", "x": t.x, "y": t.y, "building": b})
+					break
+	for c in Rules.cities_of(s, "p0"):
+		g.train_villager(c.id)
+		for ut in ["rider", "archer", "warrior"]:
+			if g.order({"kind": "train", "cityId": c.id, "unitType": ut}):
+				break
+	# soldiers walk to the farthest lit tile (exploring)
+	for id in s.units.keys():
+		var u = g.plan.units.get(id)
+		if u == null or u.owner != "p0" or u.moved or u.fresh:
+			continue
+		g.select_tile(Vector2i(u.x, u.y))
+		if g.reach.size():
+			g.tap_tile(_v(g.reach.keys()[g.reach.size() - 1]))
+
 
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+
 
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw

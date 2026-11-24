@@ -1,0 +1,118 @@
+class_name UiKit
+extends RefCounted
+## Tengri look (claude/tengri-dizayn.md): night-sky navy, gold for the one main action,
+## turquoise for info, parchment text. Commissioner for the interface, Alegreya for titles.
+
+const BG := Color("121733")
+const PANEL := Color("1b2246")
+const PANEL2 := Color("29315e")
+const GOLD := Color("e9b949")
+const GOLD_DEEP := Color("b8862b")
+const ON_GOLD := Color("1d1733")
+const TURQ := Color("3fb8af")
+const TEXT := Color("f3e9d2")
+const DIM := Color("a3a8c6")
+const DANGER := Color("d0453a")
+const OK := Color("57a85a")
+const LINE := Color(0.91, 0.73, 0.29, 0.35)
+
+static var _fonts := {}
+static var _theme: Theme
+
+
+static func font(name: String) -> FontFile:
+	if not _fonts.has(name):
+		var f := FontFile.new()
+		f.load_dynamic_font("res://fonts/%s.ttf" % name)
+		_fonts[name] = f
+	return _fonts[name]
+
+
+static func theme() -> Theme:
+	if _theme != null:
+		return _theme
+	var t := Theme.new()
+	t.default_font = font("Commissioner_500Medium")
+	t.default_font_size = 22
+	t.set_color("font_color", "Label", TEXT)
+	t.set_stylebox("panel", "PanelContainer", box(PANEL, 18))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.25)
+	sb.set_corner_radius_all(4)
+	t.set_stylebox("grabber", "VScrollBar", sb)
+	t.set_stylebox("grabber_highlight", "VScrollBar", sb)
+	t.set_stylebox("scroll", "VScrollBar", StyleBoxEmpty.new())
+	_theme = t
+	return t
+
+
+static func box(c: Color, radius := 14, border := Color(0, 0, 0, 0), bottom := 0) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	if border.a > 0:
+		sb.border_color = border
+		sb.set_border_width_all(1)
+	if bottom > 0:
+		sb.border_color = GOLD_DEEP
+		sb.border_width_bottom = bottom
+	return sb
+
+
+static func label(text: String, size := 22, color := TEXT, bold := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if bold:
+		l.add_theme_font_override("font", font("Commissioner_700Bold"))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+static func title(text: String, size := 30, color := GOLD) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
+	return l
+
+
+## kind: "main" (gold), "second" (navy), "danger"
+static func button(text: String, cb: Callable, kind := "second", enabled := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 64)
+	b.add_theme_font_override("font", font("Commissioner_700Bold"))
+	b.add_theme_font_size_override("font_size", 22)
+	var bg := GOLD if kind == "main" else (DANGER if kind == "danger" else PANEL2)
+	var fg := ON_GOLD if kind == "main" else TEXT
+	var bottom := 4 if kind == "main" else 0
+	b.add_theme_stylebox_override("normal", box(bg, 14, LINE if kind == "second" else Color(0, 0, 0, 0), bottom))
+	b.add_theme_stylebox_override("hover", box(bg.lightened(0.06), 14, LINE if kind == "second" else Color(0, 0, 0, 0), bottom))
+	b.add_theme_stylebox_override("pressed", box(bg.darkened(0.15), 14))
+	b.add_theme_stylebox_override("disabled", box(bg.darkened(0.35), 14))
+	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(st, fg)
+	b.add_theme_color_override("font_disabled_color", fg.darkened(0.45))
+	b.disabled = not enabled
+	b.pressed.connect(cb)
+	return b
+
+
+## "🍖2 🪵1" from a cost dictionary
+static func cost_text(cost: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for k in ["food", "wood", "stone", "gold"]:
+		if cost.get(k, 0):
+			parts.append(Diplomacy.RES_ICON[k] + str(cost[k]))
+	return " ".join(parts) if parts.size() else I18n.t("pulsuz")
+
+
+static func clear(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()

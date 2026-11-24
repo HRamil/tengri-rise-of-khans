@@ -1,24 +1,52 @@
 class_name StateView
 extends RefCounted
-## The engine state (same shape as GameState in TS) → what GameMap draws.
+## The engine state (same shape as GameState in TS) → what GameMap draws, as one player sees it:
+## unexplored tiles are clouds ("fog"), explored ones nobody of ours sees now are dimmed.
 
 
-static func to_map(s: Dictionary) -> Dictionary:
+## me = the player whose eyes we use ("" = see everything)
+static func to_map(s: Dictionary, me := "") -> Dictionary:
+	var w: int = s.width
+	var vis := {}
+	var explored: Array = []
+	if me != "":
+		vis = Rules.visible_tiles(s, me)
+		explored = Rules.player(s, me).explored
+	# markets grow with their caravan partners
+	var links := {}
+	var owners := {}
+	for t in s.tiles:
+		var b = t.get("building")
+		if b != null and b.type == "market" and t.get("owner"):
+			owners[t.owner] = true
+	for pid in owners:
+		var l := Rules.caravan_links(s, pid)
+		for k in l:
+			links[k] = l[k].size()
 	var tiles := []
 	for t in s.tiles:
+		var i: int = int(t.y) * w + int(t.x)
+		if me != "" and (explored.size() <= i or explored[i] != 1):
+			tiles.append({"x": t.x, "y": t.y, "terrain": "fog", "resource": null, "building": null, "road": false, "owner": null, "city": null})
+			continue
 		var b = t.get("building")
 		tiles.append({
 			"x": t.x, "y": t.y, "terrain": t.terrain,
 			"resource": t.get("resource"),
-			"building": {"type": b.type, "level": b.get("level", 1)} if b != null else null,
+			"building": {"type": b.type, "level": b.get("level", 1), "grow": b.growIn > 0, "worked": b.worked} if b != null else null,
 			"road": t.get("road", false),
 			"owner": t.get("owner"),
 			"city": t.get("cityId"),
+			"dim": me != "" and not vis.has(i),
+			"links": links.get("%d,%d" % [t.x, t.y], 0),
 		})
 	var cities := []
 	for id in s.cities:
 		var c: Dictionary = s.cities[id]
-		cities.append({"id": c.id, "name": c.name, "x": c.x, "y": c.y, "owner": c.get("owner"), "level": c.level, "capital": c.isCapital})
+		var i: int = int(c.y) * w + int(c.x)
+		if me != "" and (explored.size() <= i or explored[i] != 1):
+			continue
+		cities.append({"id": c.id, "name": c.name, "x": c.x, "y": c.y, "owner": c.get("owner"), "level": c.level, "capital": c.isCapital, "walls": c.walls})
 	var players := []
 	for p in s.players:
 		players.append({"id": p.id, "civ": p.civId, "color": p.color, "name": p.name, "ai": p.isAI})

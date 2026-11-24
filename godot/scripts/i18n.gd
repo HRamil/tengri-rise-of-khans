@@ -1,0 +1,96 @@
+class_name I18n
+extends RefCounted
+## Texts in the chosen language, from res://shared/i18n/<lang>.json — the same tables as the app
+## (src/i18n). The key is the Azerbaijani text; Azerbaijani needs no table. Game data (civs, techs,
+## units, buildings) come from the data part of the same files.
+
+static var lang := "az"
+static var _tables := {}
+
+const TERRAIN := {"field": "Tarla", "forest": "Meşə", "mountain": "Dağ", "water": "Dayaz su", "ocean": "Okean", "fog": "Kəşf olunmayıb"}
+
+
+static func _table() -> Dictionary:
+	if lang == "az":
+		return {}
+	if not _tables.has(lang):
+		_tables[lang] = JS.load_json("res://shared/i18n/%s.json" % lang)
+	return _tables[lang]
+
+
+## t("{city}: şəhər xanası doludur", {"city": "Bursa"}); "@tech:id" and "@t:text" in params are translated
+static func t(az: String, params := {}) -> String:
+	var tb := _table()
+	var out: String = tb.get("ui", {}).get(az, az) if tb.size() else az
+	for _pass in 2:
+		for k in params:
+			out = out.replace("{" + String(k) + "}", _ref(str(params[k])))
+	return out
+
+
+static func _ref(v: String) -> String:
+	if v.begins_with("@t:"):
+		return t(v.substr(3))
+	if v.begins_with("@tech:"):
+		return tech_name(v.substr(6))
+	return v
+
+
+static func _data(kind: String, id: String):
+	var tb := _table()
+	if tb.size() == 0:
+		return null
+	return tb.data.get(kind, {}).get(id)
+
+
+static func tech_name(id: String) -> String:
+	var r = _data("techs", id)
+	return r[0] if r != null else String(Data.all_techs.get(id, {}).get("name", id))
+
+
+static func tech_text(id: String) -> String:
+	var r = _data("techs", id)
+	return r[1] if r != null else String(Data.all_techs.get(id, {}).get("text", ""))
+
+
+static func unit_name(type: String, civ := "") -> String:
+	if type == "ship" and civ != "":
+		var row = _data("civs", civ)
+		return row[4] if row != null else String(Data.civs[civ].shipName)
+	var r = _data("units", type)
+	return r if r != null else String(Data.units.names.get(type, type))
+
+
+static func building_name(type: String) -> String:
+	var r = _data("buildings", type)
+	return r if r != null else String(Data.buildings.names.get(type, type))
+
+
+static func branch_name(b: String) -> String:
+	var r = _data("branches", b)
+	return r if r != null else String(Data.techs.branches.get(b, b))
+
+
+static func civ_short(id: String) -> String:
+	var r = _data("civs", id)
+	return r[1] if r != null else String(Data.civs[id].short)
+
+
+static func terrain(kind: String) -> String:
+	return t(TERRAIN.get(kind, kind))
+
+
+## How a player is shown: computer rivals by their nation, people by their name
+static func player_name(p: Dictionary) -> String:
+	if p.isAI:
+		return civ_short(p.civId)
+	return t(p.name) if p.name == "Sən" else String(p.name)
+
+
+static func ruler_name(p: Dictionary) -> String:
+	var r = p.get("ruler")
+	if r != null:
+		var rs: Dictionary = Data.rulers[p.civId]
+		return rs.get(lang, rs.az)[r]
+	var row = _data("civs", p.civId)
+	return row[3] if row != null else String(Data.civs[p.civId].king)
