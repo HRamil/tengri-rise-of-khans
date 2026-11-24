@@ -37,19 +37,19 @@
  },
  "gokturk": {
   "az": [
-   "Atlılar yolsuz da dağa çıxır",
+   "Atlılar Dağçılıqsız da dağa çıxır",
    "Dəniz araşdırmaları +20%"
   ],
   "en": [
-   "Riders climb mountains without a road",
+   "Riders climb mountains even without Mountaineering",
    "Sea research +20%"
   ],
   "ru": [
-   "Всадники поднимаются в горы без дороги",
+   "Всадники поднимаются в горы даже без «Альпинизма»",
    "Морские исследования +20%"
   ],
   "tr": [
-   "Atlılar yolsuz da dağa çıkar",
+   "Atlılar Dağcılık olmadan da dağa çıkar",
    "Deniz araştırmaları +%20"
   ]
  },

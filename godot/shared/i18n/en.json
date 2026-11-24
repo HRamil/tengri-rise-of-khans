@@ -1774,11 +1774,11 @@
    ],
    "mountaineering": [
     "Mountaineering",
-    "Foot soldiers, archers, the king and commanders can climb mountains"
+    "Every land unit can climb mountains: foot, archers, riders, elephants, catapults, the king and commanders"
    ],
    "mountainPass": [
     "Mountain pass",
-    "Roads on mountains (no Roads needed). Riders, elephants and catapults cross mountains on roads"
+    "Roads on mountains (no Roads research needed)"
    ],
    "watchtower": [
     "Watchtower",

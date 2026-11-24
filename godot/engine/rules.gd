@@ -8,7 +8,6 @@ const FOOT := ["warrior", "spearman", "janissary", "legionary", "phalanx", "guar
 const ARCHERS := ["archer", "horseArcher", "sakaArcher", "immortal", "longbowman", "chukonu", "keshik"]
 const PIKES := ["spearman", "janissary", "phalanx", "guard"]
 const FLAMMABLE := ["farm", "gatherer", "hunter", "lumber"]
-const HEAVY_ON_MOUNTAINS := ["catapult", "elephant"]
 const WHISTLING := ["archer", "horseArcher"]
 const RES := ["food", "wood", "stone", "gold"]
 
@@ -709,15 +708,12 @@ static func can_enter(s: Dictionary, u: Dictionary, t: Dictionary, st = null) ->
 	return is_land(t) or (t.terrain == "water" and t.get("road", false))
 
 
-static func can_climb(s: Dictionary, u: Dictionary, t: Dictionary) -> bool:
+## Dağçılıq: every land unit climbs mountains. Göytürk riders (not elephants) climb even without it.
+static func can_climb(s: Dictionary, u: Dictionary, _t: Dictionary) -> bool:
 	var p := player(s, u.owner)
-	if not Data.has_tech(p.techs, p.civId, "mountaineering"):
-		return false
-	var cav := cavalry()
-	var heavy: bool = cav.has(u.type) or HEAVY_ON_MOUNTAINS.has(u.type)
-	if not heavy or t.get("road", false):
+	if p.civId == "gokturk" and cavalry().has(u.type) and u.type != "elephant":
 		return true
-	return p.civId == "gokturk" and cav.has(u.type) and not HEAVY_ON_MOUNTAINS.has(u.type)
+	return Data.has_tech(p.techs, p.civId, "mountaineering")
 
 
 static func occupancy(s: Dictionary) -> Dictionary:

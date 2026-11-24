@@ -249,7 +249,7 @@
    "name": "Dağçılıq",
    "branch": "mining",
    "tier": 1,
-   "text": "Piyada, oxçu, kral və sərkərdə dağa çıxa bilər"
+   "text": "Bütün quru qoşun dağa çıxa bilər: piyada, oxçu, atlı, fil, mancanaq, kral və sərkərdə"
   },
   {
    "id": "mountainPass",
@@ -257,7 +257,7 @@
    "branch": "mining",
    "tier": 2,
    "requires": "mountaineering",
-   "text": "Dağa yol çəkmək olar (Yol lazım deyil). Atlı, fil və mancanaq yollu dağdan keçir"
+   "text": "Dağa yol çəkmək olar (Yol araşdırması lazım deyil)"
   },
   {
    "id": "watchtower",

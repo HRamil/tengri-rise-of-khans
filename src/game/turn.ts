@@ -581,7 +581,7 @@ function reachableOrAdjacent(s: GameState, u: Unit, x: number, y: number) {
   const t = tileAt(s, x, y)!;
   const naval = unitStats(s, u).naval;
   const ok = naval ? t.terrain === 'water' || t.terrain === 'ocean' : (t.terrain !== 'water' && t.terrain !== 'ocean') || (t.terrain === 'water' && !!t.road);
-  // no stepping onto a mountain the unit could not climb (Dağçılıq, roads for horses and engines)
+  // no stepping onto a mountain the unit could not climb (Dağçılıq)
   if (ok && !naval && t.terrain === 'mountain' && !t.cityId && !canClimb(s, u, t)) return false;
   return ok && dist(u.x, u.y, x, y) === 1;
 }

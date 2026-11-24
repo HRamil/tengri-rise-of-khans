@@ -469,7 +469,7 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
 }
 
 
-// --- stage 1: mountains need Dağçılıq; horses, elephants and engines only on mountain roads ---
+// --- stage 1: mountains need Dağçılıq; then every land unit climbs (riders, elephants, engines too) ---
 {
   const mk = (civ: CivId) => {
     const g = newGame({ seed: 3, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
@@ -496,15 +496,12 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     p.techs.push('mountaineering');
     check(canGo(g, w, m.x, m.y), 'with Dağçılıq: the warrior climbs');
     const r = spawnUnit(g, p, 'rider', fx, fy - 1);
-    const c = spawnUnit(g, p, 'catapult', fx - 1, fy);
-    check(!canGo(g, r, m.x, m.y), 'riders stay off mountains without a road');
-    m.road = true;
-    check(canGo(g, r, m.x, m.y), 'riders climb along a mountain road');
-    m.road = false;
+    const c = spawnUnit(g, p, 'catapult', fx + 2, fy); // next to the mountain (catapults move 1)
+    check(canGo(g, r, m.x, m.y), 'with Dağçılıq: riders climb too, no road needed');
+    check(canGo(g, c, m.x, m.y), 'with Dağçılıq: catapults climb too');
     check(!buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'no mountain road before Dağ keçidi');
     p.techs.push('mountainPass');
     check(buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'Dağ keçidi: a road can be laid on the mountain (no Yol needed)');
-    void c;
     // defence: mountain ×1.5, ×1.75 with the tower; forest stays ×1.25
     check(mountainDefense(g, p.id) === 1.5, 'mountain defence ×1.5');
     p.techs.push('watchtower');
@@ -521,9 +518,11 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   }
   {
     const { g, p, fx, fy, m } = mk('gokturk');
-    p.techs.push('mountaineering');
+    p.techs = p.techs.filter((t) => t !== 'mountaineering');
     const r = spawnUnit(g, p, 'rider', fx, fy);
-    check(canGo(g, r, m.x, m.y), 'Göytürk: riders climb without a road after Dağçılıq (Ötükən)');
+    const w = spawnUnit(g, p, 'warrior', fx, fy + 1);
+    check(canGo(g, r, m.x, m.y), 'Göytürk: riders climb even without Dağçılıq (Ötükən)');
+    check(!canGo(g, w, m.x, m.y), 'Göytürk: foot soldiers still need Dağçılıq');
   }
   {
     const { g, p } = mk('maratha');

@@ -1774,11 +1774,11 @@
    ],
    "mountaineering": [
     "Dağcılık",
-    "Piyade, okçu, kral ve komutan dağa çıkabilir"
+    "Bütün kara birlikleri dağa çıkabilir: piyade, okçu, atlı, fil, mancınık, kral ve komutan"
    ],
    "mountainPass": [
     "Dağ geçidi",
-    "Dağa yol yapılabilir (Yol gerekmez). Atlı, fil ve mancınık yollu dağdan geçer"
+    "Dağa yol yapılabilir (Yol araştırması gerekmez)"
    ],
    "watchtower": [
     "Gözcü kulesi",

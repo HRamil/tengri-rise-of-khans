@@ -626,9 +626,6 @@ function doctrineMove(s: GameState, u: Unit, st: UnitStats): number {
   return d;
 }
 
-/** Too heavy to climb: on a mountain only along a road (Dağ keçidi) */
-const HEAVY_ON_MOUNTAINS: UnitType[] = ['catapult', 'elephant'];
-
 export function canEnter(s: GameState, u: Unit, t: Tile, st: UnitStats = unitStats(s, u)): boolean {
   // ships stay on water: never on land, not even in a city (they dock at its port)
   if (st.naval) return !isLand(t);
@@ -637,16 +634,14 @@ export function canEnter(s: GameState, u: Unit, t: Tile, st: UnitStats = unitSta
 }
 
 /**
- * Mountains need Dağçılıq — for every land unit, the king and commanders too.
- * Foot soldiers, archers, the king and commanders then climb anywhere; horses, elephants and
- * siege engines only where a road (Dağ keçidi) runs. Göytürk horses climb without one (Ötükən).
+ * Mountains need Dağçılıq: once it is researched every land unit climbs them — foot, archers,
+ * riders, elephants, siege engines, the king and commanders. Göytürk riders (not elephants or
+ * engines) climb even before Dağçılıq (Ötükən).
  */
-export function canClimb(s: GameState, u: Unit, t: Tile): boolean {
+export function canClimb(s: GameState, u: Unit, _t: Tile): boolean {
   const p = player(s, u.owner);
-  if (!hasTech(p.techs, p.civId, 'mountaineering')) return false;
-  const heavy = CAVALRY.includes(u.type) || HEAVY_ON_MOUNTAINS.includes(u.type);
-  if (!heavy || t.road) return true;
-  return p.civId === 'gokturk' && CAVALRY.includes(u.type) && !HEAVY_ON_MOUNTAINS.includes(u.type);
+  if (p.civId === 'gokturk' && CAVALRY.includes(u.type) && u.type !== 'elephant') return true;
+  return hasTech(p.techs, p.civId, 'mountaineering');
 }
 
 /** Who stands where: tile index -> owner */
