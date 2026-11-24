@@ -88,6 +88,11 @@ func _build() -> void:
 		body.add_child(x)
 
 	body.add_child(UiKit.title("%s %d/%d" % [I18n.t("Oyunçular"), g.seats.size(), st.maxHumans], 26, UiKit.TEXT))
+	if g.seats.size() < int(st.maxHumans):
+		body.add_child(UiKit.button("👥 " + I18n.t("Dostu oyuna dəvət et"), func():
+			Friends.invite_game = game_id
+			_gone = true
+			App.go("friends")))
 	var teams := int(g.get("teams", 0))
 	if teams > 0:
 		var ts := int(st.get("teamSize", 2))

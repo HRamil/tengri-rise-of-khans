@@ -3,6 +3,7 @@ extends Control
 ## and my games (lobby → waiting room, playing → the map). Refreshes on the server's pings.
 
 var games: Array = []
+var alerts := 0 ## game invitations + friend requests waiting
 var error := ""
 var loading := true
 var code := ""
@@ -18,6 +19,7 @@ func _ready() -> void:
 		App.go.call_deferred("account")
 		return
 	Net.game_changed.connect(func(_id): refresh())
+	Net.friends_changed.connect(refresh)
 	_build()
 	refresh()
 
@@ -42,6 +44,11 @@ func refresh() -> void:
 	error = "" if r.ok else r.error
 	if r.ok:
 		games = r.data
+	var f: Dictionary = await Net.call_api("GET", "/api/friends")
+	if not is_inside_tree():
+		return
+	if f.ok:
+		alerts = f.data.invites.size() + f.data.incoming.size()
 	_build()
 
 
@@ -54,9 +61,12 @@ func _build() -> void:
 	var hello := UiKit.label("👋 " + Net.user_name, 24, UiKit.TEXT, true)
 	hello.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(hello)
-	var out := UiKit.button(I18n.t("Çıxış"), func(): Net.logout(); App.go("home"))
-	out.custom_minimum_size = Vector2(0, 52)
-	row.add_child(out)
+	var fr := UiKit.button("👥 " + I18n.t("Dostlar") + (" (%d)" % alerts if alerts else ""), func(): App.go("friends"), "main" if alerts else "second")
+	fr.custom_minimum_size = Vector2(0, 52)
+	row.add_child(fr)
+	var pr := UiKit.button("👤", func(): App.go("profile"))
+	pr.custom_minimum_size = Vector2(60, 52)
+	row.add_child(pr)
 	body.add_child(row)
 	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main"))
 

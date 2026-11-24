@@ -64,8 +64,27 @@ func _run() -> void:
 	r = await Net.finish_signup("dost%s@example.com" % stamp, str(r.data.devCode))
 	check(r.ok, "B signed up")
 	var tok_b := Net.token
+	# B asks A to be friends
+	r = await Net.call_api("POST", "/api/friends/request", {"name": "Ramil" + stamp})
+	check(r.ok, "B sent a friend request")
 	Net.token = tok_a
 	Net.user_name = "Ramil" + stamp
+
+	# ---- A: the online screen shows 1 waiting, the friends screen accepts
+	App.go("online")
+	await _frames(4)
+	await _until(func(): return _scene().alerts == 1)
+	check(_scene().alerts == 1, "online screen: 1 friend request")
+	await _shot("4b_online_alert")
+	App.go("friends")
+	await _frames(4)
+	await _until(func(): return not _scene().data.is_empty())
+	check(_scene().data.incoming.size() == 1, "friends: 1 request")
+	await _shot("4c_friends_request")
+	var fid: String = _scene().data.incoming[0].id
+	await _scene().act("POST", "/api/friends/accept", {"id": fid})
+	check(_scene().data.friends.size() == 1, "friend accepted")
+	await _shot("4d_friends_list")
 
 	# ---- A creates a game: 2 people, 1 computer rival, small map
 	Setup.mode = "create"
@@ -89,8 +108,20 @@ func _run() -> void:
 	check(code.length() == 6, "invite code " + code)
 	await _shot("6_lobby_alone")
 
-	# ---- B joins with the code
+	# ---- A invites B from the waiting room; B sees the invitation and joins with its code
+	Friends.invite_game = _scene().game_id
+	App.go("friends")
+	await _frames(4)
+	await _until(func(): return not _scene().data.is_empty())
+	await _scene()._invite(_scene().data.friends[0])
+	check(_scene().invited.size() == 1, "B invited")
+	await _shot("6b_invite")
+	_scene()._back()
+	await _frames(6)
+	check(_scene() is Lobby, "back in the waiting room")
 	Net.token = tok_b
+	r = await Net.call_api("GET", "/api/friends")
+	check(r.ok and r.data.invites.size() == 1 and str(r.data.invites[0].code) == code, "B got the invitation")
 	r = await Net.call_api("POST", "/api/games/join", {"code": code, "civId": "rome", "ruler": 0})
 	Net.token = tok_a
 	check(r.ok, "B joined")
@@ -144,6 +175,24 @@ func _run() -> void:
 	await _until(func(): return _scene().get("loading") == false)
 	check(_scene().games.size() == 1, "my games: 1")
 	await _shot("12_my_games")
+
+	# ---- profile: numbers; a wrong password does not delete (nor log out), the right one does
+	App.go("profile")
+	await _frames(4)
+	await _until(func(): return not _scene().me.is_empty())
+	var pf := _scene()
+	check(pf.me.stats.playing == 1 and pf.me.stats.friends == 1, "profile: 1 game playing, 1 friend")
+	await _shot("13_profile")
+	pf.deleting = true
+	pf._build()
+	pf._pass.text = "yanlis999"
+	await pf._delete()
+	check(Net.logged_in() and pf.del_error != "", "wrong password: still logged in, error shown")
+	await _shot("14_delete_wrong")
+	pf._pass.text = "gizli123"
+	await pf._delete()
+	await _frames(4)
+	check(not Net.logged_in(), "account deleted, logged out")
 	print("DONE fails=%d" % fails)
 	get_tree().quit(1 if fails else 0)
 

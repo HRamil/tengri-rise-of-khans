@@ -74,6 +74,9 @@ In the game the map is the fogged view the server sends; "Göndər" sends the ro
 takes them back while others still play, a new round comes with its replay (compact frames
 expanded on top of the final view). Banners: someone left → "Yerini kompüterə ver"; the computer
 plays my empire → "İdarəni geri al". A countdown shows the turn time.
+`friends.tscn`: add by username, accept / decline requests, online status, game invitations (join
+with one tap); from the waiting room it invites friends to that game. `profile.tscn`: online
+record, language, log out, delete the account (password confirms; Google Play needs this).
 
 ```bash
 (cd server && PORT=3998 DATA_DIR=$(mktemp -d) DEV_SHOW_CODE=1 npx tsx index.ts &)
@@ -98,10 +101,9 @@ xvfb-run godot --path godot --rendering-driver opengl3 res://tests/shots.tscn   
 
 ## Next stages
 
-1. Friends and invites, profile (stats, delete account), the "Vahidlər" screen.
-2. Sound; city details; the opening draw screen.
-3. 3D models (GLB) in place of the placeholder shapes.
-4. Release signing for Play Store; Steam package.
+1. Sound; city details; the opening draw screen.
+2. 3D models (GLB) in place of the placeholder shapes.
+3. Release signing for Play Store; Steam package.
 
 ## The game screen (scenes/game.tscn — the main scene)
 

@@ -83,7 +83,8 @@ func call_api(method: String, path: String, body = null) -> Dictionary:
 		data = {}
 	data = JS.ints(data)
 	if code < 200 or code >= 300:
-		if code == 401 and path != "/api/auth/login":
+		# 401 = the saved login is gone; a wrong password (login, deleting the account) is not that
+		if code == 401 and not path in ["/api/auth/login", "/api/me/delete"]:
 			logout()
 		var msg: String = data.get("error", "Server xətası ({n})") if data is Dictionary else "Server xətası ({n})"
 		return _fail(code, I18n.t(msg, {"n": code}))
