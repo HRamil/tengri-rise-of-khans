@@ -42,8 +42,7 @@
   "villageReward": 3,
   "commanders": [
    "Onegesius",
-   "Edeko",
-   "Aybars",
+   "Skotta",
    "Basik",
    "Kursik"
   ],
@@ -117,11 +116,9 @@
   ],
   "weakness": "Zəif donanma",
   "commanders": [
-   "Hunye bəy",
-   "Xiutu bəy",
+   "Çjao Sin",
    "Li Lin",
-   "Vey Lüy",
-   "Lu Van"
+   "Li Quanli"
   ],
   "cityNames": [
    "Lunçen",
@@ -346,8 +343,8 @@
    "Kültigin",
    "Tonyukuk",
    "Kürşad",
-   "Aşina Simo",
-   "Aşina Şeər"
+   "Aşina Çjun",
+   "Kül Çor"
   ],
   "cityNames": [
    "Ötükən",
@@ -420,7 +417,7 @@
    "Afşin bəy",
    "Sav Təkin",
    "Porsuk",
-   "Nizamülmülk"
+   "Bozan"
   ],
   "cityNames": [
    "Mərv",
@@ -562,11 +559,10 @@
   "weakness": "Zəif donanma və mühasirə",
   "villageReward": 5,
   "commanders": [
-   "Mamay",
+   "Burunday",
    "Nogay",
-   "Edigü",
-   "Qutluq Teymur",
-   "Kutlu Buğa"
+   "Mamay",
+   "Beqiç"
   ],
   "cityNames": [
    "Saray",
@@ -641,10 +637,8 @@
   "villageReward": 4,
   "commanders": [
    "Şirak",
-   "Amorq",
-   "Skunxa",
-   "Taksak",
-   "Skopasis"
+   "Spitamen",
+   "Datafern"
   ],
   "cityNames": [
    "Yaksart",
@@ -867,7 +861,7 @@
    "Qay Mari",
    "Pompey",
    "Aqrippa",
-   "Mark Antoni"
+   "Germanik"
   ],
   "cityNames": [
    "Roma",
@@ -1007,11 +1001,11 @@
   ],
   "weakness": "Fillər yavaşdır",
   "commanders": [
-   "Bayram Xan",
-   "Man Sinqh",
    "Mir Cumla",
    "Mahabat Xan",
-   "Əbdürrəhim Xan-i Xanan"
+   "Əbdürrəhim Xan-i Xanan",
+   "Şaista Xan",
+   "Zülfüqar Xan Nüsrət Cəng"
   ],
   "cityNames": [
    "Aqra",
@@ -1079,7 +1073,7 @@
    "Netaci Palkar",
    "Baci Prabhu",
    "Hambirrao Mohite",
-   "Mahadci Şinde"
+   "Santaci Qorpade"
   ],
   "cityNames": [
    "Rayqad",
@@ -1350,7 +1344,7 @@
    "Vellinqton hersoqu",
    "Marlboro hersoqu",
    "Frensis Dreyk",
-   "Qara Şahzadə Eduard"
+   "Robert Klayv"
   ],
   "cityNames": [
    "London",
@@ -1417,7 +1411,7 @@
    "Huo Tszyubin",
    "Yue Fey",
    "Çjuqe Lyan",
-   "Xan Sin"
+   "Vey Tsin"
   ],
   "cityNames": [
    "Syanyan",
@@ -1486,7 +1480,7 @@
   "commanders": [
    "Cebe",
    "Subutay",
-   "Muxali",
+   "Bayan",
    "Boorçu",
    "Cəlmə"
   ],
@@ -1618,11 +1612,11 @@
   ],
   "weakness": "Zəif donanma",
   "commanders": [
-   "Uğurlu Məhəmməd",
    "Sufi Xəlil",
+   "Süleyman bəy Bican",
    "Bayındır bəy",
-   "Mahmud bəy",
-   "Süleyman bəy Bican"
+   "Osman bəy Miranşahi",
+   "Şahəli bəy Pornak"
   ],
   "cityNames": [
    "Diyarbəkir",
@@ -1682,11 +1676,7 @@
   ],
   "weakness": "Zəif mühasirə",
   "commanders": [
-   "Şah Məhəmməd",
-   "Əspənd Mirzə",
-   "Pirhüseyn",
-   "Yar Əli",
-   "Pir Budaq"
+   "Rüstəm Tərxan"
   ],
   "cityNames": [
    "Təbriz",
@@ -1751,7 +1741,6 @@
   "weakness": "Zəif donanma",
   "conquestLoot": 4,
   "commanders": [
-   "Rzaqulu Mirzə",
    "Lütfəli xan",
    "Tahir xan",
    "Fəthəli xan",
@@ -1816,11 +1805,11 @@
   "weakness": "Zəif donanma",
   "conquestLoot": 3,
   "commanders": [
-   "Altuntaş",
    "Ayaz",
    "Arslan Cazib",
    "Əli Qarib",
-   "Bəqtoğdı"
+   "Bəqtoğdı",
+   "Əli Dayə"
   ],
   "cityNames": [
    "Qəznə",
@@ -1880,11 +1869,11 @@
   ],
   "weakness": "Zəif mühasirə",
   "commanders": [
-   "Tarxan",
-   "Bulçan",
    "Alp Tarxan",
-   "Pesax",
-   "Ras Tarxan"
+   "Hazer Tarxan",
+   "Ras Tarxan",
+   "Bulçan",
+   "Pesax"
   ],
   "cityNames": [
    "İtil",
@@ -1944,11 +1933,9 @@
   ],
   "weakness": "Zəif donanma",
   "commanders": [
-   "Tay Bilgə Tutuq",
-   "Tarduş Şad",
-   "İnançu",
-   "Kül Çor",
-   "Qutluq Tarxan Sengün"
+   "Külüg Baqa",
+   "Dide",
+   "Tay Bilgə Tutuq"
   ],
   "cityNames": [
    "Ordubalıq",
@@ -2008,11 +1995,7 @@
   ],
   "weakness": "Zəif donanma",
   "commanders": [
-   "Nəsr İlək",
-   "Əli Təkin",
-   "Toğan xan",
-   "Yusif Has Hacib",
-   "Mahmud Kaşğari"
+   "Sübaşı Təkin"
   ],
   "cityNames": [
    "Balasaqun",
@@ -2139,10 +2122,10 @@
   "kingHunter": true,
   "commanders": [
    "Aqtay",
-   "Bilbən",
-   "Qutluboğa",
    "Tənkiz",
-   "Yəlboğa"
+   "Yəlboğa",
+   "Qosun",
+   "Yəşbək"
   ],
   "cityNames": [
    "Qahirə",
@@ -2203,11 +2186,7 @@
   "weakness": "Zəif donanma və mühasirə",
   "villageReward": 3,
   "commanders": [
-   "Katulf",
-   "Ğatfar",
-   "Narana",
-   "Napki Malka",
-   "Mehama"
+   "Katulf"
   ],
   "cityNames": [
    "Bədəxşan",
@@ -2270,11 +2249,9 @@
   ],
   "weakness": "Atlılar adi",
   "commanders": [
-   "Əmir Əmiran",
    "Aydoğmuş",
-   "Mənqli",
-   "Bəhrəm",
-   "Cəmaləddin Ay Aba"
+   "Ay Aba",
+   "Aqlamış"
   ],
   "cityNames": [
    "Naxçıvan",
@@ -2334,11 +2311,10 @@
   ],
   "weakness": "Zəif atlılar",
   "commanders": [
-   "İmhotep",
-   "Senenmut",
    "Cehuti",
    "Uni",
-   "Ahmos Abana"
+   "Ahmos Abana",
+   "Amenemheb"
   ],
   "cityNames": [
    "Memfis",
@@ -2469,7 +2445,7 @@
    "Pal Kinijsi",
    "İştvan Dobo",
    "Miklos Zrinyi",
-   "Lehel"
+   "Balaj Magyar"
   ],
   "cityNames": [
    "Esterqom",
@@ -2530,11 +2506,11 @@
   "weakness": "Zəif donanma",
   "enemyLandAttack": true,
   "commanders": [
-   "Şirkuh",
-   "Taqiyəddin Ömər",
-   "Müzəffərəddin Kökbörü",
    "Qaraquş",
-   "İsa"
+   "İsa",
+   "Fəxrəddin ibn əş-Şeyx",
+   "Əl-Məşdub",
+   "Cərdik"
   ],
   "cityNames": [
    "Qahirə",
@@ -2723,11 +2699,9 @@
   ],
   "weakness": "Zəif atlılar və donanma",
   "commanders": [
-   "Belşasar",
    "Nabuzaradan",
-   "Nabu-şarrussu-ukin",
    "Ariok",
-   "Nerqal-şarezer"
+   "Nabu-şarrussu-ukin"
   ],
   "cityNames": [
    "Babil",
@@ -2857,8 +2831,7 @@
    "Hannutti",
    "Lupakki",
    "Kantuzzili",
-   "Himuili",
-   "Kurunta"
+   "Himuili"
   ],
   "cityNames": [
    "Hattuşa",
@@ -3114,7 +3087,7 @@
    "Marten Tromp",
    "Pit Heyn",
    "Kornelis Tromp",
-   "Vilhelm Lodevik"
+   "Yohan Evertsen"
   ],
   "cityNames": [
    "Amsterdam",
@@ -3177,8 +3150,7 @@
    "Zakare Mxarqrdzeli",
    "İvane Mxarqrdzeli",
    "Qeorqi Saakadze",
-   "Sarqis Tmoqveli",
-   "Kaxaber"
+   "Sarqis Tmoqveli"
   ],
   "cityNames": [
    "Tbilisi",
@@ -3309,7 +3281,6 @@
   "commanders": [
    "Tiramakan Traore",
    "Fakoli Koroma",
-   "Kamanyan Kamara",
    "Siriman",
    "Kankoro"
   ],
@@ -3438,9 +3409,7 @@
   "commanders": [
    "Tlakaelel",
    "Tlilpotonki",
-   "Tsilakatsin",
-   "Tlakotsin",
-   "Tetlepanketsal"
+   "Tsilakatsin"
   ],
   "cityNames": [
    "Tenoçtitlan",
