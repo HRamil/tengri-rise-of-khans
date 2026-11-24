@@ -133,7 +133,7 @@ export const DATA_RU: DataTable = {
   },
   units: {
     warrior: 'Воин', spearman: 'Копейщик', archer: 'Лучник', rider: 'Всадник', horseArcher: 'Конный лучник', catapult: 'Катапульта / Пушка',
-    boat: 'Малая лодка', ship: 'Военный корабль', bigShip: 'Большой корабль', janissary: 'Янычар', qizilbash: 'Кызылбаш', boru: 'Всадник Бёрю', ghulam: 'Гулям',
+    boat: 'Малая лодка', ship: 'Военный корабль', bigShip: 'Большой корабль', janissary: 'Янычар', qizilbash: 'Кызылбаш', boru: 'Всадник Бёрю', ghulam: 'Гулям', lancer: 'Улан',
     elephant: 'Боевой слон', kipchak: 'Кыпчакский всадник', legionary: 'Легионер', guard: 'Императорская гвардия', phalanx: 'Фаланга', immortal: 'Бессмертные',
     sakaArcher: 'Сакский конный лучник', cossack: 'Казак', conquistador: 'Конкистадор', grenadier: 'Гренадер', bargir: 'Всадник баргир',
     longbowman: 'Лучник с длинным луком', chukonu: 'Арбалетчик чо-ко-ну', keshik: 'Кешик', samurai: 'Самурай', king: 'Правитель', commander: 'Полководец', villager: 'Крестьянин',

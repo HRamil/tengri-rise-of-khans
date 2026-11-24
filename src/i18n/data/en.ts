@@ -133,7 +133,7 @@ export const DATA_EN: DataTable = {
   },
   units: {
     warrior: 'Warrior', spearman: 'Spearman', archer: 'Archer', rider: 'Rider', horseArcher: 'Horse archer', catapult: 'Catapult / Cannon',
-    boat: 'Small boat', ship: 'Warship', bigShip: 'Big ship', janissary: 'Janissary', qizilbash: 'Qizilbash', boru: 'Börü rider', ghulam: 'Ghulam',
+    boat: 'Small boat', ship: 'Warship', bigShip: 'Big ship', janissary: 'Janissary', qizilbash: 'Qizilbash', boru: 'Börü rider', ghulam: 'Ghulam', lancer: 'Lancer',
     elephant: 'War elephant', kipchak: 'Kipchak rider', legionary: 'Legionary', guard: 'Imperial Guard', phalanx: 'Phalanx', immortal: 'Immortals',
     sakaArcher: 'Saka horse archer', cossack: 'Cossack', conquistador: 'Conquistador', grenadier: 'Grenadier', bargir: 'Bargir rider',
     longbowman: 'Longbowman', chukonu: 'Chu-ko-nu crossbowman', keshik: 'Keshik', samurai: 'Samurai', king: 'Ruler', commander: 'Commander', villager: 'Villager',

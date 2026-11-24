@@ -19,6 +19,7 @@ const ORDER: (UnitType | "villager")[] = [
   "archer",
   "rider",
   "horseArcher",
+  "lancer",
   "catapult",
   "boat",
   "ship",

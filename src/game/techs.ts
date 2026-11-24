@@ -47,7 +47,7 @@ const COMMON: Tech[] = [
   { id: 'bridge', name: 'Körpü', branch: 'riding', tier: 3, requires: 'roads', text: 'Dayaz suya yol (körpü) çəkmək olar: quru vahidlər keçir' },
   { id: 'courier', name: 'Çaparlar', branch: 'riding', tier: 4, requires: 'bridge', text: 'Vahidlər və şəhərlər 1 xana uzağı görür' },
   { id: 'mounted', name: 'Atlı oxçuluq', branch: 'riding', tier: 2, requires: 'horsemanship', unlocksUnits: ['horseArcher'], text: 'Atlı oxçu' },
-  { id: 'stirrup', name: 'Üzəngi', branch: 'riding', tier: 3, requires: 'mounted', text: 'Bütün atlılar +1 hücum' },
+  { id: 'stirrup', name: 'Üzəngi', branch: 'riding', tier: 3, requires: 'mounted', unlocksUnits: ['lancer'], text: 'Bütün atlılar +1 hücum, Nizəli atlı açılır (hərəkətdən sonra açıq tarlada hücum ×1.5)' },
   { id: 'barding', name: 'Zirehli at', branch: 'riding', tier: 4, requires: 'stirrup', text: 'Bütün atlılar +3 can' },
   { id: 'nomad', name: 'Köçəri həyat', branch: 'riding', tier: 2, requires: 'horsemanship', text: 'Öz ərazindən çıxan quru vahidlər +1 hərəkət' },
   { id: 'camp', name: 'Ordugah', branch: 'riding', tier: 3, requires: 'nomad', text: 'Əsgərlər 1 ət ucuz hazırlanır' },

@@ -39,6 +39,7 @@ export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
   sakaArcher: { food: 3, gold: 2 },
   cossack: { food: 3, gold: 2 },
   conquistador: { food: 3, gold: 3 },
+  lancer: { food: 3, stone: 1, gold: 2 },
   grenadier: { food: 3, gold: 3 },
   bargir: { food: 2, gold: 1 },
   longbowman: { food: 2, wood: 2, gold: 1 },
@@ -671,8 +672,24 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
 
 // ---------- combat (Polytopia formula) ----------
 
-export const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik'];
-const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'cossack', 'conquistador', 'bargir'];
+export const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik', 'lancer'];
+const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'cossack', 'conquistador', 'bargir', 'lancer'];
+/** Lance cavalry: the charge (×1.5 on open field after moving this turn). Makedoniya's riders are Hetayrs. */
+export const LANCERS: UnitType[] = ['lancer', 'boru', 'qizilbash', 'ghulam', 'cossack', 'conquistador'];
+
+export function isLancer(s: GameState, u: Unit): boolean {
+  return LANCERS.includes(u.type) || (u.type === 'rider' && player(s, u.owner).civId === 'macedon');
+}
+
+/**
+ * Yürüş zərbəsi: a lancer that moved this turn and hits a unit standing on open field (no forest,
+ * mountain, city or walls) strikes ×1.5.
+ */
+export function chargeBonus(s: GameState, a: Unit, d: Unit): number {
+  if (!isLancer(s, a) || !a.moved) return 1;
+  const t = tileAt(s, d.x, d.y);
+  return t && t.terrain === 'field' && !t.cityId ? 1.5 : 1;
+}
 const FOOT: UnitType[] = ['warrior', 'spearman', 'janissary', 'legionary', 'phalanx', 'guard', 'grenadier', 'samurai'];
 const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal', 'longbowman', 'chukonu', 'keshik'];
 const PIKES: UnitType[] = ['spearman', 'janissary', 'phalanx', 'guard'];
@@ -733,7 +750,7 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const dTile = tileAt(s, d.x, d.y);
   const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
-  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt) * typeBonus(a.type, d.type);
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
   const holy = dTile?.cityId && s.cities[dTile.cityId].owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 1 : 0;
   const dDef = (ds.defense + decimalBonus(s, d) + holy) * typeBonus(d.type, a.type);
   const aForce = aAtk * (a.hp / as.hp);

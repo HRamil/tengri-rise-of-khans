@@ -133,7 +133,7 @@ export const DATA_TR: DataTable = {
   },
   units: {
     warrior: 'Piyade', spearman: 'Mızrakçı', archer: 'Okçu', rider: 'Atlı', horseArcher: 'Atlı okçu', catapult: 'Mancınık / Top',
-    boat: 'Küçük kayık', ship: 'Savaş gemisi', bigShip: 'Büyük gemi', janissary: 'Yeniçeri', qizilbash: 'Kızılbaş', boru: 'Börü atlısı', ghulam: 'Gulam',
+    boat: 'Küçük kayık', ship: 'Savaş gemisi', bigShip: 'Büyük gemi', janissary: 'Yeniçeri', qizilbash: 'Kızılbaş', boru: 'Börü atlısı', ghulam: 'Gulam', lancer: 'Mızraklı süvari',
     elephant: 'Savaş fili', kipchak: 'Kıpçak atlısı', legionary: 'Lejyoner', guard: 'İmparatorluk Muhafızı', phalanx: 'Falanks', immortal: 'Ölümsüzler',
     sakaArcher: 'Saka atlı okçusu', cossack: 'Kazak', conquistador: 'Konkistador', grenadier: 'Grenadiyer', bargir: 'Bargir atlısı',
     longbowman: 'Uzun yaylı okçu', chukonu: 'Çukonu arbaletçisi', keshik: 'Keşik', samurai: 'Samuray', king: 'Hükümdar', commander: 'Komutan', villager: 'Köylü',

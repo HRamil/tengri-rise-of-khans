@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -636,6 +636,48 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     const land = spawnUnit(g, foe, 'warrior', w.x, w.y);
     check(raidTargets(g, land, w.x, w.y).length === 0, 'land units cannot burn a port');
     void p;
+  }
+}
+
+// --- stage 3: the lancer and the charge ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 6, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const foe = g.players[1];
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+    return { g, p, foe, fx, fy };
+  };
+  {
+    const { g, p, foe, fx, fy } = mk('ottoman');
+    check(!trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'no lancer before Üzəngi');
+    p.techs.push('horsemanship', 'mounted', 'stirrup');
+    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'Üzəngi unlocks the lancer');
+    const l = spawnUnit(g, p, 'lancer', fx, fy);
+    l.moved = false; // a new unit counts as having moved
+    const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+    check(chargeBonus(g, l, d) === 1, 'no charge without moving first');
+    l.moved = true;
+    check(chargeBonus(g, l, d) === 1.5, 'charge ×1.5 on open field after moving');
+    tileAt(g, d.x, d.y)!.terrain = 'forest';
+    check(chargeBonus(g, l, d) === 1, 'no charge into a forest');
+    tileAt(g, d.x, d.y)!.terrain = 'field';
+    const sp = spawnUnit(g, foe, 'spearman', fx, fy + 1);
+    const hit = previewCombat(g, sp, l).damage;
+    const onRider = previewCombat(g, sp, { ...l, type: 'warrior' } as never).damage;
+    check(hit > onRider, `spearmen hit lancers harder (${hit} > ${onRider})`);
+    check(JSON.stringify(unitCost(p, 'lancer')) === JSON.stringify({ food: 3, stone: 1, gold: 2 }), 'lancer costs 3 food + 1 stone + 2 gold');
+  }
+  {
+    const { g, p, foe, fx, fy } = mk('macedon');
+    const r = spawnUnit(g, p, 'rider', fx, fy);
+    const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+    r.moved = true;
+    check(chargeBonus(g, r, d) === 1.5, 'Makedoniya: Hetayr riders charge too');
   }
 }
 

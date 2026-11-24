@@ -85,6 +85,7 @@ export type UnitType =
   | 'sakaArcher' // Saka atlı oxçusu (Massagetlər)
   | 'cossack' // Kazak (Rusiya)
   | 'conquistador' // Konkistador (İspaniya)
+  | 'lancer' // Nizəli atlı (Üzəngi ilə, hamıda)
   | 'grenadier' // Qrenadir (Prussiya)
   | 'bargir' // Bargir atlısı (Maratha)
   | 'longbowman' // Uzun yaylı oxçu (İngiltərə)
