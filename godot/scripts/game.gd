@@ -210,6 +210,8 @@ func order(o: Dictionary) -> bool:
 			return false
 	orders.append(o)
 	_save()
+	for e in ev:
+		Sfx.event(e, plan)
 	say(_event_line(ev))
 	_redraw()
 	if o.kind == "move" or o.kind == "attack":
@@ -440,7 +442,10 @@ func tap_tile(c: Vector2i) -> void:
 func select_tile(c: Vector2i) -> void:
 	selected_tile = c
 	var u = Rules.unit_at(plan, c.x, c.y) if map.grid.in_bounds(c) and sees(c) else null
+	var was := selected_id
 	selected_id = u.id if u != null and u.owner == ME else ""
+	if selected_id != "" and selected_id != was and not busy:
+		Sfx.say_ready()
 	_refresh()
 	_ring.visible = map.grid.in_bounds(c)
 	if _ring.visible:
@@ -577,6 +582,7 @@ func _show_cover(then := Callable()) -> void:
 func _game_over() -> void:
 	var w = state.get("winner")
 	var won: bool = state.get("winners", []).has(ME)
+	Sfx.play("victory" if won else "defeat")
 	var parts := Screens.sheet(self, I18n.t("Qələbə!") if won else I18n.t("Oyun bitdi"))
 	var body: VBoxContainer = parts[1]
 	if w != null:
@@ -605,6 +611,7 @@ func _start_replay(next: Dictionary, frames: Array) -> void:
 	_replay = frames
 	_replay_t = 0.0
 	_skip.visible = true
+	Sfx.play("turn", 0.8)
 	say(I18n.t("Tur oynanır…"))
 
 
@@ -626,6 +633,7 @@ func _replay_step() -> void:
 		_sync_units(fs, vis)
 		if e.kind == "move":
 			_animate_events([e], prev)
+		Sfx.event(e, prev if e.kind == "attack" else fs, 0.9)
 		say(_event_line([e], fs))
 		_float_losses([e], fs)
 		_replay_t = STEP
@@ -796,6 +804,15 @@ func _hud() -> void:
 	menu.position = Vector2(-72, 8)
 	_ui.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 8)
+	# one switch for all sound (the details are on the home screen)
+	var mute := UiKit.button("🔊" if Sfx.all_on() else "🔇", func(): pass)
+	mute.custom_minimum_size = Vector2(60, 56)
+	mute.pressed.connect(func():
+		Sfx.set_all(not Sfx.all_on())
+		mute.text = "🔊" if Sfx.all_on() else "🔇")
+	_ui.add_child(mute)
+	mute.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 8)
+	mute.position.x -= 68
 
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)

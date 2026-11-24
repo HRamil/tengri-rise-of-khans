@@ -83,6 +83,17 @@ record, language, log out, delete the account (password confirms; Google Play ne
 TENGRI_SERVER=http://127.0.0.1:3998 xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/online_shots.tscn
 ```
 
+## Sound (scripts/sound.gd, godot/audio)
+
+The autoload `Sfx` plays the effects (a pool of 8 players), loops the background music and
+lets soldiers answer "Əmrə hazırıq!" through the device's speech engine (when it has a voice
+for the language; Azerbaijani falls back to a Turkish voice). Switches: effects, music, voice on
+the home screen (saved in `user://settings.cfg`), and one 🔊/🔇 button in the game.
+Sounds play for button clicks, orders (build, upgrade, move, attack…), every replay step, the
+round's drum, captures, level-ups, research, victory and defeat. All files are synthesised:
+`python3 scripts/make-godot-sounds.py` (needs numpy, scipy, ffmpeg) writes `godot/audio/*.mp3`
+and the 48 s seamless `music.ogg`; the battle sounds are copied from the app's `assets/sounds`.
+
 ## Builds (export_presets.cfg)
 
 Android (debug APK `net.ocaq.tengri.godot`, installs next to the store app), Windows, Web (no
@@ -101,9 +112,8 @@ xvfb-run godot --path godot --rendering-driver opengl3 res://tests/shots.tscn   
 
 ## Next stages
 
-1. Sound; city details; the opening draw screen.
-2. 3D models (GLB) in place of the placeholder shapes.
-3. Release signing for Play Store; Steam package.
+1. 3D models (GLB) in place of the placeholder shapes.
+2. Release signing for Play Store; Steam package.
 
 ## The game screen (scenes/game.tscn — the main scene)
 

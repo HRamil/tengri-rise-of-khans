@@ -1,7 +1,7 @@
 class_name Home
 extends Control
 ## The home screen: continue the saved game, a new game against the computer or on one phone,
-## online (account → my games), the language.
+## online (account → my games), the language and the sound switches.
 
 
 func _ready() -> void:
@@ -70,6 +70,18 @@ func _build() -> void:
 		b.custom_minimum_size = Vector2(72, 52)
 		langs.add_child(b)
 	v.add_child(langs)
+	# sound: effects, music, the soldiers' answer
+	var snd := HBoxContainer.new()
+	snd.add_theme_constant_override("separation", 8)
+	for o in [["sfx", "🔊 " + I18n.t("Effektlər")], ["music", "🎵 " + I18n.t("Musiqi")], ["voice", "🗣 " + I18n.t("Səs cavabı")]]:
+		var on: bool = Sfx.get(o[0])
+		var b := UiKit.button(o[1], func(): Sfx.set_option(o[0], not Sfx.get(o[0])); _build(), "main" if on else "second")
+		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		snd.add_child(b)
+	v.add_child(snd)
 	var note := UiKit.label(I18n.t("{n} xalq · kompüter, bir telefonda və ya online", {"n": Data.civ_ids.size()}), 18, UiKit.DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)

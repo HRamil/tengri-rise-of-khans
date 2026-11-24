@@ -102,8 +102,17 @@ static func button(text: String, cb: Callable, kind := "second", enabled := true
 		b.add_theme_color_override(st, fg)
 	b.add_theme_color_override("font_disabled_color", fg.darkened(0.45))
 	b.disabled = not enabled
+	b.pressed.connect(_click)
 	b.pressed.connect(cb)
 	return b
+
+
+## The button click (found in the tree: headless test scripts compile without the autoloads)
+static func _click() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var s = tree.root.get_node_or_null("Sfx") if tree != null else null
+	if s != null:
+		s.click()
 
 
 ## "🍖2 🪵1" from a cost dictionary

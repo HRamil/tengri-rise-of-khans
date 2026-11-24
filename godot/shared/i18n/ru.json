@@ -648,7 +648,10 @@
   "binalar: {n}": "здания: {n}",
   "🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "🎖️ {title}: появится, когда город достигнет уровня {n}",
   "🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "🎖️ На следующем уровне придёт новый {title} · осталось {k} роста",
-  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "В твоей армии {n} {title}. Павшие не возвращаются."
+  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "В твоей армии {n} {title}. Павшие не возвращаются.",
+  "Effektlər": "Эффекты",
+  "Musiqi": "Музыка",
+  "Səs cavabı": "Голос"
  },
  "data": {
   "civs": {

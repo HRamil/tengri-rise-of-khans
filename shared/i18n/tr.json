@@ -648,7 +648,10 @@
   "binalar: {n}": "binalar: {n}",
   "🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "🎖️ {title}: şehir {n}. seviyeye ulaşınca gelir",
   "🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "🎖️ Bir sonraki seviyede yeni {title} gelecek · {k} gelişim kaldı",
-  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Ordunda {n} {title} var. Ölen geri dönmez."
+  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Ordunda {n} {title} var. Ölen geri dönmez.",
+  "Effektlər": "Efektler",
+  "Musiqi": "Müzik",
+  "Səs cavabı": "Ses cevabı"
  },
  "data": {
   "civs": {

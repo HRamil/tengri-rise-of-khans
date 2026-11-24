@@ -648,7 +648,10 @@
   "binalar: {n}": "buildings: {n}",
   "🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "🎖️ {title}: comes when the city reaches level {n}",
   "🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "🎖️ A new {title} comes at the next level · {k} growth to go",
-  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Your army has {n} {title}. The fallen don't come back."
+  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Your army has {n} {title}. The fallen don't come back.",
+  "Effektlər": "Effects",
+  "Musiqi": "Music",
+  "Səs cavabı": "Voice"
  },
  "data": {
   "civs": {
