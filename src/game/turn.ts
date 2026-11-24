@@ -52,27 +52,18 @@ import {
   unitsOf,
   updateExplored,
 } from './rules';
+import { dropFromOrder, ensureTurnOrder, isBot, turnOrder } from './order';
 import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
+
+export { turnOrder } from './order';
 
 export function clone(s: GameState): GameState {
   return JSON.parse(JSON.stringify(s));
 }
 
 /**
- * Player order for a round. Rotates every round so nobody is always first.
- * Round 1: A B C D, round 2: B C D A, ...
- */
-export function turnOrder(s: GameState): Player[] {
-  const alive = s.players.filter((p) => p.alive);
-  const n = alive.length;
-  if (!n) return [];
-  const shift = (s.round - 1) % n;
-  return [...alive.slice(shift), ...alive.slice(0, shift)];
-}
-
-/**
  * Resolve one round: everyone planned at the same time, now orders run
- * player by player (in rotating order) and every step is recorded as an event.
+ * player by player (in the fixed dice order) and every step is recorded as an event.
  */
 export interface Frame {
   state: GameState;
@@ -108,6 +99,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     });
   };
 
+  ensureTurnOrder(s);
   refloatShips(s);
   for (const u of Object.values(s.units)) {
     for (const x of [u, ...(u.cargo ?? [])]) {
@@ -658,7 +650,7 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
   if (s.diplomacy) {
     for (const o of [...s.diplomacy.offers]) {
       const to = s.players.find((pp) => pp.id === o.to);
-      if (!to?.isAI || o.round !== s.round) continue;
+      if (!to || !isBot(to) || o.round !== s.round) continue;
       removeOffer(s, o.id);
       answerOffer(s, o, aiAccepts(s, o), ev);
     }
@@ -702,6 +694,7 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       p.alive = false;
       p.eliminatedBy = p.lastLostTo;
       p.eliminatedRound = s.round;
+      dropFromOrder(s, p.id);
       for (const u of unitsOf(s, p.id)) delete s.units[u.id];
       ev.push({ kind: 'eliminated', playerId: p.id, by: p.lastLostTo });
     }

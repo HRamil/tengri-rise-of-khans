@@ -1,5 +1,6 @@
 import { setRelation } from './diplomacy';
 import { CIVS } from './civs';
+import { drawTurnOrder, seededPick, type LotPick } from './order';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
 import type { CivId, Difficulty, GameState, MapType, Player, Tile, WinMode } from './types';
 
@@ -63,6 +64,8 @@ export interface NewGameOptions {
   players: { civId: CivId; isAI: boolean; name?: string; team?: number }[];
   /** online team mode: players with the same team start (and stay) allied */
   teamMode?: boolean;
+  /** random whole number 0…n-1 for drawing the turn order. The online server passes its own; missing = from the seed */
+  pick?: LotPick;
 }
 
 /** true = land. Every map type has its own recipe. */
@@ -309,6 +312,10 @@ export function newGame(opts: NewGameOptions): GameState {
   }
   distinctColors(s.players);
   for (const p of s.players) updateExplored(s, p.id);
+  // turn order: numbers 1…N drawn by lot once, the order then stays for the whole game
+  const lot = drawTurnOrder(s.players.map((p) => p.id), opts.pick ?? seededPick(seed));
+  s.turnOrder = lot.order;
+  s.turnDraw = lot.draw;
   return s;
 }
 

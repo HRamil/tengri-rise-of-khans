@@ -76,14 +76,17 @@ import {
   ROAD_LINK_GOLD,
 } from "@/game/rules";
 import { ALL_TECHS, techCost, techTreeFor } from "@/game/techs";
-import { refloatShips, resolveRound, type Frame } from "@/game/turn";
+import { refloatShips, resolveRound, turnOrder, type Frame } from "@/game/turn";
 import { framesFor } from "@/game/replay";
 import { expandFrames } from "@/game/view";
-import { api, subscribe } from "@/net/api";
+import { api, getItem, setItem, subscribe } from "@/net/api";
 import { anchorSound, attackSound, sayReady } from "@/audio/sound";
 import { clearLocal, loadLocal, saveLocal } from "@/game/save";
 import { Icon, type IconName } from "@/components/Icon";
 import { MarketPanel } from "@/components/MarketPanel";
+import { SoundSheet } from "@/components/SoundSheet";
+import { OrderDraw, TurnOrderRail, TurnOrderSheet } from "@/components/TurnOrder";
+import { ensureTurnOrder } from "@/game/order";
 import { BuildingHpBar, RaidButtons } from "@/components/RaidChoices";
 import type { City, CivId, Difficulty, GameState, MapType, Order, Resources, Tile, Unit, WinMode } from "@/game/types";
 
@@ -383,6 +386,16 @@ export default function Game() {
   const [raidPick, setRaidPick] = useState<{ unitId: string; x: number; y: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
+  /** in-game settings (sound) */
+  const [showSound, setShowSound] = useState(false);
+  /** the full turn order list */
+  const [showOrder, setShowOrder] = useState(false);
+  /** the opening draw for the turn order: a new local game shows it at once, online games once per game */
+  const [lot, setLot] = useState(() => mode !== "online" && !resume);
+  /** height of the map area, so the order panel folds on small screens */
+  const [mapH, setMapH] = useState(400);
+  /** "{name} left" notices the player closed */
+  const [awayClosed, setAwayClosed] = useState<string[]>([]);
   const dipShown = useRef<Set<string>>(new Set());
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -404,6 +417,7 @@ export default function Game() {
       if (sv.mode === "hotseat") setCover(sv.me);
       refloatShips(sv.game);
       distinctColors(sv.game.players);
+      ensureTurnOrder(sv.game);
       setGame(sv.game);
       setLoaded(true);
     });
@@ -421,7 +435,10 @@ export default function Game() {
     waitingFor: string[];
     deadline?: number;
     error?: string;
+    /** people who seem to have left (their seat can go to the computer) */
+    away?: string[];
   } | null>(null);
+  const lotChecked = useRef(false);
   const seenRound = useRef(0);
   const lastView = useRef("");
 
@@ -466,11 +483,21 @@ export default function Game() {
         }
         return r.view;
       });
+      const away = r.away ?? [];
       setOnline((o) =>
-        o && !o.error && o.submitted === r.submitted && o.deadline === r.deadline && o.waitingFor.join("|") === r.waitingFor.join("|")
+        o && !o.error && o.submitted === r.submitted && o.deadline === r.deadline && o.waitingFor.join("|") === r.waitingFor.join("|") && (o.away ?? []).join("|") === away.join("|")
           ? o
-          : { submitted: r.submitted, waitingFor: r.waitingFor, deadline: r.deadline },
+          : { submitted: r.submitted, waitingFor: r.waitingFor, deadline: r.deadline, away },
       );
+      // the opening draw: once per online game, in its first round
+      if (!lotChecked.current) {
+        lotChecked.current = true;
+        const k = `tengri_lot_${params.id}`;
+        if (r.view.round === 1 && r.view.turnDraw && !(await getItem(k))) {
+          setLot(true);
+          setItem(k, "1");
+        }
+      }
     } catch (e) {
       setOnline((o) => ({
         submitted: o?.submitted ?? false,
@@ -483,7 +510,15 @@ export default function Game() {
   useEffect(() => {
     if (mode !== "online") return;
     loadOnline();
-    const stop = subscribe((gid) => gid === params.id && loadOnline());
+    const stop = subscribe(
+      (gid) => gid === params.id && loadOnline(),
+      undefined,
+      (n) => {
+        if (n.id !== params.id) return;
+        flash(n.bot ? t("{name} xalqını artıq kompüter idarə edir", { name: n.name }) : t("{name} idarəni geri aldı", { name: n.name }));
+        loadOnline();
+      },
+    );
     const poll = setInterval(loadOnline, 15000);
     return () => {
       stop();
@@ -881,6 +916,31 @@ export default function Game() {
   const winnerName = game.winner
     ? game.players.find((p) => p.id === game.winner)?.name
     : undefined;
+  // the order panel's gold frame: who acts now in the replay, who holds the phone (hotseat), else who acts first
+  const orderCurrent = replay ? phasePlayer?.id : mode === "hotseat" ? ME : turnOrder(game)[0]?.id;
+  // online: the computer plays my empire / someone else seems to have left
+  const botMe = mode === "online" && realMe.controlledBy === "bot";
+  const awayPlayer = (online?.away ?? [])
+    .filter((id) => !awayClosed.includes(id))
+    .map((id) => game.players.find((p) => p.id === id))
+    .find((p) => !!p && p.alive && p.controlledBy !== "bot");
+  const handToBot = async (pid: string) => {
+    try {
+      await api.replaceWithBot(params.id!, pid);
+      setAwayClosed((l) => [...l, pid]);
+      loadOnline();
+    } catch (e) {
+      flash(t((e as Error).message));
+    }
+  };
+  const takeBack = async () => {
+    try {
+      await api.takeBack(params.id!);
+      loadOnline();
+    } catch (e) {
+      flash(t((e as Error).message));
+    }
+  };
 
   return (
     <MeCtx.Provider value={ME}>
@@ -928,6 +988,9 @@ export default function Game() {
                 <Text style={styles.metaText}>{t("fəth")}</Text>
               </View>
             ) : null}
+            <Pressable style={styles.gear} onPress={() => setShowSound(true)} hitSlop={8} accessibilityLabel={t("Ayarlar")}>
+              <Icon name="g-gear" size={18} color={theme.text} />
+            </Pressable>
           </View>
         </View>
 
@@ -939,7 +1002,7 @@ export default function Game() {
           </View>
         ) : null}
 
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }} onLayout={(e) => setMapH(e.nativeEvent.layout.height)}>
           <IsoMap
             state={display}
             maxHp={maxHp}
@@ -953,6 +1016,31 @@ export default function Game() {
             <PopulationCard state={shown} />
             <RankCard state={shown} />
           </View>
+          <TurnOrderRail state={shown} current={orderCurrent} me={ME} room={mapH - 168} onPress={() => setShowOrder(true)} />
+          {botMe && !replay ? (
+            <View style={styles.awayWrap}>
+              <View style={styles.awayCard}>
+                <Text style={styles.awayText}>🤖 {t("Xalqını indi kompüter idarə edir.")}</Text>
+                <Pressable style={styles.awayBtn} onPress={takeBack}>
+                  <Text style={styles.awayBtnText}>{t("İdarəni geri al")}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : awayPlayer && !replay && !game.over ? (
+            <View style={styles.awayWrap}>
+              <View style={styles.awayCard}>
+                <View style={styles.awayHead}>
+                  <Text style={[styles.awayText, { flex: 1 }]}>🚪 {t("{name} oyundan çıxıb", { name: playerName(awayPlayer) })}</Text>
+                  <Pressable onPress={() => setAwayClosed((l) => [...l, awayPlayer.id])} hitSlop={10} accessibilityLabel={t("Bağla")}>
+                    <Icon name="g-close" size={16} color={theme.dim} />
+                  </Pressable>
+                </View>
+                <Pressable style={styles.awayBtn} onPress={() => handToBot(awayPlayer.id)}>
+                  <Text style={styles.awayBtnText}>{t("Yerini kompüterə ver")}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
           {replay ? (
             <View style={styles.phaseWrap} pointerEvents="none">
               <View style={[styles.phase, { borderColor: phasePlayer?.color ?? theme.gold }]}>
@@ -1056,9 +1144,9 @@ export default function Game() {
                   </Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.btnEnd, (online?.submitted || !!busy) && styles.disabled]}
+                  style={[styles.btnEnd, (online?.submitted || !!busy || botMe) && styles.disabled]}
                   onPress={endTurn}
-                  disabled={!!online?.submitted || !!busy}
+                  disabled={!!online?.submitted || !!busy || botMe}
                 >
                   <Text style={styles.btnEndText} numberOfLines={2}>
                     {mode === "online" ? (online?.submitted ? t("Göndərildi") : t("Göndər")) : t("Turu bitir")}
@@ -1185,7 +1273,18 @@ export default function Game() {
           </View>
         ) : null}
 
-        <Sheet visible={!!coverPlayer && !game.over} animation="fade" full>
+        <SoundSheet visible={showSound} onClose={() => setShowSound(false)} online={mode === "online"} />
+        <TurnOrderSheet
+          visible={showOrder}
+          onClose={() => setShowOrder(false)}
+          state={shown}
+          current={orderCurrent}
+          me={ME}
+          waiting={mode === "online" ? online?.waitingFor : undefined}
+        />
+        {lot && !game.over ? <OrderDraw state={game} me={mode === "hotseat" ? "" : ME} onDone={() => setLot(false)} /> : null}
+
+        <Sheet visible={!!coverPlayer && !game.over && !lot} animation="fade" full>
           {coverPlayer ? (
             <View style={styles.cover}>
               <View
@@ -1658,6 +1757,14 @@ const GLASS = "rgba(18,23,51,0.9)";
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  gear: { marginLeft: "auto", width: 30, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.lineSoft },
+  // online: "{name} left" / "the computer plays for you"
+  awayWrap: { position: "absolute", top: 10, left: 128, right: 60, alignItems: "center" },
+  awayCard: { backgroundColor: GLASS, borderRadius: 14, borderWidth: 1, borderColor: theme.gold, padding: 10, gap: 8, maxWidth: 320, width: "100%" },
+  awayHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  awayText: { color: theme.text, fontSize: 13, fontWeight: "600", lineHeight: 18 },
+  awayBtn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 8, alignItems: "center" },
+  awayBtnText: { color: theme.onGold, fontSize: 14, fontWeight: "800" },
   waiting: {
     position: "absolute",
     left: 12,

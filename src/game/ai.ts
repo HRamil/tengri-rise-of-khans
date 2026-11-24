@@ -1,3 +1,4 @@
+import { isBot } from './order';
 import { ALL_TECHS, techCost } from './techs';
 import { aiDiplomacy, hostile, relation } from './diplomacy';
 import {
@@ -88,7 +89,8 @@ export function planAI(state: GameState, pid: string): Order[] {
     return seed / 4294967296;
   };
   for (const o of aiDiplomacy(s, pid, rnd)) tryOrder(o);
-  const diff = p.isAI ? (state.difficulty ?? 'normal') : 'normal';
+  // a seat handed to the computer plays at the game's difficulty too
+  const diff = isBot(p) ? (state.difficulty ?? 'normal') : 'normal';
   // easy rivals are slower and more careful; hard ones take more risks
   const lazy = () => diff === 'easy' && rnd() < 0.5;
 

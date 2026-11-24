@@ -149,6 +149,8 @@ export interface Player {
   lastLostTo?: string;
   /** Online team mode: players with the same team are allies for the whole game */
   team?: number;
+  /** Online: a person who left can hand their seat to the computer ('bot') and take it back. Missing = 'human'. */
+  controlledBy?: 'human' | 'bot';
 }
 
 /** war = default; peace = no fighting; alliance = no fighting + shared sight + shared victory */
@@ -323,6 +325,13 @@ export interface GameState {
   /** Online team mode: alliances are fixed by team for the whole game */
   teamMode?: boolean;
   diplomacy?: Diplomacy;
+  /**
+   * Who acts first, second… Drawn by lot (numbers 1…N) when the game starts and never changed;
+   * knocked-out players are taken out. Missing = older save (made once from the player list).
+   */
+  turnOrder?: string[];
+  /** The number (1…N) each player drew for the order; 1 acts first */
+  turnDraw?: Record<string, number>;
   /** Events of the last resolved round (for replay) */
   lastEvents: GameEvent[];
 }

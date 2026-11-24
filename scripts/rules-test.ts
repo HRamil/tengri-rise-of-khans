@@ -9,6 +9,8 @@ import { armyCount, availableTechs, reachable, buildableHere, caravanGold, CARAV
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
+import { drawTurnOrder, isBot, seededPick } from '../src/game/order';
+import { planAI } from '../src/game/ai';
 import type { CivId, GameState, Order } from '../src/game/types';
 
 let failed = 0;
@@ -407,6 +409,63 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     return tree.filter((t) => t.requires && !tree.some((x) => x.id === t.requires)).map((t) => `${id}:${t.id}`);
   });
   check(broken.length === 0, `every tech hangs under a parent in its people's tree ${broken.slice(0, 4).join(' ')}`);
+}
+
+// --- turn order: drawn by lot (1…N) once, then fixed for the whole game ---
+{
+  // N rulers draw the numbers 1…N: every number once, number 1 first
+  for (const n of [2, 4, 8, 10, 16]) {
+    const ids = Array.from({ length: n }, (_, k) => `p${k}`);
+    const r = drawTurnOrder(ids, seededPick(n * 31));
+    const got = Object.values(r.draw).sort((x, y) => x - y).join();
+    check(got === ids.map((_, k) => k + 1).join(), `${n} rulers draw 1…${n}, each number once`);
+    check(r.order.every((id, k) => r.draw[id] === k + 1), `${n} rulers: order follows the drawn numbers`);
+  }
+  // a fixed pick shows the shuffle is used as drawn (pick always 0 -> 2 3 4 1)
+  const fixed = drawTurnOrder(['a', 'b', 'c', 'd'], () => 0);
+  check(Object.values(fixed.draw).join() === '2,3,4,1' && fixed.order.join('') === 'dabc', `pick 0: draws ${Object.values(fixed.draw).join(' ')} -> order ${fixed.order.join('')}`);
+  // over many games every place comes up for a player (the draw is fair, not stuck)
+  const firsts = new Set<string>();
+  for (let k = 0; k < 60; k++) firsts.add(drawTurnOrder(['a', 'b', 'c', 'd'], seededPick(k)).order[0]);
+  check(firsts.size === 4, `everyone gets to go first sometimes (${[...firsts].sort().join('')})`);
+
+  const s = newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) });
+  const start = [...(s.turnOrder ?? [])];
+  check(start.length === 4 && new Set(start).size === 4, `new game draws an order for every ruler: ${start.join(' ')}`);
+  const drawn = start.map((id) => s.turnDraw?.[id]);
+  check(drawn.join() === '1,2,3,4', `the order follows the numbers drawn (${drawn.join(' ')})`);
+  check(newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) }).turnOrder!.join() === start.join(), 'same seed, same order');
+  let g = s;
+  const phases: string[][] = [];
+  for (let k = 0; k < 4; k++) {
+    g = round(g, {});
+    phases.push(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId));
+  }
+  check(phases.every((p) => p.join() === start.join()), `the order is the same in every round (${phases.map((p) => p.join('')).join(' / ')})`);
+  check(g.turnOrder!.join() === start.join(), 'the stored order never changes');
+
+  // a knocked-out ruler leaves the order, the others keep their places
+  const out = start[1];
+  for (const c of citiesOf(g, out)) g.cities[c.id].owner = null;
+  g = round(g, {});
+  check(!g.players.find((p) => p.id === out)!.alive && g.turnOrder!.join() === start.filter((id) => id !== out).join(), `knocked-out ${out} leaves: ${g.turnOrder!.join(' ')}`);
+  g = round(g, {});
+  check(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId).join() === start.filter((id) => id !== out).join(), 'the rest act in the same order');
+
+  // an old save without an order gets one, once, from the player list
+  const old: GameState = JSON.parse(JSON.stringify(s));
+  delete old.turnOrder;
+  delete old.turnDraw;
+  const after = round(old, {});
+  check(after.turnOrder!.join() === old.players.map((p) => p.id).join(), 'old save: order made from the player list');
+  check(after.lastEvents.filter((e) => e.kind === 'phase').map((e) => e.playerId).join() === old.players.map((p) => p.id).join(), 'old save: that order is used');
+
+  // a seat handed to the computer: the computer plans it and answers its offers
+  const h = newGame({ seed: 5, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  h.players[1].controlledBy = 'bot';
+  check(isBot(h.players[1]) && !isBot(h.players[0]), 'controlledBy "bot" makes a person\'s seat computer-played');
+  const plan = planAI(h, 'p1');
+  check(Array.isArray(plan), `the computer plans for the handed-over seat (${plan.length} orders)`);
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

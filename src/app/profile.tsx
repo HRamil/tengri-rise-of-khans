@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { setSoundSetting, soundSettings } from '@/audio/sound';
+import { setSoundSetting, useSoundSettings } from '@/audio/sound';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/IText';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -15,16 +15,14 @@ import { api, loadSession, logout, type Me } from '@/net/api';
 
 /** One sound switch, saved on the phone */
 function SoundRow({ k, label }: { k: 'sfx' | 'voice'; label: string }) {
-  const [on, setOn] = useState(() => soundSettings()[k]);
+  // the same switches as in the game's settings: a change in one shows in the other
+  const on = useSoundSettings()[k];
   return (
     <View style={styles.row}>
       <Text style={styles.rowText}>{label}</Text>
       <Switch
         value={on}
-        onValueChange={(v) => {
-          setOn(v);
-          setSoundSetting(k, v);
-        }}
+        onValueChange={(v) => setSoundSetting(k, v)}
         trackColor={{ false: theme.panel2, true: theme.turqDeep }}
         thumbColor={on ? theme.gold : theme.dim}
       />

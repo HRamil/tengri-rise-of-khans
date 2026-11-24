@@ -106,6 +106,46 @@ try {
   const humansIds = ts.view.players.filter((p: any) => !p.isAI).map((p: any) => p.id).sort();
   if (rels[humansIds.join('|')] !== 'alliance') throw new Error('teammates not allied: ' + JSON.stringify(rels));
   console.log('ok: team mode');
+  // turn order rolled by the server, the same for everyone, fixed all game
+  const og = await call('POST', '/api/games', a.token, { civId: 'rome', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
+  await call('POST', '/api/games/join', b.token, { code: og.code, civId: 'china' });
+  await call('POST', `/api/games/${og.id}/start`, a.token);
+  const oa = await call('GET', `/api/games/${og.id}/state`, a.token);
+  const ob = await call('GET', `/api/games/${og.id}/state`, b.token);
+  if (!oa.view.turnOrder || oa.view.turnOrder.length !== 3 || oa.view.turnOrder.join() !== ob.view.turnOrder.join()) throw new Error('turn order missing or different');
+  const nums = oa.view.turnOrder.map((id: string) => oa.view.turnDraw[id]);
+  if (nums.join() !== '1,2,3' || JSON.stringify(oa.view.turnDraw) !== JSON.stringify(ob.view.turnDraw)) throw new Error('drawn numbers wrong: ' + JSON.stringify(oa.view.turnDraw));
+  console.log('ok: server draws the order', oa.view.turnOrder.join(' '), JSON.stringify(oa.view.turnDraw));
+  // B goes silent: after 3 rounds (2-second timer) A may hand B's seat to the computer
+  await expectFail('replace an active player', () => call('POST', `/api/games/${og.id}/replace-with-bot`, a.token, { playerId: ob.me }), 'hələ oyundadır');
+  // play the rest with a short timer so B's silence closes the rounds
+  const tg2 = await call('POST', '/api/games', a.token, { civId: 'rome', sizeId: 'small', aiCount: 0, maxHumans: 2, turnSeconds: 2 });
+  await call('POST', '/api/games/join', b.token, { code: tg2.code, civId: 'china' });
+  await call('POST', `/api/games/${tg2.id}/start`, a.token);
+  const ta = await call('GET', `/api/games/${tg2.id}/state`, a.token);
+  const bId = ta.view.players.find((p: any) => p.id !== ta.me).id;
+  for (let r = 1; r <= 3; r++) {
+    await call('POST', `/api/games/${tg2.id}/orders`, a.token, { round: r, orders: [] });
+    for (let k = 0; k < 40 && (await call('GET', `/api/games/${tg2.id}/state`, a.token)).view.round === r; k++) await sleep(250);
+  }
+  const awayNow = await call('GET', `/api/games/${tg2.id}/state`, a.token);
+  if (!awayNow.away.includes(bId)) throw new Error('silent player not marked away: ' + JSON.stringify(awayNow.away));
+  await call('POST', `/api/games/${tg2.id}/replace-with-bot`, a.token, { playerId: bId });
+  const botted = await call('GET', `/api/games/${tg2.id}/state`, b.token);
+  if (botted.view.players.find((p: any) => p.id === bId).controlledBy !== 'bot') throw new Error('seat not handed to the computer');
+  await expectFail('bot seat cannot send orders', () => call('POST', `/api/games/${tg2.id}/orders`, b.token, { round: botted.view.round, orders: [] }), 'kompüter idarə edir');
+  // with B on the computer the round closes as soon as A sends
+  const rr = botted.view.round;
+  await call('POST', `/api/games/${tg2.id}/orders`, a.token, { round: rr, orders: [] });
+  if ((await call('GET', `/api/games/${tg2.id}/state`, a.token)).view.round !== rr + 1) throw new Error('bot seat still blocks the round');
+  await call('POST', `/api/games/${tg2.id}/take-back`, b.token);
+  const back = await call('GET', `/api/games/${tg2.id}/state`, b.token);
+  if (back.view.players.find((p: any) => p.id === bId).controlledBy !== 'human' || !back.waitingFor.length) throw new Error('take back failed');
+  console.log('ok: replace-with-bot + take back');
+  await expectFail('replace yourself', () => call('POST', `/api/games/${og.id}/replace-with-bot`, a.token, { playerId: oa.me }), 'Öz yerini');
+  const oc = await call('GET', `/api/games/${og.id}/state`, a.token);
+  if (oc.view.turnOrder.join() !== oa.view.turnOrder.join()) throw new Error('turn order changed');
+  console.log('ok: order unchanged after 3 rounds; away:', oc.away);
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED', e);

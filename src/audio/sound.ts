@@ -1,5 +1,6 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
+import { useSyncExternalStore } from 'react';
 
 import { CAVALRY, isNaval } from '@/game/rules';
 import type { UnitType } from '@/game/types';
@@ -34,19 +35,48 @@ export async function initSound() {
   ready = true;
   settings.sfx = (await getItem(KEYS.sfx)) !== '0';
   settings.voice = (await getItem(KEYS.voice)) !== '0';
+  changed();
   // effects mix with the player's music and respect the silent switch
   setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
   loadVoices();
 }
 
-export function soundSettings() {
+export type SoundSettings = { sfx: boolean; voice: boolean };
+/** Screens showing the switches (Profile, the in-game settings): all follow the same values */
+const listeners = new Set<() => void>();
+/** the value screens read; replaced (never changed in place) so React sees each change */
+let snapshot: SoundSettings = { ...settings };
+function changed() {
+  snapshot = { ...settings };
+  for (const l of listeners) l();
+}
+
+export function soundSettings(): SoundSettings {
   return { ...settings };
 }
 
+/** Takes effect at once, is saved on the phone and shows up on every screen with these switches */
 export async function setSoundSetting(k: 'sfx' | 'voice', on: boolean) {
   settings[k] = on;
-  await setItem(KEYS[k], on ? '1' : '0');
   if (!on && k === 'voice') Speech.stop();
+  changed();
+  await setItem(KEYS[k], on ? '1' : '0');
+}
+
+/** Everything off (or back on) with one switch */
+export async function setAllSound(on: boolean) {
+  await Promise.all([setSoundSetting('sfx', on), setSoundSetting('voice', on)]);
+}
+
+/** The current switches, kept up to date when they change anywhere */
+export function useSoundSettings(): SoundSettings {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => snapshot,
+  );
 }
 
 function play(name: Sfx, volume = 1) {

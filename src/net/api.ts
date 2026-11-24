@@ -187,7 +187,21 @@ export interface StateResponse {
   submitted: boolean;
   waitingFor: string[];
   deadline?: number;
+  /** people who seem to have left: their seat can be handed to the computer (missing on older servers) */
+  away?: string[];
+  /** you created this game */
+  host?: boolean;
   replay?: { round: number; frames: CompactFrame[]; before: GameState };
+}
+
+/** WebSocket note: the computer now plays for someone (bot) or they took their empire back */
+export interface BotNote {
+  type: 'bot';
+  id: string;
+  playerId: string;
+  name: string;
+  bot: boolean;
+  by: string;
 }
 
 export interface Friend {
@@ -237,10 +251,14 @@ export const api = {
   setTeam: (id: string, team: number | null) => call<GameSummary>('POST', `/api/games/${id}/team`, { team }),
   state: (id: string, since?: number) => call<StateResponse>('GET', `/api/games/${id}/state${since ? `?since=${since}` : ''}`),
   sendOrders: (id: string, round: number, orders: Order[]) => call<{ ok: true; round: number }>('POST', `/api/games/${id}/orders`, { round, orders }),
+  /** a player left: the computer plays their empire */
+  replaceWithBot: (id: string, playerId: string) => call<{ ok: true }>('POST', `/api/games/${id}/replace-with-bot`, { playerId }),
+  /** back in the game: take your empire back from the computer */
+  takeBack: (id: string) => call<{ ok: true }>('POST', `/api/games/${id}/take-back`),
 };
 
 /** Live "something changed" pings; reconnects by itself. Returns a stop function. */
-export function subscribe(onGame: (id: string) => void, onFriends?: () => void): () => void {
+export function subscribe(onGame: (id: string) => void, onFriends?: () => void, onBot?: (n: BotNote) => void): () => void {
   let ws: WebSocket | null = null;
   let stopped = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
@@ -253,6 +271,7 @@ export function subscribe(onGame: (id: string) => void, onFriends?: () => void):
         const d = JSON.parse(String(m.data));
         if (d.type === 'game') onGame(d.id);
         if (d.type === 'friends') onFriends?.();
+        if (d.type === 'bot') onBot?.(d as BotNote);
       } catch {
         // ignore malformed pings
       }
