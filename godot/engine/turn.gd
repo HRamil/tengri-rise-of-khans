@@ -1,0 +1,803 @@
+class_name Turn
+extends RefCounted
+## Port of src/game/turn.ts: one round is resolved from everyone's orders, player by player in the
+## fixed turn order, and every step is recorded as an event (lastEvents) for the replay.
+
+const TILE_EVENTS := ["build", "upgrade", "capture", "levelUp", "assign", "deal", "eliminated"]
+
+
+static func clone(s: Dictionary) -> Dictionary:
+	return s.duplicate(true)
+
+
+## frames: optional Array that receives {state, events} replay steps
+static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -> Dictionary:
+	var s := clone(prev)
+	var ev := []
+	var snap := func() -> void:
+		if frames == null:
+			return
+		frames.append({"state": s.duplicate(true), "events": ev.size()})
+	TurnOrder.ensure(s)
+	refloat_ships(s)
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		var all := [u]
+		all.append_array(u.get("cargo", []))
+		for x in all:
+			x.startX = u.x
+			x.startY = u.y
+			x.moved = false
+			x.attacked = false
+	for p in TurnOrder.turn_order(s):
+		if not p.alive:
+			continue
+		if p.rebellion > 0:
+			ev.append({"kind": "rebellion", "playerId": p.id, "roundsLeft": p.rebellion})
+			snap.call()
+			continue
+		ev.append({"kind": "phase", "playerId": p.id, "text": "%s hərəkət edir" % p.name})
+		for o in orders.get(p.id, []):
+			if p.rebellion > 0:
+				break
+			var before := ev.size()
+			apply_order(s, p, o, ev)
+			if ev.size() > before and ev[ev.size() - 1].kind != "fail":
+				snap.call()
+	_end_of_round(s, ev)
+	for pl in s.players:
+		Rules.update_explored(s, pl.id)
+	s.lastEvents = ev
+	snap.call()
+	return s
+
+
+static func refloat_ships(s: Dictionary) -> void:
+	for id in s.units.keys():
+		if not s.units.has(id):
+			continue
+		var u: Dictionary = s.units[id]
+		if not Rules.is_naval(u.type):
+			continue
+		var here = Rules.tile_at(s, u.x, u.y)
+		if here != null and not Rules.is_land(here):
+			continue
+		var best = null
+		var bd := INF
+		for t in s.tiles:
+			if Rules.is_land(t) or Rules.unit_at(s, t.x, t.y) != null:
+				continue
+			var d := Rules.idist(u.x, u.y, t.x, t.y)
+			if d < bd:
+				bd = d
+				best = t
+		if best != null:
+			u.x = best.x
+			u.y = best.y
+		else:
+			_kill_unit(s, u, [])
+
+
+static func _fail(ev: Array, p: Dictionary, text: String, params = null) -> void:
+	if params != null:
+		ev.append({"kind": "fail", "playerId": p.id, "text": text, "params": params})
+	else:
+		ev.append({"kind": "fail", "playerId": p.id, "text": text})
+
+
+static func apply_order(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array) -> void:
+	_apply_inner(s, p, o, ev)
+	Rules.update_explored(s, p.id)
+
+
+static func _xy(k: String) -> Array:
+	var parts := k.split(",")
+	return [int(parts[0]), int(parts[1])]
+
+
+static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array) -> void:
+	match o.kind:
+		"move":
+			var u = s.units.get(o.unitId)
+			if u == null or u.owner != p.id or u.fresh or u.moved:
+				return _fail(ev, p, "Vahid hərəkət edə bilmir")
+			var occ = Rules.unit_at(s, o.x, o.y)
+			if occ != null and occ.owner != p.id and Diplomacy.hostile(s, p.id, occ.owner):
+				return _do_attack(s, p, u, occ, ev, true)
+			var reach := Rules.reachable(s, u)
+			if not reach.has("%d,%d" % [o.x, o.y]):
+				var best = null
+				var bd := Rules.idist(u.x, u.y, o.x, o.y)
+				for k in reach:
+					var xy := _xy(k)
+					var d := Rules.idist(xy[0], xy[1], o.x, o.y)
+					if d < bd:
+						bd = d
+						best = xy
+				if best == null:
+					return _fail(ev, p, "Yol bağlıdır")
+				_move_unit(s, p, u, best[0], best[1], ev)
+				return
+			_move_unit(s, p, u, o.x, o.y, ev)
+		"attack":
+			var u = s.units.get(o.unitId)
+			var target = s.units.get(o.targetId)
+			if u == null or u.owner != p.id or u.fresh or u.attacked:
+				return _fail(ev, p, "Hücum mümkün deyil")
+			if target == null:
+				return _fail(ev, p, "Hədəf artıq yoxdur")
+			_do_attack(s, p, u, target, ev, true)
+		"capture":
+			var u = s.units.get(o.unitId)
+			if u == null or u.owner != p.id or u.attacked:
+				return _fail(ev, p, "Tutmaq mümkün deyil")
+			var t: Dictionary = Rules.tile_at(s, u.x, u.y)
+			var c = s.cities[t.cityId] if t.get("cityId") else null
+			if c == null or c.get("owner") == p.id:
+				return _fail(ev, p, "Burada tutulacaq kənd yoxdur")
+			if not Diplomacy.hostile(s, p.id, c.get("owner")):
+				return _fail(ev, p, "Bu xalqla sülh var — şəhərini tutmaq üçün əvvəl müharibə elan et")
+			var stayed: bool = u.startX == u.x and u.startY == u.y and not u.fresh
+			if not stayed:
+				return _fail(ev, p, "Kəndi tutmaq üçün bir tur orada qalmaq lazımdır")
+			_capture_city(s, p, c, ev)
+			u.moved = true
+			u.attacked = true
+		"train":
+			var c = s.cities.get(o.cityId)
+			if c == null or c.get("owner") != p.id:
+				return _fail(ev, p, "Şəhər sənin deyil")
+			var naval := Rules.is_naval(o.unitType)
+			var need: int = Data.units.shipPortLevel.get(o.unitType, 1)
+			var port = Rules.free_port(s, c, need) if naval else null
+			if naval and port == null:
+				if need > 1:
+					return _fail(ev, p, "{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır", {"city": c.name, "n": str(need)})
+				return _fail(ev, p, "{city}: boş liman yoxdur — dəniz kənarında liman tik", {"city": c.name})
+			if not naval and Rules.unit_at(s, c.x, c.y) != null:
+				return _fail(ev, p, "{city}: şəhər xanası doludur", {"city": c.name})
+			if not Rules.trainable_units(s, p, c).has(o.unitType):
+				return _fail(ev, p, "Bu vahid açılmayıb")
+			var room: bool = Rules.can_train_ship(s, p.id) if naval else Rules.can_train_soldier(s, p.id)
+			if not room:
+				return _fail(ev, p, "Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var" if naval else "Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut")
+			var cost := Rules.unit_cost(p, o.unitType)
+			if not Rules.can_afford(p.resources, cost):
+				return _fail(ev, p, "Resurs çatmır")
+			Rules.pay(p.resources, cost)
+			var u: Dictionary = spawn_unit(s, p, o.unitType, port.x, port.y) if port != null else spawn_unit(s, p, o.unitType, c.x, c.y)
+			if p.civId == "prussia" and Rules.FOOT.has(o.unitType):
+				u.fresh = false
+			ev.append({"kind": "train", "playerId": p.id, "unitId": u.id, "cityId": c.id})
+		"trainVillager":
+			var c = s.cities.get(o.cityId)
+			if c == null or c.get("owner") != p.id:
+				return _fail(ev, p, "Şəhər sənin deyil")
+			if not Rules.can_train_villager(s, p.id):
+				return _fail(ev, p, "Kəndli limiti doludur — şəhərləri böyüt və ya kənd tut")
+			var vc: Dictionary = Data.units.villagerCost
+			if not Rules.can_afford(p.resources, vc):
+				return _fail(ev, p, "Ət çatmır")
+			Rules.pay(p.resources, vc)
+			p.villagers += 1
+			ev.append({"kind": "trainVillager", "playerId": p.id, "cityId": c.id})
+		"build":
+			var t = Rules.tile_at(s, o.x, o.y)
+			if t == null or not Rules.buildable_here(s, p, t).has(o.building):
+				return _fail(ev, p, "Burada tikmək olmaz")
+			var cost := Rules.building_cost(p, o.building)
+			if not Rules.can_afford(p.resources, cost):
+				return _fail(ev, p, "Resurs çatmır")
+			Rules.pay(p.resources, cost)
+			if o.building == "road":
+				t.road = true
+			elif o.building == "walls":
+				s.cities[t.cityId].walls = true
+			else:
+				t.building = {"type": o.building, "growIn": Data.num("farmGrowTurns") if o.building == "farm" else 0, "worked": false, "level": 1}
+				var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
+				if c != null:
+					_grow_city(s, p, c, 2 if o.building == "farm" and p.techs.has("granary") else 1, ev)
+			ev.append({"kind": "build", "playerId": p.id, "x": t.x, "y": t.y, "building": o.building})
+		"assign":
+			var t = Rules.tile_at(s, o.x, o.y)
+			var b = t.get("building") if t != null else null
+			if t == null or b == null or t.get("owner") != p.id or not Rules.is_workplace(b.type):
+				return _fail(ev, p, "Burada kəndli işləyə bilməz")
+			if b.worked == o.on:
+				return _fail(ev, p, "Burada artıq kəndli işləyir" if o.on else "Burada kəndli yoxdur")
+			if o.on and Rules.free_villagers(s, p.id) <= 0:
+				return _fail(ev, p, "İmperiyada boş kəndli yoxdur — şəhərləri böyüt və ya kənd tut")
+			b.worked = o.on
+			ev.append({"kind": "assign", "playerId": p.id, "x": t.x, "y": t.y, "on": o.on})
+		"upgrade":
+			var t = Rules.tile_at(s, o.x, o.y)
+			if t == null:
+				return _fail(ev, p, "Burada bina yoxdur")
+			var why = Rules.upgrade_blocker_info(p, t)
+			if why != null:
+				return _fail(ev, p, why.text, why.get("params"))
+			var cost: Dictionary = Rules.upgrade_cost(p, t)
+			if not Rules.can_afford(p.resources, cost):
+				return _fail(ev, p, "Resurs çatmır")
+			Rules.pay(p.resources, cost)
+			var b: Dictionary = t.building
+			b.level = b.get("level", 1) + 1
+			ev.append({"kind": "upgrade", "playerId": p.id, "x": t.x, "y": t.y, "level": b.level})
+			var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
+			if c != null and c.get("owner") == p.id and b.type != "port":
+				_grow_city(s, p, c, 1, ev)
+		"upgradeShip":
+			var u = s.units.get(o.unitId)
+			if u == null or u.owner != p.id:
+				return _fail(ev, p, "Gəmi tapılmadı")
+			if u.moved or u.attacked:
+				return _fail(ev, p, "Bu tur gəmi artıq hərəkət edib")
+			var info := Rules.ship_upgrade_info(s, u)
+			if info.has("text"):
+				return _fail(ev, p, info.text, info.get("params"))
+			if not Rules.can_afford(p.resources, info.cost):
+				return _fail(ev, p, "Resurs çatmır")
+			Rules.pay(p.resources, info.cost)
+			var share := float(u.hp) / float(Rules.unit_stats(s, u).hp)
+			u.type = info.to
+			var mx: int = Rules.unit_stats(s, u).hp
+			u.hp = mx if p.civId == "russia" else maxi(1, JS.jround(mx * share))
+			u.moved = true
+			u.attacked = true
+			ev.append({"kind": "upgradeShip", "playerId": p.id, "unitId": u.id, "to": info.to})
+		"embark":
+			var u = s.units.get(o.unitId)
+			var ship = s.units.get(o.shipId)
+			if u == null or u.owner != p.id or u.fresh or u.moved:
+				return _fail(ev, p, "Bu əsgər indi gəmiyə minə bilməz")
+			if Rules.is_naval(u.type):
+				return _fail(ev, p, "Gəmi gəmiyə minmir")
+			if ship == null or ship.owner != p.id or not Rules.is_naval(ship.type):
+				return _fail(ev, p, "Gəmi yoxdur")
+			if Rules.idist(u.x, u.y, ship.x, ship.y) > 1:
+				return _fail(ev, p, "Gəmi yanında deyil")
+			if Rules.cargo_room(ship) <= 0:
+				return _fail(ev, p, "Gəmidə yer yoxdur")
+			s.units.erase(u.id)
+			u.x = ship.x
+			u.y = ship.y
+			u.moved = true
+			u.attacked = true
+			if not ship.has("cargo"):
+				ship.cargo = []
+			ship.cargo.append(u)
+			ev.append({"kind": "embark", "playerId": p.id, "unitId": u.id, "shipId": ship.id})
+		"disembark":
+			var ship = s.units.get(o.shipId)
+			if ship == null or ship.owner != p.id:
+				return _fail(ev, p, "Gəmi yoxdur")
+			var cargo: Array = ship.get("cargo", [])
+			var i := -1
+			for k in cargo.size():
+				if cargo[k].id == o.unitId:
+					i = k
+					break
+			if i < 0:
+				return _fail(ev, p, "Bu əsgər gəmidə deyil")
+			var t = Rules.tile_at(s, o.x, o.y)
+			var u: Dictionary = cargo[i]
+			if t == null or Rules.idist(ship.x, ship.y, o.x, o.y) != 1 or not Rules.can_enter(s, u, t):
+				return _fail(ev, p, "Əsgər yalnız gəminin yanındakı quruya düşə bilər")
+			if Rules.unit_at(s, o.x, o.y) != null:
+				return _fail(ev, p, "Sahildəki xana doludur")
+			cargo.remove_at(i)
+			if cargo.is_empty():
+				ship.erase("cargo")
+			u.x = t.x
+			u.y = t.y
+			u.startX = t.x
+			u.startY = t.y
+			u.moved = true
+			u.attacked = true
+			s.units[u.id] = u
+			ev.append({"kind": "disembark", "playerId": p.id, "unitId": u.id, "shipId": ship.id, "x": t.x, "y": t.y})
+		"offer":
+			var to = Rules.find_player(s, o.to)
+			if to == null or not to.alive or to.id == p.id:
+				return _fail(ev, p, "Bu oyunçuya təklif göndərmək olmaz")
+			if not p.get("met", []).has(to.id):
+				return _fail(ev, p, "Bu xalqla hələ qarşılaşmamısan")
+			if not Data.has_tech(p.techs, p.civId, "embassy"):
+				return _fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır')
+			var treaty = o.get("treaty")
+			if treaty == "alliance" and not Data.has_tech(p.techs, p.civId, "covenant"):
+				return _fail(ev, p, 'İttifaq təklifi üçün "Andlaşma" araşdırması lazımdır')
+			if treaty == "alliance" and s.get("teamMode", false):
+				return _fail(ev, p, "İttifaq modunda ittifaqlar oyunun əvvəlində qurulur")
+			var give := _clean_deal(o.get("give"))
+			var want := _clean_deal(o.get("want"))
+			if treaty == null and Diplomacy.deal_empty(give) and Diplomacy.deal_empty(want):
+				return _fail(ev, p, "Təklif boşdur")
+			var rel := Diplomacy.relation(s, p.id, to.id)
+			if treaty == "peace" and rel != "war":
+				return _fail(ev, p, "Bu xalqla onsuz da sülh var")
+			if treaty == "alliance" and rel == "alliance":
+				return _fail(ev, p, "Onsuz da müttəfiqsiniz")
+			if treaty == "alliance" and rel == "war":
+				return _fail(ev, p, "İttifaqdan əvvəl sülh bağlamaq lazımdır")
+			var why = Diplomacy.deal_blocker(s, p.id, give)
+			if why != null:
+				return _fail(ev, p, why.text, why.get("params"))
+			for id in want.get("cities", []):
+				var wc = s.cities.get(id)
+				if wc == null or wc.get("owner") != to.id or wc.isCapital:
+					return _fail(ev, p, "Bu şəhəri istəmək olmaz")
+			if not Diplomacy.has_offer_room(s, p.id, to.id):
+				return _fail(ev, p, "Bu oyunçuya artıq təklif göndərmisən — cavab gözlə")
+			var offer_id := Rules.new_id(s, "o")
+			var d := Diplomacy.dip(s)
+			var offer := {"id": offer_id, "from": p.id, "to": to.id, "give": give, "want": want, "round": s.round}
+			if treaty != null:
+				offer.treaty = treaty
+			d.offers.append(offer)
+			if d.get("lastOffer") == null:
+				d.lastOffer = {}
+			d.lastOffer[p.id + ">" + to.id] = s.round
+			ev.append({"kind": "offer", "playerId": p.id, "to": to.id, "offerId": offer_id})
+		"respond":
+			var offer = null
+			var d = s.get("diplomacy")
+			if d != null:
+				for x in d.offers:
+					if x.id == o.offerId and x.to == p.id:
+						offer = x
+						break
+			if offer == null:
+				return _fail(ev, p, "Bu təklif artıq yoxdur")
+			Diplomacy.remove_offer(s, offer.id)
+			_answer_offer(s, offer, o.accept, ev)
+		"declareWar":
+			var t = Rules.find_player(s, o.target)
+			if t == null or not t.alive or t.id == p.id:
+				return _fail(ev, p, "Belə oyunçu yoxdur")
+			if Diplomacy.relation(s, p.id, t.id) == "war":
+				return _fail(ev, p, "Onsuz da müharibədəsiniz")
+			if p.get("team") != null and p.get("team") == t.get("team"):
+				return _fail(ev, p, "Komanda yoldaşına müharibə elan etmək olmaz")
+			Diplomacy.set_relation(s, p.id, t.id, "war")
+			var d := Diplomacy.dip(s)
+			d.offers = d.offers.filter(func(x): return not ((x.from == p.id and x.to == t.id) or (x.from == t.id and x.to == p.id)))
+			ev.append({"kind": "war", "playerId": p.id, "target": t.id})
+		"raid":
+			var u = s.units.get(o.unitId)
+			if u == null or u.owner != p.id or u.fresh or u.attacked:
+				return _fail(ev, p, "Hücum mümkün deyil")
+			var t = Rules.tile_at(s, o.x, o.y)
+			var b = t.get("building") if t != null else null
+			if t == null or b == null or not t.get("owner"):
+				return _fail(ev, p, "Burada vurulacaq bina yoxdur")
+			if not Diplomacy.hostile(s, p.id, t.owner):
+				return _fail(ev, p, "Bu xalqla sülh/ittifaq var — əvvəl müharibə elan et")
+			var can := Rules.raid_targets(s, u, o.x, o.y)
+			if can.is_empty():
+				return _fail(ev, p, "Hədəf uzaqdadır" if Rules.unit_stats(s, u).range >= 2 else "Binanı yandırmaq üçün onun xanasında dayanmaq lazımdır")
+			if not can.has(o.target):
+				return _fail(ev, p, "Burada kəndli yoxdur")
+			var owner := Rules.player(s, t.owner)
+			u.attacked = true
+			u.moved = true
+			if o.target == "villager":
+				b.worked = false
+				owner.villagers = maxi(0, owner.villagers - 1)
+				ev.append({"kind": "raid", "playerId": p.id, "unitId": u.id, "x": t.x, "y": t.y, "target": "villager", "building": b.type, "damage": 0, "destroyed": false, "tileOwner": owner.id})
+				return
+			var damage := Rules.raid_damage(s, u, b)
+			var hp := Rules.building_hp(b) - damage
+			var destroyed := hp <= 0
+			var growth_lost := 0
+			var lost_in = null
+			if destroyed:
+				t.erase("building")
+				var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
+				if c != null and c.get("owner") == owner.id:
+					growth_lost = b.get("level", 1)
+					c.pop -= growth_lost
+					lost_in = c.id
+			else:
+				b.hp = hp
+			if p.civId == "europeanHuns":
+				p.resources.gold += 2
+			if p.civId == "mongols":
+				var y := Rules.building_yield(owner, b.type, b.get("level", 1))
+				for k in y:
+					p.resources[k] += y[k]
+			var e := {"kind": "raid", "playerId": p.id, "unitId": u.id, "x": t.x, "y": t.y, "target": "building", "building": b.type, "damage": damage, "destroyed": destroyed, "tileOwner": owner.id}
+			if lost_in != null:
+				e.cityId = lost_in
+				e.growthLost = growth_lost
+			ev.append(e)
+		"exchange":
+			if Rules.markets_of(s, p.id).is_empty():
+				return _fail(ev, p, "Mübadilə üçün bazar lazımdır")
+			var give_k = o.get("give")
+			var get_k = o.get("get")
+			if not Rules.RES.has(give_k) or not Rules.RES.has(get_k) or give_k == get_k:
+				return _fail(ev, p, "Belə mübadilə olmaz")
+			var rate := Rules.exchange_rate(p)
+			if p.resources[give_k] < rate:
+				return _fail(ev, p, "Resurs çatmır")
+			p.resources[give_k] -= rate
+			p.resources[get_k] += 1
+		"repair":
+			var t = Rules.tile_at(s, o.x, o.y)
+			var b = t.get("building") if t != null else null
+			if t == null or b == null or t.get("owner") != p.id:
+				return _fail(ev, p, "Burada bina yoxdur")
+			var cost = Rules.repair_cost(b)
+			if cost == null:
+				return _fail(ev, p, "Bina salamatdır")
+			var occ = Rules.unit_at(s, t.x, t.y)
+			if occ != null and occ.owner != p.id and Diplomacy.hostile(s, occ.owner, p.id):
+				return _fail(ev, p, "Düşmən binanın üstündədir — əvvəl onu qov")
+			if not Rules.can_afford(p.resources, cost):
+				return _fail(ev, p, "Resurs çatmır")
+			Rules.pay(p.resources, cost)
+			b.erase("hp")
+		"research":
+			var fork = Data.locked_by(p.techs, p.civId, o.techId)
+			if fork != null:
+				return _fail(ev, p, 'Bu yol bağlanıb — seçimin: "{tech}"', {"tech": "@tech:" + fork})
+			if not Rules.available_techs(p).has(o.techId):
+				return _fail(ev, p, "Bu araşdırma açıq deyil")
+			var cost := Data.tech_cost(Data.all_techs[o.techId], Rules.cities_of(s, p.id).size(), p.civId, p.techs)
+			if p.resources.gold < cost:
+				return _fail(ev, p, "Qızıl çatmır")
+			p.resources.gold -= cost
+			p.techs.append(o.techId)
+			ev.append({"kind": "research", "playerId": p.id, "techId": o.techId})
+
+
+static func _clean_deal(d) -> Dictionary:
+	var out := {}
+	if d == null:
+		d = {}
+	for k in ["food", "wood", "stone", "gold"]:
+		var v = d.get(k, 0)
+		var n := floori(float(v)) if (v is int or v is float) else 0
+		if n > 0:
+			out[k] = mini(n, 999)
+	var cities := []
+	if d.get("cities") is Array:
+		for c in d.cities:
+			if c is String and not cities.has(c):
+				cities.append(c)
+		cities = cities.slice(0, 5)
+	if cities.size():
+		out.cities = cities
+	return out
+
+
+static func _answer_offer(s: Dictionary, offer: Dictionary, accept: bool, ev: Array) -> void:
+	var text := "%s ⇄ %s" % [Diplomacy.deal_text(s, offer.give), Diplomacy.deal_text(s, offer.want)]
+	if not accept:
+		var e := {"kind": "deal", "playerId": offer.to, "from": offer.from, "accepted": false, "text": text}
+		if offer.get("treaty") != null:
+			e.treaty = offer.treaty
+		ev.append(e)
+		return
+	var why = Diplomacy.execute_offer(s, offer)
+	if why != null:
+		var params: Dictionary = why.get("params", {}).duplicate()
+		params.why = "@t:" + why.text
+		ev.append({"kind": "fail", "playerId": offer.to, "text": "Razılaşma baş tutmadı: {why}", "params": params})
+		return
+	var e2 := {"kind": "deal", "playerId": offer.to, "from": offer.from, "accepted": true, "text": text}
+	if offer.get("treaty") != null:
+		e2.treaty = offer.treaty
+	ev.append(e2)
+
+
+static func _move_unit(s: Dictionary, p: Dictionary, u: Dictionary, x: int, y: int, ev: Array) -> void:
+	ev.append({"kind": "move", "playerId": p.id, "unitId": u.id, "from": [u.x, u.y], "to": [x, y]})
+	u.x = x
+	u.y = y
+	u.moved = true
+
+
+static func _do_attack(s: Dictionary, p: Dictionary, u: Dictionary, target: Dictionary, ev: Array, allow_approach: bool) -> void:
+	if target.owner == p.id:
+		return _fail(ev, p, "Öz vahidinə hücum olmaz")
+	if not Diplomacy.hostile(s, p.id, target.owner):
+		return _fail(ev, p, "Bu xalqla sülh/ittifaq var — əvvəl müharibə elan et")
+	var rng: int = Rules.unit_stats(s, u).range
+	if Rules.idist(u.x, u.y, target.x, target.y) > rng:
+		if not allow_approach or u.moved:
+			return _fail(ev, p, "Hədəf uzaqdadır")
+		var best = null
+		var bd := 1 << 30
+		for k in Rules.reachable(s, u):
+			var xy := _xy(k)
+			var d := Rules.idist(xy[0], xy[1], target.x, target.y)
+			if d < bd:
+				bd = d
+				best = xy
+		if best == null:
+			return _fail(ev, p, "Hədəfə çatmaq olmur")
+		_move_unit(s, p, u, best[0], best[1], ev)
+		if bd > rng:
+			return
+	if u.type == "teppo" and u.moved:
+		return _fail(ev, p, "Teppo hərəkət etdiyi tur atəş aça bilmir")
+	var c := Rules.preview_combat(s, u, target)
+	var damage: int = c.damage
+	var retaliation: int = c.retaliation
+	var skirmish: bool = u.type == "horseArcher" and p.civId == "greatHuns" and not u.moved
+	target.hp -= damage
+	if Rules.WHISTLING.has(u.type) and p.techs.has("whistlingArrow"):
+		target.slowedRound = s.round + 1
+	var killed: bool = target.hp <= 0
+	var attacker_died := false
+	if not killed:
+		u.hp -= retaliation
+		attacker_died = u.hp <= 0
+	u.attacked = true
+	if not skirmish:
+		u.moved = true
+	ev.append({"kind": "attack", "playerId": p.id, "unitId": u.id, "targetId": target.id, "damage": damage, "retaliation": 0 if killed else retaliation, "killed": killed, "attackerDied": attacker_died, "targetOwner": target.owner})
+	if killed:
+		var tx: int = target.x
+		var ty: int = target.y
+		_kill_unit(s, target, ev)
+		if rng == 1 and Rules.unit_at(s, tx, ty) == null and Rules.tile_at(s, tx, ty) != null and _reachable_or_adjacent(s, u, tx, ty):
+			_move_unit(s, p, u, tx, ty, ev)
+	if attacker_died:
+		_kill_unit(s, u, ev)
+
+
+static func _reachable_or_adjacent(s: Dictionary, u: Dictionary, x: int, y: int) -> bool:
+	var t: Dictionary = Rules.tile_at(s, x, y)
+	var naval: bool = Rules.unit_stats(s, u).get("naval", false)
+	var ok: bool
+	if naval:
+		ok = t.terrain == "water" or t.terrain == "ocean"
+	else:
+		ok = (t.terrain != "water" and t.terrain != "ocean") or (t.terrain == "water" and t.get("road", false))
+	if ok and not naval and t.terrain == "mountain" and not t.get("cityId") and not Rules.can_climb(s, u, t):
+		return false
+	return ok and Rules.idist(u.x, u.y, x, y) == 1
+
+
+static func _kill_unit(s: Dictionary, u: Dictionary, ev: Array) -> void:
+	s.units.erase(u.id)
+	for c in u.get("cargo", []):
+		_kill_unit(s, c, ev)
+	if u.type == "king":
+		var p := Rules.player(s, u.owner)
+		p.rebellion = Rules.rebellion_rounds(p) + 1
+		ev.append({"kind": "kingDied", "playerId": p.id})
+
+
+static func spawn_unit(s: Dictionary, p: Dictionary, type: String, x: int, y: int, name = null) -> Dictionary:
+	var id := Rules.new_id(s, "u")
+	var u := {"id": id, "owner": p.id, "type": type, "x": x, "y": y, "hp": 0, "startX": x, "startY": y, "moved": true, "attacked": true, "fresh": true}
+	if name != null:
+		u.name = name
+	u.hp = Rules.unit_stats(s, u).hp
+	s.units[id] = u
+	return u
+
+
+static func _capture_city(s: Dictionary, p: Dictionary, c: Dictionary, ev: Array) -> void:
+	var from = c.get("owner")
+	var was_capital: bool = c.isCapital
+	var civ: Dictionary = Data.civs[p.civId]
+	if from == null:
+		var used := {}
+		for id in s.cities:
+			used[s.cities[id].name] = true
+		for n in civ.cityNames:
+			if not used.has(n):
+				c.name = n
+				break
+		p.resources.gold += civ.get("villageReward", 2)
+	else:
+		p.resources.gold += civ.get("conquestLoot", 0)
+		Rules.player(s, from).lastLostTo = p.id
+	Rules.set_city_owner(s, c, p.id)
+	ev.append({"kind": "capture", "playerId": p.id, "cityId": c.id, "from": from})
+	if from != null and was_capital:
+		var nxt = Rules.strongest_city(s, from)
+		if nxt != null:
+			nxt.isCapital = true
+
+
+static func _grow_city(s: Dictionary, p: Dictionary, c: Dictionary, amount: int, ev: Array) -> void:
+	c.pop += amount
+	var extra := 1 if p.civId == "prussia" else 0
+	while c.pop >= c.level + 1 + extra:
+		c.pop -= c.level + 1 + extra
+		c.level += 1
+		Rules.claim_territory(s, c)
+		ev.append({"kind": "levelUp", "playerId": p.id, "cityId": c.id, "level": c.level})
+		if c.level >= Data.num("commanderLevel"):
+			c.commanderGiven = true
+			_give_commander(s, p, c, ev)
+
+
+static func _give_commander(s: Dictionary, p: Dictionary, c: Dictionary, ev: Array) -> void:
+	var names: Array = Data.civs[p.civId].commanders
+	var i: int = p.commandersUsed
+	p.commandersUsed = i + 1
+	var rnd := floori(i / float(names.size()))
+	var name: String = names[i % names.size()] + ((" " + "I".repeat(rnd + 1)) if rnd > 0 else "")
+	var home = Rules.tile_at(s, c.x, c.y)
+	var occ = Rules.unit_at(s, c.x, c.y)
+	if occ != null and occ.owner == p.id:
+		for t in Rules.neighbors(s, c.x, c.y):
+			if Rules.unit_at(s, t.x, t.y) == null and Rules.can_enter(s, occ, t):
+				ev.append({"kind": "move", "playerId": p.id, "unitId": occ.id, "from": [occ.x, occ.y], "to": [t.x, t.y]})
+				occ.x = t.x
+				occ.y = t.y
+				occ.startX = t.x
+				occ.startY = t.y
+				break
+	var cands := [home]
+	cands.append_array(Rules.neighbors(s, c.x, c.y))
+	var spot = null
+	for t in cands:
+		if t.terrain != "water" and t.terrain != "ocean" and Rules.unit_at(s, t.x, t.y) == null:
+			spot = t
+			break
+	if spot == null:
+		return
+	var u := spawn_unit(s, p, "commander", spot.x, spot.y, name)
+	ev.append({"kind": "commander", "playerId": p.id, "unitId": u.id, "name": name})
+
+
+static func _end_of_round(s: Dictionary, ev: Array) -> void:
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		if not u.moved and not u.attacked and not u.fresh:
+			var t: Dictionary = Rules.tile_at(s, u.x, u.y)
+			var in_own_city: bool = t.get("cityId") and s.cities[t.cityId].get("owner") == u.owner
+			var shaman := 2 if Rules.player(s, u.owner).techs.has("shaman") else 0
+			var st := Rules.unit_stats(s, u)
+			var dock := 2 if st.get("naval", false) and t.get("owner") == u.owner and Rules.port_level(t) >= 2 else 0
+			var heal := 4 if in_own_city else (3 if t.get("owner") == u.owner else 2)
+			u.hp = mini(st.hp, u.hp + heal + shaman + dock)
+		u.fresh = false
+		for c in u.get("cargo", []):
+			c.fresh = false
+
+	for t in s.tiles:
+		var b = t.get("building")
+		if b == null or b.get("hp") == null:
+			continue
+		var occ = Rules.unit_at(s, t.x, t.y)
+		if occ != null and t.get("owner") and occ.owner != t.owner and Diplomacy.hostile(s, occ.owner, t.owner):
+			continue
+		b.hp = mini(Rules.building_max_hp(b), b.hp + 2)
+		if b.hp >= Rules.building_max_hp(b):
+			b.erase("hp")
+
+	if s.get("diplomacy") != null:
+		for o in s.diplomacy.offers.duplicate():
+			var to = Rules.find_player(s, o.to)
+			var late := 1 if Rules.player(s, o.from).civId == "timurid" else 0
+			if to == null or not TurnOrder.is_bot(to) or o.round + late != s.round:
+				continue
+			Diplomacy.remove_offer(s, o.id)
+			_answer_offer(s, o, Diplomacy.ai_accepts(s, o), ev)
+
+	for p in s.players:
+		var extra := -Rules.free_villagers(s, p.id)
+		var worked := Rules.worked_buildings(s, p.id)
+		worked.reverse()
+		for t in worked:
+			if extra <= 0:
+				break
+			t.building.worked = false
+			extra -= 1
+
+	var income_mult := 1.0
+	for dd in Data.game.difficulties:
+		if dd.id == s.get("difficulty", "normal"):
+			income_mult = dd.income
+	for p in s.players:
+		if not p.alive:
+			continue
+		if p.rebellion > 0:
+			p.rebellion -= 1
+			if p.rebellion == 0:
+				_respawn_king(s, p, ev)
+			continue
+		var inc := Rules.player_income(s, p)
+		var mult: float = income_mult if p.isAI else 1.0
+		for k in ["food", "wood", "stone", "gold"]:
+			p.resources[k] += JS.jround(inc[k] * mult)
+	for t in s.tiles:
+		var b = t.get("building")
+		if b != null and b.growIn > 0 and t.get("owner") and Rules.player(s, t.owner).rebellion == 0:
+			b.growIn -= 1
+
+	for p in s.players:
+		if not p.alive:
+			continue
+		if Rules.cities_of(s, p.id).is_empty():
+			p.alive = false
+			if p.get("lastLostTo") != null:
+				p.eliminatedBy = p.lastLostTo
+			p.eliminatedRound = s.round
+			TurnOrder.drop(s, p.id)
+			for u in Rules.units_of(s, p.id):
+				s.units.erase(u.id)
+			var e := {"kind": "eliminated", "playerId": p.id}
+			if p.get("lastLostTo") != null:
+				e.by = p.lastLostTo
+			ev.append(e)
+	Diplomacy.expire_offers(s)
+	_check_win(s)
+	s.round += 1
+
+
+static func _check_win(s: Dictionary) -> void:
+	var alive: Array = s.players.filter(func(p): return p.alive)
+	var by_score := func() -> Array:
+		var a: Array = alive.duplicate()
+		JS.stable_sort(a, func(x, y): return Rules.score(s, y.id) - Rules.score(s, x.id))
+		return a
+	var with_allies := func(id: String) -> Array:
+		var out := [id]
+		for p in alive:
+			if p.id != id and Diplomacy.relation(s, id, p.id) == "alliance":
+				out.append(p.id)
+		return out
+	var one_bloc := true
+	for a in alive:
+		for b in alive:
+			if a != b and Diplomacy.relation(s, a.id, b.id) != "alliance":
+				one_bloc = false
+	if alive.size() <= 1 or one_bloc:
+		s.over = true
+		var bs: Array = by_score.call()
+		if bs.size():
+			s.winner = bs[0].id
+		s.winners = alive.map(func(p): return p.id)
+		return
+	var limit: int = s.get("scoreLimit", 0)
+	if s.get("winMode") == "score" and limit > 0:
+		var top: Dictionary = by_score.call()[0]
+		if Rules.score(s, top.id) >= limit:
+			s.over = true
+			s.winner = top.id
+			s.winners = with_allies.call(top.id)
+			return
+	if s.round >= s.maxRounds:
+		s.over = true
+		s.winner = by_score.call()[0].id
+		s.winners = with_allies.call(s.winner)
+
+
+static func _respawn_king(s: Dictionary, p: Dictionary, ev: Array) -> void:
+	var cap = null
+	for c in Rules.cities_of(s, p.id):
+		if c.isCapital:
+			cap = c
+			break
+	if cap == null:
+		cap = Rules.strongest_city(s, p.id)
+		if cap == null:
+			return
+		for c in Rules.cities_of(s, p.id):
+			c.isCapital = false
+		cap.isCapital = true
+	var cands := [Rules.tile_at(s, cap.x, cap.y)]
+	cands.append_array(Rules.neighbors(s, cap.x, cap.y))
+	var spot = null
+	for t in cands:
+		if t.terrain != "water" and t.terrain != "ocean" and Rules.unit_at(s, t.x, t.y) == null:
+			spot = t
+			break
+	if spot == null:
+		p.rebellion = 1
+		return
+	var name: String = Data.rulers[p.civId].az[p.ruler] if p.get("ruler") != null else Data.civs[p.civId].king
+	var u := spawn_unit(s, p, "king", spot.x, spot.y, name)
+	u.fresh = false
+	ev.append({"kind": "kingReturns", "playerId": p.id, "cityId": cap.id})

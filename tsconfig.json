@@ -12,6 +12,7 @@
     "server",
     "scripts/i18n-check.ts",
     "scripts/engine-fingerprint.ts",
-    "scripts/sync-shared.ts"
+    "scripts/sync-shared.ts",
+    "scripts/conformance.ts"
   ]
 }

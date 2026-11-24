@@ -18,6 +18,38 @@ The React Native app in the repo root keeps working unchanged; this folder is se
 | `data/sample_map.json` | A real map from the TS engine: `npx tsx scripts/export-map.ts 7 18 continents > godot/data/sample_map.json` |
 | `art/reference_tile.glb` | 1×1 m tile + 0.5 m soldier + 0.9 m footprint for the 3D artist (made by `tools/make_reference_tile.gd`) |
 
+## The game engine (engine/*.gd)
+
+The rules are a 1:1 port of the TypeScript engine (`src/game`), which the online server keeps using.
+The state is a `Dictionary` with exactly the same JSON shape as `GameState` in TS, so online states
+and saves work as they are.
+
+| File | Port of |
+| --- | --- |
+| `engine/js.gd` | JavaScript number behaviour: 32-bit rng math, `Math.round`, stable sort, JSON ints |
+| `engine/canon.gd` | canonical JSON + hash, to compare states with TS |
+| `engine/data.gd` | reads `res://shared/*.json` (civs, units, buildings, techs, rulers, texts) |
+| `engine/rules.gd` | `rules.ts` + the tech helpers of `techs.ts` |
+| `engine/diplomacy.gd`, `order.gd`, `mapgen.gd`, `turn.gd`, `ai.gd` | the files of the same name |
+
+**One set of tables.** `shared/` (repo root) is the source; the app and server import it, Godot reads
+the copy in `godot/shared/`. After changing a table: `npx tsx scripts/sync-shared.ts`
+(`--check` fails when the copy is stale).
+
+**Same game in both engines.** `npx tsx scripts/conformance.ts` plays 18 fixed games in TS (every map
+type, difficulty and state, a scripted person in some, up to 70 rounds) and records each round's
+orders and a state hash. `tests/conformance.gd` must give the same, bit for bit:
+
+```bash
+npx tsx scripts/conformance.ts                                   # TS → tests/conformance/games.json
+godot --headless --path godot -s res://tests/conformance.gd      # all equal: 18 games, 645 rounds
+npx tsx scripts/conformance.ts dump 3 12                         # TS state of game 3 after round 12 (to diff a failure)
+```
+
+**When a rule changes**: change `src/game/*.ts` and the matching `engine/*.gd`, run both commands.
+Rules that use randomness must use `rand(s)` / `shuffle(s, a)` — never `sort(() => rand() - 0.5)`,
+`Math.hypot` or `**` (they differ between JS engines).
+
 ## Run
 
 ```bash

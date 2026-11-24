@@ -1,0 +1,1244 @@
+class_name Rules
+extends RefCounted
+## Port of src/game/rules.ts. The state is a Dictionary with the very same JSON shape as GameState
+## in TypeScript (tiles, cities, units, players…), so online states and saves load as they are.
+## Keep this file in step with rules.ts; tests/conformance.gd catches any difference.
+
+const FOOT := ["warrior", "spearman", "janissary", "legionary", "phalanx", "guard", "grenadier", "samurai", "teppo"]
+const ARCHERS := ["archer", "horseArcher", "sakaArcher", "immortal", "longbowman", "chukonu", "keshik"]
+const PIKES := ["spearman", "janissary", "phalanx", "guard"]
+const FLAMMABLE := ["farm", "gatherer", "hunter", "lumber"]
+const HEAVY_ON_MOUNTAINS := ["catapult", "elephant"]
+const WHISTLING := ["archer", "horseArcher"]
+const RES := ["food", "wood", "stone", "gold"]
+
+
+static func cavalry() -> Array:
+	Data.ensure()
+	return Data.units.cavalry
+
+
+static func max_level() -> int:
+	Data.ensure()
+	return Data.buildings.maxLevel
+
+
+# ---------- costs ----------
+
+
+static func port_level(t) -> int:
+	if t == null:
+		return 0
+	var b = t.get("building")
+	if b == null or b.type != "port":
+		return 0
+	return mini(max_level(), maxi(1, b.get("level", 1)))
+
+
+static func cheaper(p: Dictionary, cost: Dictionary) -> Dictionary:
+	if not p.techs.has("architecture") or not cost.get("wood", 0):
+		return cost
+	var c := cost.duplicate()
+	c.wood = maxi(0, cost.wood - 1)
+	return c
+
+
+static func _add(c: Dictionary, k: String, n: int) -> Dictionary:
+	var x := c.duplicate()
+	x[k] = c.get(k, 0) + n
+	return x
+
+
+static func building_cost(p: Dictionary, type: String) -> Dictionary:
+	Data.ensure()
+	var c: Dictionary = Data.buildings.cost[type]
+	if type == "road" and p.civId == "rome":
+		return {}
+	if type == "road" and p.civId == "spain":
+		c = _add(c, "wood", 1)
+	if type == "walls" and p.civId == "europeanHuns":
+		c = _add(c, "stone", 1)
+	if type == "walls" and p.civId == "china":
+		c = c.duplicate()
+		c.stone = maxi(0, c.get("stone", 0) - 1)
+	return cheaper(p, c)
+
+
+static func unit_cost(p: Dictionary, type: String) -> Dictionary:
+	Data.ensure()
+	var c: Dictionary = Data.units.cost[type]
+	var civ: String = p.civId
+	var cav := cavalry()
+	if FOOT.has(type) and civ == "greatHuns":
+		c = _add(c, "food", 1)
+	if cav.has(type) and type != "elephant" and (civ == "ottoman" or civ == "england"):
+		c = _add(c, "food", 1)
+	if type == "catapult" and civ == "massagetae":
+		c = _add(c, "food", 1)
+	if type == "elephant" and civ == "mughal":
+		c = _add(c, "food", 2)
+	if is_naval(type) and civ == "france":
+		c = _add(c, "wood", 1)
+	if (FOOT.has(type) or cav.has(type)) and Data.has_tech(p.techs, p.civId, "armor"):
+		c = _add(c, "stone", 1)
+	if type == "bigShip" and p.civId == "spain" and c.get("wood", 0):
+		c = c.duplicate()
+		c.wood = maxi(0, c.wood - 2)
+	if not p.techs.has("camp") or not c.get("food", 0):
+		return c
+	c = c.duplicate()
+	c.food = maxi(0, c.food - 1)
+	return c
+
+
+static func upgrade_cost(p: Dictionary, t: Dictionary):
+	Data.ensure()
+	var b = t.get("building")
+	if b != null and b.type == "port":
+		var lvl := port_level(t)
+		if lvl >= max_level():
+			return null
+		var c: Dictionary = Data.buildings.portUpgradeCost[lvl - 1].duplicate()
+		if lvl == 1 and p.civId == "england" and c.get("wood", 0):
+			c.wood -= 1
+		return cheaper(p, c)
+	if b == null or not is_workplace(b.type):
+		return null
+	var lvl2: int = b.get("level", 1)
+	if lvl2 >= max_level():
+		return null
+	var c2: Dictionary = Data.buildings.upgradeCost[b.type][lvl2 - 1]
+	if p.civId == "goldenHorde":
+		c2 = _add(c2, "wood", 1)
+	if p.civId == "mongols":
+		c2 = _add(c2, "stone", 1)
+	if b.type == "farm" and p.techs.has("granary"):
+		return cheaper(p, _add(c2, "wood", 1))
+	return cheaper(p, c2)
+
+
+## Why the building can't be raised: {text, params} or null
+static func upgrade_blocker_info(p: Dictionary, t: Dictionary):
+	Data.ensure()
+	var b = t.get("building")
+	if b == null or not (is_workplace(b.type) or b.type == "port") or t.get("owner") != p.id:
+		return {"text": "Burada yüksəldiləcək bina yoxdur"}
+	var lvl: int = b.get("level", 1)
+	if lvl >= max_level():
+		return {"text": "Bina ən yüksək səviyyədədir"}
+	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else Data.buildings.levelTech[b.type][lvl - 1]
+	if not Data.has_tech(p.techs, p.civId, tech):
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + tech}}
+	return null
+
+
+static func upgrade_blocker(p: Dictionary, t: Dictionary):
+	var w = upgrade_blocker_info(p, t)
+	return null if w == null else w.text
+
+
+static func rebellion_rounds(p: Dictionary) -> int:
+	var extra := 1 if p.civId == "safavid" else (2 if p.civId == "macedon" else 0)
+	return maxi(1, Data.num("rebellionRounds") + extra - (1 if p.techs.has("kurultai") else 0) - (1 if p.techs.has("yasa") else 0))
+
+
+static func is_naval(type: String) -> bool:
+	Data.ensure()
+	return bool(Data.units.base[type].get("naval", false))
+
+
+static func cargo_room(u: Dictionary) -> int:
+	Data.ensure()
+	return int(Data.units.cargo.get(u.type, 0)) - u.get("cargo", []).size()
+
+
+# ---------- rng ----------
+
+
+## mulberry32, exactly as in rules.ts (rngState grows past 32 bits there; the bit operators wrap it)
+static func rand(s: Dictionary) -> float:
+	s.rngState = int(s.rngState) + 0x6d2b79f5
+	var t := JS.i32(s.rngState)
+	t = JS.imul(t ^ JS.ushr(t, 15), t | 1)
+	t = JS.i32(t ^ JS.i32(t + JS.imul(t ^ JS.ushr(t, 7), t | 61)))
+	return float(JS.u32(t ^ JS.ushr(t, 14))) / 4294967296.0
+
+
+static func shuffle(s: Dictionary, a: Array) -> Array:
+	var i := a.size() - 1
+	while i > 0:
+		var j := floori(rand(s) * (i + 1))
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+		i -= 1
+	return a
+
+
+static func hyp(dx: float, dy: float) -> float:
+	return sqrt(dx * dx + dy * dy)
+
+
+# ---------- helpers ----------
+
+
+static func tile_at(s: Dictionary, x: int, y: int):
+	if x < 0 or y < 0 or x >= s.width or y >= s.height:
+		return null
+	return s.tiles[y * int(s.width) + x]
+
+
+static func dist(ax: float, ay: float, bx: float, by: float) -> float:
+	return maxf(absf(ax - bx), absf(ay - by))
+
+
+static func idist(ax: int, ay: int, bx: int, by: int) -> int:
+	return maxi(absi(ax - bx), absi(ay - by))
+
+
+static func unit_at(s: Dictionary, x: int, y: int):
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		if u.x == x and u.y == y:
+			return u
+	return null
+
+
+static func city_at(s: Dictionary, x: int, y: int):
+	var t = tile_at(s, x, y)
+	if t == null or not t.get("cityId"):
+		return null
+	return s.cities[t.cityId]
+
+
+static func player(s: Dictionary, id: String) -> Dictionary:
+	for p in s.players:
+		if p.id == id:
+			return p
+	push_error("no player " + id)
+	return {}
+
+
+static func find_player(s: Dictionary, id):
+	for p in s.players:
+		if p.id == id:
+			return p
+	return null
+
+
+static func cities_of(s: Dictionary, pid) -> Array:
+	var out := []
+	for id in s.cities:
+		var c: Dictionary = s.cities[id]
+		if c.get("owner") == pid:
+			out.append(c)
+	return out
+
+
+static func units_of(s: Dictionary, pid: String) -> Array:
+	var out := []
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		if u.owner == pid:
+			out.append(u)
+	return out
+
+
+static func is_land(t: Dictionary) -> bool:
+	return t.terrain != "water" and t.terrain != "ocean"
+
+
+static func can_afford(r: Dictionary, cost: Dictionary) -> bool:
+	for k in cost:
+		if r[k] < cost.get(k, 0):
+			return false
+	return true
+
+
+static func pay(r: Dictionary, cost: Dictionary) -> void:
+	for k in cost:
+		r[k] -= cost.get(k, 0)
+
+
+static func new_id(s: Dictionary, prefix: String) -> String:
+	var n: int = s.nextId
+	s.nextId = n + 1
+	return prefix + str(n)
+
+
+# ---------- fog of war ----------
+
+
+static func visible_tiles(s: Dictionary, pid: String, with_intel := true) -> Dictionary:
+	var vis := {}
+	var w: int = s.width
+	var reveal := func(cx: int, cy: int, r: int) -> void:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t = tile_at(s, cx + dx, cy + dy)
+				if t != null:
+					vis[int(t.y) * w + int(t.x)] = true
+	var ids := [pid]
+	ids.append_array(Diplomacy.allies(s, pid))
+	for id in ids:
+		var me = find_player(s, id)
+		var extra := 1 if me != null and me.techs.has("courier") else 0
+		var tower := 1 if me != null and Data.has_tech(me.techs, me.civId, "watchtower") else 0
+		var royal := 1 if me != null and me.techs.has("royalRoad") else 0
+		for u in units_of(s, id):
+			var ut = tile_at(s, u.x, u.y)
+			var navy := 1 if me != null and me.civId == "england" and unit_stats(s, u).get("naval", false) else 0
+			var base := (2 + tower) if ut != null and ut.terrain == "mountain" else 1
+			var road := royal if ut != null and ut.get("road", false) else 0
+			reveal.call(u.x, u.y, base + extra + road + navy)
+		for c in cities_of(s, id):
+			reveal.call(c.x, c.y, (3 if c.level >= 3 else 2) + extra)
+		if me != null and with_intel:
+			for i in intel_sight(s, me):
+				vis[i] = true
+	return vis
+
+
+static func rivals_of(s: Dictionary, pid: String) -> Dictionary:
+	var friends := {pid: true}
+	for a in Diplomacy.allies(s, pid):
+		friends[a] = true
+	var out := {}
+	for p in s.players:
+		if p.alive and not friends.has(p.id):
+			out[p.id] = true
+	return out
+
+
+static func intel_sight(s: Dictionary, p: Dictionary) -> Dictionary:
+	var out := {}
+	if not Data.has_tech(p.techs, p.civId, "spies"):
+		return out
+	var rivals := rivals_of(s, p.id)
+	var w: int = s.width
+	var informers := Data.has_tech(p.techs, p.civId, "informers")
+	for id in s.cities:
+		var c: Dictionary = s.cities[id]
+		if not c.get("owner") or not rivals.has(c.owner):
+			continue
+		if c.isCapital or informers:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var t = tile_at(s, c.x + dx, c.y + dy)
+					if t != null:
+						out[int(t.y) * w + int(t.x)] = true
+	if Data.has_tech(p.techs, p.civId, "spyNetwork"):
+		for t in s.tiles:
+			if t.get("owner") and rivals.has(t.owner):
+				out[int(t.y) * w + int(t.x)] = true
+	return out
+
+
+static func mapped_tiles(s: Dictionary, pid: String) -> Dictionary:
+	var out := {}
+	var ids := [pid]
+	ids.append_array(Diplomacy.allies(s, pid))
+	var w: int = s.width
+	for id in ids:
+		var p = find_player(s, id)
+		if p == null or not Data.has_tech(p.techs, p.civId, "greatMap"):
+			continue
+		var rivals := rivals_of(s, id)
+		for t in s.tiles:
+			if t.get("owner") and rivals.has(t.owner):
+				out[int(t.y) * w + int(t.x)] = true
+	return out
+
+
+static func update_explored(s: Dictionary, pid: String) -> void:
+	var p = find_player(s, pid)
+	if p == null or not p.alive:
+		return
+	var n: int = s.tiles.size()
+	if p.explored.size() != n:
+		var e := []
+		e.resize(n)
+		e.fill(0)
+		p.explored = e
+	var seen := {}
+	var w: int = s.width
+	var unit_owner := {}
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		unit_owner[int(u.y) * w + int(u.x)] = u.owner
+	for i in mapped_tiles(s, pid):
+		p.explored[i] = 1
+	for i in visible_tiles(s, pid):
+		p.explored[i] = 1
+		var t: Dictionary = s.tiles[i]
+		if t.get("owner") and t.owner != pid:
+			seen[t.owner] = true
+		var uo = unit_owner.get(i)
+		if uo != null and uo != pid:
+			seen[uo] = true
+	for other in seen:
+		var o = find_player(s, other)
+		if o == null:
+			continue
+		if not p.has("met"):
+			p.met = []
+		if not p.met.has(other):
+			p.met.append(other)
+		if not o.has("met"):
+			o.met = []
+		if not o.met.has(pid):
+			o.met.append(pid)
+
+
+# ---------- stats ----------
+
+
+static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
+	Data.ensure()
+	var p := player(s, u.owner)
+	var civ: Dictionary = Data.civs[p.civId]
+	var st: Dictionary = Data.units.base[u.type].duplicate()
+	var over: Dictionary = civ.units.get(u.type, {})
+	for k in over:
+		st[k] = over[k]
+	var t: Array = p.techs
+	var type: String = u.type
+	var cav := cavalry()
+	if not st.get("naval", false) and type != "king" and type != "commander" and Data.has_tech(t, p.civId, "armor"):
+		st.defense += 1
+	if (type == "king" or type == "commander") and t.has("orkhonOath"):
+		st.hp += 5
+	if type == "king" and p.civId == "macedon":
+		st.attack += 2
+	if cav.has(type) and p.civId == "rome":
+		st.attack = maxi(1, st.attack - 1)
+	if t.has("goldenArmor") and ["rider", "horseArcher", "sakaArcher"].has(type):
+		st.hp += 2
+	if type == "catapult":
+		if t.has("shahiCannon"):
+			st.attack += 3
+		elif t.has("gunpowder"):
+			st.attack += 2
+		if t.has("siegeEngineers"):
+			st.attack += 2
+	if st.get("naval", false):
+		if t.has("navigation"):
+			st.move += 1
+		if t.has("cannonShips"):
+			st.attack += 1
+		if t.has("balticFleet"):
+			st.hp += 2
+		if t.has("armada"):
+			st.attack += 1
+			st.hp += 1
+		if t.has("royalNavy"):
+			st.move += 1
+			st.attack += 1
+	if type == "grenadier" and t.has("obliqueOrder"):
+		st.attack += 1
+	if cav.has(type) and t.has("barding"):
+		st.hp += 3
+	if FOOT.has(type) and t.has("steel"):
+		st.attack += 1
+	if type == "commander" and t.has("yasa"):
+		st.hp += 2
+	return st
+
+
+static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> Array:
+	Data.ensure()
+	var list := ["warrior"]
+	for id in p.techs:
+		var tech = Data.all_techs.get(id)
+		if tech == null:
+			continue
+		for ut in tech.get("unlocksUnits", []):
+			if not list.has(ut):
+				list.append(ut)
+	var banned := ["horseArcher"] if p.civId == "persia" else []
+	var out := []
+	for ut in list:
+		if banned.has(ut):
+			continue
+		if is_naval(ut) and free_port(s, city, int(Data.units.shipPortLevel.get(ut, 1))) == null:
+			continue
+		out.append(ut)
+	return out
+
+
+static func is_workplace(type: String) -> bool:
+	return type != "road" and type != "walls" and type != "port" and type != "market"
+
+
+static func building_max_hp(b: Dictionary) -> int:
+	return 5 + 5 * mini(max_level(), maxi(1, b.get("level", 1)))
+
+
+static func building_hp(b: Dictionary) -> int:
+	return b.hp if b.has("hp") and b.hp != null else building_max_hp(b)
+
+
+static func is_flammable(type: String) -> bool:
+	return FLAMMABLE.has(type)
+
+
+static func raid_damage(s: Dictionary, u: Dictionary, b: Dictionary) -> int:
+	var st := unit_stats(s, u)
+	var siege := 2 if u.type == "catapult" else 1
+	var huns := 1.5 if player(s, u.owner).civId == "europeanHuns" else 1.0
+	return maxi(1, JS.jround(st.attack * (3 if is_flammable(b.type) else 2) * siege * huns))
+
+
+static func repair_cost(b: Dictionary):
+	if not b.has("hp") or b.hp == null:
+		return null
+	var n := maxi(1, ceili((building_max_hp(b) - b.hp) / 4.0))
+	return {"wood": n} if is_flammable(b.type) else {"stone": n}
+
+
+static func raid_targets(s: Dictionary, u: Dictionary, x: int, y: int) -> Array:
+	var t = tile_at(s, x, y)
+	var b = t.get("building") if t != null else null
+	var st := unit_stats(s, u)
+	var port: bool = b != null and b.type == "port" and st.get("naval", false)
+	if t == null or b == null or not (is_workplace(b.type) or port) or not t.get("owner") or t.owner == u.owner:
+		return []
+	if not Diplomacy.hostile(s, u.owner, t.owner):
+		return []
+	var d := idist(u.x, u.y, x, y)
+	var ok: bool = d <= st.range if st.range >= 2 else (d == 0 or (st.get("naval", false) and d == 1))
+	if not ok:
+		return []
+	var guard = unit_at(s, x, y)
+	if guard != null and guard.owner != u.owner:
+		return []
+	return ["building", "villager"] if b.worked else ["building"]
+
+
+static func free_port(s: Dictionary, city: Dictionary, level := 1):
+	for t in s.tiles:
+		if t.get("ownerCity") == city.id and port_level(t) >= level and t.building.get("hp") == null and unit_at(s, t.x, t.y) == null:
+			return t
+	return null
+
+
+static func buildable_here(s: Dictionary, p: Dictionary, t: Dictionary) -> Array:
+	Data.ensure()
+	if t.get("owner") != p.id:
+		return []
+	var out := []
+	var unlocked := {"hunter": true, "gatherer": true}
+	for id in p.techs:
+		var tech = Data.all_techs.get(id)
+		if tech != null:
+			for b in tech.get("unlocksBuildings", []):
+				unlocked[b] = true
+	if t.get("cityId"):
+		var c: Dictionary = s.cities[t.cityId]
+		if unlocked.has("walls") and not c.walls:
+			out.append("walls")
+		return out
+	var road: bool = t.get("road", false)
+	if is_land(t) and not road and (Data.has_tech(p.techs, p.civId, "mountainPass") if t.terrain == "mountain" else unlocked.has("road")):
+		out.append("road")
+	if t.terrain == "water" and not road and t.get("building") == null and unlocked.has("road") and Data.has_tech(p.techs, p.civId, "bridge"):
+		out.append("road")
+	if t.get("building") != null:
+		return out
+	var res = t.get("resource")
+	if t.terrain == "field" and res == "fruit":
+		out.append("gatherer")
+	if t.terrain == "forest" and res == "animal":
+		out.append("hunter")
+	if t.terrain == "field" and unlocked.has("farm"):
+		out.append("farm")
+	if t.terrain == "forest" and unlocked.has("lumber"):
+		out.append("lumber")
+	if t.terrain == "mountain" and res == "gold" and unlocked.has("goldmine"):
+		out.append("goldmine")
+	elif t.terrain == "mountain" and unlocked.has("quarry"):
+		out.append("quarry")
+	if t.terrain == "water" and res == "fish" and unlocked.has("fishery") and is_coast(s, t):
+		out.append("fishery")
+	if t.terrain == "water" and unlocked.has("port"):
+		for n in neighbors(s, t.x, t.y):
+			if is_land(n) and n.get("owner") == p.id:
+				out.append("port")
+				break
+	if t.terrain == "field" and res == null and unlocked.has("market") and t.get("ownerCity") and not city_has_market(s, t.ownerCity):
+		out.append("market")
+	return out
+
+
+static func available_techs(p: Dictionary) -> Array:
+	var out := []
+	for t in Data.tree_for(p.civId):
+		if p.techs.has(t.id):
+			continue
+		var r = t.get("requires")
+		if r != null and not (p.techs.has(r) or Data.has_tech(p.techs, p.civId, r)):
+			continue
+		var r2 = t.get("requires2")
+		if r2 != null and not Data.has_tech(p.techs, p.civId, r2):
+			continue
+		var ex = t.get("excludes")
+		if ex != null and p.techs.has(ex):
+			continue
+		out.append(t.id)
+	return out
+
+
+# ---------- caps ----------
+
+
+static func city_room(c: Dictionary) -> int:
+	return int(c.level) + 1
+
+
+static func villager_cap(s: Dictionary, pid: String) -> int:
+	var n := 0
+	for c in cities_of(s, pid):
+		n += city_room(c)
+	return n
+
+
+static func can_train_villager(s: Dictionary, pid: String) -> bool:
+	var p = find_player(s, pid)
+	return (p.villagers if p != null else 0) < villager_cap(s, pid)
+
+
+static func can_train_soldier(s: Dictionary, pid: String) -> bool:
+	return army_count(s, pid) < villager_cap(s, pid)
+
+
+static func navy_cap(s: Dictionary, pid: String) -> int:
+	var n := 0
+	for t in s.tiles:
+		if t.get("owner") == pid:
+			n += port_level(t)
+	return n
+
+
+## {to, cost} or {text, params}
+static func ship_upgrade_info(s: Dictionary, u: Dictionary) -> Dictionary:
+	Data.ensure()
+	var up = Data.units.shipUpgrade.get(u.type)
+	if up == null:
+		return {"text": "Bu gəmini böyütmək olmur"}
+	var p := player(s, u.owner)
+	if not Data.has_tech(p.techs, p.civId, up.tech):
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + up.tech}}
+	var t = tile_at(s, u.x, u.y)
+	if t == null or t.get("owner") != u.owner or port_level(t) == 0:
+		return {"text": "Gəmi öz limanında olmalıdır"}
+	var need: int = Data.units.shipPortLevel.get(up.to, 1)
+	if port_level(t) < need:
+		return {"text": "Liman {n}-ci səviyyədə olmalıdır", "params": {"n": str(need)}}
+	var cost: Dictionary = up.cost.duplicate()
+	if port_level(t) >= 3 and cost.get("wood", 0):
+		cost.wood -= 1
+	if up.to == "bigShip" and p.civId == "spain" and cost.get("wood", 0):
+		cost.wood = maxi(0, cost.wood - 2)
+	return {"to": up.to, "cost": cheaper(p, cost)}
+
+
+static func navy_count(s: Dictionary, pid: String) -> int:
+	var n := 0
+	for u in units_of(s, pid):
+		if is_naval(u.type):
+			n += 1
+	return n
+
+
+static func can_train_ship(s: Dictionary, pid: String) -> bool:
+	return navy_count(s, pid) < navy_cap(s, pid)
+
+
+static func army_count(s: Dictionary, pid: String) -> int:
+	var n := 0
+	for u in units_of(s, pid):
+		if u.type != "king" and u.type != "commander" and not is_naval(u.type):
+			n += 1
+		for c in u.get("cargo", []):
+			if c.type != "king" and c.type != "commander":
+				n += 1
+	return n
+
+
+# ---------- map ----------
+
+
+static func neighbors(s: Dictionary, x: int, y: int) -> Array:
+	var out := []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var t = tile_at(s, x + dx, y + dy)
+			if t != null:
+				out.append(t)
+	return out
+
+
+static func doctrine_move(s: Dictionary, u: Dictionary, st: Dictionary) -> int:
+	if st.get("naval", false):
+		return 0
+	var here = tile_at(s, u.x, u.y)
+	var land_owner = here.get("owner") if here != null else null
+	if not land_owner or land_owner == u.owner or not Diplomacy.hostile(s, u.owner, land_owner):
+		return 0
+	var d := 0
+	var civ: String = player(s, u.owner).civId
+	var cav := cavalry()
+	if cav.has(u.type) and civ == "seljuk":
+		d -= 1
+	if cav.has(u.type) and civ == "china":
+		d += 1
+	if player(s, land_owner).civId == "russia":
+		d += 1
+	return d
+
+
+static func can_enter(s: Dictionary, u: Dictionary, t: Dictionary, st = null) -> bool:
+	if st == null:
+		st = unit_stats(s, u)
+	if st.get("naval", false):
+		return not is_land(t)
+	if t.terrain == "mountain" and not t.get("cityId"):
+		return can_climb(s, u, t)
+	return is_land(t) or (t.terrain == "water" and t.get("road", false))
+
+
+static func can_climb(s: Dictionary, u: Dictionary, t: Dictionary) -> bool:
+	var p := player(s, u.owner)
+	if not Data.has_tech(p.techs, p.civId, "mountaineering"):
+		return false
+	var cav := cavalry()
+	var heavy: bool = cav.has(u.type) or HEAVY_ON_MOUNTAINS.has(u.type)
+	if not heavy or t.get("road", false):
+		return true
+	return p.civId == "gokturk" and cav.has(u.type) and not HEAVY_ON_MOUNTAINS.has(u.type)
+
+
+static func occupancy(s: Dictionary) -> Dictionary:
+	var m := {}
+	var w: int = s.width
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		m[int(u.y) * w + int(u.x)] = u.owner
+	return m
+
+
+## Reachable tiles: "x,y" -> moves left (insertion order kept, like the JS Map)
+static func reachable(s: Dictionary, u: Dictionary) -> Dictionary:
+	var st := unit_stats(s, u)
+	var occ := occupancy(s)
+	var w: int = s.width
+	var h: int = s.height
+	var foe := {}
+	var is_foe := func(owner: String) -> bool:
+		if not foe.has(owner):
+			foe[owner] = Diplomacy.hostile(s, u.owner, owner)
+		return foe[owner]
+	var enemy_adjacent := func(x: int, y: int) -> bool:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dy == 0:
+					continue
+				var xx := x + dx
+				var yy := y + dy
+				if xx < 0 or yy < 0 or xx >= w or yy >= h:
+					continue
+				var o = occ.get(yy * w + xx)
+				if o != null and o != u.owner and is_foe.call(o):
+					return true
+		return false
+	var p := player(s, u.owner)
+	var nomad: bool = p.techs.has("nomadMarch")
+	var naval: bool = st.get("naval", false)
+	var slowed := (1 if u.get("slowedRound") == s.round else 0) + doctrine_move(s, u, st)
+	var start_tile = tile_at(s, u.x, u.y)
+	var home := 1 if not naval and p.techs.has("nomad") and start_tile != null and start_tile.get("owner") == u.owner else 0
+	var move: float = maxf(0, st.move + home - slowed)
+	var best := {}
+	best["%d,%d" % [u.x, u.y]] = move
+	var queue := [[int(u.x), int(u.y), move]]
+	var roadish := func(tt: Dictionary) -> bool:
+		return tt.get("road", false) or JS.truthy(tt.get("cityId")) or (nomad and tt.terrain == "field" and not naval and (u.type == "rider" or u.type == "horseArcher"))
+	while queue.size():
+		JS.stable_sort(queue, func(a, b): return b[2] - a[2])
+		var cur: Array = queue.pop_front()
+		var x: int = cur[0]
+		var y: int = cur[1]
+		var left: float = cur[2]
+		var from = tile_at(s, x, y)
+		for t in neighbors(s, x, y):
+			if not can_enter(s, u, t, st):
+				continue
+			if occ.has(int(t.y) * w + int(t.x)):
+				continue
+			var cost := 0.5 if roadish.call(from) and roadish.call(t) else 1.0
+			var remain := left - cost
+			if remain < 0:
+				continue
+			if not naval and (t.terrain == "forest" or t.terrain == "mountain") and not t.get("road", false):
+				remain = 0
+			if remain > 0 and enemy_adjacent.call(t.x, t.y):
+				remain = 0
+			var k := "%d,%d" % [t.x, t.y]
+			if best.get(k, -1.0) >= remain:
+				continue
+			best[k] = remain
+			if remain > 0:
+				queue.append([int(t.x), int(t.y), remain])
+	best.erase("%d,%d" % [u.x, u.y])
+	return best
+
+
+# ---------- combat ----------
+
+
+static func is_lancer(s: Dictionary, u: Dictionary) -> bool:
+	return Data.units.lancers.has(u.type) or (u.type == "rider" and player(s, u.owner).civId == "macedon")
+
+
+static func charge_bonus(s: Dictionary, a: Dictionary, d: Dictionary) -> float:
+	if not is_lancer(s, a) or not a.get("moved", false):
+		return 1.0
+	var t = tile_at(s, d.x, d.y)
+	return 1.5 if t != null and t.terrain == "field" and not t.get("cityId") else 1.0
+
+
+static func type_bonus(att: String, def: String) -> float:
+	var cav := cavalry()
+	var melee: Array = Data.units.meleeCavalry
+	if PIKES.has(att) and cav.has(def):
+		return 2.0
+	if att == "elephant" and melee.has(def):
+		return 1.5
+	if melee.has(att) and ARCHERS.has(def):
+		return 1.5
+	if ARCHERS.has(att) and FOOT.has(def):
+		return 1.0 if def == "legionary" else 1.5
+	return 1.0
+
+
+static func defense_bonus(s: Dictionary, d: Dictionary, attacker: Dictionary) -> float:
+	var t: Dictionary = tile_at(s, d.x, d.y)
+	var b := 1.0
+	if t.get("cityId"):
+		var c: Dictionary = s.cities[t.cityId]
+		if c.get("owner") == d.owner:
+			var owner := player(s, d.owner)
+			var wall := 2.5 if owner.civId == "seljuk" else 3.0
+			b = (wall + (1 if owner.techs.has("greatWall") else 0) + (1 if owner.techs.has("castle") else 0)) if c.walls else 1.5
+			if owner.techs.has("hillForts"):
+				b += 0.5
+		if attacker.type == "catapult":
+			var at: Array = player(s, attacker.owner).techs
+			b /= 3.0 if at.has("shahiCannon") or at.has("artillery") else 2.0
+	elif t.terrain == "mountain":
+		b = mountain_defense(s, d.owner)
+	elif t.terrain == "forest":
+		b = 1.25
+	return maxf(b, 0.5)
+
+
+static func mountain_defense(s: Dictionary, owner: String) -> float:
+	var p := player(s, owner)
+	var tower := Data.has_tech(p.techs, p.civId, "watchtower")
+	if p.civId == "maratha":
+		return 2.0 if tower else 1.75
+	return 1.75 if tower else 1.5
+
+
+static func cannon_bonus(s: Dictionary, u: Dictionary) -> int:
+	if u.type != "catapult":
+		return 0
+	var t: Array = player(s, u.owner).techs
+	var civ: String = player(s, u.owner).civId
+	var battery: bool = t.has("artilleryCorps") or civ == "france"
+	var elephants: bool = t.has("mughalArtillery") or civ == "mughal"
+	if not battery and not elephants:
+		return 0
+	var bonus := 0
+	var nxt := []
+	for n in neighbors(s, u.x, u.y):
+		var o = unit_at(s, n.x, n.y)
+		if o != null and o.owner == u.owner:
+			nxt.append(o)
+	if battery and nxt.any(func(o): return o.type == "catapult"):
+		bonus += 3 if civ == "france" and t.has("artilleryCorps") else 2
+	if elephants and nxt.any(func(o): return o.type == "elephant"):
+		bonus += 3 if civ == "mughal" and t.has("mughalArtillery") else 2
+	return bonus
+
+
+static func doctrine_defense(s: Dictionary, d: Dictionary, t) -> int:
+	var civ: String = player(s, d.owner).civId
+	if civ == "massagetae" and cavalry().has(d.type) and t != null and t.get("owner") == d.owner:
+		return 1
+	if civ == "maratha" and FOOT.has(d.type) and t != null and t.terrain == "field" and not t.get("cityId"):
+		return -1
+	return 0
+
+
+static func situational_attack(s: Dictionary, a: Dictionary, d: Dictionary) -> int:
+	var p := player(s, a.owner)
+	var t = tile_at(s, d.x, d.y)
+	var b := 0
+	if cavalry().has(a.type) and Data.has_tech(p.techs, p.civId, "stirrup") and t != null and t.terrain == "field" and not t.get("cityId"):
+		b += 1
+	if FOOT.has(a.type) and p.techs.has("steel") and t != null and t.get("cityId"):
+		b += 1
+	if a.type == "samurai" and p.civId == "japan" and a.hp < 3:
+		b += 2
+	return b
+
+
+static func decimal_bonus(s: Dictionary, u: Dictionary) -> int:
+	var p := player(s, u.owner)
+	if not p.techs.has("decimalArmy"):
+		return 0
+	var friends := 0
+	for t in neighbors(s, u.x, u.y):
+		var o = unit_at(s, t.x, t.y)
+		if o != null and o.owner == u.owner:
+			friends += 1
+	return 1 if friends >= 2 else 0
+
+
+static func preview_combat(s: Dictionary, a: Dictionary, d: Dictionary) -> Dictionary:
+	var ast := unit_stats(s, a)
+	var dst := unit_stats(s, d)
+	var d_tile = tile_at(s, d.x, d.y)
+	var acv: Dictionary = Data.civs[player(s, a.owner).civId]
+	var malazgird := 1 if acv.get("enemyLandAttack", false) and d_tile != null and d_tile.get("owner") and d_tile.owner != a.owner else 0
+	var king_hunt := 2 if acv.get("kingHunter", false) and d.type == "king" else 0
+	var a_atk: float = (ast.attack + decimal_bonus(s, a) + malazgird + king_hunt + cannon_bonus(s, a) + situational_attack(s, a, d)) * type_bonus(a.type, d.type) * charge_bonus(s, a, d)
+	var holy := 0.5 if d_tile != null and d_tile.get("owner") == d.owner and player(s, d.owner).techs.has("tengri") else 0.0
+	var d_doc := doctrine_defense(s, d, d_tile)
+	var d_def: float = maxf(0.5, dst.defense + decimal_bonus(s, d) + holy + d_doc) * type_bonus(d.type, a.type)
+	var a_force: float = a_atk * (float(a.hp) / float(ast.hp))
+	var d_force: float = d_def * (float(d.hp) / float(dst.hp)) * defense_bonus(s, d, a)
+	var total := a_force + d_force
+	if total == 0:
+		total = 1.0
+	var damage := maxi(1, JS.jround((a_force / total) * a_atk * 4.5))
+	var in_range: bool = idist(a.x, a.y, d.x, d.y) <= dst.range
+	var retaliation := JS.jround((d_force / total) * d_def * 4.5) if d.hp - damage > 0 and in_range else 0
+	return {"damage": damage, "retaliation": retaliation}
+
+
+# ---------- territory & cities ----------
+
+
+static func claim_territory(s: Dictionary, c: Dictionary) -> void:
+	var r := 2 if c.level >= 3 else 1
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var t = tile_at(s, c.x + dx, c.y + dy)
+			if t == null:
+				continue
+			var oc = t.get("ownerCity")
+			if oc and oc != c.id and s.cities.has(oc) and s.cities[oc].get("owner"):
+				continue
+			if c.get("owner") == null:
+				t.erase("owner")
+			else:
+				t.owner = c.owner
+			t.ownerCity = c.id
+
+
+static func set_city_owner(s: Dictionary, c: Dictionary, owner) -> void:
+	c.owner = owner
+	c.isCapital = false
+	var keep: bool = owner != null and player(s, owner).civId == "ottoman"
+	for t in s.tiles:
+		if t.get("ownerCity") == c.id:
+			if owner == null:
+				t.erase("owner")
+			else:
+				t.owner = owner
+			var b = t.get("building")
+			if b == null:
+				continue
+			if keep and b.worked:
+				player(s, owner).villagers += 1
+			else:
+				b.worked = false
+	claim_territory(s, c)
+
+
+static func strongest_city(s: Dictionary, pid: String):
+	var cs := cities_of(s, pid)
+	JS.stable_sort(cs, func(a, b): return (b.level - a.level) if b.level != a.level else (b.pop - a.pop))
+	return cs[0] if cs.size() else null
+
+
+static func connected_to_capital(s: Dictionary, c: Dictionary) -> bool:
+	if not c.get("owner"):
+		return false
+	var cap = null
+	for cc in cities_of(s, c.owner):
+		if cc.isCapital:
+			cap = cc
+			break
+	if cap == null or cap.id == c.id:
+		return false
+	var seen := {"%d,%d" % [c.x, c.y]: true}
+	var q := [[int(c.x), int(c.y)]]
+	while q.size():
+		var cur: Array = q.pop_front()
+		if cur[0] == cap.x and cur[1] == cap.y:
+			return true
+		for t in neighbors(s, cur[0], cur[1]):
+			var k := "%d,%d" % [t.x, t.y]
+			if seen.has(k):
+				continue
+			if not (t.get("road", false) or t.get("cityId")) or t.get("owner") != c.owner:
+				continue
+			seen[k] = true
+			q.append([int(t.x), int(t.y)])
+	return false
+
+
+static func city_buildings(s: Dictionary, c: Dictionary) -> Array:
+	var out := []
+	for t in s.tiles:
+		if t.get("ownerCity") == c.id and t.get("building") != null and is_workplace(t.building.type):
+			out.append(t)
+	return out
+
+
+static func worked_buildings(s: Dictionary, pid: String) -> Array:
+	var out := []
+	for t in s.tiles:
+		var b = t.get("building")
+		if t.get("owner") == pid and b != null and b.worked and is_workplace(b.type):
+			out.append(t)
+	return out
+
+
+static func free_villagers(s: Dictionary, pid: String) -> int:
+	var p = find_player(s, pid)
+	return (p.villagers if p != null else 0) - worked_buildings(s, pid).size()
+
+
+static func building_yield(p: Dictionary, type: String, level := 1) -> Dictionary:
+	if not is_workplace(type):
+		return {}
+	var y: Dictionary = Data.buildings.levelYield[type][mini(max_level(), maxi(1, level)) - 1]
+	if Data.has_tech(p.techs, p.civId, "mountainWealth"):
+		if type == "quarry":
+			return _add(y, "stone", 1)
+		if type == "goldmine":
+			return _add(y, "gold", 1)
+	return y
+
+
+static func player_income(s: Dictionary, p: Dictionary) -> Dictionary:
+	var r := {"food": 0, "wood": 0, "stone": 0, "gold": 0}
+	var loyal_only: bool = p.rebellion > 0 and (p.techs.has("royalRoad") or p.civId == "persia")
+	if p.rebellion > 0 and not loyal_only:
+		return r
+	var t: Array = p.techs
+	for c in cities_of(s, p.id):
+		var linked := connected_to_capital(s, c)
+		if loyal_only and not c.isCapital and not linked:
+			continue
+		r.gold += 1 + floori(c.level / 2.0)
+		if Data.has_tech(t, p.civId, "market"):
+			r.gold += 1
+		if t.has("registan"):
+			r.gold += 1
+		if linked:
+			r.gold += Data.num("roadLinkGold")
+			if t.has("silkRoad"):
+				r.gold += 2
+			elif Data.has_tech(t, p.civId, "trade"):
+				r.gold += 1
+			if t.has("romanRoads"):
+				r.gold += 1
+			if t.has("caravan"):
+				r.gold += 1
+		if c.isCapital and t.has("tore"):
+			r.gold += 1
+		if t.has("divan"):
+			r.gold += 1
+		var best_port := 0
+		var any_port := false
+		var shipyard := false
+		for tt in s.tiles:
+			if tt.get("ownerCity") == c.id:
+				var pl := port_level(tt)
+				best_port = maxi(best_port, pl)
+				if pl > 0:
+					any_port = true
+				if pl >= 3:
+					shipyard = true
+		if t.has("harbourTrade"):
+			r.gold += best_port
+		if p.civId == "england" and any_port:
+			r.gold += 1
+		if p.civId == "spain" and overseas(s, p.id, c):
+			r.gold += 2
+		if shipyard:
+			r.gold += 1
+		for bt in city_buildings(s, c):
+			var b: Dictionary = bt.building
+			if not b.worked or b.growIn > 0:
+				continue
+			var y := building_yield(p, b.type, b.get("level", 1))
+			for k in y:
+				r[k] += y[k]
+	if t.has("observatory"):
+		r.gold += mini(4, floori(t.size() / 5.0))
+	r.gold += caravan_gold(s, p.id) + pearl_gold(s, p.id)
+	return r
+
+
+static func overseas(s: Dictionary, pid: String, c: Dictionary) -> bool:
+	var cap = null
+	for x in cities_of(s, pid):
+		if x.isCapital:
+			cap = x
+			break
+	if cap == null or cap.id == c.id:
+		return false
+	var w: int = s.width
+	var seen := {int(cap.y) * w + int(cap.x): true}
+	var queue := [cap]
+	while queue.size():
+		var at = queue.pop_back()
+		for n in neighbors(s, at.x, at.y):
+			var i: int = int(n.y) * w + int(n.x)
+			if seen.has(i) or not (is_land(n) or n.get("road", false)):
+				continue
+			if n.x == c.x and n.y == c.y:
+				return false
+			seen[i] = true
+			queue.append(n)
+	return true
+
+
+# ---------- coast, markets, caravans, pearls ----------
+
+
+static func is_coast(s: Dictionary, t: Dictionary) -> bool:
+	if t.terrain != "water" and t.terrain != "ocean":
+		return false
+	for n in neighbors(s, t.x, t.y):
+		if is_land(n):
+			return true
+	return false
+
+
+static func city_has_market(s: Dictionary, city_id: String) -> bool:
+	for t in s.tiles:
+		if t.get("ownerCity") == city_id and t.get("building") != null and t.building.type == "market":
+			return true
+	return false
+
+
+static func markets_of(s: Dictionary, pid: String) -> Array:
+	var out := []
+	for t in s.tiles:
+		if t.get("owner") == pid and t.get("building") != null and t.building.type == "market":
+			out.append(t)
+	return out
+
+
+static func exchange_rate(p: Dictionary) -> int:
+	return 2 if p.civId == "safavid" else Data.num("exchangeRate")
+
+
+## market "x,y" -> partner markets ["x,y", ...]
+static func caravan_links(s: Dictionary, pid: String) -> Dictionary:
+	var out := {}
+	var mine := markets_of(s, pid)
+	if mine.is_empty():
+		return out
+	var friends := {pid: true}
+	for a in Diplomacy.allies(s, pid):
+		friends[a] = true
+	var w: int = s.width
+	var is_node := func(t: Dictionary) -> bool:
+		return (t.get("road", false) or JS.truthy(t.get("cityId"))) and t.get("owner") and friends.has(t.owner)
+	var markets := []
+	for t in s.tiles:
+		if t.get("building") != null and t.building.type == "market" and t.get("owner") and friends.has(t.owner):
+			markets.append(t)
+	var comp := {}
+	var nxt := 0
+	for t in s.tiles:
+		var i0: int = int(t.y) * w + int(t.x)
+		if not is_node.call(t) or comp.has(i0):
+			continue
+		var id := nxt
+		nxt += 1
+		var q := [t]
+		comp[i0] = id
+		while q.size():
+			var c = q.pop_back()
+			for n in neighbors(s, c.x, c.y):
+				var ni: int = int(n.y) * w + int(n.x)
+				if comp.has(ni) or not is_node.call(n):
+					continue
+				comp[ni] = id
+				q.append(n)
+	var nets_of := {}
+	for m in markets:
+		var ns := {}
+		for n in neighbors(s, m.x, m.y):
+			var ci = comp.get(int(n.y) * w + int(n.x))
+			if ci != null:
+				ns[ci] = true
+		nets_of["%d,%d" % [m.x, m.y]] = ns
+	for m in mine:
+		var mk := "%d,%d" % [m.x, m.y]
+		var a: Dictionary = nets_of[mk]
+		var partners := []
+		for o in markets:
+			var ok := "%d,%d" % [o.x, o.y]
+			if ok == mk:
+				continue
+			for x in nets_of[ok]:
+				if a.has(x):
+					partners.append(ok)
+					break
+		out[mk] = partners
+	return out
+
+
+static func caravan_gold(s: Dictionary, pid: String) -> int:
+	var g := 0
+	var links := caravan_links(s, pid)
+	for k in links:
+		g += Data.num("caravanGold") * mini(Data.num("caravanMax"), links[k].size())
+	return g
+
+
+static func pearl_gold(s: Dictionary, pid: String) -> int:
+	var n := 0
+	for u in units_of(s, pid):
+		var t = tile_at(s, u.x, u.y)
+		if is_naval(u.type) and t != null and t.get("resource") == "pearl" and not is_coast(s, t):
+			n += 1
+	return n * Data.num("pearlGold")
+
+
+static func score(s: Dictionary, pid: String) -> int:
+	var p := player(s, pid)
+	var cs := cities_of(s, pid)
+	var lv := 0
+	for c in cs:
+		lv += c.level * 40
+	var units := 0
+	for u in units_of(s, pid):
+		units += 1 + u.get("cargo", []).size()
+	var land := 0
+	for t in s.tiles:
+		if t.get("owner") == pid:
+			land += 1
+	return cs.size() * 100 + lv + p.villagers * 5 + p.techs.size() * 30 + floori(p.resources.gold / 5.0) + units * 10 + land * 5

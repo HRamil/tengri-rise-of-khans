@@ -2,7 +2,7 @@ import { RULERS, validRuler } from './rulers';
 import { setRelation } from './diplomacy';
 import { CIVS } from './civs';
 import { drawTurnOrder, seededPick, type LotPick } from './order';
-import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
+import { claimTerritory, dist, hyp, rand, shuffle, tileAt, updateExplored } from './rules';
 import type { CivId, Difficulty, GameState, MapType, Player, Tile, WinMode } from './types';
 import game from '../../shared/game.json';
 
@@ -49,6 +49,8 @@ export interface NewGameOptions {
   pick?: LotPick;
 }
 
+const sq = (v: number) => v * v;
+
 /** true = land. Every map type has its own recipe. */
 function landMask(s: GameState, size: number, type: MapType, players: number): boolean[] {
   const cx = (size - 1) / 2;
@@ -84,7 +86,7 @@ function landMask(s: GameState, size: number, type: MapType, players: number): b
     const land: boolean[] = [];
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        const ds = centres.map(([ox, oy, r]) => Math.hypot(ox - x, oy - y) - r).sort((a, b) => a - b);
+        const ds = centres.map(([ox, oy, r]) => hyp(ox - x, oy - y) - r).sort((a, b) => a - b);
         const near = ds[0] ?? 99;
         const second = ds[1] ?? 99;
         const noise = (rand(s) - 0.5) * jitter;
@@ -95,18 +97,18 @@ function landMask(s: GameState, size: number, type: MapType, players: number): b
   };
 
   if (type === 'drylands') {
-    const land = Array.from({ length: n }, (_, i) => rand(s) > 0.08 + edge(i % size, Math.floor(i / size)) ** 4 * 0.5);
+    const land = Array.from({ length: n }, (_, i) => rand(s) > 0.08 + sq(sq(edge(i % size, Math.floor(i / size)))) * 0.5);
     return smooth(land, 2, 4);
   }
   if (type === 'lakes') {
-    let land = Array.from({ length: n }, (_, i) => rand(s) > 0.12 + edge(i % size, Math.floor(i / size)) ** 4 * 0.45);
+    let land = Array.from({ length: n }, (_, i) => rand(s) > 0.12 + sq(sq(edge(i % size, Math.floor(i / size)))) * 0.45);
     land = smooth(land, 2, 4);
     const lakes = Math.max(2, Math.round(n / 55));
     for (let k = 0; k < lakes; k++) {
       const lx = Math.floor(rand(s) * size);
       const ly = Math.floor(rand(s) * size);
       const r = 0.8 + rand(s) * 1.4;
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - lx, y - ly) <= r) land[y * size + x] = false;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (hyp(x - lx, y - ly) <= r) land[y * size + x] = false;
     }
     return land;
   }
@@ -118,7 +120,7 @@ function landMask(s: GameState, size: number, type: MapType, players: number): b
   if (type === 'waterWorld') return blobs(Math.round(n / 34), 1.1, 0.6, 1);
   // pangea: one big land mass
   let land: boolean[] = [];
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) land.push(rand(s) > 0.25 + edge(x, y) ** 2 * 0.55);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) land.push(rand(s) > 0.25 + sq(edge(x, y)) * 0.55);
   return smooth(land, 3);
 }
 
@@ -153,7 +155,7 @@ export function newGame(opts: NewGameOptions): GameState {
   const capitalSpots = pickSpots(size, opts.players.length, (i) => land[i]);
   const homeR = s.mapType === 'waterWorld' || s.mapType === 'archipelago' ? 1.5 : 1;
   for (const [sx, sy] of capitalSpots)
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - sx, y - sy) <= homeR) land[y * size + x] = true;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (hyp(x - sx, y - sy) <= homeR) land[y * size + x] = true;
   if (s.mapType === 'continents' || s.mapType === 'pangea') sprinkleIslets(s, size, land);
 
   for (let y = 0; y < size; y++)
@@ -255,7 +257,7 @@ export function newGame(opts: NewGameOptions): GameState {
   });
 
   // --- neutral villages, at least 3 tiles apart from any city ---
-  const shuffled = [...landTiles].sort(() => rand(s) - 0.5);
+  const shuffled = shuffle(s, [...landTiles]);
   let villageNo = 1;
   for (const t of shuffled) {
     if (t.cityId) continue;
@@ -310,7 +312,7 @@ export function colorGap(a: string, b: string): number {
   const [r1, g1, b1] = p(a);
   const [r2, g2, b2] = p(b);
   const rm = (r1 + r2) / 2;
-  return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2);
+  return Math.sqrt((2 + rm / 256) * sq(r1 - r2) + 4 * sq(g1 - g2) + (2 + (255 - rm) / 256) * sq(b1 - b2));
 }
 
 /**
@@ -356,14 +358,14 @@ function sprinkleIslets(s: GameState, size: number, land: boolean[]) {
   };
   const spots: [number, number][] = [];
   for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) spots.push([x, y]);
-  spots.sort(() => rand(s) - 0.5);
+  shuffle(s, spots);
   for (const [x, y] of spots) {
     if (!clear(x, y, 3) || rand(s) < 0.35) continue;
     land[y * size + x] = true;
     // grow a little: up to three more tiles right next to the first one
     const extra = Math.floor(rand(s) * 4);
     const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
-    dirs.sort(() => rand(s) - 0.5);
+    shuffle(s, dirs);
     for (const [dx, dy] of dirs.slice(0, extra)) {
       const xx = x + dx;
       const yy = y + dy;

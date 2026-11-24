@@ -1,4 +1,5 @@
 import { CIVS } from './civs';
+import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
@@ -805,7 +806,8 @@ function respawnKing(s: GameState, p: Player, ev: GameEvent[]) {
     p.rebellion = 1; // nowhere to stand: try again next round
     return;
   }
-  const u = spawnUnit(s, p, 'king', spot.x, spot.y, CIVS[p.civId].king);
+  // the ruler the player chose comes back, not the state's default king
+  const u = spawnUnit(s, p, 'king', spot.x, spot.y, p.ruler !== undefined ? RULERS[p.civId].az[p.ruler] : CIVS[p.civId].king);
   u.fresh = false;
   ev.push({ kind: 'kingReturns', playerId: p.id, cityId: cap.id });
 }

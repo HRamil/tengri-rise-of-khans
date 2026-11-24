@@ -1,0 +1,99 @@
+// Conformance fixtures: the TS engine plays fixed games and records, round by round, the computer's
+// orders and a hash of the whole state. The Godot engine (godot/engine/*.gd) must give the same.
+//
+//   npx tsx scripts/conformance.ts            write godot/tests/conformance/games.json
+//   npx tsx scripts/conformance.ts dump G R   print the canonical state of game G after round R (R=0: new game)
+//
+// Canonical form (same in godot/engine/canon.gd): object keys sorted, null/undefined left out,
+// whole numbers without a fraction, other numbers with 6 decimals.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { planAI } from '../src/game/ai';
+import { CIV_LIST } from '../src/game/civs';
+import { newGame, type NewGameOptions } from '../src/game/mapgen';
+import { resolveRound } from '../src/game/turn';
+import type { CivId, Difficulty, GameState, MapType, Order } from '../src/game/types';
+
+export function canon(v: unknown): string {
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(6);
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  const o = v as Record<string, unknown>;
+  const keys = Object.keys(o).filter((k) => o[k] !== null && o[k] !== undefined).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}';
+}
+const hash = (v: unknown) => crypto.createHash('sha256').update(canon(v)).digest('hex').slice(0, 16);
+
+const TYPES: MapType[] = ['pangea', 'continents', 'archipelago', 'lakes', 'drylands', 'waterWorld'];
+const DIFFS: Difficulty[] = ['easy', 'normal', 'hard', 'khagan'];
+const ids = CIV_LIST.map((c) => c.id as CivId);
+
+/** The fixed games: every map type, difficulty and (over the set) every state */
+function games(): { opts: NewGameOptions; rounds: number }[] {
+  const out: { opts: NewGameOptions; rounds: number }[] = [];
+  for (let g = 0; g < 14; g++) {
+    const n = 3 + (g % 6);
+    const players = Array.from({ length: n }, (_, i) => ({ civId: ids[(g * 4 + i) % ids.length], isAI: true }));
+    out.push({
+      opts: { seed: 7000 + g * 31, size: 12 + (g % 3) * 4, mapType: TYPES[g % TYPES.length], difficulty: DIFFS[g % DIFFS.length], winMode: g % 5 === 4 ? 'conquest' : 'score', players },
+      rounds: 40,
+    });
+  }
+  // longer games on bigger maps (late game: gunpowder, big ships), with a scripted person in seat 0
+  for (let g = 0; g < 4; g++) {
+    const players = Array.from({ length: 5 + g * 2 }, (_, i) => ({ civId: ids[(g * 13 + i * 3) % ids.length], isAI: i !== 0 }));
+    out.push({ opts: { seed: 9100 + g * 17, size: 20 + (g % 2) * 6, mapType: TYPES[(g * 2 + 1) % TYPES.length], difficulty: DIFFS[(g + 1) % DIFFS.length], players }, rounds: 70 });
+  }
+  return out;
+}
+
+/**
+ * A person's orders, made up deterministically: the computer's plan, plus answers to the offers
+ * they got (yes / no in turn), a war now and then, a market swap, and a few orders that must fail.
+ */
+function personOrders(s: GameState, pid: string): Order[] {
+  const out = planAI(s, pid);
+  const p = s.players.find((x) => x.id === pid)!;
+  for (const o of s.diplomacy?.offers ?? []) if (o.to === pid) out.push({ kind: 'respond', offerId: o.id, accept: (s.round + o.id.length) % 2 === 0 });
+  const other = s.players.find((x) => x.alive && x.id !== pid && (p.met ?? []).includes(x.id));
+  if (other && s.round % 9 === 0) out.push({ kind: 'declareWar', target: other.id });
+  if (other && s.round % 7 === 0) out.push({ kind: 'offer', to: other.id, give: { gold: 1 }, want: {}, treaty: 'peace' });
+  if (s.round % 5 === 0) out.push({ kind: 'exchange', give: 'wood', get: 'gold' });
+  out.push({ kind: 'move', unitId: 'nope', x: 0, y: 0 }, { kind: 'research', techId: 'gunpowder' }, { kind: 'respond', offerId: 'o0', accept: true });
+  return out;
+}
+
+function play(opts: NewGameOptions, rounds: number, upTo?: number) {
+  let s: GameState = newGame(opts);
+  const log: { orders: Record<string, Order[]>; hash: string }[] = [];
+  if (upTo === 0) return { s, log, start: hash(s) };
+  const start = hash(s);
+  for (let r = 0; r < rounds && !s.over; r++) {
+    const orders: Record<string, Order[]> = {};
+    for (const p of s.players) if (p.alive) orders[p.id] = p.isAI ? planAI(s, p.id) : personOrders(s, p.id);
+    s = resolveRound(s, orders);
+    log.push({ orders, hash: hash(s) });
+    if (upTo !== undefined && r + 1 >= upTo) break;
+  }
+  return { s, log, start };
+}
+
+if (process.argv[2] === 'dump') {
+  const g = games()[Number(process.argv[3])];
+  const { s } = play(g.opts, g.rounds, Number(process.argv[4]));
+  console.log(canon(s));
+} else {
+  const out = games().map(({ opts, rounds }) => {
+    const { log, start } = play(opts, rounds);
+    return { opts, start, rounds: log };
+  });
+  const file = path.join(__dirname, '..', 'godot', 'tests', 'conformance', 'games.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(out));
+  const total = out.reduce((a, g) => a + g.rounds.length, 0);
+  console.log(`${out.length} games, ${total} rounds → ${path.relative(process.cwd(), file)} (${(fs.statSync(file).size / 1024).toFixed(0)} KB)`);
+}

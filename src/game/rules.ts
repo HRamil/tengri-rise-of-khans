@@ -162,6 +162,25 @@ export function rand(state: GameState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/**
+ * Fisher–Yates shuffle with the game's own rng. (sort(() => rand() - 0.5) depended on the JS
+ * engine's sort algorithm: Hermes, Node and Godot gave different maps from the same seed.)
+ */
+export function shuffle<T>(s: GameState, a: T[]): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand(s) * (i + 1));
+    const t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+  }
+  return a;
+}
+
+/** sqrt(dx² + dy²): the same bits in every engine (Math.hypot may differ in the last bit) */
+export function hyp(dx: number, dy: number): number {
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
 // ---------- helpers ----------
 
 export function tileAt(s: GameState, x: number, y: number): Tile | undefined {
