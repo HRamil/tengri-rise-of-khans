@@ -23,6 +23,8 @@ export interface Tech {
   text: string;
   /** Only for one civ — replaces a common tech in the same slot */
   unique?: boolean;
+  /** Priced as this tier instead of its own (a tech moved deeper in the tree keeps its old price) */
+  costTier?: number;
 }
 
 /**
@@ -59,8 +61,12 @@ const COMMON: Tech[] = [
   { id: 'siege', name: 'Mühasirə', branch: 'forest', tier: 3, requires: 'archery', unlocksUnits: ['catapult'], text: 'Mancanaq (şəhərə 2 qat zərər)' },
   { id: 'gunpowder', name: 'Barıt', branch: 'forest', tier: 4, requires: 'siege', text: 'Toplar +2 hücum' },
   { id: 'artillery', name: 'Topçuluq', branch: 'forest', tier: 5, requires: 'gunpowder', text: 'Toplar şəhərə 3 qat zərər vurur' },
-  // Dağ
-  { id: 'mining', name: 'Mədənçilik', branch: 'mining', tier: 1, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı (2 daş) və qızıl mədəni (3 qızıl)' },
+  // Dağ — the branch now starts with Dağçılıq: no land unit climbs a mountain without it
+  { id: 'mountaineering', name: 'Dağçılıq', branch: 'mining', tier: 1, text: 'Piyada, oxçu, kral və sərkərdə dağa çıxa bilər' },
+  { id: 'mountainPass', name: 'Dağ keçidi', branch: 'mining', tier: 2, requires: 'mountaineering', text: 'Dağa yol çəkmək olar (Yol lazım deyil). Atlı, fil və mancanaq yollu dağdan keçir' },
+  { id: 'watchtower', name: 'Gözətçi qülləsi', branch: 'mining', tier: 3, requires: 'mountainPass', text: 'Dağda dayanan vahid +1 görür, dağda müdafiə ×1.75' },
+  { id: 'mountainWealth', name: 'Dağ sərvəti', branch: 'mining', tier: 4, requires: 'watchtower', text: 'Hər işləyən daş ocağı +1 daş, hər işləyən qızıl mədəni +1 qızıl' },
+  { id: 'mining', name: 'Mədənçilik', branch: 'mining', tier: 2, requires: 'mountaineering', costTier: 1, unlocksBuildings: ['quarry', 'goldmine'], text: 'Daş ocağı (2 daş) və qızıl mədəni (3 qızıl)' },
   { id: 'masonry', name: 'Daşyonma', branch: 'mining', tier: 2, requires: 'mining', text: 'Daş ocağı 2-ci səviyyə (3 daş)' },
   { id: 'ironTools', name: 'Dəmir alətlər', branch: 'mining', tier: 3, requires: 'masonry', text: 'Daş ocağı 3-cü səviyyə (4 daş)' },
   { id: 'architecture', name: 'Memarlıq', branch: 'mining', tier: 4, requires: 'ironTools', text: 'Tikinti və yüksəltmələr 1 taxta ucuz' },
@@ -173,9 +179,11 @@ export function researchedCount(techs: string[], civId: CivId): number {
  * Yazı / Mədrəsə give a discount.
  */
 export function techCost(tech: Tech, cityCount: number, civId: CivId, techs: string[]): number {
-  const base = tech.tier * 2 + Math.max(0, cityCount - 1) + Math.floor(researchedCount(techs, civId) / 2);
+  const base = (tech.costTier ?? tech.tier) * 2 + Math.max(0, cityCount - 1) + Math.floor(researchedCount(techs, civId) / 2);
   const discount = (techs.includes('writing') ? 0.1 : 0) + (techs.includes('madrasa') ? 0.15 : 0);
-  return Math.max(1, Math.round(base * (1 - discount)));
+  // Maratha are mountain people: Dağçılıq costs them half
+  const civMult = civId === 'maratha' && tech.id === 'mountaineering' ? 0.5 : 1;
+  return Math.max(1, Math.round(base * (1 - discount) * civMult));
 }
 
 /** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */

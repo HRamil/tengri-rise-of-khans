@@ -3,9 +3,9 @@
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
-import { techTreeFor } from '../src/game/techs';
+import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -466,6 +466,79 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(isBot(h.players[1]) && !isBot(h.players[0]), 'controlledBy "bot" makes a person\'s seat computer-played');
   const plan = planAI(h, 'p1');
   check(Array.isArray(plan), `the computer plans for the handed-over seat (${plan.length} orders)`);
+}
+
+
+// --- stage 1: mountains need Dağçılıq; horses, elephants and engines only on mountain roads ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 3, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    // a clean test spot: a field tile with a mountain to its right, nobody around
+    const cap = citiesOf(g, p.id)[0];
+    const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+    const fy = cap.y;
+    for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; t.road = false; delete t.building; }
+    for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3 && u.type !== 'king') delete g.units[u.id];
+    const m = tileAt(g, fx + 1, fy)!;
+    m.terrain = 'mountain';
+    return { g, p, fx, fy, m };
+  };
+  const canGo = (g: GameState, u: { id: string }, x: number, y: number) => reachable(g, g.units[u.id]).has(`${x},${y}`);
+  {
+    const { g, p, fx, fy, m } = mk('ottoman');
+    p.techs = p.techs.filter((t) => t !== 'mountaineering');
+    const w = spawnUnit(g, p, 'warrior', fx, fy);
+    const k = Object.values(g.units).find((u) => u.owner === p.id && u.type === 'king')!;
+    check(!canGo(g, w, m.x, m.y), 'no Dağçılıq: a warrior cannot climb a mountain');
+    k.x = fx; k.y = fy + 1;
+    check(!canGo(g, k, m.x, m.y), 'no Dağçılıq: not even the king');
+    p.techs.push('mountaineering');
+    check(canGo(g, w, m.x, m.y), 'with Dağçılıq: the warrior climbs');
+    const r = spawnUnit(g, p, 'rider', fx, fy - 1);
+    const c = spawnUnit(g, p, 'catapult', fx - 1, fy);
+    check(!canGo(g, r, m.x, m.y), 'riders stay off mountains without a road');
+    m.road = true;
+    check(canGo(g, r, m.x, m.y), 'riders climb along a mountain road');
+    m.road = false;
+    check(!buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'no mountain road before Dağ keçidi');
+    p.techs.push('mountainPass');
+    check(buildableHere(g, p, { ...m, owner: p.id }).includes('road'), 'Dağ keçidi: a road can be laid on the mountain (no Yol needed)');
+    void c;
+    // defence: mountain ×1.5, ×1.75 with the tower; forest stays ×1.25
+    check(mountainDefense(g, p.id) === 1.5, 'mountain defence ×1.5');
+    p.techs.push('watchtower');
+    check(mountainDefense(g, p.id) === 1.75, 'Gözətçi qülləsi: mountain defence ×1.75');
+    // the tower: a unit on a mountain sees 3 tiles
+    w.x = m.x; w.y = m.y;
+    const far = tileAt(g, m.x, m.y + 3) ?? tileAt(g, m.x, m.y - 3);
+    check(!!far && visibleTiles(g, p.id).has(far.y * g.width + far.x), 'Gözətçi qülləsi: 3 tiles of sight from a mountain');
+    // Dağ sərvəti
+    const q1 = buildingYield(p, 'quarry', 1).stone ?? 0;
+    const g1 = buildingYield(p, 'goldmine', 2).gold ?? 0;
+    p.techs.push('mountainWealth');
+    check((buildingYield(p, 'quarry', 1).stone ?? 0) === q1 + 1 && (buildingYield(p, 'goldmine', 2).gold ?? 0) === g1 + 1, 'Dağ sərvəti: +1 stone per quarry, +1 gold per gold mine');
+  }
+  {
+    const { g, p, fx, fy, m } = mk('gokturk');
+    p.techs.push('mountaineering');
+    const r = spawnUnit(g, p, 'rider', fx, fy);
+    check(canGo(g, r, m.x, m.y), 'Göytürk: riders climb without a road after Dağçılıq (Ötükən)');
+  }
+  {
+    const { g, p } = mk('maratha');
+    check(mountainDefense(g, p.id) === 1.75, 'Maratha: mountain defence ×1.75');
+    p.techs.push('watchtower');
+    check(mountainDefense(g, p.id) === 2, 'Maratha with the tower: ×2');
+    const full = techCost(ALL_TECHS.mountaineering, 1, 'ottoman', []);
+    check(techCost(ALL_TECHS.mountaineering, 1, 'maratha', []) === Math.max(1, Math.round(full / 2)), 'Maratha: Dağçılıq at half price');
+  }
+  // the tree: Dağçılıq is the root of the mountain branch, Mədənçilik sits under it at its old price
+  const tree = techTreeFor('ottoman');
+  check(tree.find((t) => t.id === 'mining')?.requires === 'mountaineering', 'Mədənçilik now needs Dağçılıq');
+  check(techCost(ALL_TECHS.mining, 1, 'ottoman', []) === techCost({ ...ALL_TECHS.mining, tier: 1 }, 1, 'ottoman', []), 'Mədənçilik keeps its tier-1 price');
+  check(['mountaineering', 'mountainPass', 'watchtower', 'mountainWealth'].every((id) => tree.some((t) => t.id === id)), 'the four new mountain techs are in the tree');
+  void previewCombat;
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

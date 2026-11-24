@@ -260,8 +260,11 @@ export function visibleTiles(s: GameState, pid: string): Set<number> {
   };
   // allies share what they see
   for (const id of [pid, ...allies(s, pid)]) {
-    const extra = s.players.find((p) => p.id === id)?.techs.includes('courier') ? 1 : 0;
-    for (const u of unitsOf(s, id)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 : 1) + extra);
+    const me = s.players.find((p) => p.id === id);
+    const extra = me?.techs.includes('courier') ? 1 : 0;
+    // Gözətçi qülləsi: units on a mountain see one tile farther
+    const tower = me && hasTech(me.techs, me.civId, 'watchtower') ? 1 : 0;
+    for (const u of unitsOf(s, id)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 + tower : 1) + extra);
     for (const c of citiesOf(s, id)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
   }
   return vis;
@@ -431,7 +434,8 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
     if (unlocked.has('walls') && !c.walls) out.push('walls');
     return out;
   }
-  if (isLand(t) && !t.road && unlocked.has('road')) out.push('road');
+  // roads on mountains come with Dağ keçidi (no Yol needed); elsewhere with Yol
+  if (isLand(t) && !t.road && (t.terrain === 'mountain' ? hasTech(p.techs, p.civId, 'mountainPass') : unlocked.has('road'))) out.push('road');
   // Körpü: a road over shallow water (a bridge) — not on a building, not next to nothing
   if (t.terrain === 'water' && !t.road && !t.building && unlocked.has('road') && hasTech(p.techs, p.civId, 'bridge')) out.push('road');
   if (t.building) return out;
@@ -522,10 +526,27 @@ export function neighbors(s: GameState, x: number, y: number): Tile[] {
   return out;
 }
 
+/** Too heavy to climb: on a mountain only along a road (Dağ keçidi) */
+const HEAVY_ON_MOUNTAINS: UnitType[] = ['catapult', 'elephant'];
+
 export function canEnter(s: GameState, u: Unit, t: Tile, st: UnitStats = unitStats(s, u)): boolean {
   // ships stay on water: never on land, not even in a city (they dock at its port)
   if (st.naval) return !isLand(t);
+  if (t.terrain === 'mountain' && !t.cityId) return canClimb(s, u, t);
   return isLand(t) || (t.terrain === 'water' && !!t.road); // bridges
+}
+
+/**
+ * Mountains need Dağçılıq — for every land unit, the king and commanders too.
+ * Foot soldiers, archers, the king and commanders then climb anywhere; horses, elephants and
+ * siege engines only where a road (Dağ keçidi) runs. Göytürk horses climb without one (Ötükən).
+ */
+export function canClimb(s: GameState, u: Unit, t: Tile): boolean {
+  const p = player(s, u.owner);
+  if (!hasTech(p.techs, p.civId, 'mountaineering')) return false;
+  const heavy = CAVALRY.includes(u.type) || HEAVY_ON_MOUNTAINS.includes(u.type);
+  if (!heavy || t.road) return true;
+  return p.civId === 'gokturk' && CAVALRY.includes(u.type) && !HEAVY_ON_MOUNTAINS.includes(u.type);
 }
 
 /** Who stands where: tile index -> owner */
@@ -625,8 +646,17 @@ function defenseBonus(s: GameState, d: Unit, attacker: Unit): number {
       const at = player(s, attacker.owner).techs;
       b /= at.includes('shahiCannon') || at.includes('artillery') ? 3 : 2;
     }
-  } else if (t.terrain === 'mountain' || t.terrain === 'forest') b = 1.25;
+  } else if (t.terrain === 'mountain') b = mountainDefense(s, d.owner);
+  else if (t.terrain === 'forest') b = 1.25;
   return Math.max(b, 0.5);
+}
+
+/** Mountain defence: ×1.5, ×1.75 with Gözətçi qülləsi. Maratha hold hills best: ×1.75, ×2 with the tower. */
+export function mountainDefense(s: GameState, owner: string): number {
+  const p = player(s, owner);
+  const tower = hasTech(p.techs, p.civId, 'watchtower');
+  if (p.civId === 'maratha') return tower ? 2 : 1.75;
+  return tower ? 1.75 : 1.5;
 }
 
 function decimalBonus(s: GameState, u: Unit): number {
@@ -742,9 +772,14 @@ export function freeVillagers(s: GameState, pid: string): number {
 
 /** What a building yields per round when a villager works it */
 export function buildingYield(p: Player, type: BuildingType, level = 1): Partial<Resources> {
-  void p;
   if (!isWorkplace(type)) return {};
-  return LEVEL_YIELD[type as Workplace][Math.min(MAX_BUILDING_LEVEL, Math.max(1, level)) - 1];
+  const y = LEVEL_YIELD[type as Workplace][Math.min(MAX_BUILDING_LEVEL, Math.max(1, level)) - 1];
+  // Dağ sərvəti: every working quarry +1 stone, every working gold mine +1 gold (any level)
+  if (hasTech(p.techs, p.civId, 'mountainWealth')) {
+    if (type === 'quarry') return { ...y, stone: (y.stone ?? 0) + 1 };
+    if (type === 'goldmine') return { ...y, gold: (y.gold ?? 0) + 1 };
+  }
+  return y;
 }
 
 export interface Income {
