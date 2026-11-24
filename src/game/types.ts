@@ -228,6 +228,8 @@ export type Order =
   | { kind: 'assign'; x: number; y: number; on: boolean }
   /** Raise a building one level (needs that level's tech) */
   | { kind: 'upgrade'; x: number; y: number }
+  /** a boat -> war ship, or war ship -> big ship, in its own port */
+  | { kind: 'upgradeShip'; unitId: string }
   /** A soldier steps onto a ship next to it */
   | { kind: 'embark'; unitId: string; shipId: string }
   /** A soldier steps off a ship onto a land tile next to it */
@@ -267,6 +269,7 @@ export type GameEvent =
   | { kind: 'research'; playerId: string; techId: string }
   | { kind: 'assign'; playerId: string; x: number; y: number; on: boolean }
   | { kind: 'upgrade'; playerId: string; x: number; y: number; level: number }
+  | { kind: 'upgradeShip'; playerId: string; unitId: string; to: UnitType }
   | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
   | { kind: 'commander'; playerId: string; unitId: string; name: string }
   | { kind: 'kingDied'; playerId: string }

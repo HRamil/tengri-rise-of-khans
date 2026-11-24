@@ -39,7 +39,12 @@ import {
   buildingCost,
   unitCost,
   upgradeBlocker,
+  upgradeBlockerInfo,
   upgradeCost,
+  portLevel,
+  PORT_LEVEL_TECH,
+  SHIP_UPGRADE,
+  shipUpgradeInfo,
   type Workplace,
   availableTechs,
   buildableHere,
@@ -1325,6 +1330,62 @@ export default function Game() {
 
 // ---------------- context panel ----------------
 
+/** "Gəmini böyüt": a boat becomes a war ship, a war ship a big ship, in its own port */
+function ShipUpgradeRow({ state, u, addOrder }: { state: GameState; u: Unit; addOrder: (o: Order) => void }) {
+  const info = shipUpgradeInfo(state, u);
+  const p = state.players.find((pp) => pp.id === u.owner)!;
+  if ("text" in info) {
+    return (
+      <Text style={styles.small}>
+        ⏫ {tr("Gəmini böyüt")}: {info.params?.tech ? tr(info.text, { tech: techNameById(info.params.tech.replace("@tech:", "")) }) : tr(info.text, info.params)}
+      </Text>
+    );
+  }
+  const busy = u.moved || u.attacked;
+  return (
+    <Pressable
+      style={[styles.btnSmall, { alignSelf: "flex-start" }, (busy || !canAfford(p.resources, info.cost)) && styles.disabled]}
+      onPress={() => addOrder({ kind: "upgradeShip", unitId: u.id })}
+    >
+      <Text style={styles.btnText}>
+        ⏫ {tr("Gəmini böyüt")} → {unitName(info.to)} · {costText(info.cost)}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A port: its level (Körpü / Liman / Tərsanə), ship places, and the next level */
+function PortRow({ state, t, addOrder }: { state: GameState; t: Tile; addOrder: (o: Order) => void }) {
+  const ME = useMe();
+  const lvl = portLevel(t);
+  const names = [tr("Körpü"), tr("Liman"), tr("Tərsanə")];
+  const mine = t.owner === ME;
+  const p = state.players.find((pp) => pp.id === ME)!;
+  const cost = mine ? upgradeCost(p, t) : undefined;
+  const why = mine ? upgradeBlockerInfo(p, t) : undefined;
+  return (
+    <View>
+      <Text style={styles.small}>
+        ⚓ {names[lvl - 1]} · {tr("{n} gəmi yeri", { n: lvl })}
+        {t.building?.hp !== undefined ? " · " + tr("zədələnib — gəmi qurmaq olmur") : ""}
+      </Text>
+      {mine && lvl < MAX_BUILDING_LEVEL ? (
+        why ? (
+          <Text style={styles.small}>
+            ⏫ {names[lvl]}: {tr("{tech} araşdırması lazımdır", { tech: techNameById(PORT_LEVEL_TECH[lvl - 1]) })}
+          </Text>
+        ) : (
+          <Pressable style={[styles.btnSmall, cost && !canAfford(p.resources, cost) && styles.disabled]} onPress={() => addOrder({ kind: "upgrade", x: t.x, y: t.y })}>
+            <Text style={styles.btnText}>
+              ⏫ {names[lvl]} · {cost ? costText(cost) : ""}
+            </Text>
+          </Pressable>
+        )
+      ) : null}
+    </View>
+  );
+}
+
 function Panel({
   state,
   sel,
@@ -1405,6 +1466,7 @@ function Panel({
               {u.owner === ME && u.cargo?.length ? (
                 <Text style={styles.small}>{tr("Gəmini sahilə yaxınlaşdır, sonra əsgəri endir (o, bu tur hərəkət etməyəcək).")}</Text>
               ) : null}
+              {u.owner === ME && SHIP_UPGRADE[u.type] ? <ShipUpgradeRow state={state} u={u} addOrder={addOrder} /> : null}
             </View>
           ) : null}
           {u.owner !== ME ? (
@@ -1677,6 +1739,7 @@ function Panel({
             : tr("Burada tikmək üçün araşdırma lazımdır.")}
         </Text>
       ) : null}
+      {b?.type === "port" ? <PortRow state={state} t={t} addOrder={addOrder} /> : null}
       {b?.type === "market" && t.owner === ME ? <MarketPanel state={state} me={ME} tile={t} onOrder={addOrder} /> : null}
       {b?.type === "port" ? (
         <Text style={styles.small}>

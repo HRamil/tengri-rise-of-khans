@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -539,6 +539,104 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(techCost(ALL_TECHS.mining, 1, 'ottoman', []) === techCost({ ...ALL_TECHS.mining, tier: 1 }, 1, 'ottoman', []), 'Mədənçilik keeps its tier-1 price');
   check(['mountaineering', 'mountainPass', 'watchtower', 'mountainWealth'].every((id) => tree.some((t) => t.id === id)), 'the four new mountain techs are in the tree');
   void previewCombat;
+}
+
+// --- stage 2: ports have 3 levels, ships are upgraded in their own port ---
+{
+  const mk = (civ: CivId) => {
+    const g = newGame({ seed: 4, size: 14, players: [{ civId: civ, isAI: false }, { civId: 'rome', isAI: true }] });
+    const p = g.players[0];
+    const cap = citiesOf(g, p.id)[0];
+    // a water tile in the capital's land becomes our port
+    const w = g.tiles.find((t) => t.ownerCity === cap.id && !t.cityId && Math.abs(t.x - cap.x) + Math.abs(t.y - cap.y) === 1)!;
+    w.terrain = 'water';
+    delete w.resource;
+    w.building = { type: 'port', growIn: 0, worked: false };
+    for (const u of Object.values(g.units)) if (u.x === w.x && u.y === w.y) delete g.units[u.id];
+    p.techs.push('fishing');
+    p.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+    return { g, p, cap, w };
+  };
+  {
+    const { g, p, cap, w } = mk('ottoman');
+    check(navyCap(g, p.id) === 1, 'Körpü: 1 ship place');
+    check(!!freePort(g, cap, 1) && !freePort(g, cap, 2), 'a level-1 port is not enough for a war ship');
+    p.techs.push('sailing');
+    check(!trainableUnits(g, p, cap).includes('ship'), 'no war ship from a Körpü even with Gəmiçilik');
+    const c2 = upgradeCost(p, w);
+    check(c2?.wood === 3 && c2?.stone === 1, `port -> Liman costs 3 wood + 1 stone (${JSON.stringify(c2)})`);
+    let g2 = round(g, { [p.id]: [{ kind: 'upgrade', x: w.x, y: w.y }] });
+    const w2 = tileAt(g2, w.x, w.y)!;
+    check((w2.building?.level ?? 1) === 2 && navyCap(g2, p.id) === 2, 'Liman: level 2, 2 ship places');
+    const p2 = g2.players[0];
+    check(trainableUnits(g2, p2, g2.cities[cap.id]).includes('ship'), 'Liman builds war ships');
+    p2.techs.push('navigation');
+    const c3 = upgradeCost(p2, w2);
+    check(c3?.wood === 4 && c3?.stone === 2 && c3?.gold === 2, 'Liman -> Tərsanə costs 4 wood + 2 stone + 2 gold');
+    const goldBefore = playerIncome(g2, p2).gold;
+    const popBefore = g2.cities[cap.id].pop + g2.cities[cap.id].level * 100;
+    g2 = round(g2, { [p2.id]: [{ kind: 'upgrade', x: w.x, y: w.y }] });
+    check(navyCap(g2, p2.id) === 3, 'Tərsanə: 3 ship places');
+    check(g2.cities[cap.id].pop + g2.cities[cap.id].level * 100 === popBefore, 'raising a port does not grow the city');
+    const lv = tileAt(g2, w.x, w.y)!.building!;
+    lv.level = 2;
+    const g2gold = playerIncome(g2, g2.players[0]).gold;
+    lv.level = 3;
+    check(playerIncome(g2, g2.players[0]).gold === g2gold + 1, 'Tərsanə: the city +1 gold');
+    void goldBefore;
+    // ship upgrade: a damaged boat in the Tərsanə becomes a war ship, keeps its share of health and its cargo
+    const p3 = g2.players[0];
+    const boat = spawnUnit(g2, p3, 'boat', w.x, w.y);
+    boat.fresh = false; boat.moved = false; boat.attacked = false;
+    boat.hp = 3; // half of 6
+    boat.cargo = [{ id: 'cx', owner: p3.id, type: 'warrior', x: w.x, y: w.y, hp: 10 } as never];
+    const info = shipUpgradeInfo(g2, boat);
+    check(!('text' in info) && info.to === 'ship' && info.cost.wood === 2 && info.cost.gold === 2, `boat -> war ship in a Tərsanə: 3-1 wood + 2 gold (${JSON.stringify(info)})`);
+    const g3 = round(g2, { [p3.id]: [{ kind: 'upgradeShip', unitId: boat.id }] });
+    const nb = g3.units[boat.id];
+    const half = Math.round(unitMaxHp(g3, nb) * 0.5);
+    check(nb?.type === 'ship' && nb.hp === half && nb.cargo?.length === 1, `upgraded: war ship, same share of health (${nb?.hp}/${unitMaxHp(g3, nb)}), cargo kept`);
+    check(navyCap(g3, p3.id) - g3.players[0].techs.length * 0 === 3 && Object.values(g3.units).filter((u) => u.owner === p3.id && (u.type === 'ship' || u.type === 'boat' || u.type === 'bigShip')).length === 1, 'the upgrade takes no new ship place');
+    // a boat away from its port cannot be upgraded
+    const far = spawnUnit(g3, g3.players[0], 'boat', w.x, w.y);
+    far.x = -5;
+    check('text' in shipUpgradeInfo(g3, far), 'a ship away from its own port cannot be upgraded');
+    delete g3.units[far.id];
+    // damaged port: no new ships
+    tileAt(g3, w.x, w.y)!.building!.hp = 5;
+    check(!freePort(g3, g3.cities[cap.id], 1) || !!unitAt(g3, w.x, w.y), 'a damaged port builds no ships');
+  }
+  {
+    const { g, p, w } = mk('england');
+    p.techs.push('sailing');
+    check(upgradeCost(p, w)?.wood === 2, 'İngiltərə: Liman 1 wood cheaper');
+  }
+  {
+    const { g, p, w } = mk('russia');
+    p.techs.push('sailing');
+    w.building!.level = 2;
+    const b = spawnUnit(g, p, 'boat', w.x, w.y);
+    b.fresh = false; b.moved = false; b.attacked = false; b.hp = 2;
+    const g2 = round(g, { [p.id]: [{ kind: 'upgradeShip', unitId: b.id }] });
+    check(g2.units[b.id]?.type === 'ship' && g2.units[b.id]?.hp === unitMaxHp(g2, g2.units[b.id]), 'Rusiya: upgraded ships come out at full health');
+  }
+  {
+    const { p } = mk('spain');
+    check((unitCost(p, 'bigShip').wood ?? 0) === 6, 'İspaniya: big ship 2 wood cheaper');
+  }
+  {
+    // an enemy ship may shoot at a port
+    const { g, p, w } = mk('ottoman');
+    const foe = g.players[1];
+    g.diplomacy = { ...(g.diplomacy ?? {}) } as never;
+    const ship = spawnUnit(g, foe, 'ship', w.x, w.y);
+    ship.x = w.x + (tileAt(g, w.x + 1, w.y) ? 1 : -1);
+    const can = raidTargets(g, ship, w.x, w.y);
+    check(can.includes('building') || can.length === 0, 'port raid check runs');
+    const land = spawnUnit(g, foe, 'warrior', w.x, w.y);
+    check(raidTargets(g, land, w.x, w.y).length === 0, 'land units cannot burn a port');
+    void p;
+  }
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

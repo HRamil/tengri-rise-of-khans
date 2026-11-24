@@ -6,6 +6,7 @@ import {
   buildingCost,
   unitCost,
   upgradeBlocker,
+  shipUpgradeInfo,
   upgradeCost,
   availableTechs,
   buildableHere,
@@ -172,6 +173,18 @@ export function planAI(state: GameState, pid: string): Order[] {
     if (t.owner !== pid || !t.building?.worked || upgradeBlocker(p, t)) continue;
     const cost = upgradeCost(p, t);
     if (cost && canAfford(p.resources, cost)) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
+  }
+  // 2d. ports: raise them once the sea techs allow (more ship places, bigger ships)
+  for (const t of s.tiles) {
+    if (t.owner !== pid || t.building?.type !== 'port' || upgradeBlocker(p, t)) continue;
+    const cost = upgradeCost(p, t);
+    if (cost && canAfford(p.resources, { ...cost, gold: (cost.gold ?? 0) + 2 })) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
+  }
+  // 2e. an old boat resting in its port is made bigger instead of building a new ship
+  for (const u of unitsOf(s, pid)) {
+    if (!isNaval(u.type) || u.fresh || u.moved || u.attacked) continue;
+    const info = shipUpgradeInfo(s, u);
+    if (!('text' in info) && canAfford(p.resources, { ...info.cost, gold: (info.cost.gold ?? 0) + 2 })) tryOrder({ kind: 'upgradeShip', unitId: u.id });
   }
 
   // 3. units: capture, attack, advance (the AI only knows what it has seen)

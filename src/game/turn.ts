@@ -13,6 +13,9 @@ import {
   upgradeCost,
   availableTechs,
   canClimb,
+  portLevel,
+  shipUpgradeInfo,
+  SHIP_PORT_LEVEL,
   buildableHere,
   canAfford,
   citiesOf,
@@ -226,12 +229,15 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const c = s.cities[o.cityId];
       if (!c || c.owner !== p.id) return fail(ev, p, 'Şəhər sənin deyil');
       const naval = isNaval(o.unitType);
-      const port = naval ? freePort(s, c) : undefined;
-      if (naval && !port) return fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
+      const port = naval ? freePort(s, c, SHIP_PORT_LEVEL[o.unitType] ?? 1) : undefined;
+      if (naval && !port)
+        return (SHIP_PORT_LEVEL[o.unitType] ?? 1) > 1
+          ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
+          : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
       if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
-        return fail(ev, p, naval ? 'Gəmi limiti doludur — hər liman 1 gəmi yeri verir' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
+        return fail(ev, p, naval ? 'Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
       const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
@@ -287,9 +293,27 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const b = t.building!;
       b.level = (b.level ?? 1) + 1;
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
-      // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building
+      // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (c && c.owner === p.id) growCity(s, p, c, 1, ev);
+      if (c && c.owner === p.id && b.type !== 'port') growCity(s, p, c, 1, ev);
+      return;
+    }
+    case 'upgradeShip': {
+      const u = s.units[o.unitId];
+      if (!u || u.owner !== p.id) return fail(ev, p, 'Gəmi tapılmadı');
+      if (u.moved || u.attacked) return fail(ev, p, 'Bu tur gəmi artıq hərəkət edib');
+      const info = shipUpgradeInfo(s, u);
+      if ('text' in info) return fail(ev, p, info.text, info.params);
+      if (!canAfford(p.resources, info.cost)) return fail(ev, p, 'Resurs çatmır');
+      pay(p.resources, info.cost);
+      // the same ship, bigger: health keeps its share (Rusiya: full), cargo stays, no new ship place
+      const share = u.hp / unitStats(s, u).hp;
+      u.type = info.to;
+      const max = unitStats(s, u).hp;
+      u.hp = p.civId === 'russia' ? max : Math.max(1, Math.round(max * share));
+      u.moved = true;
+      u.attacked = true;
+      ev.push({ kind: 'upgradeShip', playerId: p.id, unitId: u.id, to: info.to });
       return;
     }
     case 'embark': {
@@ -633,7 +657,9 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
       const t = tileAt(s, u.x, u.y)!;
       const inOwnCity = t.cityId && s.cities[t.cityId].owner === u.owner;
       const shaman = player(s, u.owner).techs.includes('shaman') ? 2 : 0;
-      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman);
+      // ships resting in their own Liman / Tərsanə mend 2 more
+      const dock = unitStats(s, u).naval && t.owner === u.owner && portLevel(t) >= 2 ? 2 : 0;
+      u.hp = Math.min(unitStats(s, u).hp, u.hp + (inOwnCity ? 4 : t.owner === u.owner ? 3 : 2) + shaman + dock);
     }
     u.fresh = false;
     for (const c of u.cargo ?? []) c.fresh = false;

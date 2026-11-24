@@ -78,11 +78,11 @@ const COMMON: Tech[] = [
   { id: 'walls', name: 'Divar', branch: 'mining', tier: 2, requires: 'mining', unlocksBuildings: ['walls'], text: 'Şəhər divarı (müdafiə 3 qat)' },
   { id: 'castle', name: 'Qala', branch: 'mining', tier: 3, requires: 'walls', text: 'Divarlı şəhərin müdafiəsi daha +1 qat' },
   // Dəniz
-  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery', 'port'], unlocksUnits: ['boat'], text: 'Balıqçılıq, liman və kiçik qayıq (1 əsgər daşıyır)' },
+  { id: 'fishing', name: 'Balıqçılıq', branch: 'navy', tier: 1, unlocksBuildings: ['fishery', 'port'], unlocksUnits: ['boat'], text: 'Balıqçılıq, liman (Körpü, 1 gəmi yeri) və kiçik qayıq (1 əsgər daşıyır)' },
   { id: 'nets', name: 'Tor', branch: 'navy', tier: 2, requires: 'fishing', text: 'Balıqçılıq 2-ci səviyyə (3 ət)' },
   { id: 'seaFishing', name: 'Dəniz balıqçılığı', branch: 'navy', tier: 3, requires: 'nets', text: 'Balıqçılıq 3-cü səviyyə (4 ət)' },
-  { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, requires: 'fishing', unlocksUnits: ['ship'], text: 'Döyüş gəmisi (2 əsgər daşıyır)' },
-  { id: 'navigation', name: 'Naviqasiya', branch: 'navy', tier: 3, requires: 'sailing', unlocksUnits: ['bigShip'], text: 'Böyük gəmi (3 əsgər daşıyır), gəmilər +1 hərəkət' },
+  { id: 'sailing', name: 'Gəmiçilik', branch: 'navy', tier: 2, requires: 'fishing', unlocksUnits: ['ship'], text: 'Döyüş gəmisi (2 əsgər daşıyır), liman 2-ci səviyyə (Liman: 2 gəmi yeri, gəmilər +2 sağalır)' },
+  { id: 'navigation', name: 'Naviqasiya', branch: 'navy', tier: 3, requires: 'sailing', unlocksUnits: ['bigShip'], text: 'Böyük gəmi (3 əsgər daşıyır), liman 3-cü səviyyə (Tərsanə: 3 gəmi yeri, şəhər +1 qızıl), gəmilər +1 hərəkət' },
   { id: 'cannonShips', name: 'Toplu gəmi', branch: 'navy', tier: 4, requires: 'navigation', text: 'Gəmilər +1 hücum' },
   { id: 'harbourTrade', name: 'Liman ticarəti', branch: 'navy', tier: 3, requires: 'sailing', text: 'Limanı olan hər şəhər +1 qızıl' },
   // Dövlət

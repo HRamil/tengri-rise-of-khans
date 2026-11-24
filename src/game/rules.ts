@@ -113,6 +113,27 @@ export const UPGRADE_COST: Record<Workplace, [Partial<Resources>, Partial<Resour
   goldmine: [{ wood: 4, stone: 3 }, { wood: 4, stone: 4, gold: 2 }],
 };
 
+// ---------- ports: 3 levels (Körpü, Liman, Tərsanə) ----------
+
+/** Tech that opens port level 2 (Liman) and level 3 (Tərsanə); level 1 (Körpü) comes with Balıqçılıq */
+export const PORT_LEVEL_TECH: [string, string] = ['sailing', 'navigation'];
+/** Price of raising a port to level 2 and to level 3 */
+export const PORT_UPGRADE_COST: [Partial<Resources>, Partial<Resources>] = [
+  { wood: 3, stone: 1 },
+  { wood: 4, stone: 2, gold: 2 },
+];
+/** The port level a ship needs to be built (and upgraded) */
+export const SHIP_PORT_LEVEL: Partial<Record<UnitType, number>> = { boat: 1, ship: 2, bigShip: 3 };
+/** Upgrading a ship in its port: boat -> ship, ship -> bigShip */
+export const SHIP_UPGRADE: Partial<Record<UnitType, { to: UnitType; cost: Partial<Resources>; tech: string }>> = {
+  boat: { to: 'ship', cost: { wood: 3, gold: 2 }, tech: 'sailing' },
+  ship: { to: 'bigShip', cost: { wood: 4, gold: 2 }, tech: 'navigation' },
+};
+
+export function portLevel(t: Tile | undefined): number {
+  return t?.building?.type === 'port' ? Math.min(MAX_BUILDING_LEVEL, Math.max(1, t.building.level ?? 1)) : 0;
+}
+
 /** Memarlıq: everything you build costs 1 wood less */
 function cheaper(p: Player, cost: Partial<Resources>): Partial<Resources> {
   if (!p.techs.includes('architecture') || !cost.wood) return cost;
@@ -125,7 +146,9 @@ export function buildingCost(p: Player, type: BuildingType): Partial<Resources> 
 
 /** Ordugah: soldiers cost 1 food less */
 export function unitCost(p: Player, type: UnitType): Partial<Resources> {
-  const c = UNIT_COST[type];
+  let c = UNIT_COST[type];
+  // İspaniya: big ships 2 wood cheaper (Armada)
+  if (type === 'bigShip' && p.civId === 'spain' && c.wood) c = { ...c, wood: Math.max(0, c.wood - 2) };
   if (!p.techs.includes('camp') || !c.food) return c;
   return { ...c, food: Math.max(0, c.food - 1) };
 }
@@ -137,6 +160,14 @@ export function buildingLevel(t: Tile): number {
 /** Cost of the next level of the building on this tile, or undefined if it can't go higher */
 export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined {
   const b = t.building;
+  if (b?.type === 'port') {
+    const lvl = portLevel(t);
+    if (lvl >= MAX_BUILDING_LEVEL) return undefined;
+    const c = { ...PORT_UPGRADE_COST[lvl - 1] };
+    // İngiltərə: Liman (level 2) 1 wood cheaper
+    if (lvl === 1 && p.civId === 'england' && c.wood) c.wood -= 1;
+    return cheaper(p, c);
+  }
   if (!b || !isWorkplace(b.type)) return undefined;
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return undefined;
@@ -149,10 +180,10 @@ export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined 
  */
 export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?: Record<string, string> } | undefined {
   const b = t.building;
-  if (!b || !isWorkplace(b.type) || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
+  if (!b || !(isWorkplace(b.type) || b.type === 'port') || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
-  const tech = LEVEL_TECH[b.type as Workplace][lvl - 1];
+  const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
   if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${tech}` } };
   return undefined;
 }
@@ -355,9 +386,8 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
       if (!list.includes(ut)) list.push(ut);
     });
   }
-  // ships are launched from a port in the city's land
-  const port = !!freePort(s, city);
-  return list.filter((ut) => (isNaval(ut) ? port : true));
+  // ships are launched from a port in the city's land, big ones only from a big enough port
+  return list.filter((ut) => (isNaval(ut) ? !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1) : true));
 }
 
 /** Buildings that need a villager to produce (roads, walls and ports don't) */
@@ -406,9 +436,11 @@ export type RaidTarget = 'building' | 'villager';
 export function raidTargets(s: GameState, u: Unit, x: number, y: number): RaidTarget[] {
   const t = tileAt(s, x, y);
   const b = t?.building;
-  if (!t || !b || !isWorkplace(b.type) || !t.owner || t.owner === u.owner) return [];
-  if (!hostile(s, u.owner, t.owner)) return [];
   const st = unitStats(s, u);
+  // ports can be shot at from the sea (enemy ships only)
+  const port = b?.type === 'port' && !!st.naval;
+  if (!t || !b || !(isWorkplace(b.type) || port) || !t.owner || t.owner === u.owner) return [];
+  if (!hostile(s, u.owner, t.owner)) return [];
   const d = dist(u.x, u.y, x, y);
   const ok = st.range >= 2 ? d <= st.range : d === 0 || (!!st.naval && d === 1);
   if (!ok) return [];
@@ -418,9 +450,9 @@ export function raidTargets(s: GameState, u: Unit, x: number, y: number): RaidTa
   return b.worked ? ['building', 'villager'] : ['building'];
 }
 
-/** A port tile of this city with nobody standing on it */
-export function freePort(s: GameState, city: City): Tile | undefined {
-  return s.tiles.find((t) => t.ownerCity === city.id && t.building?.type === 'port' && !unitAt(s, t.x, t.y));
+/** An undamaged port tile of this city, of at least this level, with nobody standing on it */
+export function freePort(s: GameState, city: City, level = 1): Tile | undefined {
+  return s.tiles.find((t) => t.ownerCity === city.id && portLevel(t) >= level && t.building!.hp === undefined && !unitAt(s, t.x, t.y));
 }
 
 export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] {
@@ -490,9 +522,30 @@ export function canTrainSoldier(s: GameState, pid: string): boolean {
   return armyCount(s, pid) < armyCap(s, pid);
 }
 
-/** Ships don't take soldier room: every port you own gives room for one ship */
+/** Ships don't take soldier room: each port gives as many ship places as its level (1 / 2 / 3) */
 export function navyCap(s: GameState, pid: string): number {
-  return s.tiles.filter((t) => t.owner === pid && t.building?.type === 'port').length;
+  let n = 0;
+  for (const t of s.tiles) if (t.owner === pid) n += portLevel(t);
+  return n;
+}
+
+/**
+ * Upgrading a ship in its own port: cost, or why not. The ship must stand on a port of its owner
+ * with the level the new ship needs; Tərsanə makes it 1 wood cheaper, İspaniya's big ship 2 wood.
+ */
+export function shipUpgradeInfo(s: GameState, u: Unit): { to: UnitType; cost: Partial<Resources> } | { text: string; params?: Record<string, string> } {
+  const up = SHIP_UPGRADE[u.type];
+  if (!up) return { text: 'Bu gəmini böyütmək olmur' };
+  const p = player(s, u.owner);
+  if (!hasTech(p.techs, p.civId, up.tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${up.tech}` } };
+  const t = tileAt(s, u.x, u.y);
+  if (!t || t.owner !== u.owner || portLevel(t) === 0) return { text: 'Gəmi öz limanında olmalıdır' };
+  const need = SHIP_PORT_LEVEL[up.to] ?? 1;
+  if (portLevel(t) < need) return { text: 'Liman {n}-ci səviyyədə olmalıdır', params: { n: String(need) } };
+  const cost = { ...up.cost };
+  if (portLevel(t) >= 3 && cost.wood) cost.wood -= 1;
+  if (up.to === 'bigShip' && p.civId === 'spain' && cost.wood) cost.wood = Math.max(0, cost.wood - 2);
+  return { to: up.to, cost: cheaper(p, cost) };
 }
 
 export function navyCount(s: GameState, pid: string): number {
@@ -804,6 +857,8 @@ export function playerIncome(s: GameState, p: Player): Resources {
     if (c.isCapital && p.techs.includes('tore')) r.gold += 1;
     if (p.techs.includes('divan')) r.gold += 1;
     if (p.techs.includes('harbourTrade') && cityHasPort(s, c)) r.gold += 1;
+    // Tərsanə (port level 3): the city +1 gold
+    if (s.tiles.some((t) => t.ownerCity === c.id && portLevel(t) >= 3)) r.gold += 1;
     // only buildings with a villager produce anything
     for (const t of cityBuildings(s, c)) {
       const b = t.building!;
