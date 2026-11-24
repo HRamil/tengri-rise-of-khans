@@ -70,6 +70,8 @@ import {
   villagerCap,
   unitStats,
   visibleTiles,
+  mappedTiles,
+  intelTiles,
   isFlammable,
   raidTargets,
   buildingHp,
@@ -579,9 +581,19 @@ export default function Game() {
   // fog of war from my point of view (preview while planning, frame during replay)
   const fog = useMemo(() => {
     const p = shown.players.find((pp) => pp.id === ME);
+    // Böyük xəritə: rival land kept up to date without its units (and counted as explored at once);
+    // eye marks on tiles seen only through spies
+    const mapped = p ? mappedTiles(shown, ME) : new Set<number>();
+    let explored = p?.explored ?? [];
+    if (mapped.size) {
+      explored = [...explored];
+      for (const i of mapped) explored[i] = 1;
+    }
     return {
       visible: p ? visibleTiles(shown, ME) : new Set<number>(),
-      explored: p?.explored ?? [],
+      explored,
+      mapped,
+      intel: p ? intelTiles(shown, ME) : new Set<number>(),
     };
   }, [shown, ME]);
   // Fog memory: tiles and cities out of sight look the way this player last saw them
@@ -592,18 +604,20 @@ export default function Game() {
     let mem = memory.current.get(ME);
     if (!mem) memory.current.set(ME, (mem = { tiles: new Map(), cities: new Map() }));
     const w = shown.width;
+    const known = (i: number) => fog.visible.has(i) || fog.mapped.has(i);
     for (const i of fog.visible) mem.tiles.set(i, shown.tiles[i]);
-    for (const c of Object.values(shown.cities)) if (fog.visible.has(c.y * w + c.x)) mem.cities.set(c.id, c);
+    for (const i of fog.mapped) mem.tiles.set(i, shown.tiles[i]);
+    for (const c of Object.values(shown.cities)) if (known(c.y * w + c.x)) mem.cities.set(c.id, c);
     let changed = false;
     const tiles = shown.tiles.map((t, i) => {
-      if (fog.visible.has(i)) return t;
+      if (known(i)) return t;
       const old = mem!.tiles.get(i);
       if (old && old !== t) changed = true;
       return old ?? t;
     });
     const cities: Record<string, City> = {};
     for (const [id, c] of Object.entries(shown.cities)) {
-      const seen = fog.visible.has(c.y * w + c.x);
+      const seen = known(c.y * w + c.x);
       const old = mem.cities.get(id);
       if (!seen && old && old !== c) changed = true;
       cities[id] = seen ? c : (old ?? c);

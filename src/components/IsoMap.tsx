@@ -4,7 +4,7 @@ import { Icon } from '@/components/Icon';
 import { caravanLinks, connectedToCapital, isCoast, isNaval, PEARL_GOLD, tileAt } from '@/game/rules';
 import { theme } from '@/components/theme';
 import { Text } from '@/components/IText';
-import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Line, Polygon } from 'react-native-svg';
 
 import type { City, CivId, GameState, Tile, Unit } from '@/game/types';
 import { KingPortrait } from './KingPortrait';
@@ -291,6 +291,39 @@ const Overlay = memo(function Overlay({ state, highlights }: { state: GameState;
   );
 });
 
+/** A small eye on tiles known only through spies (Kəşfiyyat), so the player knows why they see them */
+const IntelMarks = memo(function IntelMarks({ state, intel }: { state: GameState; intel: Set<number> }) {
+  const { width: w, height: h } = state;
+  const els: ReactNode[] = [];
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const i of intel) {
+    const p = isoPos(i % w, Math.floor(i / w), h);
+    const cx = p.left + TW / 2;
+    const cy = p.top + TH / 2 - 2;
+    x0 = Math.min(x0, p.left);
+    y0 = Math.min(y0, p.top);
+    x1 = Math.max(x1, p.left + TW);
+    y1 = Math.max(y1, p.top + TH);
+    els.push(
+      <G key={i} opacity={0.75}>
+        <Ellipse cx={cx} cy={cy} rx={5} ry={2.8} fill="#f3ead8" stroke="#5b2c6f" strokeWidth={0.8} />
+        <Circle cx={cx} cy={cy} r={1.5} fill="#5b2c6f" />
+      </G>,
+    );
+  }
+  if (!els.length) return null;
+  const ow = x1 - x0;
+  const oh = y1 - y0;
+  return (
+    <Svg width={ow} height={oh} viewBox={`${x0} ${y0} ${ow} ${oh}`} style={{ position: 'absolute', left: x0, top: y0 }} pointerEvents="none">
+      {els}
+    </Svg>
+  );
+});
+
 function HpBar({ hp, max, width }: { hp: number; max: number; width: number }) {
   const r = Math.max(0, Math.min(1, hp / max));
   const col = r > 0.6 ? '#43a047' : r > 0.3 ? '#fbc02d' : '#e53935';
@@ -416,8 +449,8 @@ export interface IsoMapProps {
   highlights: Map<string, 'move' | 'attack' | 'select'>;
   onTap: (x: number, y: number) => void;
   focus: [number, number];
-  /** Fog of war for the viewing player */
-  fog?: { visible: Set<number>; explored: number[] };
+  /** Fog of war for the viewing player; `intel` = tiles seen only through spies (eye mark) */
+  fog?: { visible: Set<number>; explored: number[]; intel?: Set<number> };
 }
 
 /** the point between two fingers (or the one finger), in the container's coordinates */
@@ -556,6 +589,7 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
             <Ground state={state} sight={sight} me={me} />
             <Routes state={state} me={me} />
             <Overlay state={state} highlights={highlights} />
+            {fog?.intel?.size ? <IntelMarks state={state} intel={fog.intel} /> : null}
             <Pieces state={state} fog={fog} maxHp={maxHp} />
           </Animated.View>
         )}

@@ -25,6 +25,10 @@ export interface Tech {
   unique?: boolean;
   /** Priced as this tier instead of its own (a tech moved deeper in the tree keeps its old price) */
   costTier?: number;
+  /** Price multiplier (the intelligence branch is dear: ×1.5) */
+  costMult?: number;
+  /** A second parent: both must be researched (drawn as a second line in the tree) */
+  requires2?: string;
 }
 
 /**
@@ -92,6 +96,11 @@ const COMMON: Tech[] = [
   { id: 'observatory', name: 'Rəsədxana', branch: 'state', tier: 4, requires: 'madrasa', text: 'Hər tur +2 qızıl' },
   { id: 'embassy', name: 'Elçilik', branch: 'state', tier: 2, requires: 'tore', text: 'Başqa xalqlara ticarət və sülh təklifi göndərmək olar' },
   { id: 'covenant', name: 'Andlaşma', branch: 'state', tier: 3, requires: 'embassy', text: 'İttifaq təklifi göndərmək olar' },
+  // Kəşfiyyat — out of Elçilik, dear (×1.5): every step lifts a little more of the fog
+  { id: 'spies', name: 'Casuslar', branch: 'state', tier: 3, requires: 'embassy', costMult: 1.5, text: 'Düşmən paytaxtları (və ətrafı 1 xana) görünür' },
+  { id: 'informers', name: 'Xəfiyyə', branch: 'state', tier: 4, requires: 'spies', costMult: 1.5, text: 'Düşmənin bütün şəhərləri (və ətrafı 1 xana) görünür' },
+  { id: 'greatMap', name: 'Böyük xəritə', branch: 'state', tier: 5, requires: 'informers', requires2: 'courier', costMult: 1.5, text: 'Düşmənin bütün ərazisi (relyef, binalar, yollar) görünür, vahidləri görünmür. Çaparlar da lazımdır' },
+  { id: 'spyNetwork', name: 'Casus şəbəkəsi', branch: 'state', tier: 6, requires: 'greatMap', costMult: 1.5, text: 'Düşmənin öz ərazisindəki vahidlər hər turun əvvəlində görünür' },
   { id: 'kurultai', name: 'Qurultay', branch: 'state', tier: 2, requires: 'tore', text: 'Kral öləndə üsyan 1 tur qısa olur' },
   { id: 'divan', name: 'Divan', branch: 'state', tier: 3, requires: 'kurultai', text: 'Hər şəhər +1 qızıl (vergi)' },
   { id: 'yasa', name: 'Yasa', branch: 'state', tier: 4, requires: 'divan', text: 'Üsyan daha 1 tur qısa, sərkərdələr +2 can' },
@@ -160,11 +169,12 @@ export function techTreeFor(civId: CivId): Tech[] {
     // the parent may itself be replaced by a unique tech: point at that one, or the whole
     // branch under it (e.g. Yol under a unique Atçılıq) vanished from the tree
     const requires = t.requires ? civTechId(civId, t.requires) : undefined;
+    const requires2 = t.requires2 ? civTechId(civId, t.requires2) : undefined;
     const uid = civ.uniqueTechs[t.id];
-    if (!uid) return requires === t.requires ? t : { ...t, requires };
+    if (!uid) return requires === t.requires && requires2 === t.requires2 ? t : { ...t, requires, requires2 };
     const u = ALL_TECHS[uid];
     // a unique tech sits in the same place of the tree as the one it replaces
-    return { ...u, branch: t.branch, tier: t.tier, requires };
+    return { ...u, branch: t.branch, tier: t.tier, requires, requires2 };
   });
 }
 
@@ -183,7 +193,7 @@ export function techCost(tech: Tech, cityCount: number, civId: CivId, techs: str
   const discount = (techs.includes('writing') ? 0.1 : 0) + (techs.includes('madrasa') ? 0.15 : 0);
   // Maratha are mountain people: Dağçılıq costs them half
   const civMult = civId === 'maratha' && tech.id === 'mountaineering' ? 0.5 : 1;
-  return Math.max(1, Math.round(base * (1 - discount) * civMult));
+  return Math.max(1, Math.round(base * (1 - discount) * civMult * (tech.costMult ?? 1)));
 }
 
 /** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */

@@ -281,7 +281,8 @@ export function newId(s: GameState, prefix: string): string {
 // ---------- fog of war ----------
 
 /** Tiles a player sees right now: around units (mountain = farther) and city territory. */
-export function visibleTiles(s: GameState, pid: string): Set<number> {
+/** `withIntel: false` = only what units and cities see themselves (no spies) */
+export function visibleTiles(s: GameState, pid: string, withIntel = true): Set<number> {
   const vis = new Set<number>();
   const reveal = (cx: number, cy: number, r: number) => {
     for (let dy = -r; dy <= r; dy++)
@@ -298,8 +299,66 @@ export function visibleTiles(s: GameState, pid: string): Set<number> {
     const tower = me && hasTech(me.techs, me.civId, 'watchtower') ? 1 : 0;
     for (const u of unitsOf(s, id)) reveal(u.x, u.y, (tileAt(s, u.x, u.y)?.terrain === 'mountain' ? 2 + tower : 1) + extra);
     for (const c of citiesOf(s, id)) reveal(c.x, c.y, (c.level >= 3 ? 3 : 2) + extra);
+    if (me && withIntel) for (const i of intelSight(s, me)) vis.add(i);
   }
   return vis;
+}
+
+/** Rivals the intelligence branch looks at: everyone alive who is not you or your ally */
+function rivalsOf(s: GameState, pid: string): string[] {
+  const friends = new Set([pid, ...allies(s, pid)]);
+  return s.players.filter((p) => p.alive && !friends.has(p.id)).map((p) => p.id);
+}
+
+/**
+ * What a player's spies show (units included): Casuslar — rival capitals and 1 tile around;
+ * Xəfiyyə — every rival city and 1 tile around; Casus şəbəkəsi — all rival land, with the units on it.
+ * Orders are planned against the start of the round, so this is the picture "at the start of each turn".
+ */
+export function intelSight(s: GameState, p: Player): Set<number> {
+  const out = new Set<number>();
+  const has = (id: string) => hasTech(p.techs, p.civId, id);
+  if (!has('spies')) return out;
+  const rivals = new Set(rivalsOf(s, p.id));
+  const around = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const t = tileAt(s, x + dx, y + dy);
+        if (t) out.add(t.y * s.width + t.x);
+      }
+  };
+  for (const c of Object.values(s.cities)) {
+    if (!c.owner || !rivals.has(c.owner)) continue;
+    if (c.isCapital || has('informers')) around(c.x, c.y);
+  }
+  if (has('spyNetwork')) for (const t of s.tiles) if (t.owner && rivals.has(t.owner)) out.add(t.y * s.width + t.x);
+  return out;
+}
+
+/**
+ * Böyük xəritə: all rival land is known as a map — ground, buildings, roads, towns — but the
+ * armies on it stay hidden (these tiles are not "visible", only kept up to date).
+ */
+export function mappedTiles(s: GameState, pid: string): Set<number> {
+  const out = new Set<number>();
+  for (const id of [pid, ...allies(s, pid)]) {
+    const p = s.players.find((pp) => pp.id === id);
+    if (!p || !hasTech(p.techs, p.civId, 'greatMap')) continue;
+    const rivals = new Set(rivalsOf(s, id));
+    for (const t of s.tiles) if (t.owner && rivals.has(t.owner)) out.add(t.y * s.width + t.x);
+  }
+  return out;
+}
+
+/** Tiles you see only through spies (drawn with an eye mark): spy sight and the great map, minus your own sight */
+export function intelTiles(s: GameState, pid: string): Set<number> {
+  const own = new Set<number>();
+  const p = s.players.find((pp) => pp.id === pid);
+  if (!p) return own;
+  const all = new Set<number>([...intelSight(s, p), ...mappedTiles(s, pid)]);
+  if (!all.size) return all;
+  for (const i of visibleTiles(s, pid, false)) own.add(i);
+  return new Set([...all].filter((i) => !own.has(i)));
 }
 
 export function updateExplored(s: GameState, pid: string): void {
@@ -309,6 +368,7 @@ export function updateExplored(s: GameState, pid: string): void {
   const seen = new Set<string>();
   const unitOwner = new Map<number, string>();
   for (const u of Object.values(s.units)) unitOwner.set(u.y * s.width + u.x, u.owner);
+  for (const i of mappedTiles(s, pid)) p.explored[i] = 1;
   for (const i of visibleTiles(s, pid)) {
     p.explored[i] = 1;
     const t = s.tiles[i];
@@ -490,6 +550,7 @@ export function availableTechs(p: Player): string[] {
   return techTreeFor(p.civId)
     .filter((t) => !p.techs.includes(t.id))
     .filter((t) => !t.requires || p.techs.includes(t.requires) || hasTech(p.techs, p.civId, t.requires))
+    .filter((t) => !t.requires2 || hasTech(p.techs, p.civId, t.requires2))
     .map((t) => t.id);
 }
 

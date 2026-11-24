@@ -56,6 +56,8 @@ interface Placed {
   y: number;
   parentX: number;
   parentY: number;
+  /** a second parent (both needed), drawn as a dashed line */
+  parent2?: { x: number; y: number };
 }
 
 /**
@@ -115,7 +117,8 @@ function layout(tree: Tech[]): { nodes: Placed[]; size: number } {
     .map((t) => {
       const me = pos(t.id);
       const par = pos(t.requires);
-      return { tech: t, x: me.x, y: me.y, parentX: par.x, parentY: par.y };
+      const parent2 = t.requires2 && angles.has(t.requires2) ? pos(t.requires2) : undefined;
+      return { tech: t, x: me.x, y: me.y, parentX: par.x, parentY: par.y, parent2 };
     });
   return { nodes, size };
 }
@@ -270,6 +273,26 @@ export function TechTree({
                 {sky.map((st, i) => (
                   <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#ffffff" opacity={st.o} />
                 ))}
+                {nodes
+                  .filter((n) => n.parent2)
+                  .map((n) => {
+                    const done = known.includes(n.tech.id);
+                    const a = edge(n.parent2!.x, n.parent2!.y, n.x, n.y, NODE / 2);
+                    const b = edge(n.x, n.y, n.parent2!.x, n.parent2!.y, NODE / 2);
+                    return (
+                      <Line
+                        key={n.tech.id + '-2'}
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke={done ? BRANCH_COLOR[n.tech.branch] : '#3a4170'}
+                        strokeWidth={done ? 4 : 2.5}
+                        strokeDasharray="6 5"
+                        strokeLinecap="round"
+                      />
+                    );
+                  })}
                 {nodes.map((n) => {
                   const done = known.includes(n.tech.id);
                   const fromR = n.tech.requires ? NODE / 2 : CORE / 2;
@@ -353,7 +376,7 @@ export function TechTree({
                 <Text style={styles.learnText}>{tr('Öyrən')} · 🪙{cost(picked)}</Text>
               </Pressable>
             ) : (
-              <Text style={styles.infoState}>🔒 {tr('Əvvəl "{tech}" öyrənilməlidir', { tech: (() => { const r = tree.find((x) => x.id === picked.requires); return r ? techName(r) : '…'; })() })}</Text>
+              <Text style={styles.infoState}>🔒 {tr('Əvvəl "{tech}" öyrənilməlidir', { tech: (() => { const miss = [picked.requires, picked.requires2].find((id) => id && !known.includes(id)) ?? picked.requires; const r = tree.find((x) => x.id === miss); return r ? techName(r) : '…'; })() })}</Text>
             )}
           </>
         ) : (

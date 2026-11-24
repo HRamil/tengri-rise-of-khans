@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -679,6 +679,59 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     r.moved = true;
     check(chargeBonus(g, r, d) === 1.5, 'Makedoniya: Hetayr riders charge too');
   }
+}
+
+// --- stage 4: the intelligence branch (spies) ---
+{
+  const g = newGame({ seed: 8, size: 20, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const me = g.players[0];
+  const foe = g.players[1];
+  const foeCap = citiesOf(g, foe.id).find((c) => c.isCapital)!;
+  const idx = (x: number, y: number) => y * g.width + x;
+  // a second rival town far from us, and a rival soldier on rival land away from the towns
+  const town = g.tiles.find((t) => !t.cityId && !t.owner && Math.abs(t.x - foeCap.x) + Math.abs(t.y - foeCap.y) >= 5 && t.terrain === 'field')!;
+  const c2 = Object.values(g.cities).find((c) => !c.owner)!;
+  c2.owner = foe.id;
+  void town;
+  // rival land two tiles out from the capital (a grown city's border), outside the spies' 1-tile ring
+  const land = g.tiles.find((t) => !t.cityId && Math.max(Math.abs(t.x - foeCap.x), Math.abs(t.y - foeCap.y)) === 2 && Object.values(g.cities).every((c) => Math.max(Math.abs(t.x - c.x), Math.abs(t.y - c.y)) >= 2));
+  if (land) {
+    land.terrain = 'field';
+    land.owner = foe.id;
+    land.ownerCity = foeCap.id;
+  }
+  const myOwnSight = visibleTiles(g, me.id, false);
+  const farFromMe = (i: number) => !myOwnSight.has(i);
+  check(farFromMe(idx(foeCap.x, foeCap.y)), 'test setup: the rival capital is out of our own sight');
+  check(!visibleTiles(g, me.id).has(idx(foeCap.x, foeCap.y)), 'no spies: the rival capital is hidden (the AI does not cheat either)');
+  // the branch: Casuslar needs Elçilik and costs ×1.5
+  check(!availableTechs(me).includes('spies'), 'Casuslar needs Elçilik');
+  me.techs.push('tore', 'embassy');
+  check(availableTechs(me).includes('spies'), 'Elçilik opens Casuslar');
+  const plain = techCost({ ...ALL_TECHS.spies, costMult: undefined }, 1, 'ottoman', me.techs);
+  check(techCost(ALL_TECHS.spies, 1, 'ottoman', me.techs) === Math.round(plain * 1.5) || techCost(ALL_TECHS.spies, 1, 'ottoman', me.techs) >= plain + 1, 'the intelligence branch costs ×1.5');
+  me.techs.push('spies');
+  const v1 = visibleTiles(g, me.id);
+  check(v1.has(idx(foeCap.x, foeCap.y)) && v1.has(idx(foeCap.x + (foeCap.x > 0 ? -1 : 1), foeCap.y)), 'Casuslar: the rival capital and 1 tile around');
+  check(!v1.has(idx(c2.x, c2.y)) || !farFromMe(idx(c2.x, c2.y)), 'Casuslar: other rival towns stay hidden');
+  check(intelTiles(g, me.id).has(idx(foeCap.x, foeCap.y)), 'spy-only tiles get the eye mark');
+  me.techs.push('informers');
+  check(visibleTiles(g, me.id).has(idx(c2.x, c2.y)), 'Xəfiyyə: every rival town');
+  // Böyük xəritə: needs Çaparlar too
+  check(!availableTechs(me).includes('greatMap'), 'Böyük xəritə needs Çaparlar as well (two parents)');
+  me.techs.push('horsemanship', 'roads', 'bridge', 'courier');
+  check(availableTechs(me).includes('greatMap'), 'Xəfiyyə + Çaparlar open Böyük xəritə');
+  me.techs.push('greatMap');
+  if (land) {
+    const li = idx(land.x, land.y);
+    land.building = { type: 'farm', growIn: 0, worked: true };
+    const spy = spawnUnit(g, foe, 'warrior', land.x, land.y);
+    check(mappedTiles(g, me.id).has(li), 'Böyük xəritə: rival land is mapped');
+    const view = viewFor(g, me.id);
+    check(!!view.tiles[li].building && !view.units[spy.id], 'Böyük xəritə: buildings up to date, units hidden');
+    me.techs.push('spyNetwork');
+    check(visibleTiles(g, me.id).has(li) && !!viewFor(g, me.id).units[spy.id], 'Casus şəbəkəsi: units on rival land are seen');
+  } else check(false, 'test setup: rival land tile');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');
