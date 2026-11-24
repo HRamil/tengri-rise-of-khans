@@ -67,6 +67,14 @@ try {
     await call('POST', `/api/games/${g.id}/orders`, a.token, { round, orders: round === 1 ? [{ kind: 'trainVillager', cityId: Object.values(sa.view.cities).find((c: any) => c.owner === sa.me)!['id'] }] : [] });
     const mid = await call('GET', `/api/games/${g.id}/state`, a.token);
     console.log(`round ${round}: A submitted=${mid.submitted}, waiting for`, mid.waitingFor, 'king at', king?.x, king?.y);
+    if (round === 1) {
+      // take the orders back, then send them again
+      const back = await call('POST', `/api/games/${g.id}/orders/withdraw`, a.token, { round });
+      const undone = await call('GET', `/api/games/${g.id}/state`, a.token);
+      if (back.orders.length !== 1 || undone.submitted) throw new Error('withdraw did not return the orders');
+      console.log('  withdraw ok: orders back, submitted =', undone.submitted);
+      await call('POST', `/api/games/${g.id}/orders`, a.token, { round, orders: back.orders });
+    }
     await call('POST', `/api/games/${g.id}/orders`, b.token, { round, orders: [] });
     const after = await call('GET', `/api/games/${g.id}/state?since=${round}`, a.token);
     console.log(`  -> now round ${after.view.round}, replay frames ${after.replay?.frames.length}, villagers ${after.view.players.find((p: any) => p.id === after.me).villagers}`);

@@ -920,6 +920,23 @@ app.post('/api/games/:id/orders', auth, (req, res) => {
   res.json({ ok: true, round: g.state.round });
 });
 
+// Changed your mind after "Göndər": take your orders back while the others are still playing.
+// Gives back what was sent so the client can show it again; refused once the round has been played.
+app.post('/api/games/:id/orders/withdraw', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  const pid = g ? pidOf(g, u.id) : undefined;
+  if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'playing') return bad(res, 'Oyun bitib');
+  if (Number(req.body?.round) !== g.state.round) return bad(res, 'Bu tur artıq bitib', 409);
+  const orders = g.orders[pid];
+  if (!orders) return void res.json({ ok: true, orders: [] });
+  delete g.orders[pid];
+  saveGame(g);
+  ping(g);
+  res.json({ ok: true, orders });
+});
+
 // A player left: the computer plays their empire (units, cities, resources, treaties and team stay as they are).
 // Anyone still playing in the game may do it, but only for a seat that looks gone (silent rounds or no connection).
 app.post('/api/games/:id/replace-with-bot', auth, (req, res) => {

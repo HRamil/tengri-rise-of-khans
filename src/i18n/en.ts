@@ -568,4 +568,7 @@ export const EN: Record<string, string> = {
   "Oyunçuların dövlətlərinə ardıcıllıqla toxun": "Tap the players' states in turn",
   // turn order label
   "Sıran": "Your place",
+  // take back sent orders
+  "Geri al": "Take back",
+  "Əmrlər geri alındı — dəyişib yenidən göndər": "Orders taken back — change them and send again",
 };

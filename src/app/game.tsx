@@ -771,6 +771,20 @@ export default function Game() {
     setReplay({ frames: fs.frames, seen: fs.seen, index: 0, before: r.before, after: r.after });
   };
 
+  // ---- take an online turn back (pressed "Göndər" by mistake) ----
+  const unsend = async () => {
+    if (!game || busy) return;
+    try {
+      const r = await api.withdrawOrders(params.id!, game.round);
+      setOrders(r.orders ?? []);
+      setOnline((o) => (o ? { ...o, submitted: false } : o));
+      flash(t("Əmrlər geri alındı — dəyişib yenidən göndər"));
+    } catch (e) {
+      flash(t((e as Error).message));
+    }
+    loadOnline();
+  };
+
   // ---- end turn ----
   const endTurn = async () => {
     if (!game || busy) return;
@@ -1292,6 +1306,9 @@ export default function Game() {
               {online.waitingFor.join(", ") || t("tur həll olunur…")}
               <Countdown deadline={online?.deadline} />
             </Text>
+            <Pressable style={styles.unsend} onPress={unsend} hitSlop={6}>
+              <Text style={styles.unsendText}>↩ {t("Geri al")}</Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -1845,6 +1862,8 @@ const styles = StyleSheet.create({
   awayText: { color: theme.text, fontSize: 13, fontWeight: "600", lineHeight: 18 },
   awayBtn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 8, alignItems: "center" },
   awayBtnText: { color: theme.onGold, fontSize: 14, fontWeight: "800" },
+  unsend: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: theme.gold },
+  unsendText: { color: theme.onGold, fontWeight: "800", fontSize: 13 },
   waiting: {
     position: "absolute",
     left: 12,

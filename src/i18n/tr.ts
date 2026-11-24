@@ -568,4 +568,7 @@ export const TR: Record<string, string> = {
   "Oyunçuların dövlətlərinə ardıcıllıqla toxun": "Oyuncuların devletlerine sırayla dokun",
   // turn order label
   "Sıran": "Sıran",
+  // take back sent orders
+  "Geri al": "Geri al",
+  "Əmrlər geri alındı — dəyişib yenidən göndər": "Emirler geri alındı — değiştirip yeniden gönder",
 };

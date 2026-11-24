@@ -251,6 +251,8 @@ export const api = {
   setTeam: (id: string, team: number | null) => call<GameSummary>('POST', `/api/games/${id}/team`, { team }),
   state: (id: string, since?: number) => call<StateResponse>('GET', `/api/games/${id}/state${since ? `?since=${since}` : ''}`),
   sendOrders: (id: string, round: number, orders: Order[]) => call<{ ok: true; round: number }>('POST', `/api/games/${id}/orders`, { round, orders }),
+  /** take back orders already sent this round (the round is not played yet) */
+  withdrawOrders: (id: string, round: number) => call<{ ok: true; orders: Order[] }>('POST', `/api/games/${id}/orders/withdraw`, { round }),
   /** a player left: the computer plays their empire */
   replaceWithBot: (id: string, playerId: string) => call<{ ok: true }>('POST', `/api/games/${id}/replace-with-bot`, { playerId }),
   /** back in the game: take your empire back from the computer */
