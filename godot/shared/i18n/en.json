@@ -621,7 +621,19 @@
   "Zədələnib: {a}/{b}": "Damaged: {a}/{b}",
   "Yüksəlt": "Upgrade",
   "qızıl": "gold",
-  "pulsuz": "free"
+  "pulsuz": "free",
+  "Şifrə (ən azı 6 simvol)": "Password (at least 6 characters)",
+  "6 rəqəmli kod": "6-digit code",
+  "Server": "Server",
+  "Adı və şifrəni yaz": "Enter your name and password",
+  "Yüklənir…": "Loading…",
+  "Əmrlər göndərilib. Dəyişmək üçün ↶ ilə geri al.": "Orders sent. Tap ↶ to take them back and change them.",
+  "Gözlənilir:": "Waiting for:",
+  "saat": "h",
+  "Kodu kopyala": "Copy code",
+  "Kod 6 rəqəmdir": "The code has 6 digits",
+  "Kodu göndər": "Send code",
+  "Təsdiqlə": "Confirm"
  },
  "data": {
   "civs": {

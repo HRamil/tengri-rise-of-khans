@@ -621,7 +621,19 @@
   "Zədələnib: {a}/{b}": "Hasarlı: {a}/{b}",
   "Yüksəlt": "Yükselt",
   "qızıl": "altın",
-  "pulsuz": "ücretsiz"
+  "pulsuz": "ücretsiz",
+  "Şifrə (ən azı 6 simvol)": "Şifre (en az 6 karakter)",
+  "6 rəqəmli kod": "6 haneli kod",
+  "Server": "Sunucu",
+  "Adı və şifrəni yaz": "Adını ve şifreni yaz",
+  "Yüklənir…": "Yükleniyor…",
+  "Əmrlər göndərilib. Dəyişmək üçün ↶ ilə geri al.": "Emirler gönderildi. Değiştirmek için ↶ ile geri al.",
+  "Gözlənilir:": "Bekleniyor:",
+  "saat": "sa",
+  "Kodu kopyala": "Kodu kopyala",
+  "Kod 6 rəqəmdir": "Kod 6 hanelidir",
+  "Kodu göndər": "Kodu gönder",
+  "Təsdiqlə": "Onayla"
  },
  "data": {
   "civs": {

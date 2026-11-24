@@ -119,3 +119,60 @@ static func clear(n: Node) -> void:
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
+
+
+## A text field in the Tengri look (secret = password dots)
+static func input(placeholder: String, text := "", secret := false) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = placeholder
+	e.text = text
+	e.secret = secret
+	e.custom_minimum_size = Vector2(0, 64)
+	e.add_theme_font_size_override("font_size", 24)
+	e.add_theme_color_override("font_color", TEXT)
+	e.add_theme_color_override("font_placeholder_color", DIM.darkened(0.2))
+	e.add_theme_color_override("caret_color", GOLD)
+	e.add_theme_stylebox_override("normal", box(PANEL, 12, LINE))
+	e.add_theme_stylebox_override("focus", box(PANEL2, 12, GOLD))
+	return e
+
+
+## A full screen: background, header with "‹" and a title, a scrolling body and a bottom bar.
+## Returns [body: VBoxContainer, bottom: VBoxContainer]
+static func page(root: Control, title_text: String, back: Callable) -> Array:
+	clear(root)
+	var bg := ColorRect.new()
+	bg.color = BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for k in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + k, 18)
+	m.add_theme_constant_override("margin_top", 24)
+	m.add_theme_constant_override("margin_bottom", 18)
+	root.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	m.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var b := button("‹", back)
+	b.custom_minimum_size = Vector2(64, 64)
+	head.add_child(b)
+	var tl := title(title_text, 36)
+	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tl)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	sc.add_child(body)
+	var bottom := VBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	v.add_child(bottom)
+	return [body, bottom]

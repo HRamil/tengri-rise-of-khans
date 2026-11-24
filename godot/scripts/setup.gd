@@ -3,8 +3,11 @@ extends Control
 ## "Oyunu qur": step 1 — map size, map type, victory, rivals, difficulty;
 ## step 2 — the state (a grid of flags) and one of its three rulers.
 ## On one phone ("hotseat") the players tap their states in turn (2–8).
+## Online: "create" adds the number of people, alliances and the turn time and makes a game on the
+## server; "join" (a friend's code) only picks the state and ruler — the host made the settings.
 
-static var mode := "ai"
+static var mode := "ai" ## ai, hotseat, create, join
+static var join_code := ""
 
 var step := 0
 var size_id := "medium"
@@ -16,6 +19,11 @@ var rivals := 3
 var sel := "europeanHuns"
 var picked: Array = ["europeanHuns"]
 var ruler_pick := {} ## civ -> 0..2
+var humans := 2 ## online: people in the game
+var team_size := 0 ## online: people per alliance, 0 = everyone for themselves
+var turn_seconds := 180
+var busy := false
+var error := ""
 var _body: VBoxContainer
 var _bottom: VBoxContainer
 
@@ -27,6 +35,10 @@ func _ready() -> void:
 	if mode == "hotseat":
 		picked = ["europeanHuns", "ottoman"]
 		rivals = 1
+	if mode == "create":
+		rivals = 0
+	if mode == "join":
+		step = 1
 	_build()
 
 
@@ -38,7 +50,9 @@ func _size() -> Dictionary:
 
 
 func _seats() -> int:
-	return picked.size() if mode == "hotseat" else 1
+	if mode == "hotseat":
+		return picked.size()
+	return humans if mode == "create" else 1
 
 
 func _max_ai() -> int:
@@ -75,7 +89,8 @@ func _build() -> void:
 	var back := UiKit.button("‹", _back)
 	back.custom_minimum_size = Vector2(64, 64)
 	head.add_child(back)
-	var tl := UiKit.title(I18n.t("Bir telefonda") if mode == "hotseat" else I18n.t("Oyunu qur"), 36)
+	var titles := {"ai": "Oyunu qur", "hotseat": "Bir telefonda", "create": "Oyun yarat", "join": "Oyuna qoşul"}
+	var tl := UiKit.title(I18n.t(titles[mode]), 36)
 	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(tl)
@@ -97,11 +112,11 @@ func _build() -> void:
 
 
 func _back() -> void:
-	if step == 1:
+	if step == 1 and mode != "join":
 		step = 0
 		_build()
 	else:
-		App.go("home")
+		App.go("online" if mode == "create" or mode == "join" else "home")
 
 
 func _section(text: String) -> void:
@@ -142,6 +157,8 @@ func _settings() -> void:
 	for wm in Data.game.winModes:
 		if wm.id == win_mode:
 			_note(I18n.t(wm.text) + ". " + I18n.t("Müttəfiqlər birlikdə qalib gəlir."))
+	if mode == "create":
+		_online_settings()
 	_section(I18n.t("Rəqiblər") if mode == "ai" else I18n.t("Kompüter rəqiblər"))
 	var lo := 1 if mode == "ai" else 0
 	rivals = clampi(rivals, lo, _max_ai())
@@ -202,8 +219,16 @@ func _states() -> void:
 		row.add_child(b)
 	bv.add_child(row)
 	_bottom.add_child(box)
-	var ok := mode != "hotseat" or picked.size() >= 2
+	var ok := (mode != "hotseat" or picked.size() >= 2) and not busy
 	var text := I18n.t("{n} oyunçu ilə başla", {"n": picked.size()}) if mode == "hotseat" else I18n.t("{king} ilə başla", {"king": names[_ruler(sel)]})
+	if mode == "create":
+		text = I18n.t("Oyun yarat")
+	elif mode == "join":
+		text = I18n.t("Qoşul") + " #" + join_code
+	if busy:
+		text = I18n.t("Gözlə…")
+	if error != "":
+		_bottom.add_child(UiKit.label(error, 20, Color("ff8a80"), true))
 	_bottom.add_child(UiKit.button(text, _start, "main", ok))
 
 
@@ -255,12 +280,70 @@ func _tap(id: String) -> void:
 	_build()
 
 
+## Online game settings: people, alliances, turn time
+func _online_settings() -> void:
+	_section(I18n.t("Neçə nəfər oynayacaq (insan)"))
+	var nums := []
+	for n in range(2, 9):
+		nums.append([n, str(n)])
+	_pills(nums, humans, func(n):
+		humans = n
+		rivals = mini(rivals, _max_ai()))
+	_section(I18n.t("İttifaq modu"))
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	var cur := team_size if _team_ok(team_size) else 0
+	for n in [0, 2, 3, 4]:
+		var b := UiKit.button(I18n.t("{n} nəfərlik", {"n": n}) if n else I18n.t("Yox"), func(): team_size = n; _build(), "main" if n == cur else "second", n == 0 or _team_ok(n))
+		b.custom_minimum_size = Vector2(64, 56)
+		f.add_child(b)
+	_body.add_child(f)
+	if _team_ok(team_size):
+		var k := ceili(float(humans) / team_size)
+		_note(I18n.t("{k} ittifaq, hər biri {n} nəfər. Gözləmə otağında hər kəs istədiyi ittifaqa keçir, qalanları oyun təsadüfi bölür. Sonda qalan ittifaq birlikdə qalib olur.", {"k": k, "n": team_size}) if k > 1 else I18n.t("Hamınız bir ittifaqsınız: birlikdə kompüterə qarşı."))
+	else:
+		_note(I18n.t("Hər kəs özü üçün oynayır."))
+	_section(I18n.t("Tur vaxtı"))
+	_pills(Net.TURN_TIMES.map(func(t): return [t[0], I18n.t(t[1])]), turn_seconds, func(n): turn_seconds = n)
+
+
+## an alliance size works if it fits the players, and one single alliance needs computer rivals
+func _team_ok(n: int) -> bool:
+	return n >= 2 and n <= humans and (ceili(float(humans) / n) > 1 or rivals > 0)
+
+
+func _start_online() -> void:
+	busy = true
+	error = ""
+	_build()
+	var r: Dictionary
+	if mode == "create":
+		r = await Net.call_api("POST", "/api/games", {
+			"civId": sel, "ruler": _ruler(sel), "sizeId": size_id, "aiCount": rivals, "maxHumans": humans,
+			"turnSeconds": turn_seconds, "mapType": map_type, "winMode": win_mode, "scoreLimit": score_limit,
+			"difficulty": difficulty, "teamSize": team_size if _team_ok(team_size) else null,
+		})
+	else:
+		r = await Net.call_api("POST", "/api/games/join", {"code": join_code, "civId": sel, "ruler": _ruler(sel)})
+	busy = false
+	if not r.ok:
+		error = r.error
+		_build()
+		return
+	Lobby.game_id = r.data.id
+	App.go("lobby")
+
+
 func _start() -> void:
-	var humans: Array = picked if mode == "hotseat" else [sel]
+	if mode == "create" or mode == "join":
+		_start_online()
+		return
+	var people: Array = picked if mode == "hotseat" else [sel]
 	var players := []
-	for i in humans.size():
-		players.append({"civId": humans[i], "isAI": false, "ruler": _ruler(humans[i]), "name": "Oyunçu %d" % (i + 1) if humans.size() > 1 else "Sən"})
-	var others: Array = Data.civ_ids.filter(func(c): return not humans.has(c))
+	for i in people.size():
+		players.append({"civId": people[i], "isAI": false, "ruler": _ruler(people[i]), "name": "Oyunçu %d" % (i + 1) if people.size() > 1 else "Sən"})
+	var others: Array = Data.civ_ids.filter(func(c): return not people.has(c))
 	others.shuffle()
 	for i in rivals:
 		players.append({"civId": others[i], "isAI": true})

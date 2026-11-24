@@ -1,7 +1,7 @@
 class_name Home
 extends Control
 ## The home screen: continue the saved game, a new game against the computer or on one phone,
-## the language. (Online comes with the server connection.)
+## online (account → my games), the language.
 
 
 func _ready() -> void:
@@ -59,7 +59,7 @@ func _build() -> void:
 		v.add_child(b)
 	v.add_child(UiKit.button(I18n.t("Yeni oyun: kompüterə qarşı") if saved != null else I18n.t("Kompüterə qarşı"), func(): _setup("ai"), "second" if saved != null else "main"))
 	v.add_child(UiKit.button(I18n.t("Bir telefonda"), func(): _setup("hotseat")))
-	var online := UiKit.button(I18n.t("Online") + " · " + I18n.t("tezliklə"), func(): pass, "second", false)
+	var online := UiKit.button("🌐 " + I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account"))
 	v.add_child(online)
 
 	var langs := HBoxContainer.new()

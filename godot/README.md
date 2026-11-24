@@ -62,6 +62,24 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/menu_shots
 npx tsx scripts/godot-i18n-check.ts   # every I18n.t("…") text of the Godot client is in shared/i18n en/ru/tr
 ```
 
+## Online (scripts/net.gd, account / online / lobby scenes)
+
+The same server and accounts as the phone app (`server/index.ts`). The autoload `Net` keeps the
+address, token and name in `user://net.cfg`, makes the HTTP calls (`await Net.call_api(...)`) and
+listens to the WebSocket pings (`game_changed`, `bot_note`), reconnecting by itself.
+Home → "Online" → `account.tscn` (log in; sign up / password reset with a 6-digit e-mail code)
+→ `online.tscn` (my games, create, join by code) → `setup.tscn` in "create" / "join" mode →
+`lobby.tscn` (code, seats, alliances, host starts) → `game.tscn` with `{"online": id}`.
+In the game the map is the fogged view the server sends; "Göndər" sends the round's orders, "↶"
+takes them back while others still play, a new round comes with its replay (compact frames
+expanded on top of the final view). Banners: someone left → "Yerini kompüterə ver"; the computer
+plays my empire → "İdarəni geri al". A countdown shows the turn time.
+
+```bash
+(cd server && PORT=3998 DATA_DIR=$(mktemp -d) DEV_SHOW_CODE=1 npx tsx index.ts &)
+TENGRI_SERVER=http://127.0.0.1:3998 xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/online_shots.tscn
+```
+
 ## Builds (export_presets.cfg)
 
 Android (debug APK `net.ocaq.tengri.godot`, installs next to the store app), Windows, Web (no
@@ -80,11 +98,10 @@ xvfb-run godot --path godot --rendering-driver opengl3 res://tests/shots.tscn   
 
 ## Next stages
 
-1. Artillery: stop, face the target, fire, projectile arc, impact (damage shown only on impact).
-2. Port the rules (`src/game` → GDScript) with a conformance test against the TS engine (same seed + orders → same result).
-3. UI (HUD, tech tree, diplomacy, lobby, draw screen, sound settings), translations from `src/i18n`.
-4. Online: talk to the existing server over HTTP + WebSocket.
-5. Export presets for Android, Windows and Web once export templates are installed.
+1. Friends and invites, profile (stats, delete account), the "Vahidlər" screen.
+2. Sound; city details; the opening draw screen.
+3. 3D models (GLB) in place of the placeholder shapes.
+4. Release signing for Play Store; Steam package.
 
 ## The game screen (scenes/game.tscn — the main scene)
 

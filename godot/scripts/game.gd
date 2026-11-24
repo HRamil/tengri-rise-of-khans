@@ -5,10 +5,12 @@ extends Node3D
 ## Orders are tried on a copy of the state first (like the app); "↶" takes the last one back.
 ## "Turu bitir": the computer plans and the round is resolved on a worker thread (no freeze),
 ## then the round is played back: moves, fights and captures you could see.
+## Online: the server holds the game. The map is the fogged view it sends; "Göndər" sends my
+## orders, "↶" takes them back while the others still play; a new round arrives with its replay.
 
 ## the player whose eyes and orders the screen uses (on one phone it changes hands)
 var ME := "p0"
-var mode := "ai" ## "ai" or "hotseat"
+var mode := "ai" ## "ai", "hotseat" or "online"
 var pending_orders := {} ## hotseat: orders of the players who already finished this round
 var _cover: Control
 const STEP := 0.32 ## seconds per replay step
@@ -43,6 +45,19 @@ var _replay: Array = [] ## frames still to show
 var _replay_t := 0.0
 var _replay_final: Dictionary
 var _skip: Button
+# online
+var game_id := ""
+var net := {"submitted": false, "waitingFor": [], "deadline": null, "away": [], "error": ""}
+var _seen_round := 0
+var _view_sig := ""
+var _poll := 0.0
+var _loading := false
+var _away_closed: Array = []
+var _net_label: Label
+var _banner: PanelContainer
+var _wait: Label
+var _wait_layer: CanvasLayer
+var _shown_over := false
 
 
 func _ready() -> void:
@@ -52,6 +67,14 @@ func _ready() -> void:
 	add_child(map)
 	var p: Dictionary = App.pending
 	App.pending = {}
+	if p.has("online"):
+		mode = "online"
+		game_id = p.online
+		_wait_screen(I18n.t("Yüklənir…"))
+		Net.game_changed.connect(func(id): if id == game_id: load_online())
+		Net.bot_note.connect(_on_bot_note)
+		load_online()
+		return
 	if p.has("save"):
 		var sv: Dictionary = p.save
 		mode = sv.get("mode", "ai")
@@ -117,6 +140,8 @@ func _humans(s: Dictionary) -> Array:
 
 
 func _save() -> void:
+	if mode == "online":
+		return # the server keeps online games
 	if state.over:
 		App.clear_save()
 		return
@@ -166,6 +191,9 @@ func _new_round() -> void:
 func order(o: Dictionary) -> bool:
 	if busy:
 		return false
+	if mode == "online" and (net.submitted or _bot_me()):
+		say(I18n.t("Xalqını indi kompüter idarə edir.") if _bot_me() else I18n.t("Əmrlər göndərilib. Dəyişmək üçün ↶ ilə geri al."))
+		return false
 	var ev := []
 	var before := Turn.clone(plan)
 	Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
@@ -186,6 +214,9 @@ func order(o: Dictionary) -> bool:
 
 ## Take the last order back: the plan is made again from the round's start
 func undo() -> void:
+	if mode == "online" and net.submitted:
+		_withdraw()
+		return
 	if busy or orders.is_empty():
 		return
 	orders.pop_back()
@@ -360,6 +391,9 @@ func _show_reach(r: Dictionary) -> void:
 func end_turn() -> void:
 	if busy or state.over:
 		return
+	if mode == "online":
+		_send_orders()
+		return
 	# one phone: the next person plans the same round before it is played
 	if mode == "hotseat":
 		pending_orders[ME] = orders.duplicate(true)
@@ -404,6 +438,13 @@ func end_turn() -> void:
 
 
 func _process(delta: float) -> void:
+	if mode == "online" and game_id != "":
+		_poll -= delta
+		if _poll <= 0.0:
+			_poll = 15.0
+			load_online()
+		if _net_label != null and net.deadline != null and Engine.get_process_frames() % 30 == 0:
+			_refresh_net()
 	if _thread != null and not _thread.is_alive():
 		var res: Array = _thread.wait_to_finish()
 		_thread = null
@@ -533,6 +574,8 @@ func _finish_replay() -> void:
 	_replay_final = {}
 	_skip.visible = false
 	busy = false
+	if mode == "online":
+		net.submitted = false
 	if mode == "hotseat":
 		var hs := _humans(state)
 		if hs.size():
@@ -540,7 +583,8 @@ func _finish_replay() -> void:
 	_new_round()
 	_save()
 	say(_round_summary())
-	if state.over:
+	if state.over and not _shown_over:
+		_shown_over = true
 		_game_over()
 
 
@@ -647,7 +691,10 @@ func _hud() -> void:
 	tv.add_child(_top_res)
 	_top_info = UiKit.label("", 19, UiKit.DIM)
 	tv.add_child(_top_info)
-	var menu := UiKit.button("☰", func(): _save(); App.go("home"))
+	_net_label = UiKit.label("", 19, UiKit.TURQ, true)
+	_net_label.visible = false
+	tv.add_child(_net_label)
+	var menu := UiKit.button("☰", func(): _save(); App.go("online" if mode == "online" else "home"))
 	menu.custom_minimum_size = Vector2(60, 56)
 	menu.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	menu.position = Vector2(-72, 8)
@@ -664,6 +711,10 @@ func _hud() -> void:
 	_toast.add_theme_stylebox_override("normal", UiKit.box(Color(0.95, 0.91, 0.82, 0.92), 12))
 	_toast.visible = false
 	bottom.add_child(_toast)
+	_banner = PanelContainer.new()
+	_banner.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 16, UiKit.GOLD))
+	_banner.visible = false
+	bottom.add_child(_banner)
 	_skip = UiKit.button(I18n.t("Keç") + " ⏩", skip_replay)
 	_skip.visible = false
 	bottom.add_child(_skip)
@@ -710,6 +761,11 @@ func _refresh_hud() -> void:
 	_btn_end.disabled = busy or state.over
 	_btn_undo.text = "↶ %d" % orders.size() if orders.size() else "↶"
 	_btn_undo.disabled = busy or orders.is_empty()
+	if mode == "online":
+		_btn_end.text = I18n.t("Göndərildi") if net.submitted else (I18n.t("Gözlə…") if busy else I18n.t("Göndər"))
+		_btn_end.disabled = busy or state.over or net.submitted or _bot_me()
+		_btn_undo.disabled = busy or (orders.is_empty() and not net.submitted)
+		_refresh_net()
 	var offers := 0
 	var d = plan.get("diplomacy")
 	if d != null:
@@ -773,3 +829,235 @@ func _markers() -> void:
 	_ring.mesh = ring
 	_ring.visible = false
 	add_child(_ring)
+
+
+# ---------- online ----------
+
+
+func _bot_me() -> bool:
+	return mode == "online" and not plan.is_empty() and Rules.player(plan, ME).get("controlledBy") == "bot"
+
+
+## A plain screen while the game loads from the server (or cannot)
+func _wait_screen(text: String) -> void:
+	if _wait == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 5
+		add_child(layer)
+		_wait_layer = layer
+		var bg := PanelContainer.new()
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.add_theme_stylebox_override("panel", UiKit.box(UiKit.BG, 0))
+		bg.theme = UiKit.theme()
+		layer.add_child(bg)
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 16)
+		bg.add_child(v)
+		_wait = UiKit.label(text, 24, UiKit.TEXT)
+		_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(_wait)
+		v.add_child(UiKit.button(I18n.t("Geri"), func(): App.go("online")))
+	_wait.text = text
+
+
+## Ask the server for the game. A new round brings the replay of the one just played.
+func load_online() -> void:
+	if _loading:
+		return
+	_loading = true
+	_poll = 15.0
+	var r: Dictionary = await Net.call_api("GET", "/api/games/%s/state?since=%d" % [game_id, _seen_round + 1])
+	_loading = false
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		if r.status == 401:
+			App.go("account")
+			return
+		net.error = r.error
+		if state.is_empty():
+			_wait_screen(r.error)
+		else:
+			say(r.error)
+		return
+	var d: Dictionary = r.data
+	var view: Dictionary = d.view
+	net.error = ""
+	net.submitted = d.get("submitted", false)
+	net.waitingFor = d.get("waitingFor", [])
+	net.deadline = d.get("deadline")
+	net.away = d.get("away", [])
+	var sig := JSON.stringify(view)
+	if state.is_empty():
+		ME = d.me
+		_seen_round = int(view.round) - 1
+		_view_sig = sig
+		if _wait != null:
+			_wait_layer.queue_free()
+			_wait = null
+		start(view)
+		say(_round_summary())
+		if view.over and not _shown_over:
+			_shown_over = true
+			_game_over()
+		return
+	if _replay_final.size():
+		_refresh_hud()
+		return # the round's replay is still playing; the next poll catches up
+	if sig == _view_sig:
+		_refresh_hud()
+		return
+	_view_sig = sig
+	if int(view.round) > int(state.round):
+		var rp = d.get("replay")
+		if rp is Dictionary and int(rp.round) > _seen_round:
+			_seen_round = int(rp.round)
+			_play_online_replay(rp, view)
+			return
+		_seen_round = int(view.round) - 1
+		state = view
+		_new_round()
+		say(_round_summary())
+		if state.over and not _shown_over:
+			_shown_over = true
+			_game_over()
+		return
+	# the same round: something changed for me (an offer, the computer took a seat…).
+	# My planned orders are tried again on top of the new view.
+	var keep := orders.duplicate()
+	state = view
+	_new_round()
+	for o in keep:
+		var ev := []
+		Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
+		orders.append(o)
+	_redraw()
+
+
+## The server's replay: frames carry only what I could see; the rest of the state is the final view
+func _play_online_replay(rp: Dictionary, view: Dictionary) -> void:
+	busy = true
+	select_tile(Vector2i(-1, -1))
+	close_screen()
+	var frames := []
+	for c in rp.frames:
+		var fs := view.duplicate()
+		fs.units = c.units
+		fs.cities = c.cities
+		frames.append({"state": fs, "events": int(c.events)})
+	plan = rp.before
+	orders = []
+	_redraw()
+	_start_replay(view, frames)
+
+
+func _send_orders() -> void:
+	if net.submitted or _bot_me():
+		return
+	busy = true
+	select_tile(Vector2i(-1, -1))
+	close_screen()
+	_refresh_hud()
+	var me := Rules.player(state, ME)
+	var send: Array = [] if int(me.get("rebellion", 0)) > 0 else orders
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/orders" % game_id, {"round": state.round, "orders": send})
+	busy = false
+	if r.ok:
+		net.submitted = true
+		say(I18n.t("Göndərildi"))
+	else:
+		say(r.error)
+	_refresh_hud()
+	load_online()
+
+
+## Pressed "Göndər" by mistake: take the orders back while the round is not played yet
+func _withdraw() -> void:
+	busy = true
+	_refresh_hud()
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/orders/withdraw" % game_id, {"round": state.round})
+	busy = false
+	if r.ok:
+		net.submitted = false
+		var back: Array = r.data.get("orders", [])
+		plan = _fresh_plan()
+		orders = []
+		for o in back:
+			var ev := []
+			Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
+			orders.append(o)
+		_redraw()
+		say(I18n.t("Əmrlər geri alındı — dəyişib yenidən göndər"))
+	else:
+		say(r.error)
+		_refresh_hud()
+	load_online()
+
+
+func _on_bot_note(n: Dictionary) -> void:
+	if n.get("id") != game_id:
+		return
+	say(I18n.t("{name} xalqını artıq kompüter idarə edir", {"name": n.name}) if n.get("bot") else I18n.t("{name} idarəni geri aldı", {"name": n.name}))
+	load_online()
+
+
+## The line under the top bar (waiting for whom, time left) and the banner above the buttons
+func _refresh_net() -> void:
+	if _net_label == null:
+		return
+	var line := ""
+	if net.submitted and not busy and not state.over:
+		var who: String = ", ".join(PackedStringArray(net.waitingFor)) if net.waitingFor.size() else I18n.t("tur həll olunur…")
+		line = "⏳ " + I18n.t("Gözlənilir:") + " " + who
+	if net.deadline != null and not state.over and _replay_final.is_empty():
+		var left := int((float(net.deadline) - Time.get_unix_time_from_system() * 1000.0) / 1000.0)
+		if left >= 0:
+			var clock := "⏱ %d:%02d" % [left / 60, left % 60] if left < 3600 else "⏱ %d %s" % [left / 3600, I18n.t("saat")]
+			line = clock if line == "" else line + "  ·  " + clock
+	_net_label.text = line
+	_net_label.visible = line != ""
+	# the computer plays my empire / someone seems to have left
+	UiKit.clear(_banner)
+	_banner.visible = false
+	if busy or state.over or _replay_final.size():
+		return
+	var v := VBoxContainer.new()
+	_banner.add_child(v)
+	if _bot_me():
+		v.add_child(UiKit.label("🤖 " + I18n.t("Xalqını indi kompüter idarə edir."), 20, UiKit.TEXT, true))
+		v.add_child(UiKit.button(I18n.t("İdarəni geri al"), _take_back, "main"))
+		_banner.visible = true
+		return
+	for pid in net.away:
+		if _away_closed.has(pid):
+			continue
+		var p = Rules.find_player(plan, pid)
+		if p == null or not p.alive:
+			continue
+		var h := HBoxContainer.new()
+		var l := UiKit.label("🚪 " + I18n.t("{name} oyundan çıxıb", {"name": I18n.player_name(p)}), 20, UiKit.TEXT, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		var x := UiKit.button("✕", func(): _away_closed.append(pid); _refresh_net())
+		x.custom_minimum_size = Vector2(56, 52)
+		h.add_child(x)
+		v.add_child(h)
+		v.add_child(UiKit.button(I18n.t("Yerini kompüterə ver"), func(): _hand_to_bot(pid), "main"))
+		_banner.visible = true
+		return
+
+
+func _hand_to_bot(pid: String) -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/replace-with-bot" % game_id, {"playerId": pid})
+	if not r.ok:
+		say(r.error)
+	_away_closed.append(pid)
+	load_online()
+
+
+func _take_back() -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/take-back" % game_id)
+	if not r.ok:
+		say(r.error)
+	load_online()

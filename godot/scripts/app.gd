@@ -6,7 +6,7 @@ const SETTINGS := "user://settings.cfg"
 const SAVE := "user://save.json"
 const LANGS := [["az", "Azərbaycanca"], ["tr", "Türkçe"], ["en", "English"], ["ru", "Русский"]]
 
-## What the game screen should start: {"opts": {...}, "mode": "ai"|"hotseat"} or {"save": {...}}
+## What the game screen should start: {"opts": {...}, "mode": "ai"|"hotseat"}, {"save": {...}} or {"online": id}
 var pending := {}
 
 
@@ -40,6 +40,12 @@ func go(scene: String) -> void:
 
 func new_game(opts: Dictionary, mode: String) -> void:
 	pending = {"opts": opts, "mode": mode}
+	go("game")
+
+
+## An online game: the game screen loads it from the server
+func open_online(id: String) -> void:
+	pending = {"online": id}
 	go("game")
 
 

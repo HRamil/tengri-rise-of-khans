@@ -1,0 +1,181 @@
+extends Node
+## Autoload "Net": the online server (server/index.ts, the same one the phone app uses).
+## The address, the account token and the player's name are kept in user://net.cfg.
+## call_api() is awaited: var r := await Net.call_api("GET", "/api/games") → {ok, status, data, error}.
+## A WebSocket brings "something changed" pings (game / friends / bot) and reconnects by itself.
+
+signal game_changed(id: String)
+signal friends_changed
+signal bot_note(note: Dictionary)
+
+const CFG := "user://net.cfg"
+## the game's server, behind the ocaq.net HTTPS proxy (the proxy strips /ramilisaugur)
+const DEFAULT_SERVER := "https://api.ocaq.net/ramilisaugur"
+
+var server := DEFAULT_SERVER
+var token := ""
+var user_name := ""
+
+var _ws: WebSocketPeer
+var _ws_retry := 0.0
+
+
+func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(CFG) == OK:
+		server = cfg.get_value("net", "server", DEFAULT_SERVER)
+		token = cfg.get_value("net", "token", "")
+		user_name = cfg.get_value("net", "name", "")
+	# tests and a local server: TENGRI_SERVER=http://127.0.0.1:1313
+	var env := OS.get_environment("TENGRI_SERVER")
+	if env != "":
+		server = env
+
+
+func _save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("net", "server", server)
+	cfg.set_value("net", "token", token)
+	cfg.set_value("net", "name", user_name)
+	cfg.save(CFG)
+
+
+func logged_in() -> bool:
+	return token != ""
+
+
+func logout() -> void:
+	token = ""
+	user_name = ""
+	_save()
+	if _ws != null:
+		_ws.close()
+	_ws = null
+
+
+func set_server(url: String) -> void:
+	server = url.strip_edges().trim_suffix("/")
+	_save()
+
+
+## One request. The server answers errors in Azerbaijani; they come back translated.
+func call_api(method: String, path: String, body = null) -> Dictionary:
+	var req := HTTPRequest.new()
+	req.timeout = 20.0
+	add_child(req)
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	if token != "":
+		headers.append("Authorization: Bearer " + token)
+	var m := HTTPClient.METHOD_POST if method == "POST" else HTTPClient.METHOD_GET
+	var err := req.request(server + path, headers, m, "" if body == null else JSON.stringify(body))
+	if err != OK:
+		req.queue_free()
+		return _fail(0, I18n.t("Serverə qoşulmaq olmadı. İnterneti yoxla və bir az sonra yenidən cəhd et."))
+	var res: Array = await req.request_completed
+	req.queue_free()
+	var result: int = res[0]
+	var code: int = res[1]
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return _fail(0, I18n.t("Serverə qoşulmaq olmadı. İnterneti yoxla və bir az sonra yenidən cəhd et."))
+	var text: String = (res[3] as PackedByteArray).get_string_from_utf8()
+	var data = JSON.parse_string(text) if text != "" else {}
+	if data == null:
+		data = {}
+	data = JS.ints(data)
+	if code < 200 or code >= 300:
+		if code == 401 and path != "/api/auth/login":
+			logout()
+		var msg: String = data.get("error", "Server xətası ({n})") if data is Dictionary else "Server xətası ({n})"
+		return _fail(code, I18n.t(msg, {"n": code}))
+	return {"ok": true, "status": code, "data": data, "error": ""}
+
+
+func _fail(code: int, msg: String) -> Dictionary:
+	return {"ok": false, "status": code, "data": {}, "error": msg}
+
+
+# ---------- accounts ----------
+
+
+func _remember(r: Dictionary) -> Dictionary:
+	if r.ok:
+		token = r.data.token
+		user_name = r.data.user.name
+		_save()
+		_connect_ws()
+	return r
+
+
+## Sign-up step 1: the server checks the details and mails a 6-digit code (data.devCode on test servers)
+func start_signup(username: String, email: String, password: String) -> Dictionary:
+	return await call_api("POST", "/api/auth/register", {"username": username, "email": email, "password": password})
+
+
+## Sign-up step 2: the code creates the account and logs in
+func finish_signup(email: String, code: String) -> Dictionary:
+	return _remember(await call_api("POST", "/api/auth/register/verify", {"email": email, "code": code}))
+
+
+func login(login_name: String, password: String) -> Dictionary:
+	return _remember(await call_api("POST", "/api/auth/login", {"login": login_name, "password": password}))
+
+
+func start_reset(email: String) -> Dictionary:
+	return await call_api("POST", "/api/auth/reset", {"email": email})
+
+
+func finish_reset(email: String, code: String, password: String) -> Dictionary:
+	return _remember(await call_api("POST", "/api/auth/reset/verify", {"email": email, "code": code, "password": password}))
+
+
+# ---------- live pings ----------
+
+
+func _process(delta: float) -> void:
+	if token == "":
+		return
+	if _ws == null:
+		_ws_retry -= delta
+		if _ws_retry <= 0.0:
+			_connect_ws()
+		return
+	_ws.poll()
+	match _ws.get_ready_state():
+		WebSocketPeer.STATE_OPEN:
+			while _ws.get_available_packet_count() > 0:
+				var d = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+				if not d is Dictionary:
+					continue
+				match d.get("type", ""):
+					"game":
+						game_changed.emit(String(d.get("id", "")))
+					"friends":
+						friends_changed.emit()
+					"bot":
+						bot_note.emit(d)
+		WebSocketPeer.STATE_CLOSED:
+			_ws = null
+			_ws_retry = 3.0
+
+
+func _connect_ws() -> void:
+	if token == "":
+		return
+	if _ws != null:
+		_ws.close()
+	_ws = WebSocketPeer.new()
+	var url := server.replace("https://", "wss://").replace("http://", "ws://") + "/ws?token=" + token.uri_encode()
+	if _ws.connect_to_url(url) != OK:
+		_ws = null
+		_ws_retry = 3.0
+
+
+## "1 dəq", "24 saat"… (labels translated with I18n.t)
+const TURN_TIMES := [[60, "1 dəq"], [180, "3 dəq"], [600, "10 dəq"], [86400, "24 saat"], [0, "Limitsiz"]]
+
+
+static func turn_time_label(sec: int) -> String:
+	for t in TURN_TIMES:
+		if t[0] == sec:
+			return I18n.t(t[1])
+	return "%ds" % sec

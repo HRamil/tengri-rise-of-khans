@@ -1,0 +1,181 @@
+class_name Lobby
+extends Control
+## Waiting room: the invite code, the game's settings and who has joined. In alliance mode
+## everyone picks an alliance (or stays random). The host starts; the others' screens open the
+## game by themselves when it starts.
+
+static var game_id := ""
+
+var g := {}
+var error := ""
+var _poll := 0.0
+var _gone := false
+
+
+func _ready() -> void:
+	Data.ensure()
+	theme = UiKit.theme()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Net.game_changed.connect(func(id): if id == game_id: refresh())
+	_build()
+	refresh()
+
+
+func _process(delta: float) -> void:
+	_poll -= delta
+	if _poll <= 0.0:
+		_poll = 5.0
+		refresh()
+
+
+func refresh() -> void:
+	_poll = 5.0
+	var r: Dictionary = await Net.call_api("GET", "/api/games/" + game_id)
+	if not is_inside_tree() or _gone:
+		return
+	if not r.ok:
+		error = r.error
+	else:
+		g = r.data
+		error = ""
+		if g.status != "lobby":
+			_gone = true
+			App.open_online(game_id)
+			return
+	_build()
+
+
+func _size() -> Dictionary:
+	for m in Data.game.mapSizes:
+		if m.id == g.settings.sizeId:
+			return m
+	return Data.game.mapSizes[1]
+
+
+func _name_of(list: Array, id) -> String:
+	for x in list:
+		if x.id == id:
+			return I18n.t(x.name)
+	return ""
+
+
+func _build() -> void:
+	var parts := UiKit.page(self, I18n.t("Gözləmə otağı"), func(): App.go("online"))
+	var body: VBoxContainer = parts[0]
+	var bottom: VBoxContainer = parts[1]
+	if g.is_empty():
+		body.add_child(UiKit.label(error if error != "" else I18n.t("Yüklənir…"), 20, Color("ff8a80") if error != "" else UiKit.DIM))
+		return
+	var st: Dictionary = g.settings
+	var l := UiKit.label(I18n.t("Dəvət kodu — dostlarına göndər"), 20, UiKit.DIM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(l)
+	var code := UiKit.title(" ".join(PackedStringArray(Array(str(g.code).split("")))), 64)
+	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(code)
+	var copy := UiKit.button("📋 " + I18n.t("Kodu kopyala"), func(): DisplayServer.clipboard_set(str(g.code)))
+	body.add_child(copy)
+	var sz := _size()
+	var lines := [
+		I18n.t("{size} xəritə ({n}×{n}) · tur vaxtı: {time} · {ai} kompüter rəqib", {"size": I18n.t(sz.name), "n": sz.size, "time": Net.turn_time_label(int(st.turnSeconds)), "ai": st.aiCount}),
+		_name_of(Data.game.mapTypes, st.get("mapType", "pangea")) + " · " + (I18n.t("Qələbə: fəth") if st.get("winMode") == "conquest" else I18n.t("Qələbə: 🏆 {n} xal", {"n": st.get("scoreLimit", 5000)})),
+	]
+	if int(st.aiCount) > 0:
+		lines.append(I18n.t("Çətinlik: {name}", {"name": _name_of(Data.game.difficulties, st.get("difficulty", "normal"))}))
+	for t in lines:
+		var x := UiKit.label(t, 18, UiKit.DIM)
+		x.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(x)
+
+	body.add_child(UiKit.title("%s %d/%d" % [I18n.t("Oyunçular"), g.seats.size(), st.maxHumans], 26, UiKit.TEXT))
+	var teams := int(g.get("teams", 0))
+	if teams > 0:
+		var ts := int(st.get("teamSize", 2))
+		body.add_child(UiKit.label(I18n.t("İttifaq modu: {n} nəfərlik ittifaqlar. İstədiyin ittifaqa keç, ya da təsadüfi qal — oyun başlayanda yerləşdiriləcəksən. Sonda qalan ittifaq birlikdə qalib olur.", {"n": ts}), 17, UiKit.DIM))
+		var my_team = null
+		for s in g.seats:
+			if s.isYou:
+				my_team = s.get("team")
+		for team in teams:
+			var members: Array = []
+			for i in g.seats.size():
+				if g.seats[i].get("team") == team:
+					members.append(i)
+			var head := HBoxContainer.new()
+			var tl := UiKit.title("%s · %d/%d" % [I18n.t("{ord} ittifaq", {"ord": str(team + 1) + ".", "n": team + 1}), members.size(), ts], 22, UiKit.TURQ)
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			head.add_child(tl)
+			if my_team != team and members.size() < ts:
+				var jb := UiKit.button(I18n.t("Bura keç"), func(): _team(team), "main")
+				jb.custom_minimum_size = Vector2(0, 48)
+				head.add_child(jb)
+			body.add_child(head)
+			for i in members:
+				body.add_child(_seat(g.seats[i], i == 0))
+			if members.is_empty():
+				body.add_child(UiKit.label(I18n.t("Hələ heç kim yoxdur"), 18, UiKit.DIM))
+		var rh := HBoxContainer.new()
+		var rl := UiKit.title(I18n.t("Təsadüfi"), 22, UiKit.DIM)
+		rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rh.add_child(rl)
+		if my_team != null:
+			var rb := UiKit.button(I18n.t("Təsadüfi qal"), func(): _team(null))
+			rb.custom_minimum_size = Vector2(0, 48)
+			rh.add_child(rb)
+		body.add_child(rh)
+		for i in g.seats.size():
+			if g.seats[i].get("team") == null:
+				body.add_child(_seat(g.seats[i], i == 0))
+	else:
+		for i in g.seats.size():
+			body.add_child(_seat(g.seats[i], i == 0))
+	for i in int(st.maxHumans) - g.seats.size():
+		body.add_child(UiKit.label(I18n.t("Boş yer — kodla qoşulmağı gözləyir…"), 18, UiKit.DIM.darkened(0.2)))
+	if error != "":
+		body.add_child(UiKit.label(error, 20, Color("ff8a80"), true))
+
+	var host: bool = g.seats.size() > 0 and g.seats[0].isYou
+	if host:
+		var ok: bool = g.seats.size() >= 2 or int(st.aiCount) > 0
+		bottom.add_child(UiKit.button(I18n.t("Oyunu başlat ({n} oyunçu)", {"n": g.seats.size()}), _start, "main", ok))
+	else:
+		var w := UiKit.label(I18n.t("Oyunu yaradan başladanda oyun avtomatik açılacaq"), 18, UiKit.DIM)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bottom.add_child(w)
+
+
+func _seat(s: Dictionary, host: bool) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 14))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	h.add_child(Home._flag(s.civId, 56))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(UiKit.label("%s%s%s" % [s.name, " (" + I18n.t("sən") + ")" if s.isYou else "", " 👑" if host else ""], 21, UiKit.TEXT, true))
+	var names: Array = Data.rulers[s.civId].get(I18n.lang, Data.rulers[s.civId].az)
+	var ruler := int(s.get("ruler", Setup.default_ruler(s.civId)))
+	v.add_child(UiKit.label("%s · %s" % [names[clampi(ruler, 0, 2)], I18n.civ_short(s.civId)], 18, Color(Data.civs[s.civId].color).lightened(0.35)))
+	return p
+
+
+func _team(team) -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/team" % game_id, {"team": team})
+	if r.ok:
+		g = r.data
+		error = ""
+	else:
+		error = r.error
+	_build()
+
+
+func _start() -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/start" % game_id)
+	if not r.ok:
+		error = r.error
+		_build()
+		return
+	_gone = true
+	App.open_online(game_id)

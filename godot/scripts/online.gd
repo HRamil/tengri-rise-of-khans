@@ -1,0 +1,156 @@
+extends Control
+## Online home: who is logged in, "create a game", join a friend's game by its 6-digit code,
+## and my games (lobby → waiting room, playing → the map). Refreshes on the server's pings.
+
+var games: Array = []
+var error := ""
+var loading := true
+var code := ""
+var _code_edit: LineEdit
+var _poll := 0.0
+
+
+func _ready() -> void:
+	Data.ensure()
+	theme = UiKit.theme()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	if not Net.logged_in():
+		App.go.call_deferred("account")
+		return
+	Net.game_changed.connect(func(_id): refresh())
+	_build()
+	refresh()
+
+
+func _process(delta: float) -> void:
+	_poll -= delta
+	if _poll <= 0.0:
+		_poll = 20.0
+		if not loading:
+			refresh()
+
+
+func refresh() -> void:
+	loading = true
+	var r: Dictionary = await Net.call_api("GET", "/api/games")
+	loading = false
+	if not is_inside_tree():
+		return
+	if r.status == 401:
+		App.go("account")
+		return
+	error = "" if r.ok else r.error
+	if r.ok:
+		games = r.data
+	_build()
+
+
+func _build() -> void:
+	if _code_edit != null:
+		code = _code_edit.text
+	var parts := UiKit.page(self, I18n.t("Online"), func(): App.go("home"))
+	var body: VBoxContainer = parts[0]
+	var row := HBoxContainer.new()
+	var hello := UiKit.label("👋 " + Net.user_name, 24, UiKit.TEXT, true)
+	hello.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(hello)
+	var out := UiKit.button(I18n.t("Çıxış"), func(): Net.logout(); App.go("home"))
+	out.custom_minimum_size = Vector2(0, 52)
+	row.add_child(out)
+	body.add_child(row)
+	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main"))
+
+	body.add_child(UiKit.title(I18n.t("Dostunun kodu ilə qoşul"), 26, UiKit.TEXT))
+	var jr := HBoxContainer.new()
+	jr.add_theme_constant_override("separation", 8)
+	_code_edit = UiKit.input("123456", code)
+	_code_edit.max_length = 6
+	_code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jr.add_child(_code_edit)
+	var join := UiKit.button(I18n.t("Qoşul"), _join, "main")
+	join.custom_minimum_size.x = 140
+	jr.add_child(join)
+	_code_edit.text_submitted.connect(func(_t): _join())
+	body.add_child(jr)
+
+	body.add_child(UiKit.title(I18n.t("Oyunlarım"), 26, UiKit.TEXT))
+	if games.is_empty() and not loading:
+		body.add_child(UiKit.label(I18n.t("Hələ oyun yoxdur."), 20, UiKit.DIM))
+	for g in games:
+		body.add_child(_game_row(g))
+	if loading:
+		body.add_child(UiKit.label(I18n.t("Yüklənir…"), 20, UiKit.DIM))
+	if error != "":
+		body.add_child(UiKit.label(error, 20, Color("ff8a80"), true))
+
+
+func _status(g: Dictionary) -> String:
+	if g.status == "lobby":
+		return I18n.t("Oyunçular gözlənilir")
+	if g.status == "over":
+		return I18n.t("Bitib")
+	if g.yourTurn:
+		return "⚔️ " + I18n.t("Sənin növbən!")
+	return I18n.t("Tur {n} · rəqiblər oynayır", {"n": g.get("round", 1)})
+
+
+func _game_row(g: Dictionary) -> Control:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 92)
+	var sb := UiKit.box(UiKit.PANEL, 16, UiKit.GOLD if g.yourTurn else Color(0, 0, 0, 0))
+	if g.yourTurn:
+		sb.set_border_width_all(2)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, sb)
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 12
+	h.offset_right = -12
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 12)
+	b.add_child(h)
+	for s in g.seats:
+		if s.isYou:
+			var fl := Home._flag(s.civId, 64)
+			fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			h.add_child(fl)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var names := PackedStringArray()
+	for s in g.seats:
+		names.append(s.name)
+	for l in [UiKit.label(", ".join(names), 21, UiKit.TEXT, true), UiKit.label(_status(g), 18, UiKit.GOLD if g.yourTurn else UiKit.DIM, g.yourTurn)]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		v.add_child(l)
+	var c := UiKit.label("#" + str(g.code), 18, UiKit.DIM)
+	c.autowrap_mode = TextServer.AUTOWRAP_OFF
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(c)
+	b.pressed.connect(func(): open_game(g))
+	return b
+
+
+func open_game(g: Dictionary) -> void:
+	if g.status == "lobby":
+		Lobby.game_id = g.id
+		App.go("lobby")
+	else:
+		App.open_online(g.id)
+
+
+func _join() -> void:
+	code = _code_edit.text.strip_edges()
+	if code.length() != 6 or not code.is_valid_int():
+		error = I18n.t("Kod 6 rəqəmdir")
+		_build()
+		return
+	Setup.mode = "join"
+	Setup.join_code = code
+	App.go("setup")
