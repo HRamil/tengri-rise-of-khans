@@ -15,7 +15,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DiplomacyModal } from "@/components/DiplomacyModal";
 import { Sheet } from "@/components/Sheet";
 import { ordinalAz, t, t as tr, useLang } from "@/i18n";
-import { buildingName, civKing, civShort, civTitle, engineText, playerName, setMessageState, techNameById, unitName } from "@/i18n/data";
+import { validRuler } from "@/game/rulers";
+import { buildingName, kingOf, civShort, civTitle, engineText, playerName, setMessageState, techNameById, unitName } from "@/i18n/data";
 import { IsoMap } from "@/components/IsoMap";
 import { KingPortrait } from "@/components/KingPortrait";
 import { TechTree } from "@/components/TechTree";
@@ -292,7 +293,7 @@ function roundNotices(s: GameState, me: string): string[] {
     if (!id) return "?";
     if (id === me) return t("Sən");
     const p = s.players.find((pp) => pp.id === id);
-    return p ? `${civShort(p.civId)} (${civKing(p.civId)})` : id;
+    return p ? `${civShort(p.civId)} (${kingOf(p)})` : id;
   };
   const out: string[] = [];
   for (const e of s.lastEvents) {
@@ -334,6 +335,8 @@ function localGame(
             ? params.civ
             : "europeanHuns") as CivId,
         ];
+  // chosen rulers: "ruler" for one player, "rulers" (same order as "civs") on one phone
+  const rulers = (mode === "hotseat" ? params.rulers ?? "" : params.ruler ?? "").split(",").map(validRuler);
   return newGame({
     seed: params.seed ? Number(params.seed) : undefined,
     size: params.size ? Number(params.size) : 16,
@@ -345,6 +348,7 @@ function localGame(
       ...humans.map((c, i) => ({
         civId: c,
         isAI: false,
+        ruler: rulers[i],
         name: humans.length > 1 ? `Oyunçu ${i + 1}` : "Sən", // shown translated by playerName()
       })),
       ...CIV_LIST.filter((c) => !humans.includes(c.id))
@@ -361,6 +365,9 @@ export default function Game() {
     mode?: string;
     civ?: string;
     civs?: string;
+    /** the chosen ruler (0-2); "rulers" = one per civ in "civs" */
+    ruler?: string;
+    rulers?: string;
     seed?: string;
     reveal?: string;
     size?: string;
@@ -944,7 +951,7 @@ export default function Game() {
   const phaseText = phasePlayer
     ? phasePlayer.id === ME
       ? t("Sənin əmrlərin icra olunur")
-      : `${civShort(phasePlayer.civId)} · ${civKing(phasePlayer.civId)} ${phaseEv?.kind === "rebellion" ? "— " + t("üsyan davam edir") : t("hərəkət edir")}`
+      : `${civShort(phasePlayer.civId)} · ${kingOf(phasePlayer)} ${phaseEv?.kind === "rebellion" ? "— " + t("üsyan davam edir") : t("hərəkət edir")}`
     : t("Tur başlayır");
   const coverPlayer = cover
     ? game.players.find((p) => p.id === cover)
@@ -1033,7 +1040,7 @@ export default function Game() {
         {rebel && !replay ? (
           <View style={styles.rebel}>
             <Text style={styles.rebelText}>
-              👑💀 {t("{title} {king} həlak oldu! İmperiya üsyandadır: {n} tur heç nə idarə edə bilməzsən, qazanc yoxdur.", { title: civTitle(realMe.civId), king: civKing(realMe.civId), n: realMe.rebellion })}
+              👑💀 {t("{title} {king} həlak oldu! İmperiya üsyandadır: {n} tur heç nə idarə edə bilməzsən, qazanc yoxdur.", { title: civTitle(realMe.civId), king: kingOf(realMe), n: realMe.rebellion })}
             </Text>
           </View>
         ) : null}
@@ -1336,7 +1343,7 @@ export default function Game() {
               </View>
               <Text style={styles.coverTitle}>{playerName(coverPlayer)}</Text>
               <Text style={styles.coverSub}>
-                {civTitle(coverPlayer.civId)} {civKing(coverPlayer.civId)} ·{" "}
+                {civTitle(coverPlayer.civId)} {kingOf(coverPlayer)} ·{" "}
                 {civShort(coverPlayer.civId)}
               </Text>
               <Text style={styles.coverHint}>

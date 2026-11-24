@@ -155,6 +155,8 @@ export interface Player {
   team?: number;
   /** Online: a person who left can hand their seat to the computer ('bot') and take it back. Missing = 'human'. */
   controlledBy?: 'human' | 'bot';
+  /** Which of the civ's three rulers leads (0, 1, 2 = rulers.ts order). Missing = the civ's default king. */
+  ruler?: number;
 }
 
 /** war = default; peace = no fighting; alliance = no fighting + shared sight + shared victory */
@@ -218,7 +220,36 @@ export type CivId =
   | 'england'
   | 'china'
   | 'mongols'
-  | 'japan';
+  | 'japan'
+  | 'akkoyunlu'
+  | 'karakoyunlu'
+  | 'afshar'
+  | 'ghaznavid'
+  | 'khazar'
+  | 'uyghur'
+  | 'karakhanid'
+  | 'khwarazm'
+  | 'mamluk'
+  | 'hephthalite'
+  | 'eldiguzid'
+  | 'egypt'
+  | 'poland'
+  | 'hungary'
+  | 'ayyubid'
+  | 'byzantium'
+  | 'sassanid'
+  | 'babylon'
+  | 'assyria'
+  | 'hittite'
+  | 'austria'
+  | 'sweden'
+  | 'portugal'
+  | 'netherlands'
+  | 'georgia'
+  | 'zulu'
+  | 'mali'
+  | 'inca'
+  | 'aztec';
 
 export type Order =
   | { kind: 'move'; unitId: string; x: number; y: number }

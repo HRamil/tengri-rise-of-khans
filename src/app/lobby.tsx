@@ -11,7 +11,7 @@ import { fonts, theme } from '@/components/theme';
 import { CIVS } from '@/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES } from '@/game/mapgen';
 import { ordinalAz, t, useLang } from '@/i18n';
-import { civKing, civShort, civTitle } from '@/i18n/data';
+import { kingOf, civShort, civTitle } from '@/i18n/data';
 import { api, subscribe, TURN_TIMES, type GameSummary } from '@/net/api';
 
 /** Waiting room: shows the invite code and who has joined; the host starts the game */
@@ -180,7 +180,7 @@ function SeatRow({ s, host }: { s: GameSummary['seats'][number]; host: boolean }
           {s.name} {s.isYou ? `(${t('sən')})` : ''} {host ? '👑' : ''}
         </Text>
         <Text style={styles.dimLeft}>
-          {civTitle(s.civId)} {civKing(s.civId)} · {civShort(s.civId)}
+          {civTitle(s.civId)} {kingOf(s)} · {civShort(s.civId)}
         </Text>
       </View>
     </View>

@@ -1,6 +1,6 @@
 // Replay lines for the app, in the chosen language (the server never uses this file).
 import { ordinalAz, t } from '@/i18n';
-import { buildingName, civKing, civTitle, engineText, playerName, techNameById, unitName } from '@/i18n/data';
+import { buildingName, kingOf, civTitle, engineText, playerName, techNameById, unitName } from '@/i18n/data';
 import { isFlammable } from './rules';
 import type { GameEvent, GameState, Unit } from './types';
 
@@ -23,7 +23,7 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
   const findUnit = (id: string) => after.units[id] ?? before.units[id] ?? inCargo(after, id) ?? inCargo(before, id);
   const ruler = (id: string) => {
     const p = pl(id);
-    return p ? `${civTitle(p.civId)} ${civKing(p.civId)}` : t('Hökmdar');
+    return p ? `${civTitle(p.civId)} ${kingOf(p)}` : t('Hökmdar');
   };
   const p = pname(e.playerId);
   switch (e.kind) {

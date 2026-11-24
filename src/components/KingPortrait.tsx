@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { Image, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { CIVS } from '@/game/civs';
 import type { CivId } from '@/game/types';
 
 /**
@@ -167,7 +168,7 @@ const LAUREL: [number, number, number][] = [
   [65, 39, 60],
 ];
 
-const LOOKS: Record<CivId, Look> = {
+const LOOKS: Partial<Record<CivId, Look>> = {
   // Atilla — fur kalpak with a gold top, deep-set fierce eyes, long drooping moustache, small beard
   europeanHuns: {
     face: { skin: STEPPE, jaw: 'square', eyes: 'narrow', nose: 'broad', brows: 'fierce', cheekbones: true, age: 1 },
@@ -709,8 +710,36 @@ export const KingPortrait = memo(function KingPortrait({ civ, size = 64 }: { civ
   return <VectorPortrait civ={civ} size={size} />;
 });
 
+/**
+ * Stand-in for states that have no drawing or painted portrait yet: a steppe kalpak and beard
+ * for Turkic states, a gold crown for the others, robe in the state's colour.
+ */
+function plainLook(civ: CivId): Look {
+  const c = CIVS[civ];
+  const robe = c.color;
+  const turk = c.group === 'turk';
+  return {
+    face: { skin: turk ? STEPPE : OLIVE, jaw: 'square', eyes: turk ? 'narrow' : 'round', nose: 'straight', brows: 'thick', cheekbones: turk },
+    robe,
+    robeDark: mixHex(robe, '#000000', 0.35),
+    trim: '#c9a227',
+    beard: <Path d="M38 57 Q39 74 50 76 Q61 74 62 57 Q57 65 50 65 Q43 65 38 57 Z" fill="#2b1d14" />,
+    hat: turk ? (
+      <G>
+        <Path d="M33 40 Q34 18 50 14 Q66 18 67 40 Z" fill={mixHex(robe, '#000000', 0.15)} />
+        <Path d="M30 40 Q50 32 70 40 Q71 45 66 46 Q50 40 34 46 Q29 45 30 40 Z" fill="#6e4f33" />
+      </G>
+    ) : (
+      <G>
+        <Path d="M32 40 L34 22 L41 31 L50 18 L59 31 L66 22 L68 40 Z" fill="#e6b93c" stroke="#a8801f" strokeWidth={1} />
+        <Circle cx={50} cy={33} r={2.4} fill={robe} />
+      </G>
+    ),
+  };
+}
+
 function VectorPortrait({ civ, size }: { civ: CivId; size: number }) {
-  const l = LOOKS[civ];
+  const l = LOOKS[civ] ?? plainLook(civ);
   const id = `kp-${civ}`;
   const f = l.face;
   return (
