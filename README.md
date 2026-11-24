@@ -1,5 +1,5 @@
-# 🐺 Tengri: Rise of Khans
-**Xaqanların Yüksəlişi** — türk xaqanlıqları haqqında telefon üçün strategiya oyunu (React Native + Expo).
+# 🐺 Tengri: War of Khans
+**Xaqanların Savaşı** — türk xaqanlıqları haqqında telefon üçün strategiya oyunu (React Native + Expo).
 
 Polytopia kimi növbəli xanalı xəritə, Age of Empires kimi iqtisadiyyat və tarixi hökmdarlar.
 

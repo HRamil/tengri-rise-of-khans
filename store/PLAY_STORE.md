@@ -19,21 +19,21 @@
    ```
    İmza açarını (keystore) EAS özü yaradır və saxlayır. Build bitəndə `.aab` faylının linki verilir.
 3. **Google Play Console:** https://play.google.com/console — birdəfəlik 25$ ödəniş.
-   - "Create app" → ad: *Tengri: Rise of Khans*, Oyun, Pulsuz
+   - "Create app" → ad: *Tengri: War of Khans*, Oyun, Pulsuz
    - İlk `.aab` faylını **əl ilə** yüklə (Google API ilk yükləməni qəbul etmir): Testing → Closed testing → Create release
 4. **Şəxsi hesab (2023-cü il 13 noyabrdan sonra açılıbsa):** production-dan əvvəl **12 testçi 14 gün ardıcıl** qapalı testdə olmalıdır. Təşkilat (şirkət) hesabında bu şərt yoxdur.
 5. Sonrakı versiyalar: `npx eas-cli@latest submit -p android` (Play Console → Setup → API access → service account açarını `google-play-key.json` kimi layihə qovluğuna qoy; bu fayl git-ə düşmür).
 
 ## Mağaza mətni
 
-**Ad (30):** Tengri: Rise of Khans
+**Ad (30):** Tengri: War of Khans
 
 **Qısa təsvir (80):**
 - AZ: Türk xaqanlıqları və dünya imperiyaları ilə növbəli strategiya oyunu
 - EN: Turn-based strategy with Turkic khaganates and world empires
 
 **Tam təsvir (AZ):**
-Tengri: Xaqanların Yüksəlişi — türk xaqanlıqları və dünya imperiyaları haqqında növbəli strategiya oyunu.
+Tengri: Xaqanların Savaşı — türk xaqanlıqları və dünya imperiyaları haqqında növbəli strategiya oyunu.
 
 • 22 xalq və tarixi hökmdar: Atilla, Mete Xan, Fatih Sultan Mehmet, Şah İsmayıl, Bilgə Xaqan, Alp Arslan, Əmir Teymur, Tomris, İsgəndər, Sezar, Napoleon və başqaları
 • Hər xalqın öz xüsusi əsgəri: Yeniçəri, Qızılbaş, Börü atlısı, Legioner, Samuray...
@@ -44,7 +44,7 @@ Tengri: Xaqanların Yüksəlişi — türk xaqanlıqları və dünya imperiyalar
 • Kompüterə qarşı, bir telefonda 2–8 nəfər və ya dostlarla online
 
 **Full description (EN):**
-Tengri: Rise of Khans is a turn-based strategy game about the Turkic khaganates and the great empires of the world.
+Tengri: War of Khans is a turn-based strategy game about the Turkic khaganates and the great empires of the world.
 
 • 22 civilizations with historical rulers — Attila, Modu Chanyu, Mehmed the Conqueror, Shah Ismail, Bilge Khagan, Alp Arslan, Timur, Tomyris, Alexander, Caesar, Napoleon and more
 • Unique units for every nation: Janissary, Qizilbash, Legionary, Samurai…

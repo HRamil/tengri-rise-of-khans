@@ -1,5 +1,5 @@
 /**
- * Tengri: Rise of Khans — online server.
+ * Tengri: War of Khans — online server.
  *
  * - REST API for accounts, lobbies and orders, WebSocket for "something changed" pings
  * - the game engine from ../src/game runs here: the server is the only one who
@@ -403,7 +403,7 @@ function auth(req: Request, res: Response, next: NextFunction) {
 
 const bad = (res: Response, msg: string, code = 400) => void res.status(code).json({ error: msg });
 
-app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: Rise of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
+app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'Tengri: War of Khans', games: games.size, emailAuth: EMAIL_AUTH || DEV_SHOW_CODE }));
 
 // ---------- accounts: username + e-mail + password, e-mail confirmed by a code ----------
 
@@ -439,12 +439,12 @@ async function sendCode(purpose: Purpose, email: string): Promise<{ error?: stri
   const what = purpose === 'register' ? 'Qeydiyyat kodun' : 'Şifrəni yeniləmək üçün kodun';
   try {
     await mailer!.sendMail({
-      from: `"Tengri: Rise of Khans" <${SMTP.from}>`,
+      from: `"Tengri: War of Khans" <${SMTP.from}>`,
       to: email,
       subject: `Tengri təsdiq kodu: ${code}`,
       text: `Salam!\n\n${what}: ${code}\n\nKod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.`,
       html: `<div style="font-family:sans-serif;max-width:420px;margin:auto;text-align:center">
-        <h2 style="color:#b8860b">🐺 Tengri: Rise of Khans</h2>
+        <h2 style="color:#b8860b">🐺 Tengri: War of Khans</h2>
         <p>${what}:</p>
         <p style="font-size:36px;font-weight:900;letter-spacing:8px">${code}</p>
         <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
@@ -631,9 +631,9 @@ const PAGE = (title: string, body: string) => `<!doctype html><html lang="az"><h
 app.get('/delete-account', (_req, res) => {
   res.type('html').send(
     PAGE(
-      'Hesabı sil — Tengri: Rise of Khans',
-      `<h1>Hesabı sil</h1><p>Tengri: Rise of Khans hesabını və ona aid məlumatları (istifadəçi adı, e-poçt, şifrə) silmək üçün daxil ol. Davam edən online oyunlarda imperiyan kompüterə verilir. Bu əməliyyat geri qaytarılmır.</p>
-<p><i>Delete your Tengri: Rise of Khans account and its data (username, e-mail, password). Running online games are handed to the computer. This cannot be undone.</i></p>
+      'Hesabı sil — Tengri: War of Khans',
+      `<h1>Hesabı sil</h1><p>Tengri: War of Khans hesabını və ona aid məlumatları (istifadəçi adı, e-poçt, şifrə) silmək üçün daxil ol. Davam edən online oyunlarda imperiyan kompüterə verilir. Bu əməliyyat geri qaytarılmır.</p>
+<p><i>Delete your Tengri: War of Khans account and its data (username, e-mail, password). Running online games are handed to the computer. This cannot be undone.</i></p>
 <form id="f"><input name="login" placeholder="İstifadəçi adı və ya e-poçt" required><input name="password" type="password" placeholder="Şifrə" required><button>Hesabı həmişəlik sil</button></form><div id="msg"></div>
 <script>document.getElementById('f').onsubmit=async(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const r=await fetch(location.pathname.replace(/delete-account$/,'api/auth/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?'Hesab silindi. / Account deleted.':(j.error||'Xəta');};</script>`,
     ),
@@ -643,7 +643,7 @@ app.get('/delete-account', (_req, res) => {
 app.get('/privacy', (_req, res) => {
   res.type('html').send(
     PAGE(
-      'Məxfilik siyasəti — Tengri: Rise of Khans',
+      'Məxfilik siyasəti — Tengri: War of Khans',
       `<h1>Məxfilik siyasəti</h1><p>Son yenilənmə: 18 noyabr 2026</p>
 <h2>Hansı məlumatları toplayırıq</h2><p>Kompüterə qarşı və bir telefonda oynamaq üçün heç bir məlumat toplanmır, oyun cihazında qalır. Online oyun üçün hesab yaradanda istifadəçi adı, e-poçt ünvanı və şifrə (yalnız şifrələnmiş heş kimi) saxlanılır. Online oyunların vəziyyəti və göndərdiyin əmrlər serverdə saxlanılır.</p>
 <h2>Nə üçün istifadə edirik</h2><p>E-poçt yalnız hesabı təsdiqləmək və şifrəni bərpa etmək üçün kod göndərməyə istifadə olunur. Məlumatlar satılmır, reklam üçün istifadə olunmur və üçüncü tərəflərə verilmir.</p>

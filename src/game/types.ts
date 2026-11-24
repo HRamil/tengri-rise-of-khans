@@ -1,4 +1,4 @@
-// Tengri: Rise of Khans — core game types
+// Tengri: War of Khans — core game types
 
 export type Terrain = 'field' | 'forest' | 'mountain' | 'water' | 'ocean';
 export type TileResource = 'fruit' | 'animal' | 'fish' | 'gold' | 'pearl';

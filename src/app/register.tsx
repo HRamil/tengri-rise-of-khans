@@ -114,7 +114,7 @@ export default function Register() {
           <Pressable onLongPress={() => setShowServer((v) => !v)} delayLongPress={1500}>
             <Text style={styles.title}>Tengri</Text>
           </Pressable>
-          <Text style={styles.subtitle}>{t("Xaqanların Yüksəlişi")}</Text>
+          <Text style={styles.subtitle}>{t("Xaqanların Savaşı")}</Text>
 
           <View style={styles.card}>
             {mode === 'login' || mode === 'signup' ? (

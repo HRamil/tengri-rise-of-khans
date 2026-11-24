@@ -81,7 +81,7 @@ export default function Menu() {
       <View style={styles.center}>
         <Emblem size={128} />
         <Text style={styles.title}>Tengri</Text>
-        <Text style={styles.subtitle}>{t('Xaqanların Yüksəlişi')}</Text>
+        <Text style={styles.subtitle}>{t('Xaqanların Savaşı')}</Text>
         <View style={styles.menu}>
           {savedHuman ? (
             <Pressable

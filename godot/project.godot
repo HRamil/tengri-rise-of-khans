@@ -1,11 +1,11 @@
-; Tengri: Rise of Khans — Godot 4 client (3D map, camera, units, effects).
+; Tengri: War of Khans — Godot 4 client (3D map, camera, units, effects).
 ; Compatibility renderer (OpenGL ES 3 / WebGL 2): one path for weak Android phones, Windows and the web.
 
 config_version=5
 
 [application]
 
-config/name="Tengri: Rise of Khans"
+config/name="Tengri: War of Khans"
 config/description="Turn-based tile strategy (Polytopia-like rules) with a 3D map."
 run/main_scene="res://scenes/home.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

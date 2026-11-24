@@ -38,7 +38,7 @@ func _build() -> void:
 	var name := UiKit.title("Tengri", 72)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name)
-	var sub := UiKit.label(I18n.t("Xaqanların Yüksəlişi"), 26, UiKit.TEXT)
+	var sub := UiKit.label(I18n.t("Xaqanların Savaşı"), 26, UiKit.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var gap := Control.new()

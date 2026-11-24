@@ -2,7 +2,7 @@
   "name": "tengri-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Online server for Tengri: Rise of Khans",
+  "description": "Online server for Tengri: War of Khans",
   "type": "module",
   "scripts": {
     "start": "tsx index.ts",
