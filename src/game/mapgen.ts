@@ -4,6 +4,7 @@ import { CIVS } from './civs';
 import { drawTurnOrder, seededPick, type LotPick } from './order';
 import { claimTerritory, dist, rand, tileAt, updateExplored } from './rules';
 import type { CivId, Difficulty, GameState, MapType, Player, Tile, WinMode } from './types';
+import game from '../../shared/game.json';
 
 export interface MapSize {
   id: string;
@@ -14,45 +15,24 @@ export interface MapSize {
 }
 
 /** Five map sizes (side × side tiles) */
-export const MAP_SIZES: MapSize[] = [
-  { id: 'small', name: 'Kiçik', size: 12, maxRivals: 3, defaultRivals: 1 },
-  { id: 'medium', name: 'Orta', size: 16, maxRivals: 5, defaultRivals: 3 },
-  { id: 'large', name: 'Böyük', size: 20, maxRivals: 7, defaultRivals: 4 },
-  { id: 'huge', name: 'Nəhəng', size: 26, maxRivals: 11, defaultRivals: 6 },
-  { id: 'massive', name: 'Massiv', size: 32, maxRivals: 15, defaultRivals: 8 },
-];
+export const MAP_SIZES = game.mapSizes as MapSize[];
 
 /** Polytopia-like map types: from almost all land to almost all water */
-export const MAP_TYPES: { id: MapType; name: string; text: string }[] = [
-  { id: 'drylands', name: 'Quraqlıq', text: 'Demək olar hamısı quru, az su' },
-  { id: 'lakes', name: 'Göllər', text: 'Böyük quru, içində göllər' },
-  { id: 'pangea', name: 'Pangeya', text: 'Bir böyük qitə, ətrafı dəniz' },
-  { id: 'continents', name: 'Qitələr', text: 'Bir neçə qitə, aralarında dəniz' },
-  { id: 'archipelago', name: 'Arxipelaq', text: 'Çoxlu orta adalar — gəmi lazımdır' },
-  { id: 'waterWorld', name: 'Su dünyası', text: 'Kiçik adalar, hər yer su' },
-];
+export const MAP_TYPES = game.mapTypes as { id: MapType; name: string; text: string }[];
 
 /** How a game is won */
-export const WIN_MODES: { id: WinMode; name: string; text: string }[] = [
-  { id: 'score', name: 'Xal limiti', text: 'Xal limitinə ilk çatan qalib gəlir (ya da hamını fəth edən)' },
-  { id: 'conquest', name: 'Fəth', text: 'Bütün rəqib şəhərləri alan qalib gəlir' },
-];
-export const SCORE_LIMITS = [3000, 5000, 8000, 12000];
+export const WIN_MODES = game.winModes as { id: WinMode; name: string; text: string }[];
+export const SCORE_LIMITS = game.scoreLimits;
 
 /**
  * Computer rivals' strength. The computer never cheats with what it sees;
  * it gets more (or less) income and plays more (or less) boldly.
  */
-export const DIFFICULTIES: { id: Difficulty; name: string; text: string; income: number; start: { food: number; wood: number; stone: number; gold: number } }[] = [
-  { id: 'easy', name: 'Asan', text: 'Kompüter az qazanır, ehtiyatla döyüşür və sülhə tez razı olur', income: 0.55, start: { food: 0, wood: 0, stone: 0, gold: 0 } },
-  { id: 'normal', name: 'Normal', text: 'Kompüter səninlə eyni şərtlərdə oynayır', income: 1, start: { food: 0, wood: 0, stone: 0, gold: 0 } },
-  { id: 'hard', name: 'Çətin', text: 'Kompüter 30% çox qazanır, əlavə resursla başlayır və cəsarətlə hücum edir', income: 1.3, start: { food: 4, wood: 3, stone: 1, gold: 4 } },
-  { id: 'khagan', name: 'Xaqan', text: 'Kompüter 50% çox qazanır, böyük ehtiyatla başlayır, aqressiv oynayır və asan barışmır', income: 1.5, start: { food: 6, wood: 4, stone: 2, gold: 6 } },
-];
+export const DIFFICULTIES = game.difficulties as { id: Difficulty; name: string; text: string; income: number; start: { food: number; wood: number; stone: number; gold: number } }[];
 export const difficultyOf = (s: Pick<GameState, 'difficulty'>) => DIFFICULTIES.find((d) => d.id === (s.difficulty ?? 'normal')) ?? DIFFICULTIES[1];
-export const DEFAULT_SCORE_LIMIT = 5000;
+export const DEFAULT_SCORE_LIMIT = game.defaultScoreLimit;
 /** Safety net so a game can't go on forever */
-export const MAX_ROUNDS_OPEN = 200;
+export const MAX_ROUNDS_OPEN = game.maxRoundsOpen;
 
 export interface NewGameOptions {
   seed?: number;

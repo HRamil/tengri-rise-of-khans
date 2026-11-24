@@ -1,0 +1,459 @@
+{
+ "base": {
+  "warrior": {
+   "hp": 10,
+   "attack": 2,
+   "defense": 2,
+   "move": 1,
+   "range": 1
+  },
+  "spearman": {
+   "hp": 10,
+   "attack": 1,
+   "defense": 2,
+   "move": 1,
+   "range": 1
+  },
+  "archer": {
+   "hp": 10,
+   "attack": 2,
+   "defense": 1,
+   "move": 1,
+   "range": 2
+  },
+  "rider": {
+   "hp": 10,
+   "attack": 2,
+   "defense": 1,
+   "move": 2,
+   "range": 1
+  },
+  "horseArcher": {
+   "hp": 10,
+   "attack": 2,
+   "defense": 1,
+   "move": 2,
+   "range": 2
+  },
+  "catapult": {
+   "hp": 8,
+   "attack": 4,
+   "defense": 0,
+   "move": 1,
+   "range": 3
+  },
+  "boat": {
+   "hp": 6,
+   "attack": 1,
+   "defense": 1,
+   "move": 3,
+   "range": 1,
+   "naval": true
+  },
+  "ship": {
+   "hp": 10,
+   "attack": 2,
+   "defense": 2,
+   "move": 2,
+   "range": 2,
+   "naval": true
+  },
+  "bigShip": {
+   "hp": 16,
+   "attack": 3,
+   "defense": 3,
+   "move": 2,
+   "range": 2,
+   "naval": true
+  },
+  "janissary": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 2,
+   "move": 1,
+   "range": 2
+  },
+  "qizilbash": {
+   "hp": 11,
+   "attack": 3,
+   "defense": 2,
+   "move": 2,
+   "range": 1
+  },
+  "boru": {
+   "hp": 14,
+   "attack": 3,
+   "defense": 3,
+   "move": 2,
+   "range": 1
+  },
+  "ghulam": {
+   "hp": 13,
+   "attack": 3,
+   "defense": 3,
+   "move": 2,
+   "range": 1
+  },
+  "elephant": {
+   "hp": 18,
+   "attack": 4,
+   "defense": 2,
+   "move": 1,
+   "range": 1
+  },
+  "kipchak": {
+   "hp": 11,
+   "attack": 3,
+   "defense": 1,
+   "move": 3,
+   "range": 1
+  },
+  "legionary": {
+   "hp": 12,
+   "attack": 2,
+   "defense": 3,
+   "move": 1,
+   "range": 1
+  },
+  "guard": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 2,
+   "move": 1,
+   "range": 2
+  },
+  "phalanx": {
+   "hp": 12,
+   "attack": 2,
+   "defense": 3,
+   "move": 1,
+   "range": 1
+  },
+  "immortal": {
+   "hp": 12,
+   "attack": 2,
+   "defense": 2,
+   "move": 1,
+   "range": 2
+  },
+  "sakaArcher": {
+   "hp": 11,
+   "attack": 3,
+   "defense": 1,
+   "move": 2,
+   "range": 2
+  },
+  "cossack": {
+   "hp": 11,
+   "attack": 3,
+   "defense": 1,
+   "move": 2,
+   "range": 1
+  },
+  "conquistador": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 2,
+   "move": 2,
+   "range": 1
+  },
+  "lancer": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 1,
+   "move": 2,
+   "range": 1
+  },
+  "teppo": {
+   "hp": 10,
+   "attack": 3,
+   "defense": 1,
+   "move": 1,
+   "range": 2
+  },
+  "grenadier": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 3,
+   "move": 1,
+   "range": 1
+  },
+  "bargir": {
+   "hp": 9,
+   "attack": 2,
+   "defense": 1,
+   "move": 3,
+   "range": 1
+  },
+  "longbowman": {
+   "hp": 10,
+   "attack": 3,
+   "defense": 1,
+   "move": 1,
+   "range": 3
+  },
+  "chukonu": {
+   "hp": 10,
+   "attack": 3,
+   "defense": 1,
+   "move": 1,
+   "range": 2
+  },
+  "keshik": {
+   "hp": 12,
+   "attack": 3,
+   "defense": 2,
+   "move": 3,
+   "range": 2
+  },
+  "samurai": {
+   "hp": 13,
+   "attack": 4,
+   "defense": 2,
+   "move": 1,
+   "range": 1
+  },
+  "king": {
+   "hp": 20,
+   "attack": 3,
+   "defense": 3,
+   "move": 1,
+   "range": 1
+  },
+  "commander": {
+   "hp": 30,
+   "attack": 4,
+   "defense": 3,
+   "move": 1,
+   "range": 1
+  }
+ },
+ "names": {
+  "warrior": "Piyada",
+  "spearman": "Nizəçi",
+  "archer": "Oxçu",
+  "rider": "Atlı",
+  "horseArcher": "Atlı oxçu",
+  "catapult": "Mancanaq / Top",
+  "boat": "Kiçik qayıq",
+  "ship": "Döyüş gəmisi",
+  "bigShip": "Böyük gəmi",
+  "janissary": "Yeniçəri",
+  "qizilbash": "Qızılbaş",
+  "boru": "Börü atlısı",
+  "ghulam": "Qulam",
+  "lancer": "Nizəli atlı",
+  "teppo": "Teppo tüfəngçisi",
+  "elephant": "Döyüş fili",
+  "kipchak": "Qıpçaq atlısı",
+  "legionary": "Legioner",
+  "guard": "İmperator qvardiyası",
+  "phalanx": "Falanqa",
+  "immortal": "Ölümsüzlər",
+  "sakaArcher": "Saka atlı oxçusu",
+  "cossack": "Kazak",
+  "conquistador": "Konkistador",
+  "grenadier": "Qrenadir",
+  "bargir": "Bargir atlısı",
+  "longbowman": "Uzun yaylı oxçu",
+  "chukonu": "Çukonu arbaletçisi",
+  "keshik": "Keşik",
+  "samurai": "Samuray",
+  "king": "Hökmdar",
+  "commander": "Sərkərdə"
+ },
+ "cost": {
+  "warrior": {
+   "food": 2
+  },
+  "spearman": {
+   "food": 2,
+   "wood": 1
+  },
+  "archer": {
+   "food": 2,
+   "wood": 2
+  },
+  "rider": {
+   "food": 3,
+   "gold": 1
+  },
+  "horseArcher": {
+   "food": 3,
+   "wood": 1,
+   "gold": 2
+  },
+  "catapult": {
+   "wood": 4,
+   "stone": 2,
+   "gold": 2
+  },
+  "boat": {
+   "wood": 3
+  },
+  "ship": {
+   "wood": 5,
+   "gold": 2
+  },
+  "bigShip": {
+   "wood": 8,
+   "gold": 4
+  },
+  "janissary": {
+   "food": 3,
+   "gold": 3
+  },
+  "teppo": {
+   "food": 2,
+   "wood": 1,
+   "gold": 2
+  },
+  "qizilbash": {
+   "food": 3,
+   "gold": 3
+  },
+  "boru": {
+   "food": 3,
+   "stone": 1,
+   "gold": 3
+  },
+  "ghulam": {
+   "food": 3,
+   "gold": 3
+  },
+  "elephant": {
+   "food": 4,
+   "gold": 3
+  },
+  "kipchak": {
+   "food": 3,
+   "gold": 2
+  },
+  "legionary": {
+   "food": 3,
+   "gold": 2
+  },
+  "guard": {
+   "food": 3,
+   "gold": 3
+  },
+  "phalanx": {
+   "food": 3,
+   "gold": 2
+  },
+  "immortal": {
+   "food": 3,
+   "gold": 2
+  },
+  "sakaArcher": {
+   "food": 3,
+   "gold": 2
+  },
+  "cossack": {
+   "food": 3,
+   "gold": 2
+  },
+  "conquistador": {
+   "food": 3,
+   "gold": 3
+  },
+  "lancer": {
+   "food": 3,
+   "stone": 1,
+   "gold": 2
+  },
+  "grenadier": {
+   "food": 3,
+   "gold": 3
+  },
+  "bargir": {
+   "food": 2,
+   "gold": 1
+  },
+  "longbowman": {
+   "food": 2,
+   "wood": 2,
+   "gold": 1
+  },
+  "chukonu": {
+   "food": 2,
+   "wood": 2,
+   "gold": 1
+  },
+  "keshik": {
+   "food": 3,
+   "gold": 3
+  },
+  "samurai": {
+   "food": 3,
+   "gold": 3
+  },
+  "king": {},
+  "commander": {}
+ },
+ "cavalry": [
+  "rider",
+  "horseArcher",
+  "qizilbash",
+  "boru",
+  "ghulam",
+  "kipchak",
+  "elephant",
+  "sakaArcher",
+  "cossack",
+  "conquistador",
+  "bargir",
+  "keshik",
+  "lancer"
+ ],
+ "meleeCavalry": [
+  "rider",
+  "qizilbash",
+  "boru",
+  "ghulam",
+  "kipchak",
+  "cossack",
+  "conquistador",
+  "bargir",
+  "lancer"
+ ],
+ "lancers": [
+  "lancer",
+  "boru",
+  "qizilbash",
+  "ghulam",
+  "cossack",
+  "conquistador"
+ ],
+ "cargo": {
+  "boat": 1,
+  "ship": 2,
+  "bigShip": 3
+ },
+ "shipPortLevel": {
+  "boat": 1,
+  "ship": 2,
+  "bigShip": 3
+ },
+ "shipUpgrade": {
+  "boat": {
+   "to": "ship",
+   "cost": {
+    "wood": 3,
+    "gold": 2
+   },
+   "tech": "sailing"
+  },
+  "ship": {
+   "to": "bigShip",
+   "cost": {
+    "wood": 4,
+    "gold": 2
+   },
+   "tech": "navigation"
+  }
+ },
+ "villagerCost": {
+  "food": 2
+ }
+}

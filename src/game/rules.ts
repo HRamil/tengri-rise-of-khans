@@ -13,124 +13,40 @@ import type {
   UnitStats,
   UnitType,
 } from './types';
+import buildings from '../../shared/buildings.json';
+import game from '../../shared/game.json';
+import units from '../../shared/units.json';
 
 // ---------- costs ----------
 
-export const UNIT_COST: Record<UnitType, Partial<Resources>> = {
-  warrior: { food: 2 },
-  spearman: { food: 2, wood: 1 },
-  archer: { food: 2, wood: 2 },
-  rider: { food: 3, gold: 1 },
-  horseArcher: { food: 3, wood: 1, gold: 2 },
-  catapult: { wood: 4, stone: 2, gold: 2 },
-  boat: { wood: 3 },
-  ship: { wood: 5, gold: 2 },
-  bigShip: { wood: 8, gold: 4 },
-  janissary: { food: 3, gold: 3 },
-  teppo: { food: 2, wood: 1, gold: 2 },
-  qizilbash: { food: 3, gold: 3 },
-  boru: { food: 3, stone: 1, gold: 3 },
-  ghulam: { food: 3, gold: 3 },
-  elephant: { food: 4, gold: 3 },
-  kipchak: { food: 3, gold: 2 },
-  legionary: { food: 3, gold: 2 },
-  guard: { food: 3, gold: 3 },
-  phalanx: { food: 3, gold: 2 },
-  immortal: { food: 3, gold: 2 },
-  sakaArcher: { food: 3, gold: 2 },
-  cossack: { food: 3, gold: 2 },
-  conquistador: { food: 3, gold: 3 },
-  lancer: { food: 3, stone: 1, gold: 2 },
-  grenadier: { food: 3, gold: 3 },
-  bargir: { food: 2, gold: 1 },
-  longbowman: { food: 2, wood: 2, gold: 1 },
-  chukonu: { food: 2, wood: 2, gold: 1 },
-  keshik: { food: 3, gold: 3 },
-  samurai: { food: 3, gold: 3 },
-  king: {},
-  commander: {},
-};
+export const UNIT_COST = units.cost as Record<UnitType, Partial<Resources>>;
 
-export const BUILDING_COST: Record<BuildingType, Partial<Resources>> = {
-  hunter: { wood: 1 },
-  gatherer: { wood: 1 },
-  farm: { wood: 2 },
-  lumber: { food: 2 },
-  quarry: { wood: 3 },
-  goldmine: { wood: 3, stone: 2 },
-  fishery: { wood: 2 },
-  port: { wood: 3 },
-  road: { wood: 1 },
-  walls: { stone: 5, wood: 2 },
-  market: { wood: 3, stone: 2 },
-};
+export const BUILDING_COST = buildings.cost as Record<BuildingType, Partial<Resources>>;
 
-export const BUILDING_NAMES: Record<BuildingType, string> = {
-  hunter: 'Ovçu daxması',
-  gatherer: 'Meyvə bağı',
-  farm: 'Tarla',
-  lumber: 'Odunçu',
-  quarry: 'Daş ocağı',
-  goldmine: 'Qızıl mədəni',
-  fishery: 'Balıqçılıq',
-  port: 'Liman',
-  road: 'Yol',
-  walls: 'Divar',
-  market: 'Bazar',
-};
+export const BUILDING_NAMES = buildings.names as Record<BuildingType, string>;
 
 export type Workplace = 'hunter' | 'gatherer' | 'farm' | 'lumber' | 'quarry' | 'goldmine' | 'fishery';
-export const MAX_BUILDING_LEVEL = 3;
+export const MAX_BUILDING_LEVEL = buildings.maxLevel;
 
 /** Tech that opens level 2 and level 3 of each building */
-export const LEVEL_TECH: Record<Workplace, [string, string]> = {
-  farm: ['irrigation', 'plough'],
-  gatherer: ['orchard', 'irrigation'],
-  hunter: ['traps', 'hounds'],
-  fishery: ['nets', 'seaFishing'],
-  lumber: ['saw', 'workshop'],
-  quarry: ['masonry', 'ironTools'],
-  goldmine: ['deepShaft', 'mint'],
-};
+export const LEVEL_TECH = buildings.levelTech as Record<Workplace, [string, string]>;
 
 /** What a worked building yields per round at level 1, 2, 3 */
-export const LEVEL_YIELD: Record<Workplace, [Partial<Resources>, Partial<Resources>, Partial<Resources>]> = {
-  farm: [{ food: 2 }, { food: 3 }, { food: 5 }],
-  gatherer: [{ food: 1 }, { food: 2 }, { food: 3 }],
-  hunter: [{ food: 2 }, { food: 3 }, { food: 4 }],
-  fishery: [{ food: 2 }, { food: 3 }, { food: 4 }],
-  lumber: [{ wood: 2 }, { wood: 3 }, { wood: 4 }],
-  quarry: [{ stone: 2 }, { stone: 3 }, { stone: 4 }],
-  goldmine: [{ gold: 3 }, { gold: 4 }, { gold: 6 }],
-};
+export const LEVEL_YIELD = buildings.levelYield as Record<Workplace, [Partial<Resources>, Partial<Resources>, Partial<Resources>]>;
 
 /** Price of raising a building to level 2 and to level 3 */
-export const UPGRADE_COST: Record<Workplace, [Partial<Resources>, Partial<Resources>]> = {
-  farm: [{ wood: 3 }, { wood: 3, stone: 2 }],
-  gatherer: [{ wood: 2 }, { wood: 2, stone: 1 }],
-  hunter: [{ wood: 2 }, { wood: 2, stone: 1 }],
-  fishery: [{ wood: 3 }, { wood: 3, stone: 2 }],
-  lumber: [{ food: 3 }, { food: 3, stone: 2 }],
-  quarry: [{ wood: 4 }, { wood: 4, gold: 2 }],
-  goldmine: [{ wood: 4, stone: 3 }, { wood: 4, stone: 4, gold: 2 }],
-};
+export const UPGRADE_COST = buildings.upgradeCost as Record<Workplace, [Partial<Resources>, Partial<Resources>]>;
 
 // ---------- ports: 3 levels (Körpü, Liman, Tərsanə) ----------
 
 /** Tech that opens port level 2 (Liman) and level 3 (Tərsanə); level 1 (Körpü) comes with Balıqçılıq */
-export const PORT_LEVEL_TECH: [string, string] = ['sailing', 'navigation'];
+export const PORT_LEVEL_TECH = buildings.portLevelTech as [string, string];
 /** Price of raising a port to level 2 and to level 3 */
-export const PORT_UPGRADE_COST: [Partial<Resources>, Partial<Resources>] = [
-  { wood: 3, stone: 1 },
-  { wood: 4, stone: 2, gold: 2 },
-];
+export const PORT_UPGRADE_COST = buildings.portUpgradeCost as [Partial<Resources>, Partial<Resources>];
 /** The port level a ship needs to be built (and upgraded) */
-export const SHIP_PORT_LEVEL: Partial<Record<UnitType, number>> = { boat: 1, ship: 2, bigShip: 3 };
+export const SHIP_PORT_LEVEL = units.shipPortLevel as Partial<Record<UnitType, number>>;
 /** Upgrading a ship in its port: boat -> ship, ship -> bigShip */
-export const SHIP_UPGRADE: Partial<Record<UnitType, { to: UnitType; cost: Partial<Resources>; tech: string }>> = {
-  boat: { to: 'ship', cost: { wood: 3, gold: 2 }, tech: 'sailing' },
-  ship: { to: 'bigShip', cost: { wood: 4, gold: 2 }, tech: 'navigation' },
-};
+export const SHIP_UPGRADE = units.shipUpgrade as Partial<Record<UnitType, { to: UnitType; cost: Partial<Resources>; tech: string }>>;
 
 export function portLevel(t: Tile | undefined): number {
   return t?.building?.type === 'port' ? Math.min(MAX_BUILDING_LEVEL, Math.max(1, t.building.level ?? 1)) : 0;
@@ -214,8 +130,8 @@ export function upgradeBlocker(p: Player, t: Tile): string | undefined {
 }
 
 /** Turns a farm needs to grow before the first harvest */
-export const FARM_GROW_TURNS = 2;
-export const REBELLION_ROUNDS = 3;
+export const FARM_GROW_TURNS = game.numbers.farmGrowTurns;
+export const REBELLION_ROUNDS = game.numbers.rebellionRounds;
 
 /** Rounds of rebellion after the king dies (Qurultay and Yasa shorten it) */
 export function rebellionRounds(p: Player): number {
@@ -223,10 +139,10 @@ export function rebellionRounds(p: Player): number {
   const extra = p.civId === 'safavid' ? 1 : p.civId === 'macedon' ? 2 : 0;
   return Math.max(1, REBELLION_ROUNDS + extra - (p.techs.includes('kurultai') ? 1 : 0) - (p.techs.includes('yasa') ? 1 : 0));
 }
-export const COMMANDER_LEVEL = 4;
+export const COMMANDER_LEVEL = game.numbers.commanderLevel;
 
 /** How many soldiers each ship size carries */
-export const CARGO: Partial<Record<UnitType, number>> = { boat: 1, ship: 2, bigShip: 3 };
+export const CARGO = units.cargo as Partial<Record<UnitType, number>>;
 
 export function isNaval(type: UnitType): boolean {
   return !!BASE_UNITS[type].naval;
@@ -594,7 +510,7 @@ export function availableTechs(p: Player): string[] {
  * There are usually more buildings than villagers, so you choose which ones work.
  * The king and commanders don't count.
  */
-export const VILLAGER_COST: Partial<Resources> = { food: 2 };
+export const VILLAGER_COST = units.villagerCost as Partial<Resources>;
 
 /** Room one city gives — the same number for villagers and for soldiers */
 export function cityRoom(c: City): number {
@@ -784,10 +700,10 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
 
 // ---------- combat (Polytopia formula) ----------
 
-export const CAVALRY: UnitType[] = ['rider', 'horseArcher', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'elephant', 'sakaArcher', 'cossack', 'conquistador', 'bargir', 'keshik', 'lancer'];
-const MELEE_CAVALRY: UnitType[] = ['rider', 'qizilbash', 'boru', 'ghulam', 'kipchak', 'cossack', 'conquistador', 'bargir', 'lancer'];
+export const CAVALRY = units.cavalry as UnitType[];
+export const MELEE_CAVALRY = units.meleeCavalry as UnitType[];
 /** Lance cavalry: the charge (×1.5 on open field after moving this turn). Makedoniya's riders are Hetayrs. */
-export const LANCERS: UnitType[] = ['lancer', 'boru', 'qizilbash', 'ghulam', 'cossack', 'conquistador'];
+export const LANCERS = units.lancers as UnitType[];
 
 export function isLancer(s: GameState, u: Unit): boolean {
   return LANCERS.includes(u.type) || (u.type === 'rider' && player(s, u.owner).civId === 'macedon');
@@ -958,7 +874,7 @@ export function strongestCity(s: GameState, pid: string): City | undefined {
 }
 
 /** Gold a city earns each round while a road joins it to its capital */
-export const ROAD_LINK_GOLD = 1;
+export const ROAD_LINK_GOLD = game.numbers.roadLinkGold;
 
 export function connectedToCapital(s: GameState, c: City): boolean {
   if (!c.owner) return false;
@@ -1096,7 +1012,7 @@ export function marketsOf(s: GameState, pid: string): Tile[] {
 }
 
 /** At a market: give 3, get 1 */
-export const EXCHANGE_RATE = 3;
+export const EXCHANGE_RATE = game.numbers.exchangeRate;
 
 /** Səfəvi trade houses: give 2, get 1 */
 export function exchangeRate(p: Pick<Player, 'civId'>): number {
@@ -1104,9 +1020,9 @@ export function exchangeRate(p: Pick<Player, 'civId'>): number {
 }
 
 /** Gold a caravan brings to each end of a road between two markets */
-export const CARAVAN_GOLD = 2;
+export const CARAVAN_GOLD = game.numbers.caravanGold;
 /** A market earns from at most this many partners */
-export const CARAVAN_MAX = 3;
+export const CARAVAN_MAX = game.numbers.caravanMax;
 
 /**
  * Caravans: markets joined by roads (city squares count as road) through your own or your
@@ -1156,7 +1072,7 @@ export function caravanGold(s: GameState, pid: string): number {
 }
 
 /** Gold a ship earns each round while it holds a pearl bed */
-export const PEARL_GOLD = 2;
+export const PEARL_GOLD = game.numbers.pearlGold;
 
 export function pearlGold(s: GameState, pid: string): number {
   // pearls only count in open water: a bed next to land (older saves) pays nothing

@@ -10,6 +10,8 @@
   },
   "exclude": [
     "server",
-    "scripts/i18n-check.ts"
+    "scripts/i18n-check.ts",
+    "scripts/engine-fingerprint.ts",
+    "scripts/sync-shared.ts"
   ]
 }

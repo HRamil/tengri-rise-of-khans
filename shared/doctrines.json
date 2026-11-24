@@ -1,0 +1,398 @@
+{
+ "europeanHuns": {
+  "az": [
+   "Talan: basqınlar ×1.5 zərər və hər basqın +2 qızıl",
+   "Divar +1 daş"
+  ],
+  "en": [
+   "Plunder: raids deal ×1.5 damage and give +2 gold each",
+   "Walls cost +1 stone"
+  ],
+  "ru": [
+   "Грабёж: набеги наносят ×1,5 урона и дают +2 золота",
+   "Стены дороже на 1 камень"
+  ],
+  "tr": [
+   "Yağma: akınlar ×1,5 hasar verir ve her akın +2 altın",
+   "Sur +1 taş"
+  ]
+ },
+ "greatHuns": {
+  "az": [
+   "Atlı oxçu atəşdən sonra hələ yeriyə bilər",
+   "Piyada +1 yemək"
+  ],
+  "en": [
+   "Horse archers can still ride after shooting",
+   "Foot soldiers cost +1 food"
+  ],
+  "ru": [
+   "Конные лучники могут двигаться после выстрела",
+   "Пехота дороже на 1 еду"
+  ],
+  "tr": [
+   "Atlı okçu ateşten sonra hâlâ yürüyebilir",
+   "Piyade +1 yiyecek"
+  ]
+ },
+ "gokturk": {
+  "az": [
+   "Atlılar yolsuz da dağa çıxır",
+   "Dəniz araşdırmaları +20%"
+  ],
+  "en": [
+   "Riders climb mountains without a road",
+   "Sea research +20%"
+  ],
+  "ru": [
+   "Всадники поднимаются в горы без дороги",
+   "Морские исследования +20%"
+  ],
+  "tr": [
+   "Atlılar yolsuz da dağa çıkar",
+   "Deniz araştırmaları +%20"
+  ]
+ },
+ "seljuk": {
+  "az": [
+   "Atlılar düşmən torpağında +1 hərəkət",
+   "Divarlar zəif (×2.5)"
+  ],
+  "en": [
+   "Riders +1 move in enemy land",
+   "Weaker walls (×2.5)"
+  ],
+  "ru": [
+   "Всадники +1 ход на вражеской земле",
+   "Слабые стены (×2,5)"
+  ],
+  "tr": [
+   "Atlılar düşman toprağında +1 hareket",
+   "Surlar zayıf (×2,5)"
+  ]
+ },
+ "ottoman": {
+  "az": [
+   "Alınan şəhərin tikililəri işləməyə davam edir",
+   "Atlılar +1 yemək"
+  ],
+  "en": [
+   "A captured city's buildings keep working",
+   "Riders cost +1 food"
+  ],
+  "ru": [
+   "Постройки захваченного города продолжают работать",
+   "Всадники дороже на 1 еду"
+  ],
+  "tr": [
+   "Alınan şehrin yapıları çalışmaya devam eder",
+   "Atlılar +1 yiyecek"
+  ]
+ },
+ "safavid": {
+  "az": [
+   "Bazarda 2 ver → 1 al",
+   "Üsyan 1 raund uzun"
+  ],
+  "en": [
+   "Market: give 2 → get 1",
+   "Rebellion lasts 1 round longer"
+  ],
+  "ru": [
+   "Рынок: отдай 2 → получи 1",
+   "Мятеж длится на 1 раунд дольше"
+  ],
+  "tr": [
+   "Pazarda 2 ver → 1 al",
+   "İsyan 1 tur uzun"
+  ]
+ },
+ "timurid": {
+  "az": [
+   "Şəhər alanda 5 qızıl qənimət",
+   "Sülh təklifləri 1 raund gec çatır"
+  ],
+  "en": [
+   "5 gold loot for each city taken",
+   "Peace offers arrive 1 round late"
+  ],
+  "ru": [
+   "5 золота добычи за каждый взятый город",
+   "Мирные предложения приходят на 1 раунд позже"
+  ],
+  "tr": [
+   "Şehir alınca 5 altın ganimet",
+   "Barış teklifleri 1 tur geç ulaşır"
+  ]
+ },
+ "goldenHorde": {
+  "az": [
+   "Sülhdə alınan qızıl xərac +50%",
+   "Tikili böyütmək +1 odun"
+  ],
+  "en": [
+   "Gold tribute received in a peace +50%",
+   "Building upgrades +1 wood"
+  ],
+  "ru": [
+   "Золотая дань при мире +50%",
+   "Улучшение построек +1 дерево"
+  ],
+  "tr": [
+   "Barışta alınan altın haraç +%50",
+   "Yapı yükseltme +1 odun"
+  ]
+ },
+ "mongols": {
+  "az": [
+   "Basqın tikilinin bir raundluq gəlirini qənimət gətirir",
+   "Tikili böyütmək +1 daş"
+  ],
+  "en": [
+   "A raid loots one round of the building's yield",
+   "Building upgrades +1 stone"
+  ],
+  "ru": [
+   "Набег приносит доход постройки за раунд",
+   "Улучшение построек +1 камень"
+  ],
+  "tr": [
+   "Akın, yapının bir turluk gelirini ganimet getirir",
+   "Yapı yükseltme +1 taş"
+  ]
+ },
+ "massagetae": {
+  "az": [
+   "Atlılar öz torpağında +1 müdafiə",
+   "Mancanaq +1 yemək"
+  ],
+  "en": [
+   "Riders +1 defence on their own land",
+   "Catapults cost +1 food"
+  ],
+  "ru": [
+   "Всадники +1 защита на своей земле",
+   "Катапульты дороже на 1 еду"
+  ],
+  "tr": [
+   "Atlılar kendi toprağında +1 savunma",
+   "Mancınık +1 yiyecek"
+  ]
+ },
+ "macedon": {
+  "az": [
+   "Kral +2 hücum",
+   "Üsyan 2 raund uzun"
+  ],
+  "en": [
+   "The king +2 attack",
+   "Rebellion lasts 2 rounds longer"
+  ],
+  "ru": [
+   "Царь +2 атака",
+   "Мятеж длится на 2 раунда дольше"
+  ],
+  "tr": [
+   "Kral +2 saldırı",
+   "İsyan 2 tur uzun"
+  ]
+ },
+ "rome": {
+  "az": [
+   "Yollar pulsuzdur",
+   "Atlılar −1 hücum"
+  ],
+  "en": [
+   "Roads are free",
+   "Riders −1 attack"
+  ],
+  "ru": [
+   "Дороги бесплатны",
+   "Всадники −1 атака"
+  ],
+  "tr": [
+   "Yollar bedava",
+   "Atlılar −1 saldırı"
+  ]
+ },
+ "persia": {
+  "az": [
+   "Üsyanda da sadiq şəhərlər gəlir verir",
+   "Atlı oxçu yoxdur"
+  ],
+  "en": [
+   "Loyal cities still pay during rebellion",
+   "No horse archers"
+  ],
+  "ru": [
+   "Верные города платят и во время мятежа",
+   "Нет конных лучников"
+  ],
+  "tr": [
+   "İsyanda da sadık şehirler gelir verir",
+   "Atlı okçu yok"
+  ]
+ },
+ "mughal": {
+  "az": [
+   "Fil yanındakı top +2 hücum",
+   "Döyüş fili +2 yemək"
+  ],
+  "en": [
+   "A cannon next to an elephant +2 attack",
+   "War elephants cost +2 food"
+  ],
+  "ru": [
+   "Пушка рядом со слоном +2 атака",
+   "Боевой слон дороже на 2 еды"
+  ],
+  "tr": [
+   "Fil yanındaki top +2 saldırı",
+   "Savaş fili +2 yiyecek"
+  ]
+ },
+ "maratha": {
+  "az": [
+   "Dağçılıq yarı qiymətə",
+   "Piyada açıq çöldə −1 müdafiə"
+  ],
+  "en": [
+   "Mountaineering at half price",
+   "Foot soldiers −1 defence on open field"
+  ],
+  "ru": [
+   "Альпинизм за полцены",
+   "Пехота −1 защита в открытом поле"
+  ],
+  "tr": [
+   "Dağcılık yarı fiyatına",
+   "Piyade açık arazide −1 savunma"
+  ]
+ },
+ "france": {
+  "az": [
+   "Top yanındakı top +2 hücum",
+   "Gəmilər +1 odun"
+  ],
+  "en": [
+   "A cannon next to another cannon +2 attack",
+   "Ships cost +1 wood"
+  ],
+  "ru": [
+   "Пушка рядом с другой пушкой +2 атака",
+   "Корабли дороже на 1 дерево"
+  ],
+  "tr": [
+   "Top yanındaki top +2 saldırı",
+   "Gemiler +1 odun"
+  ]
+ },
+ "prussia": {
+  "az": [
+   "Piyada hazırlandığı raund hərəkət edir",
+   "Şəhərlər yavaş böyüyür (+1 artım)"
+  ],
+  "en": [
+   "Foot soldiers act the round they are trained",
+   "Cities grow slower (+1 growth needed)"
+  ],
+  "ru": [
+   "Пехота действует в раунд обучения",
+   "Города растут медленнее (+1 рост)"
+  ],
+  "tr": [
+   "Piyade eğitildiği tur hareket eder",
+   "Şehirler yavaş büyür (+1 büyüme)"
+  ]
+ },
+ "russia": {
+  "az": [
+   "Rus torpağında düşmən −1 hərəkət (qış)",
+   "Araşdırma +10%"
+  ],
+  "en": [
+   "Enemies −1 move in Russian land (winter)",
+   "Research +10%"
+  ],
+  "ru": [
+   "Враги −1 ход на русской земле (зима)",
+   "Исследования +10%"
+  ],
+  "tr": [
+   "Rus toprağında düşman −1 hareket (kış)",
+   "Araştırma +%10"
+  ]
+ },
+ "china": {
+  "az": [
+   "Divar −1 daş",
+   "Atlılar düşmən torpağında −1 hərəkət"
+  ],
+  "en": [
+   "Walls cost −1 stone",
+   "Riders −1 move in enemy land"
+  ],
+  "ru": [
+   "Стены дешевле на 1 камень",
+   "Всадники −1 ход на вражеской земле"
+  ],
+  "tr": [
+   "Sur −1 taş",
+   "Atlılar düşman toprağında −1 hareket"
+  ]
+ },
+ "japan": {
+  "az": [
+   "Canı 3-dən az samuray +2 hücum",
+   "Diplomatiya və kəşfiyyat araşdırmaları +20%"
+  ],
+  "en": [
+   "A samurai below 3 health +2 attack",
+   "Diplomacy and intelligence research +20%"
+  ],
+  "ru": [
+   "Самурай с здоровьем ниже 3: +2 атака",
+   "Исследования дипломатии и разведки +20%"
+  ],
+  "tr": [
+   "Canı 3'ten az samuray +2 saldırı",
+   "Diplomasi ve istihbarat araştırmaları +%20"
+  ]
+ },
+ "spain": {
+  "az": [
+   "Dəniz aşırı şəhərlər +2 qızıl",
+   "Yol +1 odun"
+  ],
+  "en": [
+   "Overseas cities +2 gold",
+   "Roads cost +1 wood"
+  ],
+  "ru": [
+   "Заморские города +2 золота",
+   "Дороги дороже на 1 дерево"
+  ],
+  "tr": [
+   "Deniz aşırı şehirler +2 altın",
+   "Yol +1 odun"
+  ]
+ },
+ "england": {
+  "az": [
+   "Limanlı şəhər +1 qızıl, gəmilər 1 xana uzağı görür",
+   "Atlılar +1 yemək"
+  ],
+  "en": [
+   "Port cities +1 gold, ships see 1 tile farther",
+   "Riders cost +1 food"
+  ],
+  "ru": [
+   "Портовые города +1 золото, корабли видят на 1 клетку дальше",
+   "Всадники дороже на 1 еду"
+  ],
+  "tr": [
+   "Limanlı şehir +1 altın, gemiler 1 kare uzağı görür",
+   "Atlılar +1 yiyecek"
+  ]
+ }
+}

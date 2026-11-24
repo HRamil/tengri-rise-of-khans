@@ -1,11 +1,12 @@
 // Diplomacy: war / peace / alliance, offers (resources, cities, treaties) and the computer's choices.
 import type { Deal, Diplomacy, GameEvent, GameState, Offer, Player, Resources, Treaty } from './types';
 import { hasTech } from './techs';
+import game from '../../shared/game.json';
 
 const RES: (keyof Resources)[] = ['food', 'wood', 'stone', 'gold'];
 export const RES_ICON: Record<keyof Resources, string> = { food: '🍖', wood: '🪵', stone: '🪨', gold: '🪙' };
 /** An unanswered offer disappears after this many rounds */
-export const OFFER_ROUNDS = 3;
+export const OFFER_ROUNDS = game.numbers.offerRounds;
 
 export function dip(s: GameState): Diplomacy {
   return (s.diplomacy ??= { relations: {}, since: {}, offers: [] });

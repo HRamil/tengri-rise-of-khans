@@ -1,0 +1,3787 @@
+{
+ "europeanHuns": {
+  "id": "europeanHuns",
+  "group": "turk",
+  "name": "Avropa Hun İmperiyası",
+  "short": "Hunlar",
+  "color": "#c0392b",
+  "king": "Atilla",
+  "title": "Hökmdar",
+  "startTech": "horsemanship",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "archery": "compositeBow",
+   "roads": "nomadMarch"
+  },
+  "units": {
+   "rider": {
+    "move": 3
+   },
+   "horseArcher": {
+    "hp": 9,
+    "move": 3,
+    "range": 3
+   },
+   "ship": {
+    "hp": 6,
+    "attack": 1,
+    "move": 3
+   },
+   "catapult": {
+    "attack": 3,
+    "range": 2
+   }
+  },
+  "shipName": "Çay qayığı",
+  "strengths": [
+   "Ən sürətli atlılar (hərəkət 3)",
+   "Atlı oxçu ən uzağa vurur (məsafə 3)",
+   "Kəndlərdən +3 qızıl"
+  ],
+  "weakness": "Zəif donanma və mühasirə",
+  "villageReward": 3,
+  "commanders": [
+   "Bleda",
+   "Ruqila",
+   "Oktar",
+   "Aybars",
+   "Mundzuk",
+   "Ellak",
+   "Dengizik",
+   "İrnik",
+   "Emnetzur",
+   "Ultzindur",
+   "Onegesius",
+   "Skotta",
+   "Edeko",
+   "Orestes",
+   "Basik",
+   "Kursik",
+   "Balamber",
+   "Uldin",
+   "Karaton"
+  ],
+  "cityNames": [
+   "Ordugah",
+   "Pannoniya",
+   "Tisa",
+   "Sirmium",
+   "Naiss",
+   "Akvinkum",
+   "Viminasium",
+   "Ratiaria",
+   "Marqus",
+   "Singidunum"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Ruqila dövrü",
+    "hero": "Ruqila",
+    "text": "Müdafiə qəhrəmanı, şəhərləri qoruyur"
+   },
+   {
+    "level": 2,
+    "title": "Tanrının qamçısı",
+    "hero": "Atilla",
+    "text": "Qorxu, Talan və Ordu ruhu bacarıqları"
+   },
+   {
+    "level": 3,
+    "title": "Atillanın sarayı",
+    "hero": "Atilla",
+    "text": "Xərac sarayı, German müttəfiq piyadası"
+   }
+  ]
+ },
+ "greatHuns": {
+  "id": "greatHuns",
+  "group": "turk",
+  "name": "Böyük Hun İmperiyası",
+  "short": "Böyük Hun",
+  "color": "#8e44ad",
+  "king": "Mete Xan",
+  "title": "Tanhu",
+  "startTech": "mining",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "armor": "decimalArmy",
+   "archery": "whistlingArrow"
+  },
+  "units": {
+   "rider": {
+    "hp": 11
+   },
+   "horseArcher": {
+    "attack": 3
+   },
+   "archer": {
+    "attack": 3
+   },
+   "ship": {
+    "hp": 8,
+    "attack": 1
+   }
+  },
+  "shipName": "Çay gəmisi",
+  "strengths": [
+   "Dözümlü atlılar (can 11)",
+   "Güclü oxçular (hücum 3)",
+   "Onluq sistem: yan-yana dəstələr güclənir"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Tümən",
+   "Ki-ok",
+   "Gunçen",
+   "İçise",
+   "Uçulu",
+   "Huhanye",
+   "Çiçi",
+   "Uvey Çanyu",
+   "Xuluqüan",
+   "Huyandi",
+   "Hulugu",
+   "Vuzuliu",
+   "Huduerşi",
+   "Panu",
+   "Bi Çanyu"
+  ],
+  "cityNames": [
+   "Lunçen",
+   "Orxon",
+   "Selenqa",
+   "Ordos",
+   "Tula",
+   "Kerulen",
+   "Yinşan",
+   "Onqin",
+   "Xanqay"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Tümən Yabqu dövrü",
+    "hero": "Tümən",
+    "text": "İqtisadiyyat, kəndlər tez tutulur"
+   },
+   {
+    "level": 2,
+    "title": "Fit verən ox",
+    "hero": "Mete Xan",
+    "text": "Metenin hədəfinə bütün yaxın ordu hücum edir"
+   },
+   {
+    "level": 3,
+    "title": "Ordugah",
+    "hero": "Mete Xan",
+    "text": "Ordu tez hazırlanır, Xaqan mühafizəsi"
+   }
+  ]
+ },
+ "ottoman": {
+  "id": "ottoman",
+  "group": "turk",
+  "name": "Osmanlı İmperiyası",
+  "short": "Osmanlı",
+  "color": "#27ae60",
+  "king": "Fatih Sultan Mehmet",
+  "title": "Sultan",
+  "startTech": "fishing",
+  "style": "military",
+  "uniqueTechs": {
+   "smithing": "janissaryCorps",
+   "gunpowder": "shahiCannon"
+  },
+  "units": {
+   "rider": {
+    "hp": 11
+   },
+   "ship": {
+    "hp": 14,
+    "attack": 3
+   },
+   "catapult": {
+    "range": 4
+   },
+   "horseArcher": {
+    "attack": 1
+   }
+  },
+  "shipName": "Qalyon (3 top)",
+  "strengths": [
+   "Ən güclü donanma (can 14, 3 top)",
+   "Top ən uzağa vurur (məsafə 4)",
+   "Yeniçəri ocağı"
+  ],
+  "weakness": "Zəif atlı oxçular",
+  "commanders": [
+   "Orhan Qazi",
+   "Zağanos Paşa",
+   "Mahmud Paşa",
+   "Turahan Bəy",
+   "Evrenos Bəy",
+   "Gedik Əhməd Paşa",
+   "Barbaros Xeyrəddin",
+   "Piri Rəis",
+   "Turğut Rəis",
+   "Kamal Rəis",
+   "Sokullu Mehmet Paşa",
+   "Mihaloğlu Əli Bəy",
+   "Malkoçoğlu Bali Bəy",
+   "Davud Paşa",
+   "Hersekzadə Əhməd Paşa"
+  ],
+  "cityNames": [
+   "Edirnə",
+   "Bursa",
+   "İstanbul",
+   "Söyüt",
+   "İznik",
+   "Konya",
+   "Trabzon",
+   "Amasya",
+   "Sinop",
+   "Manisa"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Osman Qazi",
+    "hero": "Osman Qazi",
+    "text": "Akıncı atlısı, kənd tutanda qızıl"
+   },
+   {
+    "level": 2,
+    "title": "Fatih dövrü",
+    "hero": "Fatih Sultan Mehmet",
+    "text": "Yeniçəri, Şahi top, qala dağıdan"
+   },
+   {
+    "level": 3,
+    "title": "Qanuni dövrü",
+    "hero": "Qanuni / Barbaros",
+    "text": "Süleymaniyə və ya Barbaros donanması"
+   }
+  ]
+ },
+ "safavid": {
+  "id": "safavid",
+  "group": "turk",
+  "name": "Səfəvi Dövləti",
+  "short": "Səfəvi",
+  "color": "#d35400",
+  "king": "Şah İsmayıl",
+  "title": "Şah",
+  "startTech": "qizilbashOrder",
+  "style": "economy",
+  "uniqueTechs": {
+   "trade": "silkRoad",
+   "horsemanship": "qizilbashOrder"
+  },
+  "units": {
+   "rider": {
+    "attack": 3,
+    "hp": 11
+   },
+   "archer": {
+    "attack": 3
+   },
+   "ship": {
+    "hp": 9,
+    "move": 3
+   },
+   "catapult": {
+    "move": 2
+   }
+  },
+  "shipName": "Xəzər gəmisi",
+  "strengths": [
+   "Ən güclü atlı hücumu (hücum 3, can 11)",
+   "İpək yolu: yollu şəhərlər 2 qat qızıl",
+   "Səyyar top (hərəkət 2)"
+  ],
+  "weakness": "Divar gec açılır",
+  "commanders": [
+   "Şah Təhmasib",
+   "Şah Abbas",
+   "Dev Sultan Rumlu",
+   "Durmuş Xan Şamlu",
+   "Hüseyn bəy Lələ",
+   "Abdal bəy Dədə",
+   "Ustaclu Məhəmməd Xan",
+   "Nur Əli Xəlifə",
+   "Bayram bəy Qaramanlı",
+   "Allahverdi Xan",
+   "İmamqulu Xan",
+   "Qarçaqay Xan",
+   "Zülfüqar Xan Qaramanlı",
+   "Çuxa Sultan Təkəli",
+   "Hüseyn Xan Şamlu"
+  ],
+  "cityNames": [
+   "Ərdəbil",
+   "Təbriz",
+   "Qəzvin",
+   "İsfahan",
+   "Gəncə",
+   "Şamaxı",
+   "Naxçıvan",
+   "Həmədan",
+   "Məşhəd",
+   "Şirvan"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Şah İsmayıl Xətai",
+    "hero": "Şah İsmayıl",
+    "text": "Qızılbaş ordusu, şeirlə ruhlandırma"
+   },
+   {
+    "level": 2,
+    "title": "Şah Təhmasib",
+    "hero": "Şah Təhmasib",
+    "text": "Yandırılmış torpaq taktikası"
+   },
+   {
+    "level": 3,
+    "title": "Şah Abbas",
+    "hero": "Şah Abbas",
+    "text": "Tüfəngçi və topçu ordusu, İsfahan"
+   }
+  ]
+ },
+ "gokturk": {
+  "id": "gokturk",
+  "group": "turk",
+  "name": "Göytürk Xaqanlığı",
+  "short": "Göytürk",
+  "color": "#2980b9",
+  "king": "Bilgə Xaqan",
+  "title": "Xaqan",
+  "startTech": "mining",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "smithing": "ironForge",
+   "armor": "orkhonOath"
+  },
+  "units": {
+   "rider": {
+    "hp": 11,
+    "defense": 2
+   },
+   "spearman": {
+    "attack": 2,
+    "hp": 12
+   },
+   "ship": {
+    "hp": 8
+   }
+  },
+  "shipName": "Çay gəmisi",
+  "strengths": [
+   "Dəmirçi xalq: güclü nizəçi (hücum 2, can 12)",
+   "Börü atlısı: ən zirehli atlı",
+   "Orxon andı: qəhrəmanlar +5 can"
+  ],
+  "weakness": "Atlı oxçuları adi səviyyədə",
+  "commanders": [
+   "Bumın Xaqan",
+   "İstəmi Yabqu",
+   "Muxan Xaqan",
+   "Tardu",
+   "Kültigin",
+   "Tonyukuk",
+   "İltəriş Xaqan",
+   "Qapağan Xaqan",
+   "Taspar Xaqan",
+   "Kürşad",
+   "Şibi Xaqan",
+   "Çuluo Xaqan",
+   "İllig Xaqan",
+   "Aşina Simo",
+   "İnel Xaqan"
+  ],
+  "cityNames": [
+   "Ötükən",
+   "Suyab",
+   "Talas",
+   "Altay",
+   "Kögmen",
+   "Tamır",
+   "Çuy",
+   "İli",
+   "Balasaqun"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Bumın Xaqan",
+    "hero": "Bumın Xaqan",
+    "text": "Dövlətin qurucusu, kəndlər tez böyüyür"
+   },
+   {
+    "level": 2,
+    "title": "Bilgə Xaqan və Tonyukuk",
+    "hero": "Bilgə Xaqan",
+    "text": "Tonyukuk araşdırmanı ucuzlaşdırır"
+   },
+   {
+    "level": 3,
+    "title": "Orxon abidələri",
+    "hero": "Kültigin",
+    "text": "Abidə: əsgərlərə ruh yüksəkliyi"
+   }
+  ]
+ },
+ "seljuk": {
+  "id": "seljuk",
+  "group": "turk",
+  "name": "Böyük Səlcuqlu Dövləti",
+  "short": "Səlcuqlu",
+  "color": "#16a085",
+  "king": "Alp Arslan",
+  "title": "Sultan",
+  "startTech": "turkmenRaid",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "turkmenRaid",
+   "armor": "ghulamGuard"
+  },
+  "units": {
+   "horseArcher": {
+    "hp": 10,
+    "attack": 3
+   },
+   "archer": {
+    "defense": 2
+   },
+   "ship": {
+    "hp": 9
+   }
+  },
+  "shipName": "Səlcuqlu gəmisi",
+  "strengths": [
+   "Ən güclü atlı oxçu (hücum 3)",
+   "Malazgird: düşmən torpağında +1 hücum",
+   "Qulam elit mühafizəsi"
+  ],
+  "weakness": "Öz torpağında xüsusi bonusu yoxdur",
+  "enemyLandAttack": true,
+  "commanders": [
+   "Toğrul bəy",
+   "Çağrı bəy",
+   "Məlikşah",
+   "Sultan Səncər",
+   "Nizamülmülk",
+   "Artuk bəy",
+   "Afşin bəy",
+   "Sav Təkin",
+   "Kutalmış",
+   "Süleyman Şah",
+   "Porsuk",
+   "İbrahim Yınal",
+   "Qavurd bəy",
+   "Tutuş",
+   "Bərkyaruq"
+  ],
+  "cityNames": [
+   "Mərv",
+   "Nişapur",
+   "Rey",
+   "Bağdad",
+   "Kirman",
+   "Malazgird",
+   "Ani",
+   "Ahlat",
+   "Urmiya"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Toğrul bəy",
+    "hero": "Toğrul bəy",
+    "text": "Dandanakan zəfəri, sürətli genişlənmə"
+   },
+   {
+    "level": 2,
+    "title": "Alp Arslan",
+    "hero": "Alp Arslan",
+    "text": "Malazgird: düşmən torpağında daha güclü"
+   },
+   {
+    "level": 3,
+    "title": "Məlikşah və Nizamülmülk",
+    "hero": "Məlikşah",
+    "text": "Mədrəsələr: araşdırma sürətlənir"
+   }
+  ]
+ },
+ "timurid": {
+  "id": "timurid",
+  "group": "turk",
+  "name": "Teymurilər Dövləti",
+  "short": "Teymuri",
+  "color": "#7f8c8d",
+  "king": "Əmir Teymur",
+  "title": "Əmir",
+  "startTech": "forestry",
+  "style": "military",
+  "uniqueTechs": {
+   "mounted": "warElephants",
+   "walls": "registan"
+  },
+  "units": {
+   "catapult": {
+    "hp": 10,
+    "attack": 5
+   },
+   "ship": {
+    "hp": 9
+   }
+  },
+  "shipName": "Teymuri gəmisi",
+  "strengths": [
+   "Mühasirə ustası: mancanaq hücum 5",
+   "Döyüş filləri (can 18)",
+   "Fəth olunan şəhərdən +5 qızıl"
+  ],
+  "weakness": "Atlılar adi səviyyədə",
+  "conquestLoot": 5,
+  "commanders": [
+   "Şahrux",
+   "Uluğ bəy",
+   "Miranşah",
+   "Ömər Şeyx Mirzə",
+   "Pir Məhəmməd",
+   "Xəlil Sultan",
+   "Məhəmməd Sultan",
+   "Hüseyn Bayqara",
+   "Babur",
+   "Çakü Barlas",
+   "Şeyx Nurəddin",
+   "Süleyman Şah Dulat",
+   "Cahanşah Barlas",
+   "Hacı Seyfəddin",
+   "Büründuq"
+  ],
+  "cityNames": [
+   "Səmərqənd",
+   "Buxara",
+   "Herat",
+   "Kəş",
+   "Xocənd",
+   "Bəlx",
+   "Termiz",
+   "Daşkənd",
+   "Otrar"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Əmir Teymur",
+    "hero": "Əmir Teymur",
+    "text": "Ankara döyüşü, mühasirə və fəth"
+   },
+   {
+    "level": 2,
+    "title": "Şahrux",
+    "hero": "Şahrux",
+    "text": "Herat: iqtisadiyyat və ticarət"
+   },
+   {
+    "level": 3,
+    "title": "Uluğ bəy",
+    "hero": "Uluğ bəy",
+    "text": "Rəsədxana: elm və araşdırma"
+   }
+  ]
+ },
+ "goldenHorde": {
+  "id": "goldenHorde",
+  "group": "turk",
+  "name": "Qızıl Orda",
+  "short": "Qızıl Orda",
+  "color": "#f1c40f",
+  "king": "Batu Xan",
+  "title": "Xan",
+  "startTech": "kipchakHost",
+  "style": "economy",
+  "uniqueTechs": {
+   "horsemanship": "kipchakHost",
+   "trade": "yam"
+  },
+  "units": {
+   "rider": {
+    "move": 3
+   },
+   "horseArcher": {
+    "move": 3
+   },
+   "ship": {
+    "hp": 7,
+    "attack": 1
+   },
+   "catapult": {
+    "attack": 3
+   }
+  },
+  "shipName": "Volqa qayığı",
+  "strengths": [
+   "Ən sürətli ordu (atlılar hərəkət 3)",
+   "Qıpçaq atlısı dərhal açıq",
+   "Xərac: kənd tutanda +5 qızıl"
+  ],
+  "weakness": "Zəif donanma və mühasirə",
+  "villageReward": 5,
+  "commanders": [
+   "Berke Xan",
+   "Özbək Xan",
+   "Toxtamış",
+   "Mamay",
+   "Nogay",
+   "Edigü",
+   "Canıbəy Xan",
+   "Möngke Teymur",
+   "Toqtoğa",
+   "Sartaq",
+   "Tuda Möngke",
+   "Urus Xan",
+   "Qutluq Teymur",
+   "Bulad Teymur",
+   "Kutlu Buğa"
+  ],
+  "cityNames": [
+   "Saray",
+   "Yeni Saray",
+   "Həştərxan",
+   "Azak",
+   "Bolqar",
+   "Ürgənc",
+   "Sığnaq",
+   "Ukek",
+   "Kazan"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Batu Xan",
+    "hero": "Batu Xan",
+    "text": "Böyük yürüş, sürətli ordu"
+   },
+   {
+    "level": 2,
+    "title": "Özbək Xan",
+    "hero": "Özbək Xan",
+    "text": "Ticarət və Yam poçt sistemi"
+   },
+   {
+    "level": 3,
+    "title": "Toxtamış",
+    "hero": "Toxtamış",
+    "text": "Ordanın birləşməsi, xərac toplama"
+   }
+  ]
+ },
+ "massagetae": {
+  "id": "massagetae",
+  "group": "turk",
+  "name": "Massagetlər (Saka-Turan)",
+  "short": "Massaget",
+  "color": "#a04000",
+  "king": "Tomris",
+  "title": "Kraliça",
+  "startTech": "sakaHorse",
+  "style": "defense",
+  "uniqueTechs": {
+   "horsemanship": "sakaHorse",
+   "armor": "goldenArmor"
+  },
+  "units": {
+   "rider": {
+    "hp": 11,
+    "attack": 3
+   },
+   "horseArcher": {
+    "attack": 3
+   },
+   "ship": {
+    "hp": 7,
+    "attack": 1
+   },
+   "catapult": {
+    "attack": 3
+   }
+  },
+  "shipName": "Araz qayığı",
+  "strengths": [
+   "Saka atlı oxçusu dərhal açıq, atlılar güclü (hücum 3)",
+   "Kirin qisası: hökmdarlara qarşı +2 hücum",
+   "Kəndlərdən +4 qızıl"
+  ],
+  "weakness": "Zəif donanma və mühasirə",
+  "kingHunter": true,
+  "villageReward": 4,
+  "commanders": [
+   "Spargapis",
+   "Şirak",
+   "Amorq",
+   "Skunxa",
+   "Zarina",
+   "İşpaqay",
+   "Partatua",
+   "Madiy",
+   "İdanfirs",
+   "Ateas",
+   "Skilur",
+   "Palak",
+   "Oktamasad",
+   "Taksak",
+   "Skopasis"
+  ],
+  "cityNames": [
+   "Yaksart",
+   "Aral",
+   "Oks",
+   "Kanqa",
+   "Çaç",
+   "Uzboy",
+   "Saka",
+   "Tamqa"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Çöl kraliçası",
+    "hero": "Tomris",
+    "text": "Atlı oxçu ordusu, sürətli basqınlar"
+   },
+   {
+    "level": 2,
+    "title": "Spargapisin qisası",
+    "hero": "Tomris",
+    "text": "Hökmdarlara və sərkərdələrə qarşı daha güclü"
+   },
+   {
+    "level": 3,
+    "title": "Şirakın hiyləsi",
+    "hero": "Şirak",
+    "text": "Düşməni səhraya çəkmək: düşmən hərəkəti azalır"
+   }
+  ]
+ },
+ "persia": {
+  "id": "persia",
+  "group": "world",
+  "name": "Əhəməni İmperiyası",
+  "short": "Persiya",
+  "color": "#5b2c6f",
+  "king": "Kir II",
+  "title": "Şahənşah",
+  "startTech": "farming",
+  "style": "economy",
+  "uniqueTechs": {
+   "archery": "immortals",
+   "trade": "royalRoad"
+  },
+  "units": {
+   "archer": {
+    "hp": 11,
+    "attack": 3
+   },
+   "immortal": {
+    "hp": 13,
+    "attack": 3
+   },
+   "ship": {
+    "hp": 10
+   },
+   "rider": {
+    "hp": 9
+   }
+  },
+  "shipName": "Finikiya gəmisi",
+  "strengths": [
+   "Ölümsüzlər (can 13) və güclü oxçular (hücum 3)",
+   "Şah yolu: yol, yolda +1 görüş, bağlı şəhərlər üsyanda da işləyir",
+   "Kəndlərdən +3 qızıl"
+  ],
+  "weakness": "Atlılar zəif",
+  "villageReward": 3,
+  "commanders": [
+   "Harpaq",
+   "Mazares",
+   "Hidarn",
+   "Qobrias",
+   "Datis",
+   "Artafern",
+   "Mardoni",
+   "Otan",
+   "Meqabiz",
+   "Artabaz",
+   "Tissafern",
+   "Farnabaz",
+   "Bess",
+   "Ariobarzan",
+   "Mazey"
+  ],
+  "cityNames": [
+   "Pasarqad",
+   "Persepol",
+   "Suza",
+   "Ekbatan",
+   "Babil",
+   "Sard",
+   "Baktra",
+   "Memfis"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Kir II",
+    "hero": "Kir II",
+    "text": "İmperiyanın qurucusu, kəndlər tez tutulur"
+   },
+   {
+    "level": 2,
+    "title": "Dara I",
+    "hero": "Dara I",
+    "text": "Satraplıqlar və Şah yolu"
+   },
+   {
+    "level": 3,
+    "title": "Kserks",
+    "hero": "Kserks",
+    "text": "Böyük ordu və donanma"
+   }
+  ]
+ },
+ "macedon": {
+  "id": "macedon",
+  "group": "world",
+  "name": "Makedoniya",
+  "short": "Makedoniya",
+  "color": "#b9770e",
+  "king": "Makedoniyalı İsgəndər",
+  "title": "Kral",
+  "startTech": "companions",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "companions",
+   "smithing": "sarissa"
+  },
+  "units": {
+   "rider": {
+    "attack": 3
+   },
+   "spearman": {
+    "defense": 3
+   },
+   "ship": {
+    "hp": 11
+   }
+  },
+  "shipName": "Trirem",
+  "strengths": [
+   "Hetayr atlıları (hücum 3)",
+   "Falanqa: uzun nizəli piyada (müdafiə 3)",
+   "Nizəçilər güclü"
+  ],
+  "weakness": "Oxçular adi səviyyədə",
+  "commanders": [
+   "Parmenion",
+   "Hefestion",
+   "Kleitos",
+   "Ptolemey",
+   "Selevk",
+   "Antiqon",
+   "Krater",
+   "Perdikka",
+   "Lisimax",
+   "Filota",
+   "Antipatr",
+   "Koin",
+   "Neark",
+   "Peyton",
+   "Evmen"
+  ],
+  "cityNames": [
+   "Pella",
+   "Ege",
+   "Amfipolis",
+   "Saloniki",
+   "İsgəndəriyyə",
+   "Filippi",
+   "Dion",
+   "Olint"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "II Filipp",
+    "hero": "II Filipp",
+    "text": "Falanqa ordusunun qurucusu"
+   },
+   {
+    "level": 2,
+    "title": "İsgəndər",
+    "hero": "Makedoniyalı İsgəndər",
+    "text": "Hetayr atlıları ilə sürətli fəth"
+   },
+   {
+    "level": 3,
+    "title": "Ellinizm",
+    "hero": "Ptolemey",
+    "text": "İsgəndəriyyə kitabxanası: elm"
+   }
+  ]
+ },
+ "rome": {
+  "id": "rome",
+  "group": "world",
+  "name": "Roma",
+  "short": "Roma",
+  "color": "#922b21",
+  "king": "Yuli Sezar",
+  "title": "Diktator",
+  "startTech": "mining",
+  "style": "defense",
+  "uniqueTechs": {
+   "roads": "romanRoads",
+   "smithing": "legion"
+  },
+  "units": {
+   "warrior": {
+    "hp": 11,
+    "defense": 3
+   },
+   "legionary": {
+    "attack": 3
+   },
+   "catapult": {
+    "hp": 9
+   },
+   "ship": {
+    "hp": 12
+   },
+   "rider": {
+    "hp": 9
+   }
+  },
+  "shipName": "Trirem",
+  "strengths": [
+   "Legioner: ən dözümlü piyada",
+   "Roma yolları: yollu şəhərlər +1 qızıl",
+   "Güclü donanma (can 12)"
+  ],
+  "weakness": "Atlılar zəif",
+  "commanders": [
+   "Mark Antoni",
+   "Tit Labien",
+   "Desim Brut",
+   "Qay Trebon",
+   "Kvint Siseron",
+   "Publi Kras",
+   "Lepid",
+   "Aqrippa",
+   "Qay Mari",
+   "Silla",
+   "Pompey",
+   "Skipion Afrikan",
+   "Germanik",
+   "Trayan",
+   "Stilixon"
+  ],
+  "cityNames": [
+   "Roma",
+   "Ravenna",
+   "Mediolanum",
+   "Kapua",
+   "Massiliya",
+   "Neapol",
+   "Brundizi",
+   "Akvileya"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Respublika",
+    "hero": "Skipion",
+    "text": "Legion ordusu, yollar"
+   },
+   {
+    "level": 2,
+    "title": "Yuli Sezar",
+    "hero": "Yuli Sezar",
+    "text": "Qalliya yürüşü, sürətli fəth"
+   },
+   {
+    "level": 3,
+    "title": "Avqust",
+    "hero": "Avqust",
+    "text": "Pax Romana: iqtisadiyyat"
+   }
+  ]
+ },
+ "france": {
+  "id": "france",
+  "group": "world",
+  "name": "Fransa İmperiyası",
+  "short": "Fransa",
+  "color": "#1f3a93",
+  "king": "Napoleon Bonapart",
+  "title": "İmperator",
+  "startTech": "farming",
+  "style": "military",
+  "uniqueTechs": {
+   "smithing": "imperialGuard",
+   "gunpowder": "artilleryCorps"
+  },
+  "units": {
+   "warrior": {
+    "attack": 1
+   },
+   "archer": {
+    "attack": 1
+   },
+   "rider": {
+    "hp": 11
+   },
+   "catapult": {
+    "attack": 5,
+    "range": 4
+   },
+   "ship": {
+    "hp": 11
+   }
+  },
+  "shipName": "Linkor",
+  "strengths": [
+   "Ən güclü top (hücum 5, məsafə 4)",
+   "İmperator qvardiyası: tüfəngli elit",
+   "Kirasir atlıları (can 11)"
+  ],
+  "weakness": "Erkən dövrdə zəif: piyada və oxçu hücumu 1",
+  "commanders": [
+   "Ney",
+   "Mürat",
+   "Davu",
+   "Lann",
+   "Massena",
+   "Sult",
+   "Bernadot",
+   "Bertye",
+   "Kleber",
+   "Mortye",
+   "Oje",
+   "Makdonald",
+   "Jüno",
+   "Jurden",
+   "Brün"
+  ],
+  "cityNames": [
+   "Paris",
+   "Lion",
+   "Marsel",
+   "Tuluza",
+   "Bordo",
+   "Strasburq",
+   "Lill",
+   "Nant"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Konsulluq",
+    "hero": "Napoleon",
+    "text": "İnqilab orduları, top"
+   },
+   {
+    "level": 2,
+    "title": "İmperator",
+    "hero": "Napoleon Bonapart",
+    "text": "Austerlis: Böyük Ordu"
+   },
+   {
+    "level": 3,
+    "title": "Napoleon məcəlləsi",
+    "hero": "Napoleon",
+    "text": "İqtisadiyyat və idarəetmə"
+   }
+  ]
+ },
+ "mughal": {
+  "id": "mughal",
+  "group": "turk",
+  "name": "Babur İmperiyası (Baburlular)",
+  "short": "Baburlular",
+  "color": "#00acc1",
+  "king": "Babur",
+  "title": "Padşah",
+  "startTech": "mansabdari",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "mansabdari",
+   "gunpowder": "mughalArtillery"
+  },
+  "units": {
+   "catapult": {
+    "attack": 5
+   },
+   "ship": {
+    "hp": 9
+   }
+  },
+  "shipName": "Qanq gəmisi",
+  "strengths": [
+   "Döyüş filləri əvvəldən açıq",
+   "Güclü top (hücum 5), Fil topları: filin yanında top +2",
+   "Teymuri nəslindən: türk-fars mədəniyyəti"
+  ],
+  "weakness": "Fillər yavaşdır",
+  "commanders": [
+   "Humayun",
+   "Əkbər",
+   "Bayram Xan",
+   "Cahangir",
+   "Şah Cahan",
+   "Övrəngzeb",
+   "Mir Cumla",
+   "Man Sinqh",
+   "Asaf Xan",
+   "Əbdürrəhim Xan-i Xanan",
+   "Mirzə Əziz Koka",
+   "Raca Todar Mal",
+   "Mahabat Xan",
+   "Şaista Xan",
+   "Zülfüqar Xan Nüsrət Cəng"
+  ],
+  "cityNames": [
+   "Aqra",
+   "Dehli",
+   "Lahor",
+   "Kabil",
+   "Fətehpur Sikri",
+   "Əcmer",
+   "Allahabad",
+   "Dəkkə"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Babur",
+    "hero": "Babur",
+    "text": "Panipat zəfəri: top və fillər"
+   },
+   {
+    "level": 2,
+    "title": "Əkbər",
+    "hero": "Böyük Əkbər",
+    "text": "Mənsəbdarlıq sistemi, güclü iqtisadiyyat"
+   },
+   {
+    "level": 3,
+    "title": "Şah Cahan",
+    "hero": "Şah Cahan",
+    "text": "Tac Mahal: mədəniyyət"
+   }
+  ]
+ },
+ "maratha": {
+  "id": "maratha",
+  "group": "world",
+  "name": "Maratha İmperiyası",
+  "short": "Maratha",
+  "color": "#ff9933",
+  "king": "Şivaji",
+  "title": "Çatrapati",
+  "startTech": "bargiri",
+  "style": "defense",
+  "uniqueTechs": {
+   "horsemanship": "bargiri",
+   "walls": "hillForts"
+  },
+  "units": {
+   "rider": {
+    "move": 3,
+    "hp": 9
+   },
+   "archer": {
+    "defense": 2
+   }
+  },
+  "shipName": "Qrab gəmisi",
+  "strengths": [
+   "Bargir atlıları: ən sürətli yüngül süvari",
+   "Dağ qalaları: divar tez açılır",
+   "Partizan müharibəsi: atlılar hərəkət 3"
+  ],
+  "weakness": "Ağır piyada zəif",
+  "commanders": [
+   "Tanaci Malusare",
+   "Netaci Palkar",
+   "Baci Prabhu",
+   "Hambirrao Mohite",
+   "Sambhaci",
+   "I Baci Rao",
+   "Kanhoci Anqre",
+   "Mahadci Şinde",
+   "Santaci Qorpade",
+   "Dhanaci Cadhav",
+   "Malhar Rao Holkar",
+   "Ranoci Şinde",
+   "Sadaşiv Rao Bhau",
+   "Nana Fadnavis",
+   "Yaşvantrao Holkar"
+  ],
+  "cityNames": [
+   "Rayqad",
+   "Pune",
+   "Satara",
+   "Kolhapur",
+   "Naqpur",
+   "Qvalior",
+   "Baroda",
+   "İndor"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Şivaji",
+    "hero": "Şivaji",
+    "text": "Dağ qalaları və partizan müharibəsi"
+   },
+   {
+    "level": 2,
+    "title": "I Baci Rao",
+    "hero": "I Baci Rao",
+    "text": "Sürətli atlı yürüşləri"
+   },
+   {
+    "level": 3,
+    "title": "Mahadci Şinde",
+    "hero": "Mahadci Şinde",
+    "text": "Topçu və nizami ordu"
+   }
+  ]
+ },
+ "russia": {
+  "id": "russia",
+  "group": "world",
+  "name": "Rusiya İmperiyası",
+  "short": "Rusiya",
+  "color": "#6d4c41",
+  "king": "I Pyotr",
+  "title": "Çar",
+  "startTech": "cossackHost",
+  "style": "defense",
+  "uniqueTechs": {
+   "horsemanship": "cossackHost",
+   "sailing": "balticFleet"
+  },
+  "units": {
+   "warrior": {
+    "hp": 12
+   },
+   "spearman": {
+    "hp": 12
+   },
+   "ship": {
+    "hp": 11
+   }
+  },
+  "shipName": "Baltik freqatı",
+  "strengths": [
+   "Kazaklar əvvəldən açıq",
+   "Dözümlü piyada (can 12)",
+   "Baltik donanması: gəmilər +2 can"
+  ],
+  "weakness": "Oxçular adi səviyyədə",
+  "commanders": [
+   "Menşikov",
+   "Şeremetyev",
+   "Suvorov",
+   "Kutuzov",
+   "Potyomkin",
+   "Uşakov",
+   "Baqration",
+   "Rumyantsev",
+   "Aleksandr Nevski",
+   "Dmitri Donskoy",
+   "Lefort",
+   "Repnin",
+   "Apraksin",
+   "Saltıkov",
+   "Barklay de Tolli"
+  ],
+  "cityNames": [
+   "Sankt-Peterburq",
+   "Moskva",
+   "Novqorod",
+   "Smolensk",
+   "Tver",
+   "Yaroslavl",
+   "Arxangelsk",
+   "Pskov"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "IV İvan",
+    "hero": "IV İvan",
+    "text": "Kazaklar və genişlənmə"
+   },
+   {
+    "level": 2,
+    "title": "I Pyotr",
+    "hero": "I Pyotr",
+    "text": "Donanma və islahatlar"
+   },
+   {
+    "level": 3,
+    "title": "II Yekaterina",
+    "hero": "II Yekaterina",
+    "text": "İmperiyanın zirvəsi"
+   }
+  ]
+ },
+ "spain": {
+  "id": "spain",
+  "group": "world",
+  "name": "İspaniya İmperiyası",
+  "short": "İspaniya",
+  "color": "#c2185b",
+  "king": "V Karl",
+  "title": "İmperator",
+  "startTech": "fishing",
+  "style": "naval",
+  "uniqueTechs": {
+   "smithing": "tercio",
+   "sailing": "armada"
+  },
+  "units": {
+   "spearman": {
+    "attack": 2
+   },
+   "ship": {
+    "hp": 12
+   }
+  },
+  "shipName": "Qaleon",
+  "strengths": [
+   "Konkistador: tüfəngli atlı",
+   "Tersio: güclü nizəçilər",
+   "Armada: gəmilər +1 hücum, +1 can"
+  ],
+  "weakness": "Atlı oxçular zəif",
+  "commanders": [
+   "Ernan Kortes",
+   "Fransisko Pisarro",
+   "Alba hersoqu",
+   "Avstriyalı Xuan",
+   "Qonsalo de Kordova",
+   "Santa Kruz markizi",
+   "Ambrocio Spinola",
+   "Pedro de Alvarado",
+   "Ernando de Soto",
+   "Fransisko de Orellana",
+   "Pedro Navarro",
+   "Antonio de Leyva",
+   "Pedro de Valdivia",
+   "Xuan Sebastyan Elkano",
+   "Bernardo de Galves"
+  ],
+  "cityNames": [
+   "Madrid",
+   "Toledo",
+   "Sevilya",
+   "Barselona",
+   "Valensiya",
+   "Qranada",
+   "Saraqosa",
+   "Kadis"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I İzabella",
+    "hero": "I İzabella",
+    "text": "Rekonkista və kəşflər"
+   },
+   {
+    "level": 2,
+    "title": "V Karl",
+    "hero": "V Karl",
+    "text": "Günəş batmayan imperiya"
+   },
+   {
+    "level": 3,
+    "title": "II Filipp",
+    "hero": "II Filipp",
+    "text": "Böyük Armada"
+   }
+  ]
+ },
+ "prussia": {
+  "id": "prussia",
+  "group": "world",
+  "name": "Prussiya (Almaniya)",
+  "short": "Prussiya",
+  "color": "#37474f",
+  "king": "Böyük Fridrix",
+  "title": "Kral",
+  "startTech": "mining",
+  "style": "military",
+  "uniqueTechs": {
+   "smithing": "prussianDrill",
+   "armor": "obliqueOrder"
+  },
+  "units": {
+   "spearman": {
+    "defense": 3
+   },
+   "catapult": {
+    "attack": 5
+   }
+  },
+  "shipName": "Prussiya korveti",
+  "strengths": [
+   "Qrenadir: ən dözümlü tüfəngli piyada",
+   "Prussiya nizamı: nizəçilər müdafiə 3",
+   "Güclü top (hücum 5)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Zeydlits",
+   "Ziten",
+   "Blüxer",
+   "Şarnhorst",
+   "Qnayzenau",
+   "Moltke",
+   "Dessaulu Leopold",
+   "Prins Henrix",
+   "Keyt",
+   "Şverin",
+   "Vinterfeldt",
+   "Yorq",
+   "Bülov",
+   "Klauzevits",
+   "Roon"
+  ],
+  "cityNames": [
+   "Berlin",
+   "Potsdam",
+   "Kenigsberq",
+   "Breslau",
+   "Maqdeburq",
+   "Ştettin",
+   "Danziq",
+   "Köln"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Fridrix Vilhelm",
+    "hero": "Fridrix Vilhelm",
+    "text": "Nizami ordunun qurucusu"
+   },
+   {
+    "level": 2,
+    "title": "Böyük Fridrix",
+    "hero": "II Fridrix",
+    "text": "Çəp düzülüş taktikası"
+   },
+   {
+    "level": 3,
+    "title": "I Vilhelm",
+    "hero": "I Vilhelm",
+    "text": "Almaniyanın birləşməsi"
+   }
+  ]
+ },
+ "england": {
+  "id": "england",
+  "group": "world",
+  "name": "İngiltərə",
+  "short": "İngiltərə",
+  "color": "#7cb342",
+  "king": "I Elizabet",
+  "title": "Kraliça",
+  "startTech": "forestry",
+  "style": "naval",
+  "uniqueTechs": {
+   "archery": "longbow",
+   "sailing": "royalNavy"
+  },
+  "units": {
+   "ship": {
+    "hp": 12
+   },
+   "archer": {
+    "range": 3
+   }
+  },
+  "shipName": "Kral donanması gəmisi",
+  "strengths": [
+   "Uzun yaylı oxçu (məsafə 3)",
+   "Kral donanması: gəmilər +1 hərəkət, +1 hücum",
+   "Güclü donanma (can 12)"
+  ],
+  "weakness": "Atlılar adi səviyyədə",
+  "commanders": [
+   "Frensis Dreyk",
+   "Uolter Roli",
+   "Con Hokins",
+   "Riçard Qrenvil",
+   "Marlboro hersoqu",
+   "Horatsio Nelson",
+   "Vellinqton hersoqu",
+   "Qara Şahzadə Eduard",
+   "V Henrix",
+   "Oliver Kromvel",
+   "Robert Klayv",
+   "Ceyms Vulf",
+   "Con Cervis",
+   "Ralf Ebercrombi",
+   "Corc Rodni"
+  ],
+  "cityNames": [
+   "London",
+   "York",
+   "Bristol",
+   "Kenterberi",
+   "Oksford",
+   "Plimut",
+   "Mançester",
+   "Liverpul"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Aslan Ürəkli Riçard",
+    "hero": "I Riçard",
+    "text": "Cəngavərlər və uzun yaylar"
+   },
+   {
+    "level": 2,
+    "title": "I Elizabet",
+    "hero": "I Elizabet",
+    "text": "Donanma və Armadaya qələbə"
+   },
+   {
+    "level": 3,
+    "title": "Kraliça Viktoriya",
+    "hero": "Viktoriya",
+    "text": "Dünya imperiyası, ticarət"
+   }
+  ]
+ },
+ "china": {
+  "id": "china",
+  "group": "world",
+  "name": "Çin İmperiyası",
+  "short": "Çin",
+  "color": "#f06292",
+  "king": "Qin Şi Huanq",
+  "title": "İmperator",
+  "startTech": "farming",
+  "style": "defense",
+  "uniqueTechs": {
+   "archery": "chukonuTech",
+   "walls": "greatWall"
+  },
+  "units": {
+   "archer": {
+    "hp": 11
+   },
+   "spearman": {
+    "hp": 11
+   }
+  },
+  "shipName": "Cunka",
+  "strengths": [
+   "Çukonu: sürətli arbaletçi (hücum 3)",
+   "Böyük Çin səddi: divar müdafiəsi 4 qat",
+   "Güclü iqtisadiyyat"
+  ],
+  "weakness": "Atlılar zəif",
+  "commanders": [
+   "Bay Çi",
+   "Van Tszyan",
+   "Men Tyan",
+   "Van Ben",
+   "Li Sin",
+   "Men İ",
+   "Çjan Xan",
+   "Vey Tsin",
+   "Huo Tszyubin",
+   "Xan Sin",
+   "Çjuqe Lyan",
+   "Yue Fey",
+   "Tsi Tszyquan",
+   "Ban Çao",
+   "Quo Tszi"
+  ],
+  "cityNames": [
+   "Syanyan",
+   "Çanan",
+   "Loyan",
+   "Pekin",
+   "Nankin",
+   "Kayfın",
+   "Xançjou",
+   "Çendu"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Qin Şi Huanq",
+    "hero": "Qin Şi Huanq",
+    "text": "Çinin birləşməsi, Terrakota ordusu"
+   },
+   {
+    "level": 2,
+    "title": "Han U-di",
+    "hero": "Han U-di",
+    "text": "İpək yolu və Hunlara qarşı səfərlər"
+   },
+   {
+    "level": 3,
+    "title": "Tan Tay-tszun",
+    "hero": "Tay-tszun",
+    "text": "Qızıl dövr: elm və ticarət"
+   }
+  ]
+ },
+ "mongols": {
+  "id": "mongols",
+  "group": "world",
+  "name": "Monqol İmperiyası",
+  "short": "Monqollar",
+  "color": "#1565c0",
+  "king": "Çingiz Xan",
+  "title": "Böyük Xan",
+  "startTech": "keshikGuard",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "horsemanship": "keshikGuard",
+   "siege": "siegeEngineers"
+  },
+  "units": {
+   "horseArcher": {
+    "move": 3
+   },
+   "rider": {
+    "move": 3
+   },
+   "ship": {
+    "hp": 7,
+    "attack": 1
+   }
+  },
+  "shipName": "Monqol qayığı",
+  "strengths": [
+   "Keşik: elit atlı oxçu (hərəkət 3)",
+   "Ən sürətli ordu",
+   "Mühasirə mühəndisləri: toplar +2 hücum"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Cebe",
+   "Subutay",
+   "Muxali",
+   "Cuçi",
+   "Çağatay",
+   "Ögedey",
+   "Tolu",
+   "Bayan",
+   "Boorçu",
+   "Cəlmə",
+   "Xubilay",
+   "Hülakü",
+   "Batu",
+   "Kitbuqa",
+   "Qasar"
+  ],
+  "cityNames": [
+   "Qaraqorum",
+   "Avraqa",
+   "Şanqdu",
+   "Xanbalıq",
+   "Delün Boldaq",
+   "Onon",
+   "Xentey",
+   "Buir"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Çingiz Xan",
+    "hero": "Çingiz Xan",
+    "text": "Böyük Yasa, keşik mühafizəsi"
+   },
+   {
+    "level": 2,
+    "title": "Ögedey",
+    "hero": "Ögedey Xaqan",
+    "text": "Avropa yürüşü"
+   },
+   {
+    "level": 3,
+    "title": "Xubilay",
+    "hero": "Xubilay Xan",
+    "text": "Yuan sülaləsi, ticarət"
+   }
+  ]
+ },
+ "japan": {
+  "id": "japan",
+  "group": "world",
+  "name": "Yaponiya",
+  "short": "Yaponiya",
+  "color": "#9e9e9e",
+  "king": "Oda Nobunaqa",
+  "title": "Daymyo",
+  "startTech": "mining",
+  "style": "military",
+  "uniqueTechs": {
+   "smithing": "bushido",
+   "gunpowder": "tanegashima"
+  },
+  "units": {
+   "warrior": {
+    "attack": 3
+   },
+   "ship": {
+    "hp": 10
+   }
+  },
+  "shipName": "Atakebune",
+  "strengths": [
+   "Samuray: ən güclü piyada (hücum 4)",
+   "Döyüşçülər hücum 3",
+   "Tanegaşima: Teppo tüfəngçisi (hücum 3, məsafə 2)"
+  ],
+  "weakness": "Atlılar zəif",
+  "commanders": [
+   "Toyotomi Hideyoşi",
+   "Tokuqava İeyasu",
+   "Takeda Şinqen",
+   "Uesuqi Kenşin",
+   "Akeçi Mitsuhide",
+   "Şibata Katsuie",
+   "Maeda Toşiie",
+   "Date Masamune",
+   "Oda Nobutada",
+   "Kato Kiyomasa",
+   "Konişi Yukinaqa",
+   "Honda Tadakatsu",
+   "Sanada Yukimura",
+   "Şimazu Yoşihiro",
+   "İi Naomasa"
+  ],
+  "cityNames": [
+   "Kioto",
+   "Edo",
+   "Osaka",
+   "Nara",
+   "Kamakura",
+   "Naqoya",
+   "Azuçi",
+   "Kiyosu"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Oda Nobunaqa",
+    "hero": "Oda Nobunaqa",
+    "text": "Nağaşino: tüfəngli ordu"
+   },
+   {
+    "level": 2,
+    "title": "Toyotomi Hideyoşi",
+    "hero": "Hideyoşi",
+    "text": "Yaponiyanın birləşməsi"
+   },
+   {
+    "level": 3,
+    "title": "Tokuqava İeyasu",
+    "hero": "İeyasu",
+    "text": "Edo dövrü: sülh və iqtisadiyyat"
+   }
+  ]
+ },
+ "akkoyunlu": {
+  "id": "akkoyunlu",
+  "group": "turk",
+  "name": "Ağqoyunlu Dövləti",
+  "short": "Ağqoyunlu",
+  "color": "#e8dcc0",
+  "king": "Uzun Həsən",
+  "title": "Bəy",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "turkmenRaid",
+   "walls": "hillForts"
+  },
+  "units": {
+   "rider": {
+    "hp": 11
+   },
+   "horseArcher": {
+    "hp": 11
+   }
+  },
+  "shipName": "Van gəmisi",
+  "strengths": [
+   "Türkmən axını: atlı və atlı oxçu dərhal",
+   "Dözümlü atlılar (can 11)",
+   "Dağ qalaları: şəhərlər +1 müdafiə"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Qara Yuluq",
+   "Uğurlu Məhəmməd",
+   "Xəlil Sultan",
+   "Bayındır bəy",
+   "Əhməd Gövdə",
+   "Rüstəm bəy",
+   "Mahmud bəy",
+   "Sufi Xəlil"
+  ],
+  "cityNames": [
+   "Diyarbəkir",
+   "Təbriz",
+   "Ərzincan",
+   "Mardin",
+   "Urfa",
+   "Bayburt",
+   "Həsənkeyf",
+   "Xoy"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Diyarbəkir bəyliyi",
+    "hero": "Qara Yuluq Osman",
+    "text": "Atlı axınları, kəndlər tez tutulur"
+   },
+   {
+    "level": 2,
+    "title": "Elmlər sarayı",
+    "hero": "Sultan Yaqub",
+    "text": "Təbriz sarayı, iqtisadiyyat"
+   },
+   {
+    "level": 3,
+    "title": "Uzun Həsən dövrü",
+    "hero": "Uzun Həsən",
+    "text": "Ağqoyunlu ən geniş sərhədlərdə"
+   }
+  ]
+ },
+ "karakoyunlu": {
+  "id": "karakoyunlu",
+  "group": "turk",
+  "name": "Qaraqoyunlu Dövləti",
+  "short": "Qaraqoyunlu",
+  "color": "#263238",
+  "king": "Cahan şah",
+  "title": "Padşah",
+  "startTech": "horsemanship",
+  "style": "economy",
+  "uniqueTechs": {
+   "horsemanship": "kipchakHost",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "rider": {
+    "attack": 3
+   }
+  },
+  "shipName": "Göyçə gəmisi",
+  "strengths": [
+   "Güclü atlı hücumu (hücum 3)",
+   "Qıpçaq ordası: sürətli atlılar",
+   "İpək yolu: yolla bağlı şəhərlər +2 qızıl"
+  ],
+  "weakness": "Zəif mühasirə",
+  "commanders": [
+   "Bayram Xoca",
+   "Qara Məhəmməd",
+   "İsgəndər Mirzə",
+   "Pir Budaq",
+   "Həsən Əli",
+   "Cahanşah Mirzə",
+   "Pirhüseyn",
+   "Yar Əli"
+  ],
+  "cityNames": [
+   "Təbriz",
+   "Van",
+   "Ərciş",
+   "Bağdad",
+   "Mosul",
+   "Naxçıvan",
+   "Ərdəbil",
+   "Həmədan"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Qara Yusif dövrü",
+    "hero": "Qara Yusif",
+    "text": "Təbrizin alınması, atlı ordu"
+   },
+   {
+    "level": 2,
+    "title": "İsgəndər bəy",
+    "hero": "İsgəndər bəy",
+    "text": "Qafqaz yürüşləri"
+   },
+   {
+    "level": 3,
+    "title": "Cahan şah dövrü",
+    "hero": "Cahan şah",
+    "text": "Göy məscid, Həqiqi şeirləri, ticarət"
+   }
+  ]
+ },
+ "afshar": {
+  "id": "afshar",
+  "group": "turk",
+  "name": "Əfşarlar Dövləti",
+  "short": "Əfşarlar",
+  "color": "#00897b",
+  "king": "Nadir şah",
+  "title": "Şah",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "qizilbashOrder",
+   "gunpowder": "shahiCannon"
+  },
+  "units": {
+   "rider": {
+    "attack": 3,
+    "hp": 11
+   },
+   "catapult": {
+    "move": 2
+   }
+  },
+  "shipName": "Xəzər gəmisi",
+  "strengths": [
+   "Güclü atlılar (hücum 3, can 11)",
+   "Şəhər alanda +4 qızıl (Dehli xəzinəsi)",
+   "Səyyar top (hərəkət 2)"
+  ],
+  "weakness": "Zəif donanma",
+  "conquestLoot": 4,
+  "commanders": [
+   "Təhmasibqulu",
+   "Rzaqulu Mirzə",
+   "Əhməd Durrani",
+   "Pir Məhəmməd",
+   "Lütfəli xan",
+   "Tahir xan",
+   "Fəthəli xan",
+   "Bəhbud xan"
+  ],
+  "cityNames": [
+   "Məşhəd",
+   "Kəlat",
+   "Qəzvin",
+   "İsfahan",
+   "Herat",
+   "Gəncə",
+   "Şamaxı",
+   "Kirman"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Şahrux şah",
+    "hero": "Şahrux şah",
+    "text": "Xorasan, müdafiə"
+   },
+   {
+    "level": 2,
+    "title": "Adil şah",
+    "hero": "Adil şah",
+    "text": "Ordu yenidən qurulur"
+   },
+   {
+    "level": 3,
+    "title": "Nadir şah",
+    "hero": "Nadir şah",
+    "text": "Hindistan yürüşü, Dehli xəzinəsi"
+   }
+  ]
+ },
+ "ghaznavid": {
+  "id": "ghaznavid",
+  "group": "turk",
+  "name": "Qəznəli Dövləti",
+  "short": "Qəznəlilər",
+  "color": "#6a1b9a",
+  "king": "I Məsud",
+  "title": "Sultan",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "mounted": "warElephants",
+   "armor": "ghulamGuard"
+  },
+  "units": {
+   "elephant": {
+    "hp": 20
+   }
+  },
+  "shipName": "Çay gəmisi",
+  "strengths": [
+   "Döyüş filləri (can 20)",
+   "Qulam mühafizəsi: elit atlı",
+   "Şəhər alanda +3 qızıl (Hind yürüşləri)"
+  ],
+  "weakness": "Zəif donanma",
+  "conquestLoot": 3,
+  "commanders": [
+   "Altuntaş",
+   "Ayaz",
+   "Arslan Cazib",
+   "Əli Qarib",
+   "Bəqtoğdı",
+   "Hacib Bilgətəkin",
+   "Toğrul Kafir",
+   "İsmayıl"
+  ],
+  "cityNames": [
+   "Qəznə",
+   "Ləşkəri-Bazar",
+   "Bust",
+   "Lahor",
+   "Herat",
+   "Balx",
+   "Nişapur",
+   "Pəncab"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Səbüktəkin",
+    "hero": "Səbüktəkin",
+    "text": "Qəznə əmirliyi, qulam ordusu"
+   },
+   {
+    "level": 2,
+    "title": "Qəznəli Mahmud",
+    "hero": "Qəznəli Mahmud",
+    "text": "17 Hind yürüşü, filli ordu"
+   },
+   {
+    "level": 3,
+    "title": "I Məsud",
+    "hero": "I Məsud",
+    "text": "Böyük ordu, geniş sərhəd"
+   }
+  ]
+ },
+ "khazar": {
+  "id": "khazar",
+  "group": "turk",
+  "name": "Xəzər Xaqanlığı",
+  "short": "Xəzərlər",
+  "color": "#5d4037",
+  "king": "Yosef Xaqan",
+  "title": "Xaqan",
+  "startTech": "fishing",
+  "style": "economy",
+  "uniqueTechs": {
+   "horsemanship": "kipchakHost",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "ship": {
+    "hp": 12
+   }
+  },
+  "shipName": "İtil gəmisi",
+  "strengths": [
+   "İpək yolu: yolla bağlı şəhərlər +2 qızıl",
+   "Möhkəm çay gəmiləri (can 12)",
+   "Qıpçaq ordası: sürətli atlılar"
+  ],
+  "weakness": "Zəif mühasirə",
+  "commanders": [
+   "Tarxan",
+   "Bulçan",
+   "Alp Tarxan",
+   "Pesax",
+   "Buzir",
+   "Ziyəbil",
+   "Obadiya",
+   "Aaron"
+  ],
+  "cityNames": [
+   "İtil",
+   "Səməndər",
+   "Bələncər",
+   "Sarkel",
+   "Səməkərtş",
+   "Dərbənd",
+   "Xəmlic",
+   "Suvar"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Xaqan Bulan",
+    "hero": "Xaqan Bulan",
+    "text": "İtil çayı, ticarət"
+   },
+   {
+    "level": 2,
+    "title": "Barjik Xaqan",
+    "hero": "Barjik Xaqan",
+    "text": "Ərəblərə qarşı Qafqaz yürüşü"
+   },
+   {
+    "level": 3,
+    "title": "Yosef Xaqan",
+    "hero": "Yosef Xaqan",
+    "text": "Varlı xaqanlıq, böyük tranzit"
+   }
+  ]
+ },
+ "uyghur": {
+  "id": "uyghur",
+  "group": "turk",
+  "name": "Uyğur Xaqanlığı",
+  "short": "Uyğurlar",
+  "color": "#4fc3f7",
+  "king": "Bögü Xaqan",
+  "title": "Xaqan",
+  "startTech": "horsemanship",
+  "style": "economy",
+  "uniqueTechs": {
+   "archery": "compositeBow",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "horseArcher": {
+    "hp": 11
+   }
+  },
+  "shipName": "Çay qayığı",
+  "strengths": [
+   "Kompozit yay: oxçular dərhal",
+   "İpək yolu: yolla bağlı şəhərlər +2 qızıl",
+   "Dözümlü atlı oxçular (can 11)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Tay Bilgə Tutuq",
+   "Alp Qutluq",
+   "Ay Tenqridə",
+   "Qutluq Bilgə",
+   "Tun Baqa Tarxan",
+   "Tarduş Şad",
+   "İnançu",
+   "Kül Çor"
+  ],
+  "cityNames": [
+   "Ordubalıq",
+   "Beşbalıq",
+   "Qoço",
+   "Turfan",
+   "Kuça",
+   "Hami",
+   "Bay Balıq",
+   "Karaşar"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Qutluq Bilgə Kül",
+    "hero": "Qutluq Bilgə Kül Xaqan",
+    "text": "Göytürklərdən sonra xaqanlıq"
+   },
+   {
+    "level": 2,
+    "title": "Moyun Çor",
+    "hero": "Moyun Çor",
+    "text": "Ordubalıq şəhəri, Şine-Usu yazısı"
+   },
+   {
+    "level": 3,
+    "title": "Bögü Xaqan",
+    "hero": "Bögü Xaqan",
+    "text": "Ticarət və yazı mədəniyyəti"
+   }
+  ]
+ },
+ "karakhanid": {
+  "id": "karakhanid",
+  "group": "turk",
+  "name": "Qaraxanilər Dövləti",
+  "short": "Qaraxanilər",
+  "color": "#ffb300",
+  "king": "Tamğac Buğra xan",
+  "title": "Xan",
+  "startTech": "horsemanship",
+  "style": "economy",
+  "uniqueTechs": {
+   "horsemanship": "turkmenRaid",
+   "walls": "registan"
+  },
+  "units": {
+   "archer": {
+    "hp": 11
+   }
+  },
+  "shipName": "Çay qayığı",
+  "strengths": [
+   "Türkmən axını: atlı və atlı oxçu dərhal",
+   "Mədrəsələr: divar və hər şəhər +1 qızıl",
+   "Dözümlü oxçular (can 11)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Bilgə Kül Qədir",
+   "Əli Arslan",
+   "Məhəmməd Arslan",
+   "Nəsr İlək",
+   "Toğan xan",
+   "Qılıc Tamğac",
+   "İbrahim Tamğac",
+   "Yusif Has Hacib"
+  ],
+  "cityNames": [
+   "Balasaqun",
+   "Kaşğar",
+   "Səmərqənd",
+   "Buxara",
+   "Özkənd",
+   "Taraz",
+   "Xotən",
+   "Fərqanə"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Satuq Buğra xan",
+    "hero": "Satuq Buğra xan",
+    "text": "Kaşğar, ilk türk müsəlman xanı"
+   },
+   {
+    "level": 2,
+    "title": "Yusif Qədir xan",
+    "hero": "Yusif Qədir xan",
+    "text": "Xotənin alınması, Divanü Lüğat-it-Türk dövrü"
+   },
+   {
+    "level": 3,
+    "title": "Tamğac Buğra xan",
+    "hero": "Tamğac Buğra xan",
+    "text": "Səmərqənd mədrəsələri"
+   }
+  ]
+ },
+ "khwarazm": {
+  "id": "khwarazm",
+  "group": "turk",
+  "name": "Xarəzmşahlar Dövləti",
+  "short": "Xarəzmşahlar",
+  "color": "#1e88e5",
+  "king": "Cəlaləddin Məngüberdi",
+  "title": "Şah",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "kipchakHost",
+   "armor": "ghulamGuard"
+  },
+  "units": {
+   "rider": {
+    "hp": 11
+   }
+  },
+  "shipName": "Ceyhun gəmisi",
+  "strengths": [
+   "Qıpçaq ordası: sürətli atlılar",
+   "Qulam mühafizəsi: elit atlı",
+   "Düşmən torpağında +1 hücum (Cəlaləddin)"
+  ],
+  "weakness": "Zəif donanma",
+  "enemyLandAttack": true,
+  "commanders": [
+   "Teymur Məlik",
+   "İnalçıq",
+   "Qutbəddin Uzlağ",
+   "Qayır xan",
+   "Uruq xan",
+   "Əminəlmülk",
+   "Seyfəddin Ağraq",
+   "Orxan"
+  ],
+  "cityNames": [
+   "Gürgənc",
+   "Səmərqənd",
+   "Buxara",
+   "Xivə",
+   "Otrar",
+   "Nişapur",
+   "Qəznə",
+   "Mərv"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Atsız",
+    "hero": "Atsız",
+    "text": "Xarəzmin müstəqilliyi"
+   },
+   {
+    "level": 2,
+    "title": "Əlaəddin Təkiş",
+    "hero": "Əlaəddin Təkiş",
+    "text": "Səlcuqlulardan sonra ən güclü dövlət"
+   },
+   {
+    "level": 3,
+    "title": "Cəlaləddin Məngüberdi",
+    "hero": "Cəlaləddin Məngüberdi",
+    "text": "Monqollara qarşı son müqavimət"
+   }
+  ]
+ },
+ "mamluk": {
+  "id": "mamluk",
+  "group": "turk",
+  "name": "Məmlük Sultanlığı",
+  "short": "Məmlüklər",
+  "color": "#f9a825",
+  "king": "Qalavun",
+  "title": "Sultan",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "archery": "compositeBow",
+   "armor": "ghulamGuard"
+  },
+  "units": {
+   "horseArcher": {
+    "attack": 3
+   }
+  },
+  "shipName": "Nil gəmisi",
+  "strengths": [
+   "Güclü atlı oxçular (hücum 3)",
+   "Hökmdarlara qarşı +2 hücum (Eyn Calut)",
+   "Qulam mühafizəsi: elit atlı"
+  ],
+  "weakness": "Zəif donanma",
+  "kingHunter": true,
+  "commanders": [
+   "Qalavun",
+   "Aybək",
+   "Bilbən",
+   "Sənqur",
+   "Baydara",
+   "Ketboğa",
+   "Lacin",
+   "Qutluboğa"
+  ],
+  "cityNames": [
+   "Qahirə",
+   "Dəməşq",
+   "Hələb",
+   "İsgəndəriyyə",
+   "Dimyat",
+   "Həma",
+   "Hums",
+   "Əkkə"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Qutuz",
+    "hero": "Qutuz",
+    "text": "Eyn Calut: monqollar dayandırıldı"
+   },
+   {
+    "level": 2,
+    "title": "Sultan Baybars",
+    "hero": "Sultan Baybars",
+    "text": "Qıpçaq sultanı, səlib qalaları alınır"
+   },
+   {
+    "level": 3,
+    "title": "Qalavun",
+    "hero": "Qalavun",
+    "text": "Qalavun xəstəxanası, sülalə"
+   }
+  ]
+ },
+ "hephthalite": {
+  "id": "hephthalite",
+  "group": "turk",
+  "name": "Ağ Hun Dövləti",
+  "short": "Ağ Hunlar",
+  "color": "#cfd8dc",
+  "king": "Mihirakula",
+  "title": "Xan",
+  "startTech": "horsemanship",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "horsemanship": "sakaHorse",
+   "armor": "decimalArmy"
+  },
+  "units": {
+   "rider": {
+    "move": 3
+   }
+  },
+  "shipName": "Çay qayığı",
+  "strengths": [
+   "Çox sürətli atlılar (hərəkət 3)",
+   "Saka atçılığı: atlı oxçu",
+   "Kəndlərdən +3 qızıl"
+  ],
+  "weakness": "Zəif donanma və mühasirə",
+  "villageReward": 3,
+  "commanders": [
+   "Xingila",
+   "Katulf",
+   "Ğatfar",
+   "Toramana II",
+   "Pravarasena",
+   "Yaşodharman",
+   "Narana",
+   "Napki Malka"
+  ],
+  "cityNames": [
+   "Bədəxşan",
+   "Balx",
+   "Bamiyan",
+   "Toxaristan",
+   "Sakala",
+   "Kapisa",
+   "Termez",
+   "Gəndhara"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Axşunvar",
+    "hero": "Axşunvar",
+    "text": "Sasani şahı Firuz məğlub edilir"
+   },
+   {
+    "level": 2,
+    "title": "Toramana",
+    "hero": "Toramana",
+    "text": "Qupta torpaqlarına yürüş"
+   },
+   {
+    "level": 3,
+    "title": "Mihirakula",
+    "hero": "Mihirakula",
+    "text": "Pəncabdan Kəşmirə qədər"
+   }
+  ]
+ },
+ "eldiguzid": {
+  "id": "eldiguzid",
+  "group": "turk",
+  "name": "Azərbaycan Atabəyləri",
+  "short": "Eldənizlər",
+  "color": "#c62828",
+  "king": "Qızıl Arslan",
+  "title": "Atabəy",
+  "startTech": "mining",
+  "style": "defense",
+  "uniqueTechs": {
+   "walls": "hillForts",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "spearman": {
+    "hp": 12
+   },
+   "archer": {
+    "defense": 2
+   }
+  },
+  "shipName": "Xəzər gəmisi",
+  "strengths": [
+   "Dağ qalaları: şəhərlər +1 müdafiə",
+   "İpək yolu: yolla bağlı şəhərlər +2 qızıl",
+   "Möhkəm nizəçilər (can 12)"
+  ],
+  "weakness": "Atlılar adi",
+  "commanders": [
+   "Məhəmməd Cahan Pəhləvan",
+   "Əbubəkr",
+   "Özbək",
+   "Qızıl Arslan",
+   "Əmir Əmiran",
+   "Nüsrətəddin",
+   "Sultan Toğrul",
+   "Bəhrəm"
+  ],
+  "cityNames": [
+   "Naxçıvan",
+   "Gəncə",
+   "Təbriz",
+   "Həmədan",
+   "Ərdəbil",
+   "Marağa",
+   "Beyləqan",
+   "Bərdə"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Şəmsəddin Eldəniz",
+    "hero": "Şəmsəddin Eldəniz",
+    "text": "Naxçıvan, Möminə xatın türbəsi"
+   },
+   {
+    "level": 2,
+    "title": "Cahan Pəhləvan",
+    "hero": "Məhəmməd Cahan Pəhləvan",
+    "text": "Ən güclü atabəy, sabitlik"
+   },
+   {
+    "level": 3,
+    "title": "Qızıl Arslan",
+    "hero": "Qızıl Arslan",
+    "text": "Sultan taxtına yürüş"
+   }
+  ]
+ },
+ "egypt": {
+  "id": "egypt",
+  "group": "world",
+  "name": "Qədim Misir",
+  "short": "Misir",
+  "color": "#fbc02d",
+  "king": "II Ramses",
+  "title": "Firon",
+  "startTech": "farming",
+  "style": "economy",
+  "uniqueTechs": {
+   "archery": "compositeBow",
+   "siege": "siegeEngineers"
+  },
+  "units": {
+   "archer": {
+    "attack": 3
+   }
+  },
+  "shipName": "Nil qayığı",
+  "strengths": [
+   "Güclü oxçular (hücum 3)",
+   "Kompozit yay: döyüş arabası oxçuları",
+   "Mühasirə mühəndisləri: mancanaq +2 hücum"
+  ],
+  "weakness": "Zəif atlılar",
+  "commanders": [
+   "İmhotep",
+   "Horemheb",
+   "Amenemhat",
+   "Senenmut",
+   "Paramessu",
+   "Amenhotep",
+   "Seti",
+   "Merneptah"
+  ],
+  "cityNames": [
+   "Memfis",
+   "Fivə",
+   "Gizə",
+   "Abidos",
+   "Amarna",
+   "Edfu",
+   "Asuan",
+   "Pi-Ramses"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Xufu",
+    "hero": "Xufu",
+    "text": "Böyük piramida"
+   },
+   {
+    "level": 2,
+    "title": "III Tutmos",
+    "hero": "III Tutmos",
+    "text": "Megiddo, ən böyük sərhədlər"
+   },
+   {
+    "level": 3,
+    "title": "II Ramses",
+    "hero": "II Ramses",
+    "text": "Kadeş, Abu-Simbel"
+   }
+  ]
+ },
+ "poland": {
+  "id": "poland",
+  "group": "world",
+  "name": "Lehistan Krallığı",
+  "short": "Lehistan",
+  "color": "#e53935",
+  "king": "III Yan Sobieski",
+  "title": "Kral",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "horsemanship": "cossackHost",
+   "walls": "hillForts"
+  },
+  "units": {
+   "lancer": {
+    "attack": 4
+   },
+   "rider": {
+    "hp": 11
+   }
+  },
+  "shipName": "Visla gəmisi",
+  "strengths": [
+   "Qanadlı hussarlar: nizəli atlı hücum 4",
+   "Kazak qoşunu",
+   "Dözümlü atlılar (can 11)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Stanislav Jolkevski",
+   "Yan Zamoyski",
+   "Stefan Çarnetski",
+   "Yan Karol Hodkeviç",
+   "Mikolay Potocki",
+   "Stanislav Konetspolski",
+   "Yan Tarnovski",
+   "Tadeuş Kostyuşko"
+  ],
+  "cityNames": [
+   "Krakov",
+   "Varşava",
+   "Qnezno",
+   "Poznan",
+   "Vilno",
+   "Lvov",
+   "Dansk",
+   "Lublin"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Boleslav",
+    "hero": "I Boleslav",
+    "text": "İlk kral, Qnezno"
+   },
+   {
+    "level": 2,
+    "title": "III Kazimir",
+    "hero": "III Kazimir",
+    "text": "Taxta Lehistanı daşa çevirdi"
+   },
+   {
+    "level": 3,
+    "title": "III Yan Sobieski",
+    "hero": "III Yan Sobieski",
+    "text": "Vyana, qanadlı hussarlar"
+   }
+  ]
+ },
+ "hungary": {
+  "id": "hungary",
+  "group": "world",
+  "name": "Macarıstan Krallığı",
+  "short": "Macarıstan",
+  "color": "#43a047",
+  "king": "Matyaş Korvin",
+  "title": "Kral",
+  "startTech": "horsemanship",
+  "style": "maneuver",
+  "uniqueTechs": {
+   "horsemanship": "turkmenRaid",
+   "walls": "hillForts"
+  },
+  "units": {
+   "horseArcher": {
+    "move": 3
+   }
+  },
+  "shipName": "Dunay gəmisi",
+  "strengths": [
+   "Macar axını: atlı və atlı oxçu dərhal",
+   "Sürətli atlı oxçular (hərəkət 3)",
+   "Dağ qalaları: şəhərlər +1 müdafiə"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Lehel",
+   "Bulcsu",
+   "Yanoş Hunyadi",
+   "Pal Kinijsi",
+   "İştvan Dobo",
+   "Miklos Zrinyi",
+   "Balaj Magyar",
+   "Ferens Rakotsi"
+  ],
+  "cityNames": [
+   "Esterqom",
+   "Buda",
+   "Pest",
+   "Székesfehérvár",
+   "Pojon",
+   "Seged",
+   "Eger",
+   "Visegrad"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Arpad",
+    "hero": "Arpad",
+    "text": "Vətən tutma: atlı tayfalar Dunaya gəlir"
+   },
+   {
+    "level": 2,
+    "title": "I İştvan",
+    "hero": "I İştvan",
+    "text": "Krallıq, Esterqom"
+   },
+   {
+    "level": 3,
+    "title": "Matyaş Korvin",
+    "hero": "Matyaş Korvin",
+    "text": "Qara ordu, Buda kitabxanası"
+   }
+  ]
+ },
+ "ayyubid": {
+  "id": "ayyubid",
+  "group": "world",
+  "name": "Əyyubilər Dövləti",
+  "short": "Əyyubilər",
+  "color": "#ffca28",
+  "king": "Səlahəddin",
+  "title": "Sultan",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "armor": "ghulamGuard",
+   "walls": "registan"
+  },
+  "units": {
+   "rider": {
+    "attack": 3
+   }
+  },
+  "shipName": "Nil gəmisi",
+  "strengths": [
+   "Güclü atlı hücumu (hücum 3)",
+   "Qulam mühafizəsi: elit atlı",
+   "Düşmən torpağında +1 hücum (Hittin)"
+  ],
+  "weakness": "Zəif donanma",
+  "enemyLandAttack": true,
+  "commanders": [
+   "Şirkuh",
+   "Turanşah",
+   "Taqiyəddin Ömər",
+   "Müzəffərəddin Kökbörü",
+   "Qaraquş",
+   "İsa",
+   "Əl-Muəzzəm",
+   "Əl-Əşrəf"
+  ],
+  "cityNames": [
+   "Qahirə",
+   "Dəməşq",
+   "Hələb",
+   "Qüds",
+   "Kərək",
+   "Həma",
+   "Hums",
+   "Mosul"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "əl-Adil",
+    "hero": "əl-Adil",
+    "text": "Qardaşın mirası, birlik"
+   },
+   {
+    "level": 2,
+    "title": "əl-Kamil",
+    "hero": "əl-Kamil",
+    "text": "Dimyatın müdafiəsi"
+   },
+   {
+    "level": 3,
+    "title": "Səlahəddin",
+    "hero": "Səlahəddin",
+    "text": "Hittin, Qüdsün alınması"
+   }
+  ]
+ },
+ "byzantium": {
+  "id": "byzantium",
+  "group": "world",
+  "name": "Bizans İmperiyası",
+  "short": "Bizans",
+  "color": "#7e57c2",
+  "king": "XI Konstantin Paleoloq",
+  "title": "Bazilevs",
+  "startTech": "fishing",
+  "style": "defense",
+  "uniqueTechs": {
+   "walls": "greatWall",
+   "sailing": "armada"
+  },
+  "units": {
+   "ship": {
+    "attack": 3
+   }
+  },
+  "shipName": "Dromon (yunan atəşi)",
+  "strengths": [
+   "Feodosi divarları: divar müdafiəsi 4 qat",
+   "Yunan atəşi: gəmilər hücum 3",
+   "Armada: gəmilər +1 hücum, +1 can"
+  ],
+  "weakness": "Atlılar adi",
+  "commanders": [
+   "Belizari",
+   "Narses",
+   "Heraklius",
+   "Nikifor Foka",
+   "İoann Tzimiskes",
+   "Georgi Maniak",
+   "Aleksios Komnin",
+   "Yoann Kantakuzen"
+  ],
+  "cityNames": [
+   "Konstantinopol",
+   "Nikeya",
+   "Trabzon",
+   "Saloniki",
+   "Antakya",
+   "İzmir",
+   "Ravenna",
+   "Mistra"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Yustinian",
+    "hero": "I Yustinian",
+    "text": "Ayasofya, qanunlar"
+   },
+   {
+    "level": 2,
+    "title": "II Vasili",
+    "hero": "II Vasili",
+    "text": "Ən güclü ordu, Balkanlar"
+   },
+   {
+    "level": 3,
+    "title": "XI Konstantin",
+    "hero": "XI Konstantin Paleoloq",
+    "text": "Son müdafiə, 1453"
+   }
+  ]
+ },
+ "sassanid": {
+  "id": "sassanid",
+  "group": "world",
+  "name": "Sasani İmperiyası",
+  "short": "Sasanilər",
+  "color": "#8d6e63",
+  "king": "I Xosrov Ənuşirəvan",
+  "title": "Şahənşah",
+  "startTech": "horsemanship",
+  "style": "military",
+  "uniqueTechs": {
+   "archery": "immortals",
+   "mounted": "warElephants"
+  },
+  "units": {
+   "rider": {
+    "hp": 12,
+    "move": 1
+   }
+  },
+  "shipName": "Fars gəmisi",
+  "strengths": [
+   "Zirehli atlılar (can 12)",
+   "Ölümsüzlər: elit oxçu",
+   "Döyüş filləri"
+  ],
+  "weakness": "Ağır atlılar yavaşdır (hərəkət 1)",
+  "commanders": [
+   "Şahin",
+   "Şahrbaraz",
+   "Bəhram Çubin",
+   "Rüstəm Fərruxzad",
+   "Mehran",
+   "Suren",
+   "Zərmihr",
+   "Vahriz"
+  ],
+  "cityNames": [
+   "Ktesifon",
+   "İstəxr",
+   "Bişapur",
+   "Firuzabad",
+   "Nişapur",
+   "Mərv",
+   "Qəndşapur",
+   "Həmədan"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Ərdəşir",
+    "hero": "I Ərdəşir",
+    "text": "Parfiyanın devrilməsi, yeni sülalə"
+   },
+   {
+    "level": 2,
+    "title": "I Şapur",
+    "hero": "I Şapur",
+    "text": "Roma imperatoru Valerian əsir alınır"
+   },
+   {
+    "level": 3,
+    "title": "I Xosrov",
+    "hero": "I Xosrov Ənuşirəvan",
+    "text": "Ədalətli şah, islahatlar"
+   }
+  ]
+ },
+ "babylon": {
+  "id": "babylon",
+  "group": "world",
+  "name": "Babil Krallığı",
+  "short": "Babil",
+  "color": "#3949ab",
+  "king": "Hammurapi",
+  "title": "Hökmdar",
+  "startTech": "farming",
+  "style": "economy",
+  "uniqueTechs": {
+   "walls": "registan",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "spearman": {
+    "defense": 3
+   }
+  },
+  "shipName": "Fərat qayığı",
+  "strengths": [
+   "Babil divarları: divar və hər şəhər +1 qızıl",
+   "Ticarət yolu: yolla bağlı şəhərlər +2 qızıl",
+   "Möhkəm nizəçilər (müdafiə 3)"
+  ],
+  "weakness": "Zəif atlılar və donanma",
+  "commanders": [
+   "Nabopolassar",
+   "Nerqal-şarusur",
+   "Belşasar",
+   "Nabuzaradan",
+   "Samsu-iluna",
+   "Abi-eşuh",
+   "Neriqlissar",
+   "Amel-Marduk"
+  ],
+  "cityNames": [
+   "Babil",
+   "Ur",
+   "Uruk",
+   "Sippar",
+   "Nippur",
+   "Borsippa",
+   "Kiş",
+   "Larsa"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Nabonid",
+    "hero": "Nabonid",
+    "text": "Qədim məbədlər, Teyma"
+   },
+   {
+    "level": 2,
+    "title": "II Navuxodonosor",
+    "hero": "II Navuxodonosor",
+    "text": "İştar qapısı, asma bağlar"
+   },
+   {
+    "level": 3,
+    "title": "Hammurapi",
+    "hero": "Hammurapi",
+    "text": "İlk yazılı qanunlar"
+   }
+  ]
+ },
+ "assyria": {
+  "id": "assyria",
+  "group": "world",
+  "name": "Assuriya İmperiyası",
+  "short": "Assuriya",
+  "color": "#795548",
+  "king": "III Tiqlatpalasar",
+  "title": "Hökmdar",
+  "startTech": "mining",
+  "style": "military",
+  "uniqueTechs": {
+   "siege": "siegeEngineers",
+   "armor": "decimalArmy"
+  },
+  "units": {
+   "catapult": {
+    "hp": 10
+   },
+   "warrior": {
+    "attack": 3
+   }
+  },
+  "shipName": "Dəclə qayığı",
+  "strengths": [
+   "Mühasirə mühəndisləri: mancanaq +2 hücum",
+   "Güclü piyada (hücum 3)",
+   "Nizami ordu: yan-yana dəstələr güclənir"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Şamşi-ilu",
+   "Daian-Aşşur",
+   "Nabu-şar-usur",
+   "Aşşur-dan",
+   "Şalmanasar",
+   "Sinaxxerib",
+   "Esarhaddon",
+   "Rabşake"
+  ],
+  "cityNames": [
+   "Nineviya",
+   "Aşşur",
+   "Nimrud",
+   "Dur-Şarrukin",
+   "Arbela",
+   "Harran",
+   "Karkamış",
+   "Kalhu"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "II Sarqon",
+    "hero": "II Sarqon",
+    "text": "Dur-Şarrukin şəhəri"
+   },
+   {
+    "level": 2,
+    "title": "Aşşurbanipal",
+    "hero": "Aşşurbanipal",
+    "text": "Nineviya kitabxanası"
+   },
+   {
+    "level": 3,
+    "title": "III Tiqlatpalasar",
+    "hero": "III Tiqlatpalasar",
+    "text": "Daimi ordu, böyük imperiya"
+   }
+  ]
+ },
+ "hittite": {
+  "id": "hittite",
+  "group": "world",
+  "name": "Hitt Krallığı",
+  "short": "Hititlər",
+  "color": "#a1887f",
+  "king": "III Hattuşili",
+  "title": "Böyük kral",
+  "startTech": "mining",
+  "style": "military",
+  "uniqueTechs": {
+   "smithing": "ironForge",
+   "armor": "orkhonOath"
+  },
+  "units": {
+   "rider": {
+    "attack": 3
+   }
+  },
+  "shipName": "Qızılırmaq qayığı",
+  "strengths": [
+   "Döyüş arabaları: atlı hücum 3",
+   "Dəmir ocağı: zirehli elit atlı",
+   "Qəhrəmanlar +5 can"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Hattuşili",
+   "Murşili",
+   "Arnuvanda",
+   "Kurunta",
+   "Tudhaliya",
+   "Pijamaradu",
+   "Ulmi-Teşub",
+   "Mursili"
+  ],
+  "cityNames": [
+   "Hattuşa",
+   "Kaneş",
+   "Sapinuva",
+   "Tarhuntassa",
+   "Karkamış",
+   "Kuşşara",
+   "Nerik",
+   "Arinna"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Şuppiluliuma",
+    "hero": "I Şuppiluliuma",
+    "text": "Mitanni məğlub, böyük krallıq"
+   },
+   {
+    "level": 2,
+    "title": "II Muvatalli",
+    "hero": "II Muvatalli",
+    "text": "Kadeş döyüşü, döyüş arabaları"
+   },
+   {
+    "level": 3,
+    "title": "III Hattuşili",
+    "hero": "III Hattuşili",
+    "text": "Tarixdə ilk yazılı sülh müqaviləsi"
+   }
+  ]
+ },
+ "austria": {
+  "id": "austria",
+  "group": "world",
+  "name": "Avstriya (Habsburq)",
+  "short": "Avstriya",
+  "color": "#ef5350",
+  "king": "Mariya Tereza",
+  "title": "İmperator",
+  "startTech": "mining",
+  "style": "defense",
+  "uniqueTechs": {
+   "smithing": "prussianDrill",
+   "walls": "hillForts"
+  },
+  "units": {
+   "catapult": {
+    "hp": 10
+   }
+  },
+  "shipName": "Dunay gəmisi",
+  "strengths": [
+   "Vyana qalası: şəhərlər +1 müdafiə",
+   "Qrenadirlər",
+   "Dözümlü toplar (can 10)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Savoylu Yevgeni",
+   "Ernst Rüdiger fon Ştarhemberq",
+   "Raymondo Montekukkoli",
+   "Leopold fon Daun",
+   "Gideon fon Laudon",
+   "Ərshersoq Karl",
+   "Radetski",
+   "Valenştayn"
+  ],
+  "cityNames": [
+   "Vyana",
+   "Qrats",
+   "İnsbruk",
+   "Praqa",
+   "Zaltsburq",
+   "Linz",
+   "Pressburq",
+   "Trieste"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Maksimilian",
+    "hero": "I Maksimilian",
+    "text": "Nikahlarla böyüyən imperiya"
+   },
+   {
+    "level": 2,
+    "title": "Frans İosif",
+    "hero": "Frans İosif",
+    "text": "Uzun hakimiyyət, dəmir yolları"
+   },
+   {
+    "level": 3,
+    "title": "Mariya Tereza",
+    "hero": "Mariya Tereza",
+    "text": "İslahatlar, güclü ordu"
+   }
+  ]
+ },
+ "sweden": {
+  "id": "sweden",
+  "group": "world",
+  "name": "İsveç Krallığı",
+  "short": "İsveç",
+  "color": "#ffd600",
+  "king": "Qustav Adolf",
+  "title": "Kral",
+  "startTech": "fishing",
+  "style": "military",
+  "uniqueTechs": {
+   "gunpowder": "artilleryCorps",
+   "sailing": "balticFleet"
+  },
+  "units": {
+   "warrior": {
+    "attack": 3
+   }
+  },
+  "shipName": "Vasa gəmisi",
+  "strengths": [
+   "Yüngül toplar: yanında top olan top +2 hücum",
+   "Baltik donanması: gəmilər +2 can",
+   "Güclü piyada (hücum 3)"
+  ],
+  "weakness": "Atlılar adi",
+  "commanders": [
+   "Yohan Baner",
+   "Lennart Torstenson",
+   "Karl Qustav Vrangel",
+   "Axel Oksenşerna",
+   "Maqnus Stenbok",
+   "Karl Qustav Rehnşöld",
+   "Adam Lyuvenhaupt",
+   "Yakob De la Qardi"
+  ],
+  "cityNames": [
+   "Stokholm",
+   "Uppsala",
+   "Kalmar",
+   "Göteborq",
+   "Riqa",
+   "Turku",
+   "Narva",
+   "Malmö"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "XI Karl",
+    "hero": "XI Karl",
+    "text": "Güclü kral, nizami ordu"
+   },
+   {
+    "level": 2,
+    "title": "XII Karl",
+    "hero": "XII Karl",
+    "text": "Narva, Poltava, Bender"
+   },
+   {
+    "level": 3,
+    "title": "Qustav Adolf",
+    "hero": "Qustav Adolf",
+    "text": "Hərb sənətinin atası, yüngül toplar"
+   }
+  ]
+ },
+ "portugal": {
+  "id": "portugal",
+  "group": "world",
+  "name": "Portuqaliya Krallığı",
+  "short": "Portuqaliya",
+  "color": "#2e7d32",
+  "king": "I Manuel",
+  "title": "Kral",
+  "startTech": "fishing",
+  "style": "naval",
+  "uniqueTechs": {
+   "sailing": "royalNavy",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "ship": {
+    "move": 3
+   }
+  },
+  "shipName": "Karavella",
+  "strengths": [
+   "Kral donanması: gəmilər +1 hərəkət, +1 hücum",
+   "Sürətli gəmilər (hərəkət 3)",
+   "Ədviyyat yolu: yolla bağlı şəhərlər +2 qızıl"
+  ],
+  "weakness": "Atlılar adi",
+  "commanders": [
+   "Vasko da Qama",
+   "Afonso de Albukerke",
+   "Bartolomeu Diaş",
+   "Pedro Alvareş Kabral",
+   "Nuno Alvareş Pereyra",
+   "Fransisko de Almeyda",
+   "Jual de Kastru",
+   "Ferdinand Magellan"
+  ],
+  "cityNames": [
+   "Lissabon",
+   "Porto",
+   "Koimbra",
+   "Braqa",
+   "Evora",
+   "Qoa",
+   "Makao",
+   "Sagreş"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "I Afonso",
+    "hero": "I Afonso",
+    "text": "Krallığın qurulması"
+   },
+   {
+    "level": 2,
+    "title": "II Juan",
+    "hero": "II Juan",
+    "text": "Ümid burnuna yürüş"
+   },
+   {
+    "level": 3,
+    "title": "I Manuel",
+    "hero": "I Manuel",
+    "text": "Hindistan yolu, qızıl dövr"
+   }
+  ]
+ },
+ "netherlands": {
+  "id": "netherlands",
+  "group": "world",
+  "name": "Niderland Respublikası",
+  "short": "Hollandiya",
+  "color": "#fb8c00",
+  "king": "III Vilhelm",
+  "title": "Ştathalter",
+  "startTech": "fishing",
+  "style": "naval",
+  "uniqueTechs": {
+   "sailing": "armada",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "ship": {
+    "hp": 12
+   }
+  },
+  "shipName": "Fleyt",
+  "strengths": [
+   "Armada: gəmilər +1 hücum, +1 can",
+   "Möhkəm gəmilər (can 12)",
+   "Ticarət şirkəti: yolla bağlı şəhərlər +2 qızıl"
+  ],
+  "weakness": "Atlılar zəif",
+  "commanders": [
+   "Mixil de Royter",
+   "Marten Tromp",
+   "Pit Heyn",
+   "Kornelis Tromp",
+   "Yohan de Vitt",
+   "Ernst Kazimir",
+   "Hendrik Kazimir",
+   "Vilhelm Lodevik"
+  ],
+  "cityNames": [
+   "Amsterdam",
+   "Rotterdam",
+   "Haaqa",
+   "Utrext",
+   "Leyden",
+   "Delft",
+   "Harlem",
+   "Batavia"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Oranjlı Moris",
+    "hero": "Oranjlı Moris",
+    "text": "Ordu islahatı, nizami təlim"
+   },
+   {
+    "level": 2,
+    "title": "II Vilhelm",
+    "hero": "II Vilhelm",
+    "text": "Respublikanın müstəqilliyi"
+   },
+   {
+    "level": 3,
+    "title": "III Vilhelm",
+    "hero": "III Vilhelm",
+    "text": "Həm ştathalter, həm İngiltərə kralı"
+   }
+  ]
+ },
+ "georgia": {
+  "id": "georgia",
+  "group": "world",
+  "name": "Gürcüstan Krallığı",
+  "short": "Gürcüstan",
+  "color": "#d81b60",
+  "king": "Kraliça Tamara",
+  "title": "Mepe",
+  "startTech": "mining",
+  "style": "defense",
+  "uniqueTechs": {
+   "walls": "hillForts",
+   "armor": "goldenArmor"
+  },
+  "units": {
+   "warrior": {
+    "defense": 3
+   }
+  },
+  "shipName": "Rion qayığı",
+  "strengths": [
+   "Dağ qalaları: şəhərlər +1 müdafiə",
+   "Qızıl zireh: atlılar +2 can",
+   "Möhkəm piyada (müdafiə 3)"
+  ],
+  "weakness": "Zəif donanma",
+  "commanders": [
+   "Zakare Mxarqrdzeli",
+   "İvane Mxarqrdzeli",
+   "Qeorqi Saakadze",
+   "Sarqis Tmoqveli",
+   "Davit Soslan",
+   "Erekle",
+   "Qiorqi Lasa",
+   "Kaxaber"
+  ],
+  "cityNames": [
+   "Tbilisi",
+   "Kutaisi",
+   "Mtsxeta",
+   "Telavi",
+   "Batumi",
+   "Qori",
+   "Vardziya",
+   "Uplistsixe"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "IV David",
+    "hero": "IV David",
+    "text": "Didqori döyüşü, birləşmə"
+   },
+   {
+    "level": 2,
+    "title": "V Georgi",
+    "hero": "V Georgi",
+    "text": "Monqollardan sonra bərpa"
+   },
+   {
+    "level": 3,
+    "title": "Kraliça Tamara",
+    "hero": "Kraliça Tamara",
+    "text": "Qızıl dövr, Vardziya"
+   }
+  ]
+ },
+ "zulu": {
+  "id": "zulu",
+  "group": "world",
+  "name": "Zulu Krallığı",
+  "short": "Zulu",
+  "color": "#6d4c41",
+  "king": "Şaka Zulu",
+  "title": "Kral",
+  "startTech": "forestry",
+  "style": "military",
+  "uniqueTechs": {
+   "armor": "decimalArmy",
+   "smithing": "sarissa"
+  },
+  "units": {
+   "warrior": {
+    "attack": 3,
+    "move": 2
+   },
+   "spearman": {
+    "attack": 2
+   }
+  },
+  "shipName": "Qayıq",
+  "strengths": [
+   "İmpi: sürətli piyada (hücum 3, hərəkət 2)",
+   "Camış buynuzu: yan-yana dəstələr güclənir",
+   "Güclü nizəçilər (hücum 2)"
+  ],
+  "weakness": "Atlı və donanma yoxdur",
+  "commanders": [
+   "Mnyamana",
+   "Dabulamanzi",
+   "Ntşinqvayo",
+   "Mqobozi",
+   "Ndlela",
+   "Mavumenqvana",
+   "Zibhebhu",
+   "Mdlaka"
+  ],
+  "cityNames": [
+   "Ulundi",
+   "Bulavayo",
+   "Duqumbi",
+   "Kvadukuza",
+   "Nodvenqu",
+   "Emaxosini",
+   "Esiklebheni",
+   "Mqunqunqlovu"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Mpande",
+    "hero": "Mpande",
+    "text": "Uzun sülh, böyüyən krallıq"
+   },
+   {
+    "level": 2,
+    "title": "Setşivayo",
+    "hero": "Setşivayo",
+    "text": "İsandlvana qələbəsi"
+   },
+   {
+    "level": 3,
+    "title": "Şaka Zulu",
+    "hero": "Şaka Zulu",
+    "text": "İmpi alayları, qısa nizə"
+   }
+  ]
+ },
+ "mali": {
+  "id": "mali",
+  "group": "world",
+  "name": "Mali İmperiyası",
+  "short": "Mali",
+  "color": "#c0ca33",
+  "king": "Mansa Musa",
+  "title": "Mansa",
+  "startTech": "mining",
+  "style": "economy",
+  "uniqueTechs": {
+   "walls": "registan",
+   "trade": "silkRoad"
+  },
+  "units": {
+   "rider": {
+    "hp": 11
+   }
+  },
+  "shipName": "Niger qayığı",
+  "strengths": [
+   "Timbuktu mədrəsələri: divar və hər şəhər +1 qızıl",
+   "Sahara karvanları: yolla bağlı şəhərlər +2 qızıl",
+   "Kəndlərdən +3 qızıl"
+  ],
+  "weakness": "Zəif donanma",
+  "villageReward": 3,
+  "commanders": [
+   "Tiramakan Traore",
+   "Fakoli Koroma",
+   "Sakura",
+   "Kankoro",
+   "Abubakari",
+   "Maqan",
+   "Kamanyan Kamara",
+   "Siriman"
+  ],
+  "cityNames": [
+   "Niani",
+   "Timbuktu",
+   "Qao",
+   "Cenne",
+   "Kanqaba",
+   "Valata",
+   "Seqou",
+   "Kumbi"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Mansa Süleyman",
+    "hero": "Mansa Süleyman",
+    "text": "Sabitlik və ticarət"
+   },
+   {
+    "level": 2,
+    "title": "Sundiata Keyta",
+    "hero": "Sundiata Keyta",
+    "text": "Kirina döyüşü, imperiyanın qurulması"
+   },
+   {
+    "level": 3,
+    "title": "Mansa Musa",
+    "hero": "Mansa Musa",
+    "text": "Tarixin ən varlı hökmdarı, Timbuktu"
+   }
+  ]
+ },
+ "inca": {
+  "id": "inca",
+  "group": "world",
+  "name": "İnka İmperiyası",
+  "short": "İnka",
+  "color": "#ff7043",
+  "king": "Paçakuti",
+  "title": "Sapa İnka",
+  "startTech": "mountaineering",
+  "style": "defense",
+  "uniqueTechs": {
+   "roads": "romanRoads",
+   "walls": "hillForts"
+  },
+  "units": {
+   "archer": {
+    "move": 2
+   }
+  },
+  "shipName": "Qamış qayığı",
+  "strengths": [
+   "Kapak Nyan: yol və yolla bağlı şəhər +1 qızıl",
+   "And qalaları: şəhərlər +1 müdafiə",
+   "Dağ yolçuları: oxçular hərəkət 2"
+  ],
+  "weakness": "Atlı və donanma yoxdur",
+  "commanders": [
+   "Kapak Yupanki",
+   "Rumiņavi",
+   "Kiskis",
+   "Çalkuçima",
+   "Uaskar",
+   "Manko İnka",
+   "Apo Mayta",
+   "Kusi Yupanki"
+  ],
+  "cityNames": [
+   "Kusko",
+   "Maçu-Pikçu",
+   "Kito",
+   "Kahamarka",
+   "Ollantaytambo",
+   "Vilkabamba",
+   "Pisak",
+   "Tumibamba"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "Atahualpa",
+    "hero": "Atahualpa",
+    "text": "Vətəndaş müharibəsinin qalibi"
+   },
+   {
+    "level": 2,
+    "title": "Tupak Yupanki",
+    "hero": "Tupak İnka Yupanki",
+    "text": "Ən geniş sərhədlər"
+   },
+   {
+    "level": 3,
+    "title": "Paçakuti",
+    "hero": "Paçakuti",
+    "text": "Kuskonun yenidən qurulması, Maçu-Pikçu"
+   }
+  ]
+ },
+ "aztec": {
+  "id": "aztec",
+  "group": "world",
+  "name": "Astek İmperiyası",
+  "short": "Astek",
+  "color": "#26a69a",
+  "king": "II Montesuma",
+  "title": "Tlatoani",
+  "startTech": "forestry",
+  "style": "military",
+  "uniqueTechs": {
+   "armor": "decimalArmy",
+   "archery": "whistlingArrow"
+  },
+  "units": {
+   "warrior": {
+    "attack": 3
+   }
+  },
+  "shipName": "Kanoe",
+  "strengths": [
+   "Qartal döyüşçüləri: piyada hücum 3",
+   "Çiçək müharibələri: kəndlərdən +4 qızıl",
+   "Yan-yana dəstələr güclənir"
+  ],
+  "weakness": "Atlı və donanma yoxdur",
+  "villageReward": 4,
+  "commanders": [
+   "Tlakaelel",
+   "Kuautemok",
+   "Kuitlauak",
+   "Aksayakatl",
+   "Tisok",
+   "Akamapiçtli",
+   "Uitsiliuitl",
+   "Çimalpopoka"
+  ],
+  "cityNames": [
+   "Tenoçtitlan",
+   "Tlatelolko",
+   "Teskoko",
+   "Tlakopan",
+   "Çapultepek",
+   "Koyoakan",
+   "Kuaunauak",
+   "Ostotikpak"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "title": "İtskoatl",
+    "hero": "İtskoatl",
+    "text": "Üçlü ittifaq qurulur"
+   },
+   {
+    "level": 2,
+    "title": "I Montesuma",
+    "hero": "I Montesuma",
+    "text": "Su kəmərləri, imperiya böyüyür"
+   },
+   {
+    "level": 3,
+    "title": "II Montesuma",
+    "hero": "II Montesuma",
+    "text": "Tenoçtitlanın zirvəsi"
+   }
+  ]
+ }
+}

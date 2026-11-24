@@ -39,10 +39,12 @@ for (const f of files) {
     }
     for (const m of s.matchAll(/text: '((?:\\.|[^'])*)'/g)) add(unq(m[1]), rel);
   }
-  if (f.endsWith('mapgen.ts')) for (const m of s.matchAll(/(?:name|text): '([^']*)'/g)) add(m[1], rel);
   if (f.endsWith('api.ts')) for (const m of s.matchAll(/label: '([^']*)'/g)) add(m[1], rel);
   if (f.endsWith('CivDetails.tsx')) for (const m of s.matchAll(/\['\w+', '([^']*)'\]/g)) add(m[1], rel);
 }
+// map sizes, map types, victory modes and difficulties: their names and texts live in shared/game.json
+const game = JSON.parse(fs.readFileSync(path.join(root, 'shared/game.json'), 'utf8'));
+for (const list of [game.mapSizes, game.mapTypes, game.winModes, game.difficulties]) for (const x of list) for (const k of ['name', 'text']) if (x[k]) add(x[k], 'shared/game.json');
 const server = fs.readFileSync(path.join(root, 'server/index.ts'), 'utf8');
 for (const m of server.matchAll(/(?:bad\(res, |error: )'((?:\\.|[^'])*)'/g)) add(unq(m[1]), 'server');
 

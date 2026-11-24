@@ -39,7 +39,9 @@
     "web": "expo start --web",
     "simulate": "tsx scripts/simulate.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "shared": "tsx scripts/sync-shared.ts",
+    "shared:check": "tsx scripts/sync-shared.ts --check"
   },
   "private": true
 }
