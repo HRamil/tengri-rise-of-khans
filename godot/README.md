@@ -50,6 +50,26 @@ npx tsx scripts/conformance.ts dump 3 12                         # TS state of g
 Rules that use randomness must use `rand(s)` / `shuffle(s, a)` — never `sort(() => rand() - 0.5)`,
 `Math.hypot` or `**` (they differ between JS engines).
 
+## Menus and saves
+
+`scenes/home.tscn` (main scene) → `scenes/setup.tscn` → `scenes/game.tscn`. The autoload `App`
+(`scripts/app.gd`) keeps the language (`user://settings.cfg`) and the one saved game
+(`user://save.json`, written after every order and round; "Davam et" on the home screen).
+"Bir telefonda": the players plan the same round in turn behind a cover screen.
+
+```bash
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/menu_shots.tscn   # whole menu flow, screenshots to /tmp/godot_menu
+npx tsx scripts/godot-i18n-check.ts   # every I18n.t("…") text of the Godot client is in shared/i18n en/ru/tr
+```
+
+## Builds (export_presets.cfg)
+
+Android (debug APK `net.ocaq.tengri.godot`, installs next to the store app), Windows, Web (no
+threads: the round is computed on the main thread there), Linux. The GitHub workflow
+`.github/workflows/godot-build.yml` checks the tables, runs the Godot tests and the conformance
+test, exports Android + Windows + Web and keeps them as the run's artifacts. Locally (export
+templates installed): `godot --headless --path godot --export-release "Web" ../build/godot/web/index.html`.
+
 ## Run
 
 ```bash

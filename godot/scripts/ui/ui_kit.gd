@@ -22,8 +22,11 @@ static var _theme: Theme
 
 static func font(name: String) -> FontFile:
 	if not _fonts.has(name):
-		var f := FontFile.new()
-		f.load_dynamic_font("res://fonts/%s.ttf" % name)
+		# load() and not load_dynamic_font(): in an exported game only the imported font is packed
+		var f: FontFile = load("res://fonts/%s.ttf" % name)
+		# emoji and symbols come from bundled fonts: the web build has no system fonts
+		if not name.begins_with("Noto"):
+			f.fallbacks = [font("NotoEmoji"), font("NotoSansSymbols2"), font("NotoSansMath")]
 		_fonts[name] = f
 	return _fonts[name]
 

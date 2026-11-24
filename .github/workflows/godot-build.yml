@@ -1,0 +1,94 @@
+name: Godot build (Android APK, Windows, Web)
+
+# Runs on every push that touches the Godot client or the shared tables, and by hand
+# ("Run workflow" in the Actions tab). The files are under the run's "Artifacts".
+# The APK is a debug build (net.ocaq.tengri.godot): it installs next to the Play Store app.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "godot/**"
+      - "shared/**"
+      - ".github/workflows/godot-build.yml"
+
+env:
+  GODOT_VERSION: "4.7"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Godot and export templates (cached)
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd ~/godot
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && rm g.zip
+          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q t.tpz && mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/ && rm -rf t.tpz templates
+
+      - name: Check shared tables, rules and conformance
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          cmp -s <(cd shared && find . -type f -exec sha1sum {} \; | sort) <(cd godot/shared && find . -type f -name '*.json' -exec sha1sum {} \; | sort) || { echo "godot/shared is stale: npx tsx scripts/sync-shared.ts"; exit 1; }
+          $GODOT --headless --path godot --import > /dev/null 2>&1 || true
+          $GODOT --headless --path godot -s res://tests/run_tests.gd
+          $GODOT --headless --path godot -s res://tests/conformance.gd
+
+      - name: Android SDK and debug key for Godot
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/debug.keystore \
+            -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          TRES
+
+      - name: Export
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          mkdir -p build/godot/web build/godot/windows
+          $GODOT --headless --path godot --export-debug "Android" ../build/godot/tengri.apk
+          $GODOT --headless --path godot --export-release "Windows" ../build/godot/windows/Tengri.exe
+          $GODOT --headless --path godot --export-release "Web" ../build/godot/web/index.html
+          ls -la build/godot build/godot/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tengri-android-apk
+          path: build/godot/tengri.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tengri-windows
+          path: build/godot/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tengri-web
+          path: build/godot/web

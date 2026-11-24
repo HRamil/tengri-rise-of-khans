@@ -192,6 +192,7 @@ func _labels() -> void:
 		var lvl := "" if city.get("owner") == null else "  %d" % city.level
 		l.text = ("★ " if city.capital else "") + String(city.name) + lvl
 		l.font_size = 40
+		l.font = UiKit.font("Commissioner_700Bold")
 		l.pixel_size = 0.004
 		l.outline_size = 10
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

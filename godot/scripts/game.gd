@@ -277,6 +277,7 @@ func _hp_label(v: UnitView, u: Dictionary, max_hp: int) -> void:
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.font_size = 36
+		l.font = UiKit.font("Commissioner_700Bold")
 		l.pixel_size = 0.004
 		l.outline_size = 8
 		l.position = Vector3(0, 0.72, 0)
@@ -383,25 +384,30 @@ func end_turn() -> void:
 	var start_state := Turn.clone(state)
 	if mode == "hotseat":
 		ME = _humans(state)[0] # the replay is shown to the first person
-	_thread = Thread.new()
-	_thread.start(func() -> Array:
+	var work := func() -> Array:
 		var all := mine
 		for p in start_state.players:
 			if p.alive and p.isAI:
 				all[p.id] = AI.plan(start_state, p.id)
 		var frames := []
 		var next := Turn.resolve_round(start_state, all, frames)
-		return [next, frames])
+		return [next, frames]
+	if OS.has_feature("web"):
+		# web builds have no threads: show "thinking" for a frame, then work on the main thread
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var res: Array = work.call()
+		_after_round(res)
+		return
+	_thread = Thread.new()
+	_thread.start(work)
 
 
 func _process(delta: float) -> void:
 	if _thread != null and not _thread.is_alive():
 		var res: Array = _thread.wait_to_finish()
 		_thread = null
-		if mode == "hotseat":
-			_show_cover(func(): _start_replay(res[0], res[1]))
-		else:
-			_start_replay(res[0], res[1])
+		_after_round(res)
 	if _replay_final.size():
 		_replay_t -= delta
 		if _replay_t <= 0.0:
@@ -454,6 +460,13 @@ func _game_over() -> void:
 	_screen = parts[0]
 	_screen_kind = "over"
 	_ui.add_child(_screen)
+
+
+func _after_round(res: Array) -> void:
+	if mode == "hotseat":
+		_show_cover(func(): _start_replay(res[0], res[1]))
+	else:
+		_start_replay(res[0], res[1])
 
 
 func _start_replay(next: Dictionary, frames: Array) -> void:
