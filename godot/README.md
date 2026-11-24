@@ -65,3 +65,17 @@ xvfb-run godot --path godot --rendering-driver opengl3 res://tests/shots.tscn   
 3. UI (HUD, tech tree, diplomacy, lobby, draw screen, sound settings), translations from `src/i18n`.
 4. Online: talk to the existing server over HTTP + WebSocket.
 5. Export presets for Android, Windows and Web once export templates are installed.
+
+## The game screen (scenes/game.tscn — the main scene)
+
+A game against three computer rivals on the real rules: tap your unit → lit tiles (from
+`Rules.reachable`), tap one to move, tap an enemy to attack, tap the unit again on a town to take it,
+tap your town to train a soldier; "Araşdır" researches the cheapest tech, "Kəndli" trains a villager
+and puts them to work. Orders are tried on a copy of the state first, exactly like the app.
+"Turu bitir" runs the computer and the round on a worker thread — the screen never waits for it.
+
+```bash
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/game_shots.tscn   # plays 6 rounds, screenshots to /tmp/godot_game
+```
+
+Fonts: Commissioner and Alegreya (SIL Open Font License), the same as the app — they have ə.
