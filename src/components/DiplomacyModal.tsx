@@ -4,7 +4,7 @@ import { Text } from '@/components/IText';
 
 import { RES_ICON, dealEmpty, relation, treatyAge } from '@/game/diplomacy';
 import { t, useLang } from '@/i18n';
-import { civKing, civShort, civTitle, dealTextT, playerName } from '@/i18n/data';
+import { kingOf, civShort, civTitle, dealTextT, playerName } from '@/i18n/data';
 import { Sheet } from './Sheet';
 import { hasMet, score } from '@/game/rules';
 import type { Deal, GameState, Order, Resources, Treaty } from '@/game/types';
@@ -114,7 +114,7 @@ export function DiplomacyModal({
                         <Text style={[styles.offerText, { flex: 1 }]}>
                           {o.treaty === 'peace' ? t('Sülh təklifi') : o.treaty === 'alliance' ? t('İttifaq təklifi') : t('Ticarət təklifi')} —{' '}
                           <Text style={{ color: from.color, fontWeight: '900' }}>
-                            {civTitle(from.civId)} {civKing(from.civId)}
+                            {civTitle(from.civId)} {kingOf(from)}
                           </Text>
                         </Text>
                       </View>
@@ -155,7 +155,7 @@ export function DiplomacyModal({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.civName} numberOfLines={1}>
-                      {civShort(p.civId)} · {civKing(p.civId)}{p.isAI ? '' : ` (${playerName(p)})`}
+                      {civShort(p.civId)} · {kingOf(p)}{p.isAI ? '' : ` (${playerName(p)})`}
                     </Text>
                     <Text style={styles.small}>
                       {p.alive

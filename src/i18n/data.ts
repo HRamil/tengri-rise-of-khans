@@ -5,6 +5,7 @@
  */
 import { CIVS, UNIT_NAMES } from '@/game/civs';
 import { DOCTRINES } from '@/game/doctrines';
+import { rulersOf } from '@/game/rulers';
 import { BUILDING_NAMES } from '@/game/rules';
 import { ALL_TECHS, BRANCH_NAMES, type Branch, type Tech } from '@/game/techs';
 import type { BuildingType, CivId, GameState, Player, UnitType } from '@/game/types';
@@ -24,6 +25,9 @@ export const civName = (id: CivId) => table()?.civs[id]?.[0] ?? CIVS[id].name;
 export const civShort = (id: CivId) => table()?.civs[id]?.[1] ?? CIVS[id].short;
 export const civTitle = (id: CivId) => table()?.civs[id]?.[2] ?? CIVS[id].title;
 export const civKing = (id: CivId) => table()?.civs[id]?.[3] ?? CIVS[id].king;
+/** The ruler a player (or lobby seat) picked, in the chosen language; the civ's default king otherwise */
+export const kingOf = (p: { civId: CivId; ruler?: number }) =>
+  p.ruler !== undefined && p.ruler >= 0 && p.ruler <= 2 ? rulersOf(p.civId, getLang())[p.ruler] : civKing(p.civId);
 export const civShip = (id: CivId) => table()?.civs[id]?.[4] ?? CIVS[id].shipName;
 export function civStrengths(id: CivId): string[] {
   const r = table()?.civs[id];

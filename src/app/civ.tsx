@@ -13,12 +13,18 @@ import { CIV_LIST, CIVS } from "@/game/civs";
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
 import type { CivId, Difficulty, MapType, WinMode } from "@/game/types";
 import { t as tr, useLang } from "@/i18n";
-import { rulersOf } from "@/game/rulers";
-import { civKing, civName, civShort } from "@/i18n/data";
+import { RULERS, rulersOf } from "@/game/rulers";
+import { civName, civShort } from "@/i18n/data";
 import { Sheet } from "@/components/Sheet";
 import { api, TURN_TIMES } from "@/net/api";
 
 type Mode = "ai" | "hotseat" | "create" | "join";
+
+/** A state starts with its best-known ruler (the game's king), else the third one */
+function defaultRuler(id: CivId): number {
+  const i = RULERS[id].az.indexOf(CIVS[id].king);
+  return i >= 0 ? i : 2;
+}
 
 /**
  * Game setup in two steps: first the game settings (map, victory, rivals…), then the state:
@@ -35,6 +41,8 @@ export default function CivSelect() {
   ) as Mode;
   const [sel, setSel] = useState<CivId>("europeanHuns");
   const [picked, setPicked] = useState<CivId[]>(["europeanHuns"]);
+  /** the ruler picked for each state (missing = its best-known ruler) */
+  const [rulerPick, setRulerPick] = useState<Partial<Record<CivId, number>>>({});
   const [humans, setHumans] = useState(2);
   /** online team mode: players per alliance, 0 = everyone for themselves */
   const [teamSize, setTeamSize] = useState(0);
@@ -52,6 +60,9 @@ export default function CivSelect() {
   const size = MAP_SIZES.find((m) => m.id === sizeId)!;
   const [rivals, setRivals] = useState(mode === "ai" ? size.defaultRivals : 0);
   const civ = CIVS[sel];
+  const rulerOf = (id: CivId) => rulerPick[id] ?? defaultRuler(id);
+  const ruler = rulerOf(sel);
+  const rulerName = rulersOf(sel, lang)[ruler];
   // an alliance size works if it fits the players, and one single alliance needs computer rivals
   const teamOk = (n: number) => n >= 2 && n <= humans && (Math.ceil(humans / n) > 1 || rivals > 0);
   // human seats on this map: hotseat players or online seats
@@ -89,7 +100,7 @@ export default function CivSelect() {
     if (mode === "ai") {
       router.push({
         pathname: "/game",
-        params: { civ: sel, size: String(size.size), rivals: String(rivals), mapType, winMode, scoreLimit: String(scoreLimit), difficulty },
+        params: { civ: sel, ruler: String(ruler), size: String(size.size), rivals: String(rivals), mapType, winMode, scoreLimit: String(scoreLimit), difficulty },
       });
     } else if (mode === "hotseat") {
       if (picked.length < 2)
@@ -99,6 +110,7 @@ export default function CivSelect() {
         params: {
           mode: "hotseat",
           civs: picked.join(","),
+          rulers: picked.map(rulerOf).join(","),
           size: String(size.size),
           rivals: String(rivals),
           mapType,
@@ -114,6 +126,7 @@ export default function CivSelect() {
           mode === "create"
             ? await api.createGame({
                 civId: sel,
+                ruler,
                 sizeId,
                 aiCount: rivals,
                 maxHumans: humans,
@@ -124,7 +137,7 @@ export default function CivSelect() {
                 difficulty,
                 teamSize: teamOk(teamSize) ? teamSize : undefined,
               })
-            : await api.joinGame(params.code ?? "", sel);
+            : await api.joinGame(params.code ?? "", sel, ruler);
         router.replace({ pathname: "/lobby", params: { id: g.id } });
       } catch (e) {
         setError(tr((e as Error).message));
@@ -141,10 +154,10 @@ export default function CivSelect() {
     join: tr("Oyuna qoşul"),
   };
   const startText: Record<Mode, string> = {
-    ai: tr("{king} ilə başla", { king: civKing(civ.id) }),
+    ai: tr("{king} ilə başla", { king: rulerName }),
     hotseat: tr("{n} oyunçu ilə başla", { n: picked.length }),
     create: tr("Oyunu yarat"),
-    join: tr("{king} ilə qoşul", { king: civKing(civ.id) }),
+    join: tr("{king} ilə qoşul", { king: rulerName }),
   };
 
   const groups: { title: string; ids: CivId[] }[] = [
@@ -423,12 +436,23 @@ export default function CivSelect() {
         <View style={styles.rulers}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.rulersCiv, { color: civ.color }]} numberOfLines={1}>{civName(civ.id)}</Text>
-            {rulersOf(civ.id, lang).map((name, i) => (
-              <Text key={name} style={styles.rulerLine} numberOfLines={1}>
-                <Text style={styles.rulerLevel}>{i + 1}. </Text>
-                {name}
-              </Text>
-            ))}
+            <Text style={styles.rulerHint}>{tr("Hökmdarını seç")}</Text>
+            <View style={styles.rulerRow}>
+              {rulersOf(civ.id, lang).map((name, i) => {
+                const on = i === ruler;
+                return (
+                  <Pressable
+                    key={name}
+                    onPress={() => setRulerPick((m) => ({ ...m, [civ.id]: i }))}
+                    style={[styles.rulerChip, on && { backgroundColor: theme.gold, borderColor: theme.gold }]}
+                  >
+                    <Text style={[styles.rulerChipText, on && { color: theme.onGold }]} numberOfLines={2}>
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
           <Pressable style={styles.rulersHelp} onPress={() => setInfo(civ.id)} hitSlop={8}>
             <Icon name="question" size={26} />
@@ -500,8 +524,10 @@ const styles = StyleSheet.create({
   cardCiv: { fontSize: 12, fontWeight: "700", marginTop: 6, paddingHorizontal: 4, textAlign: "center", lineHeight: 15 },
   rulers: { flexDirection: "row", alignItems: "center", marginHorizontal: 12, marginBottom: 8, padding: 12, borderRadius: 16, backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.lineSoft },
   rulersCiv: { fontSize: 16, fontFamily: fonts.title, marginBottom: 4 },
-  rulerLine: { color: theme.text, fontSize: 14, lineHeight: 21 },
-  rulerLevel: { color: theme.gold, fontWeight: "800" },
+  rulerHint: { color: theme.dim, fontSize: 12, marginBottom: 6 },
+  rulerRow: { flexDirection: "row", gap: 6 },
+  rulerChip: { flex: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 6, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: theme.panel2, borderWidth: 1, borderColor: theme.lineSoft },
+  rulerChipText: { color: theme.text, fontSize: 13, fontWeight: "700", textAlign: "center", lineHeight: 16 },
   rulersHelp: { paddingLeft: 10 },
   badge: { position: "absolute", top: 6, left: 6, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", zIndex: 2, borderWidth: 2, borderColor: theme.panel },
   badgeText: { color: "#fff", fontWeight: "800", fontSize: 12 },

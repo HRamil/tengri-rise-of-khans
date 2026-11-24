@@ -1069,7 +1069,7 @@ function HatArt({ hat, color }: { hat: Hat; color: string }) {
  * Every ruler's own flag (16×11, top-left at the pole). Simple shapes so it reads at map size;
  * a thin rim in the player's colour still tells the armies apart.
  */
-type FlagSpec = { field: string; mark: 'crescent' | 'sun' | 'disc' | 'eagle' | 'bird' | 'wolf' | 'rings' | 'tamga' | 'cross' | 'saltire' | 'lily' | 'dragon' | 'tricolor' | 'band' | 'flame' | 'lion'; ink: string; fork?: boolean };
+export type FlagSpec = { field: string; mark: 'crescent' | 'sun' | 'disc' | 'eagle' | 'bird' | 'wolf' | 'rings' | 'tamga' | 'cross' | 'saltire' | 'lily' | 'dragon' | 'tricolor' | 'band' | 'flame' | 'lion'; ink: string; fork?: boolean };
 const FLAGS: Record<CivId, FlagSpec> = {
   europeanHuns: { field: '#b71c1c', mark: 'bird', ink: '#f1c40f' },
   greatHuns: { field: '#5e35b1', mark: 'sun', ink: '#f1c40f' },
@@ -1093,9 +1093,38 @@ const FLAGS: Record<CivId, FlagSpec> = {
   china: { field: '#f9d71c', mark: 'dragon', ink: '#1565c0' },
   mongols: { field: '#1565c0', mark: 'flame', ink: '#f1c40f' },
   japan: { field: '#ffffff', mark: 'disc', ink: '#c62828' },
+  akkoyunlu: { field: '#f5f0e1', mark: 'tamga', ink: '#8d6e63' },
+  karakoyunlu: { field: '#212121', mark: 'crescent', ink: '#eceff1' },
+  afshar: { field: '#00695c', mark: 'sun', ink: '#ffd54f' },
+  ghaznavid: { field: '#4a148c', mark: 'crescent', ink: '#ffd54f' },
+  khazar: { field: '#3e2723', mark: 'tamga', ink: '#ffca28' },
+  uyghur: { field: '#0277bd', mark: 'bird', ink: '#ffffff' },
+  karakhanid: { field: '#e65100', mark: 'crescent', ink: '#fff3e0' },
+  khwarazm: { field: '#0d47a1', mark: 'lion', ink: '#ffd54f' },
+  mamluk: { field: '#f57f17', mark: 'eagle', ink: '#3e2723' },
+  hephthalite: { field: '#eceff1', mark: 'band', ink: '#5d4037' },
+  eldiguzid: { field: '#b71c1c', mark: 'lion', ink: '#ffd54f' },
+  egypt: { field: '#1565c0', mark: 'disc', ink: '#fbc02d' },
+  poland: { field: '#ffffff', mark: 'band', ink: '#d32f2f' },
+  hungary: { field: '#2e7d32', mark: 'cross', ink: '#ffffff' },
+  ayyubid: { field: '#fdd835', mark: 'eagle', ink: '#5d4037' },
+  byzantium: { field: '#6a1b9a', mark: 'eagle', ink: '#ffd54f' },
+  sassanid: { field: '#4e342e', mark: 'sun', ink: '#ffd54f' },
+  babylon: { field: '#1a237e', mark: 'lion', ink: '#ffca28' },
+  assyria: { field: '#5d4037', mark: 'bird', ink: '#ffca28' },
+  hittite: { field: '#6d4c41', mark: 'sun', ink: '#ffe082' },
+  austria: { field: '#ffffff', mark: 'eagle', ink: '#212121' },
+  sweden: { field: '#1565c0', mark: 'cross', ink: '#ffd600' },
+  portugal: { field: '#2e7d32', mark: 'band', ink: '#d32f2f' },
+  netherlands: { field: '#ef6c00', mark: 'tricolor', ink: '#ffffff' },
+  georgia: { field: '#ffffff', mark: 'cross', ink: '#880e4f' },
+  zulu: { field: '#212121', mark: 'band', ink: '#fdd835' },
+  mali: { field: '#f9a825', mark: 'disc', ink: '#2e7d32' },
+  inca: { field: '#e64a19', mark: 'sun', ink: '#ffeb3b' },
+  aztec: { field: '#00796b', mark: 'eagle', ink: '#ffca28' },
 };
 
-function FlagMark({ f }: { f: FlagSpec }) {
+export function FlagMark({ f }: { f: FlagSpec }) {
   const c = f.ink;
   switch (f.mark) {
     case 'crescent':

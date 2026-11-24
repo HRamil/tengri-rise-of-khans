@@ -1,3 +1,4 @@
+import { RULERS, validRuler } from './rulers';
 import { setRelation } from './diplomacy';
 import { CIVS } from './civs';
 import { drawTurnOrder, seededPick, type LotPick } from './order';
@@ -61,7 +62,7 @@ export interface NewGameOptions {
   winMode?: WinMode;
   scoreLimit?: number;
   difficulty?: Difficulty;
-  players: { civId: CivId; isAI: boolean; name?: string; team?: number }[];
+  players: { civId: CivId; isAI: boolean; name?: string; team?: number; ruler?: number }[];
   /** online team mode: players with the same team start (and stay) allied */
   teamMode?: boolean;
   /** random whole number 0…n-1 for drawing the turn order. The online server passes its own; missing = from the seed */
@@ -230,6 +231,7 @@ export function newGame(opts: NewGameOptions): GameState {
       commandersUsed: 0,
       explored: [],
       villagers: 0,
+      ...(validRuler(po.ruler) !== undefined ? { ruler: validRuler(po.ruler) } : {}),
     };
     if (po.isAI) {
       const bonus = DIFFICULTIES.find((d) => d.id === s.difficulty)?.start;
@@ -259,7 +261,7 @@ export function newGame(opts: NewGameOptions): GameState {
       id: kid,
       owner: p.id,
       type: 'king',
-      name: civ.king,
+      name: p.ruler !== undefined ? RULERS[civ.id].az[p.ruler] : civ.king,
       x: spot.x,
       y: spot.y,
       hp: 20,

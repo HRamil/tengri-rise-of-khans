@@ -20,6 +20,7 @@ import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, distinctColors, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
+import { validRuler } from '../src/game/rulers';
 import { ensureTurnOrder, isBot } from '../src/game/order';
 import { refloatShips, resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
@@ -96,6 +97,8 @@ interface Seat {
   userId: string;
   name: string;
   civId: CivId;
+  /** which of the civ's three rulers this player picked (missing = the civ's default) */
+  ruler?: number;
   /** team mode: the team this player joined in the lobby (missing = let the game place them) */
   team?: number;
   /** rounds in a row this player sent no orders (reset when they send some) */
@@ -265,7 +268,7 @@ function startGame(g: Game) {
     difficulty: g.settings.difficulty,
     teamMode: !!g.settings.teamSize,
     players: [
-      ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name, team: g.settings.teamSize ? s.team : undefined })),
+      ...g.seats.map((s) => ({ civId: s.civId, isAI: false, name: s.name, ruler: s.ruler, team: g.settings.teamSize ? s.team : undefined })),
       ...aiCivs.map((c) => ({ civId: c.id, isAI: true })),
     ],
     // the turn order is drawn here, on the server, so nobody can pick their own number
@@ -355,7 +358,7 @@ function summary(g: Game, userId?: string) {
     status: g.status,
     hostId: g.hostId,
     settings: g.settings,
-    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, isYou: s.userId === userId, team: s.team })),
+    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, ruler: s.ruler, isYou: s.userId === userId, team: s.team })),
     teams: teamCount(g),
     round: g.state?.round,
     maxRounds: g.state?.maxRounds,
@@ -802,7 +805,7 @@ app.post('/api/games', auth, (req, res) => {
       // alliances of 2-4; a single alliance only makes sense against the computer
       teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
     },
-    seats: [{ userId: u.id, name: u.name, civId }],
+    seats: [{ userId: u.id, name: u.name, civId, ruler: validRuler(req.body?.ruler) }],
     orders: {},
   };
   games.set(g.id, g);
@@ -820,7 +823,7 @@ app.post('/api/games/join', auth, (req, res) => {
   if (g.seats.length >= g.settings.maxHumans) return bad(res, 'Oyun doludur');
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   if (g.seats.some((s) => s.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);
-  g.seats.push({ userId: u.id, name: u.name, civId });
+  g.seats.push({ userId: u.id, name: u.name, civId, ruler: validRuler(req.body?.ruler) });
   u.invites = u.invites?.filter((x) => x.gameId !== g.id);
   saveGame(g);
   ping(g);

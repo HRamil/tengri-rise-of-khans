@@ -170,7 +170,7 @@ export interface GameSummary {
   code: string;
   status: 'lobby' | 'playing' | 'over';
   settings: { sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string; teamSize?: number };
-  seats: { name: string; civId: CivId; isYou: boolean; team?: number }[];
+  seats: { name: string; civId: CivId; isYou: boolean; team?: number; ruler?: number }[];
   /** team mode: number of alliances (0 = no teams) */
   teams?: number;
   round?: number;
@@ -241,9 +241,9 @@ export const api = {
   invite: (gameId: string, friendId: string) => call<{ ok: true }>('POST', `/api/games/${gameId}/invite`, { friendId }),
   dismissInvite: (gameId: string) => call<{ ok: true }>('POST', '/api/invites/dismiss', { gameId }),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', '/api/me/delete', { password }),
-  createGame: (b: { civId: CivId; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string; teamSize?: number }) =>
+  createGame: (b: { civId: CivId; ruler?: number; sizeId: string; aiCount: number; maxHumans: number; turnSeconds: number; mapType?: string; winMode?: string; scoreLimit?: number; difficulty?: string; teamSize?: number }) =>
     call<GameSummary>('POST', '/api/games', b),
-  joinGame: (code: string, civId: CivId) => call<GameSummary>('POST', '/api/games/join', { code, civId }),
+  joinGame: (code: string, civId: CivId, ruler?: number) => call<GameSummary>('POST', '/api/games/join', { code, civId, ruler }),
   myGames: () => call<GameSummary[]>('GET', '/api/games'),
   game: (id: string) => call<GameSummary>('GET', `/api/games/${id}`),
   start: (id: string) => call<GameSummary>('POST', `/api/games/${id}/start`),
