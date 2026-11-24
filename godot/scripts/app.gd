@@ -34,6 +34,17 @@ func set_lang(l: String) -> void:
 	cfg.save(SETTINGS)
 
 
+## True if this was seen before on this device; marks it seen (e.g. an online game's opening draw)
+func seen_once(key: String) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)
+	if cfg.get_value("seen", key, false):
+		return true
+	cfg.set_value("seen", key, true)
+	cfg.save(SETTINGS)
+	return false
+
+
 func go(scene: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/%s.tscn" % scene)
 

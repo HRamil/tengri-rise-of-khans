@@ -333,6 +333,23 @@ static func intel_sight(s: Dictionary, p: Dictionary) -> Dictionary:
 	return out
 
 
+## Tiles seen only through spies (drawn with an eye mark): spy sight and the great map, minus own sight
+static func intel_tiles(s: Dictionary, pid: String) -> Dictionary:
+	var p = find_player(s, pid)
+	if p == null:
+		return {}
+	var all := intel_sight(s, p)
+	all.merge(mapped_tiles(s, pid))
+	if all.is_empty():
+		return all
+	var own := visible_tiles(s, pid, false)
+	var out := {}
+	for i in all:
+		if not own.has(i):
+			out[i] = true
+	return out
+
+
 static func mapped_tiles(s: Dictionary, pid: String) -> Dictionary:
 	var out := {}
 	var ids := [pid]

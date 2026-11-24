@@ -641,7 +641,14 @@
   "{city} şəhəri −{n} inkişaf itirəcək.": "{city} will lose −{n} growth.",
   "Əminsən?": "Are you sure?",
   "Bəli, dağıt": "Yes, tear it down",
-  "Burada sənin binan yoxdur": "You have no building here"
+  "Burada sənin binan yoxdur": "You have no building here",
+  "Bunu casusların vasitəsilə görürsən.": "You see this through your spies.",
+  "Paytaxt": "Capital",
+  "+{n} kəndli və əsgər yeri": "+{n} villager and soldier places",
+  "binalar: {n}": "buildings: {n}",
+  "🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "🎖️ {title}: comes when the city reaches level {n}",
+  "🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "🎖️ A new {title} comes at the next level · {k} growth to go",
+  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Your army has {n} {title}. The fallen don't come back."
  },
  "data": {
   "civs": {

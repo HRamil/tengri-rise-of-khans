@@ -75,6 +75,8 @@ func build() -> void:
 			_building(b, o, c, int(t.get("links", 0)))
 		elif t.get("resource") != null and not t.get("city"):
 			_resource(t.resource, o, c)
+		if t.get("intel", false):
+			_eye(o)
 	for city in data.cities:
 		if city.get("walls", false):
 			_walls(Vector2i(int(city.x), int(city.y)))
@@ -85,6 +87,13 @@ func build() -> void:
 			mm.set_instance_transform(i, list[i][0])
 			mm.set_instance_color(i, list[i][1])
 	_labels()
+
+
+## A small eye in the tile's corner: you see this tile only through your spies
+func _eye(o: Vector3) -> void:
+	var p := o + Vector3(0.32, 0.03, 0.32)
+	_add("ball", p, Vector3(0.24, 0.03, 0.14), Color("f3ead8"))
+	_add("ball", p + Vector3(0, 0.012, 0), Vector3(0.08, 0.03, 0.08), Color("5b2c6f"))
 
 
 func _road(c: Vector2i, o: Vector3) -> void:

@@ -31,6 +31,8 @@ static func build(g, c: Vector2i) -> Control:
 		if res != null:
 			head += "  ·  " + I18n.t({"fruit": "meyvə", "animal": "heyvan", "fish": "balıq", "gold": "qızıl", "pearl": "mirvari"}.get(res, res))
 	box.add_child(UiKit.title(head, 28))
+	if g.spied(c):
+		box.add_child(UiKit.label("👁 " + I18n.t("Bunu casusların vasitəsilə görürsən."), 18, Color("c9a8e0")))
 	var owner = t.get("owner")
 	if city != null and city.get("owner") == null:
 		box.add_child(UiKit.label(I18n.t("Neytral kənd — bir tur orada dayanıb tut"), 20, UiKit.DIM))
@@ -132,6 +134,7 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	var need: int = city.level + 1 + (1 if me.civId == "prussia" else 0)
 	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.villager_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
 	box.add_child(UiKit.label(I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + "   ·   " + room, 19, UiKit.DIM))
+	_city_details(g, box, city, need)
 	box.add_child(UiKit.label(I18n.t("Hazırla"), 22, UiKit.TEXT, true))
 	var flow := _flow(box)
 	var free_tile: bool = Rules.unit_at(s, city.x, city.y) == null
@@ -161,6 +164,41 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 			if k == rich:
 				continue
 			mf.add_child(UiKit.button("%s%d → %s1" % [Diplomacy.RES_ICON[rich], rate, Diplomacy.RES_ICON[k]], func(): g.order({"kind": "exchange", "give": rich, "get": k}), "second", me.resources[rich] >= rate))
+
+
+## What the town is and gives: room, walls, buildings, the road to the capital, idle buildings,
+## and when its next commander comes (with the state's own title: Paşa, Noyan…)
+static func _city_details(g, box: VBoxContainer, city: Dictionary, need: int) -> void:
+	var s: Dictionary = g.plan
+	var me := Rules.player(s, g.ME)
+	var blds := Rules.city_buildings(s, city)
+	var line := (("🏰 " + I18n.t("Paytaxt")) if city.isCapital else "🏠") + "  ·  " + I18n.t("+{n} kəndli və əsgər yeri", {"n": int(city.level) + 1}) + "  ·  " + I18n.t("binalar: {n}", {"n": blds.size()})
+	if city.walls:
+		line += "  ·  🧱 " + I18n.t("divar")
+	box.add_child(UiKit.label(line, 18, UiKit.DIM))
+	if not city.isCapital:
+		var linked := Rules.connected_to_capital(s, city)
+		var gold := int(Data.num("roadLinkGold"))
+		box.add_child(UiKit.label(("🔗 " + I18n.t("Paytaxta yolla bağlıdır: hər tur +{g} qızıl", {"g": gold})) if linked else I18n.t("Paytaxta yol çək: bağlı şəhər hər tur +{g} qızıl verir", {"g": gold}), 18, UiKit.GOLD if linked else UiKit.DIM))
+	if Rules.free_villagers(s, g.ME) > 0 and blds.any(func(t): return not t.building.worked):
+		box.add_child(UiKit.label("💤 " + I18n.t("Boş binalar var: binaya toxunub kəndli göndər."), 18, UiKit.TURQ))
+	# commanders: from level 4 every new level brings one
+	var title := I18n.unit_name("commander", me.civId)
+	var from_level := int(Data.num("commanderLevel"))
+	var left: int = maxi(0, need - int(city.pop))
+	var cl: String
+	if int(city.level) + 1 < from_level:
+		cl = I18n.t("🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir", {"title": title, "n": from_level})
+	else:
+		cl = I18n.t("🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb", {"title": title, "k": left})
+	box.add_child(UiKit.label(cl, 18, UiKit.GOLD))
+	var mine := 0
+	for id in s.units:
+		var u: Dictionary = s.units[id]
+		if u.owner == g.ME and u.type == "commander":
+			mine += 1
+	if mine:
+		box.add_child(UiKit.label(I18n.t("Ordunda {n} {title} var. Ölən geri qayıtmır.", {"n": mine, "title": title}), 17, UiKit.DIM))
 
 
 static func _land(g, box: VBoxContainer, t: Dictionary) -> void:

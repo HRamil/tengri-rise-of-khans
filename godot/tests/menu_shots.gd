@@ -1,7 +1,7 @@
 extends Node
 ## Walks through the menus like a person and saves screenshots:
 ## xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/menu_shots.tscn
-## home → set up (settings, states, ruler) → play 2 rounds → home shows "Davam et" → continue
+## home → set up (settings, states, ruler) → the turn-order draw → play 2 rounds → home shows "Davam et" → continue
 ## → one phone with 2 players (cover screens, replay) → language switch.
 const OUT := "/tmp/godot_menu/"
 
@@ -44,6 +44,9 @@ func _run() -> void:
 	await _frames(20)
 	var g := _scene()
 	print("game: me %s, ruler %s, king %s" % [g.ME, Rules.player(g.state, g.ME).get("ruler"), _king_name(g)])
+	await _frames(40)
+	await _shot("4a_draw")
+	await _close_draw(g)
 	await _shot("4_game")
 	for r in 2:
 		g.end_turn()
@@ -75,6 +78,8 @@ func _run() -> void:
 	st._start()
 	await _frames(20)
 	g = _scene()
+	await _shot("7a_draw_hotseat")
+	await _close_draw(g)
 	await _shot("7_cover")
 	g._cover.queue_free()
 	g._cover = null
@@ -95,6 +100,20 @@ func _run() -> void:
 	await _shot("8_home_en")
 	App.set_lang("az")
 	get_tree().quit()
+
+
+## The opening draw: skip to the result, then "Oyuna başla"
+func _close_draw(g) -> void:
+	for c in g._ui.get_children():
+		if c is OrderDraw:
+			c._press()
+			await _frames(3)
+			await _shot("draw_result")
+			c._press()
+			await _frames(3)
+			print("draw closed")
+			return
+	print("no draw shown")
 
 
 func _king_name(g) -> String:

@@ -26,6 +26,8 @@ var selected_tile := Vector2i(-1, -1)
 var reach := {} ## "x,y" -> moves left (Rules.reachable)
 var busy := false
 var _vis := {}
+var _mapped := {} ## Böyük xəritə: rival land known without going there
+var _intel := {} ## tiles seen only through spies
 var _marks: MultiMeshInstance3D
 var _ring: MeshInstance3D
 var _ui: Control
@@ -92,8 +94,11 @@ func _ready() -> void:
 		ME = _humans(st)[0]
 		start(st)
 		_save()
+		# who plays first is drawn by lot: shown once, at the start
 		if mode == "hotseat":
-			_show_cover()
+			_show_draw("", func(): _show_cover())
+		else:
+			_show_draw(ME)
 		return
 	var opts := {
 		"seed": randi() % 1000000000,
@@ -315,7 +320,12 @@ func sees(c: Vector2i) -> bool:
 func explored(c: Vector2i) -> bool:
 	var e: Array = Rules.player(plan, ME).explored
 	var i := c.y * int(plan.width) + c.x
-	return i < e.size() and e[i] == 1
+	return (i < e.size() and e[i] == 1) or _mapped.has(i) or _vis.has(i)
+
+
+## seen only through spies (Kəşfiyyat): the panel says so
+func spied(c: Vector2i) -> bool:
+	return _intel.has(c.y * int(plan.width) + c.x)
 
 
 # ---------- drawing ----------
@@ -323,6 +333,8 @@ func explored(c: Vector2i) -> bool:
 
 func _redraw() -> void:
 	_vis = Rules.visible_tiles(plan, ME)
+	_mapped = Rules.mapped_tiles(plan, ME)
+	_intel = Rules.intel_tiles(plan, ME)
 	map.load_data(StateView.to_map(plan, ME))
 	_sync_units(plan)
 	_refresh()
@@ -521,6 +533,18 @@ func _process(delta: float) -> void:
 			_replay_step()
 	if selected_id != "" and _ring.visible and units.has(selected_id):
 		_ring.position = units[selected_id].position + Vector3(0, 0.03, 0)
+
+
+## The opening draw for the turn order (then = what comes after, e.g. the one-phone cover)
+func _show_draw(viewer: String, then := Callable()) -> void:
+	if state.get("turnDraw") == null:
+		if then.is_valid():
+			then.call()
+		return
+	var d := OrderDraw.make(state, viewer)
+	if then.is_valid():
+		d.done.connect(then)
+	_ui.add_child(d)
 
 
 ## One phone: hide the map until the next person has the phone
@@ -970,6 +994,9 @@ func load_online() -> void:
 			_wait = null
 		start(view)
 		say(_round_summary())
+		# the opening draw: once per online game, in its first round
+		if int(view.round) == 1 and view.get("turnDraw") != null and not App.seen_once("lot_" + game_id):
+			_show_draw(ME)
 		if view.over and not _shown_over:
 			_shown_over = true
 			_game_over()

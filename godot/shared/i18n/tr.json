@@ -641,7 +641,14 @@
   "{city} şəhəri −{n} inkişaf itirəcək.": "{city} şehri −{n} gelişim kaybedecek.",
   "Əminsən?": "Emin misin?",
   "Bəli, dağıt": "Evet, yık",
-  "Burada sənin binan yoxdur": "Burada senin binan yok"
+  "Burada sənin binan yoxdur": "Burada senin binan yok",
+  "Bunu casusların vasitəsilə görürsən.": "Bunu casusların sayesinde görüyorsun.",
+  "Paytaxt": "Başkent",
+  "+{n} kəndli və əsgər yeri": "+{n} köylü ve asker yeri",
+  "binalar: {n}": "binalar: {n}",
+  "🎖️ {title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "🎖️ {title}: şehir {n}. seviyeye ulaşınca gelir",
+  "🎖️ Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "🎖️ Bir sonraki seviyede yeni {title} gelecek · {k} gelişim kaldı",
+  "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Ordunda {n} {title} var. Ölen geri dönmez."
  },
  "data": {
   "civs": {
