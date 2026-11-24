@@ -171,6 +171,58 @@ function Stall({ x, y, awning, s = 1 }: { x: number; y: number; awning: string; 
   );
 }
 
+/** A camel with two sacks across its back, facing left */
+function Camel({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Ellipse cx={0} cy={0} rx={8} ry={2.2} fill="#000" opacity={0.16} />
+      <Path d="M-5 -1 L-5 -8 M-2 -1 L-2 -8 M3 -1 L3 -8 M6 -1 L6 -8" stroke="#8a6234" strokeWidth={1.4} strokeLinecap="round" />
+      <Path d="M-7 -8 Q-6 -15 -1 -14 Q1 -19 4 -15 Q8 -15 8 -9 L7 -7 L-6 -7 Z" fill="#c8995a" />
+      <Path d="M-7 -9 L-11 -17 L-13 -17 L-14 -15 L-11 -15 L-9 -8 Z" fill="#b88a4e" />
+      <Circle cx={-12} cy={-16.4} r={0.5} fill="#1d1733" />
+      <Rect x={-3} y={-16} width={4.5} height={6} rx={1.2} fill="#e9b949" stroke="#8a6d3b" strokeWidth={0.5} />
+      <Rect x={2.5} y={-15} width={4} height={5.5} rx={1.2} fill="#c0392b" stroke="#7b241c" strokeWidth={0.5} />
+    </G>
+  );
+}
+
+/** Two wooden crates and a sack */
+function Crates({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      <Rect x={-7} y={-6} width={6} height={6} fill="#b07a45" stroke="#6d4c30" strokeWidth={0.6} />
+      <Rect x={-6} y={-11} width={5} height={5} fill="#c68b4a" stroke="#6d4c30" strokeWidth={0.6} />
+      <Ellipse cx={3} cy={-2} rx={3.4} ry={2.6} fill="#d8c08f" stroke="#8a6d3b" strokeWidth={0.6} />
+    </G>
+  );
+}
+
+/** A patterned carpet laid on the ground (isometric diamond) */
+function Carpet({ x, y }: { x: number; y: number }) {
+  return (
+    <G>
+      <Polygon points={diamond(x, y, 22)} fill="#9b2335" />
+      <Polygon points={diamond(x, y, 25)} fill="#e9b949" />
+      <Polygon points={diamond(x, y, 28)} fill="#1f3a93" />
+    </G>
+  );
+}
+
+/** A big domed caravanserai tent with a pennant */
+function BazaarTent({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Polygon points="-12,0 -12,-10 0,-5 0,5" fill="#efe4cf" />
+      <Polygon points="0,5 0,-5 12,-10 12,0" fill="#d4c6ab" />
+      <Path d="M-14 -9 Q-8 -26 0 -28 Q8 -26 14 -9 L0 -4 Z" fill="#2a9d8f" />
+      <Path d="M0 -28 Q8 -26 14 -9 L0 -4 Z" fill="#1f776d" />
+      <Path d="M-4 -1 L-4 -7 Q-2 -10 0 -7 L0 0 Z" fill="#5d4037" />
+      <Line x1={0} y1={-28} x2={0} y2={-38} stroke="#5d4037" strokeWidth={1.2} />
+      <Polygon points="0,-38 8,-35.5 0,-33" fill="#e9b949" />
+    </G>
+  );
+}
+
 // ---------- painted sprites ----------
 
 /** Painted (Nano Banana) sprites; anything not listed keeps its vector drawing */
@@ -550,14 +602,23 @@ function Building({ type, grow, level = 1, x, y }: { type: BuildingType; grow: b
         </G>
       );
     case 'market':
-      // two stalls and a pile of sacks: the caravan stop of the city
+      // grows with its caravan partners (no line on the map):
+      // 1 = two stalls and sacks · 2 = a loaded camel and crates · 3 = a caravanserai tent, carpet, two camels
       return (
         <G>
-          <Ellipse cx={x} cy={y + 4} rx={22} ry={7} fill="#c9a66b" opacity={0.55} />
-          <Stall x={x - 9} y={y + 1} awning="#c0392b" />
-          <Stall x={x + 10} y={y + 6} awning="#2a9d8f" s={0.9} />
-          <Ellipse cx={x - 2} cy={y + 10} rx={3.4} ry={2.4} fill="#d8c08f" stroke="#8a6d3b" strokeWidth={0.6} />
-          <Ellipse cx={x + 2} cy={y + 11.5} rx={3} ry={2.2} fill="#cdb27d" stroke="#8a6d3b" strokeWidth={0.6} />
+          <Ellipse cx={x} cy={y + 4} rx={lv === 3 ? 27 : 22} ry={lv === 3 ? 9 : 7} fill="#c9a66b" opacity={0.55} />
+          {lv === 3 ? <Carpet x={x + 2} y={y + 3} /> : null}
+          {lv === 3 ? <BazaarTent x={x + 1} y={y - 9} s={0.8} /> : null}
+          <Stall x={x - (lv === 3 ? 15 : 9)} y={y + (lv === 3 ? 4 : 1)} awning="#c0392b" s={lv === 3 ? 0.9 : 1} />
+          <Stall x={x + (lv === 3 ? 6 : 10)} y={y + (lv === 3 ? 9 : 6)} awning="#2a9d8f" s={0.9} />
+          {lv >= 2 ? <Crates x={x - (lv === 3 ? 6 : 2)} y={y + (lv === 3 ? 15 : 12)} /> : (
+            <>
+              <Ellipse cx={x - 2} cy={y + 10} rx={3.4} ry={2.4} fill="#d8c08f" stroke="#8a6d3b" strokeWidth={0.6} />
+              <Ellipse cx={x + 2} cy={y + 11.5} rx={3} ry={2.2} fill="#cdb27d" stroke="#8a6d3b" strokeWidth={0.6} />
+            </>
+          )}
+          {lv >= 2 ? <Camel x={x + 20} y={y + (lv === 3 ? -4 : 0)} /> : null}
+          {lv === 3 ? <Camel x={x + 25} y={y + 9} s={0.8} /> : null}
         </G>
       );
     case 'port':
@@ -673,7 +734,7 @@ function isWorkplaceType(type: BuildingType): boolean {
   return type !== 'road' && type !== 'walls' && type !== 'port' && type !== 'market';
 }
 
-export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; me: string }) {
+export function TileDecor({ t, cx, cy, me, links = 0 }: { t: Tile; cx: number; cy: number; me: string; links?: number }) {
   const out: ReactNode[] = [];
   const b = t.building;
   const k = `${t.x},${t.y}`;
@@ -691,7 +752,7 @@ export function TileDecor({ t, cx, cy, me }: { t: Tile; cx: number; cy: number; 
   if (b && b.type === 'port') out.push(<Building key="b" type="port" grow={false} x={cx} y={cy} />);
   if (b && b.type !== 'road' && b.type !== 'walls' && b.type !== 'port') {
     // the level shows in the building itself (no stars under it)
-    out.push(<Building key="b" type={b.type} grow={b.growIn > 0} level={b.level ?? 1} x={cx} y={cy} />);
+    out.push(<Building key="b" type={b.type} grow={b.growIn > 0} level={b.type === 'market' ? 1 + Math.min(2, links) : b.level ?? 1} x={cx} y={cy} />);
     // a worked building needs no extra figure (dozens of tiny villagers cluttered the map); only empty ones are marked
     if (!b.worked && t.owner === me && isWorkplaceType(b.type)) out.push(<Idle key="w" cx={cx} cy={cy} />);
   }

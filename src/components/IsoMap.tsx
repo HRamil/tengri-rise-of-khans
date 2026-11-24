@@ -41,7 +41,7 @@ type Sightf = (t: Tile) => Sight;
  * changed are drawn again (redrawing a 32×32 map on every tap made the game lag).
  */
 const TileCell = memo(
-  function TileCell({ t, sg, cx, cy, ownerColor, city, cityColor, roads, me }: {
+  function TileCell({ t, sg, cx, cy, ownerColor, city, cityColor, roads, me, links = 0 }: {
     t: Tile;
     sig: string;
     sg: Sight;
@@ -52,6 +52,7 @@ const TileCell = memo(
     cityColor?: string;
     roads: [number, number][];
     me: string;
+    links?: number;
   }) {
     const k = `${t.x},${t.y}`;
     if (sg === 0) return <Cloud cx={cx} cy={cy} k={`c${k}`} />;
@@ -62,7 +63,7 @@ const TileCell = memo(
           <Line key={i} x1={cx} y1={cy} x2={mx} y2={my} stroke="#c7a46d" strokeWidth={6} strokeLinecap="round" />
         ))}
         {sg === 1 ? <Polygon points={diamond(cx, cy)} fill="#140f0a" opacity={0.28} /> : null}
-        {city ? <CityArt c={city} cx={cx} cy={cy} color={cityColor} /> : <TileDecor t={t} cx={cx} cy={cy} me={me} />}
+        {city ? <CityArt c={city} cx={cx} cy={cy} color={cityColor} /> : <TileDecor t={t} cx={cx} cy={cy} me={me} links={links} />}
       </G>
     );
   },
@@ -127,6 +128,13 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
   const colorOf = (pid?: string | null) => state.players.find((p) => p.id === pid)?.color;
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? state.tiles[y * w + x] : undefined);
   // back-to-front order never changes for a map size
+  // caravan partners of every market (any owner) → the market grows on the map instead of a line
+  const trade = useMemo(() => {
+    const out = new Map<string, number>();
+    const owners = new Set(state.tiles.filter((t) => t.building?.type === 'market' && t.owner).map((t) => t.owner!));
+    for (const pid of owners) for (const [k, partners] of caravanLinks(state, pid)) out.set(k, partners.length);
+    return out;
+  }, [state]);
   const order = useMemo(() => {
     const idx = Array.from({ length: w * h }, (_, i) => i);
     return idx.sort((a, b) => (a % w) + Math.floor(a / w) - ((b % w) + Math.floor(b / w)) || (a % w) - (b % w));
@@ -171,8 +179,10 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
     const b = t.building;
     const ownerColor = colorOf(t.owner) ?? undefined;
     const cityColor = c ? colorOf(c.owner) ?? undefined : undefined;
+    const links = b?.type === 'market' ? trade.get(`${t.x},${t.y}`) ?? 0 : 0;
     const sig = [
       sg,
+      links,
       t.terrain,
       t.resource ?? '',
       ownerColor ?? '',
@@ -182,7 +192,7 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
       t.owner === me ? 'm' : '',
       c ? `${c.owner}${c.level}${c.walls ? 'W' : ''}${c.isCapital ? 'C' : ''}${cityColor}` : '',
     ].join(':');
-    band.cells.push(<TileCell key={i} t={t} sig={sig} sg={sg} cx={cx} cy={cy} ownerColor={ownerColor} city={c} cityColor={cityColor} roads={roads} me={me} />);
+    band.cells.push(<TileCell key={i} t={t} sig={sig} sg={sg} cx={cx} cy={cy} ownerColor={ownerColor} city={c} cityColor={cityColor} roads={roads} me={me} links={links} />);
     band.sig.push(sig);
   }
   return (
@@ -199,53 +209,6 @@ const Ground = memo(function Ground({ state, sight, me }: { state: GameState; si
         <Borders state={state} sight={sight} sig={borderSig} />
       </Svg>
     </View>
-  );
-});
-
-/**
- * Caravan routes: a gold dashed line between my markets and the markets they trade with
- * (joined by road through my or my allies' land).
- */
-const Routes = memo(function Routes({ state, me }: { state: GameState; me: string }) {
-  const { height: h } = state;
-  const links = caravanLinks(state, me);
-  const pairs = new Map<string, [number, number, number, number]>();
-  for (const [a, partners] of links)
-    for (const b of partners) {
-      const key = [a, b].sort().join('|');
-      if (pairs.has(key)) continue;
-      const [ax, ay] = a.split(',').map(Number);
-      const [bx, by] = b.split(',').map(Number);
-      const pa = isoPos(ax, ay, h);
-      const pb = isoPos(bx, by, h);
-      pairs.set(key, [pa.left + TW / 2, pa.top + TH / 2, pb.left + TW / 2, pb.top + TH / 2]);
-    }
-  if (!pairs.size) return null;
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const [ax, ay, bx, by] of pairs.values()) {
-    x0 = Math.min(x0, ax, bx);
-    y0 = Math.min(y0, ay, by);
-    x1 = Math.max(x1, ax, bx);
-    y1 = Math.max(y1, ay, by);
-  }
-  x0 -= 10;
-  y0 -= 10;
-  const w = x1 - x0 + 20;
-  const hh = y1 - y0 + 20;
-  return (
-    <Svg width={w} height={hh} viewBox={`${x0} ${y0} ${w} ${hh}`} style={{ position: 'absolute', left: x0, top: y0 }}>
-      {[...pairs.entries()].map(([k, [ax, ay, bx, by]]) => (
-        <G key={k}>
-          <Line x1={ax} y1={ay} x2={bx} y2={by} stroke="#1d1733" strokeWidth={5} strokeLinecap="round" opacity={0.45} />
-          <Line x1={ax} y1={ay} x2={bx} y2={by} stroke="#e9b949" strokeWidth={2.6} strokeDasharray="7 6" strokeLinecap="round" />
-          <Circle cx={ax} cy={ay} r={4} fill="#e9b949" stroke="#1d1733" strokeWidth={1.2} />
-          <Circle cx={bx} cy={by} r={4} fill="#e9b949" stroke="#1d1733" strokeWidth={1.2} />
-        </G>
-      ))}
-    </Svg>
   );
 });
 
@@ -579,7 +542,6 @@ function IsoMapView({ state, me, maxHp, highlights, onTap, focus, fog }: IsoMapP
             }}
           >
             <Ground state={state} sight={sight} me={me} />
-            <Routes state={state} me={me} />
             <Overlay state={state} highlights={highlights} />
             {fog?.intel?.size ? <IntelMarks state={state} intel={fog.intel} /> : null}
             <Pieces state={state} fog={fog} maxHp={maxHp} />
