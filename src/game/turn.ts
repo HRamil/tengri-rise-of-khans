@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
-import { ALL_TECHS, hasTech, techCost } from './techs';
+import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {
   COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -460,6 +460,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       return;
     }
     case 'research': {
+      const fork = lockedBy(p.techs, p.civId, o.techId);
+      if (fork) return fail(ev, p, 'Bu yol bağlanıb — seçimin: "{tech}"', { tech: `@tech:${fork}` });
       if (!availableTechs(p).includes(o.techId)) return fail(ev, p, 'Bu araşdırma açıq deyil');
       const cost = techCost(ALL_TECHS[o.techId], citiesOf(s, p.id).length, p.civId, p.techs);
       if (p.resources.gold < cost) return fail(ev, p, 'Qızıl çatmır');

@@ -1,5 +1,6 @@
 import { isBot } from './order';
-import { ALL_TECHS, techCost } from './techs';
+import { CIVS, type PlayStyle } from './civs';
+import { ALL_TECHS, civTechId, techCost, techTreeFor } from './techs';
 import { aiDiplomacy, hostile, relation } from './diplomacy';
 import {
   armyCount,
@@ -34,7 +35,7 @@ import {
   visibleTiles,
 } from './rules';
 import { applyOrder, clone } from './turn';
-import type { GameEvent, GameState, Order, Unit, UnitType } from './types';
+import type { GameEvent, GameState, Order, Player, Unit, UnitType } from './types';
 
 /** Land masses: tile index -> island number (water = -1) */
 function islands(s: GameState): Int32Array {
@@ -64,6 +65,27 @@ function islands(s: GameState): Int32Array {
  * Simple computer opponent. It plans against a private copy of the state and
  * keeps only orders that succeed there, so its plan is always self-consistent.
  */
+/**
+ * Research forks: the computer takes the side that fits its nation's play style and never
+ * the other one (Taxıl anbarı ⟷ Ticarət yolu, Üzəngi ⟷ Ordugah, Zireh ⟷ Qala,
+ * Toplu gəmi ⟷ Liman ticarəti, Divan ⟷ Mədrəsə; a civ's own tech stands in for its slot).
+ */
+const FORK_PICK: Record<PlayStyle, string[]> = {
+  military: ['granary', 'stirrup', 'armor', 'cannonShips', 'madrasa'],
+  economy: ['trade', 'stirrup', 'armor', 'harbourTrade', 'divan'],
+  defense: ['granary', 'stirrup', 'castle', 'harbourTrade', 'madrasa'],
+  maneuver: ['granary', 'camp', 'armor', 'harbourTrade', 'madrasa'],
+  naval: ['trade', 'stirrup', 'armor', 'cannonShips', 'divan'],
+};
+
+function forkSkip(p: Player, techId: string): boolean {
+  const t = techTreeFor(p.civId).find((x) => x.id === techId);
+  if (!t?.excludes) return false;
+  const want = FORK_PICK[CIVS[p.civId].style].map((id) => civTechId(p.civId, id));
+  // skip this side when the style wants the other one
+  return !want.includes(t.id) && want.includes(t.excludes);
+}
+
 export function planAI(state: GameState, pid: string): Order[] {
   const s = clone(state);
   for (const u of Object.values(s.units)) {
@@ -99,6 +121,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   // at war and losing: learn diplomacy first, so peace can be offered
   const atWar = s.players.some((o) => o.alive && o.id !== pid && (p.met ?? []).includes(o.id) && relation(s, pid, o.id) === 'war');
   const techs = availableTechs(p)
+    .filter((id) => !forkSkip(p, id))
     .map((id) => ALL_TECHS[id])
     .sort((a, b) => (atWar && a.id === 'embassy' ? -1 : atWar && b.id === 'embassy' ? 1 : a.tier - b.tier));
   for (const t of techs) {

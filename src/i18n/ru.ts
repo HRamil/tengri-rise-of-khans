@@ -558,4 +558,7 @@ export const RU: Record<string, string> = {
   "Bu tur gəmi artıq hərəkət edib": "Этот корабль уже действовал в этом ходу",
   // Teppo
   "Teppo hərəkət etdiyi tur atəş aça bilmir": "Тэппо не может стрелять в ход, когда двигался",
+  // research forks
+  "Seçim: bunu öyrənsən \"{tech}\" oyunun sonuna qədər bağlanır": "Выбор: изучите это — и «{tech}» закроется до конца игры",
+  "Bu yol bağlanıb — seçimin: \"{tech}\"": "Этот путь закрыт — ваш выбор: «{tech}»",
 };

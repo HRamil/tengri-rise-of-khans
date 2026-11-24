@@ -558,4 +558,7 @@ export const EN: Record<string, string> = {
   "Bu tur gəmi artıq hərəkət edib": "This ship has already acted this turn",
   // Teppo
   "Teppo hərəkət etdiyi tur atəş aça bilmir": "A Teppo can't fire in a turn it moved",
+  // research forks
+  "Seçim: bunu öyrənsən \"{tech}\" oyunun sonuna qədər bağlanır": "A choice: learn this and \"{tech}\" is closed for the rest of the game",
+  "Bu yol bağlanıb — seçimin: \"{tech}\"": "This path is closed — your choice: \"{tech}\"",
 };

@@ -558,4 +558,7 @@ export const TR: Record<string, string> = {
   "Bu tur gəmi artıq hərəkət edib": "Bu gemi bu tur zaten hareket etti",
   // Teppo
   "Teppo hərəkət etdiyi tur atəş aça bilmir": "Teppo hareket ettiği tur ateş edemez",
+  // research forks
+  "Seçim: bunu öyrənsən \"{tech}\" oyunun sonuna qədər bağlanır": "Seçim: bunu öğrenirsen \"{tech}\" oyun sonuna kadar kapanır",
+  "Bu yol bağlanıb — seçimin: \"{tech}\"": "Bu yol kapandı — seçimin: \"{tech}\"",
 };

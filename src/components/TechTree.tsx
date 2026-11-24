@@ -320,6 +320,8 @@ export function TechTree({
                 const done = known.includes(t.id);
                 const open = available.includes(t.id);
                 const col = BRANCH_COLOR[t.branch];
+                // the other side of a research fork, closed for good by the player's choice
+                const forked = !done && !!t.excludes && known.includes(t.excludes);
                 return (
                   <View
                     key={t.id}
@@ -337,6 +339,8 @@ export function TechTree({
                       {techName(t)}
                     </Text>
                     {open ? <Text style={styles.cost}>🪙{cost(t)}</Text> : null}
+                    {forked ? <Text style={styles.forkLock}>🔒</Text> : null}
+                    {t.excludes && done ? <Text style={styles.forkMine}>✔</Text> : null}
                   </View>
                 );
               })}
@@ -363,7 +367,16 @@ export function TechTree({
               {techName(picked)} <Text style={styles.infoBranch}>· {branchName(picked.branch)}</Text>
             </Text>
             <Text style={styles.infoText}>{techText(picked)}</Text>
-            {known.includes(picked.id) ? (
+            {picked.excludes && !known.includes(picked.id) && !known.includes(picked.excludes) ? (
+              <Text style={styles.forkWarn}>
+                ⚖️ {tr('Seçim: bunu öyrənsən "{tech}" oyunun sonuna qədər bağlanır', { tech: (() => { const r = tree.find((x) => x.id === picked.excludes); return r ? techName(r) : '…'; })() })}
+              </Text>
+            ) : null}
+            {picked.excludes && known.includes(picked.excludes) && !known.includes(picked.id) ? (
+              <Text style={styles.infoState}>
+                🔒 {tr('Bu yol bağlanıb — seçimin: "{tech}"', { tech: (() => { const r = tree.find((x) => x.id === picked.excludes); return r ? techName(r) : '…'; })() })}
+              </Text>
+            ) : known.includes(picked.id) ? (
               <Text style={styles.infoState}>✅ {tr('Öyrənilib')}</Text>
             ) : available.includes(picked.id) ? (
               <Pressable
@@ -388,6 +401,9 @@ export function TechTree({
 }
 
 const styles = StyleSheet.create({
+  forkLock: { position: 'absolute', top: -6, right: -6, fontSize: 14 },
+  forkMine: { position: 'absolute', top: -6, right: -4, fontSize: 12, color: '#ffffff', fontWeight: '900' },
+  forkWarn: { color: '#e9b949', fontSize: 12, marginTop: 4 },
   sky: { flex: 1, backgroundColor: SKY, borderRadius: 14, overflow: 'hidden' },
   node: {
     position: 'absolute',

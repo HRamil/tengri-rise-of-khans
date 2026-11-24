@@ -3,9 +3,9 @@
 // npx tsx scripts/rules-test.ts
 import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
-import { ALL_TECHS, techCost, techTreeFor } from '../src/game/techs';
+import { ALL_TECHS, lockedBy, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -817,6 +817,75 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     p.techs = p.techs.filter((t) => t !== 'royalRoad');
     check(playerIncome(g, p).gold === 0, 'without Şah yolu: nothing in rebellion');
   }
+}
+
+// --- stage 6: research forks and conditional effects ---
+{
+  const g = newGame({ seed: 10, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: true }] });
+  const p = g.players[0];
+  const foe = g.players[1];
+  const pairs: [string, string][] = [['granary', 'trade'], ['stirrup', 'camp'], ['armor', 'castle'], ['cannonShips', 'harbourTrade'], ['divan', 'madrasa']];
+  for (const [a, b] of pairs) {
+    const tree = techTreeFor('ottoman');
+    check(tree.find((t) => t.id === a)?.excludes === b && tree.find((t) => t.id === b)?.excludes === a, `fork ${a} ⟷ ${b}`);
+  }
+  // choosing one side locks the other for good, also against a research order
+  p.techs.push('farming', 'irrigation', 'plough', 'orchard', 'market');
+  p.resources.gold = 200;
+  check(availableTechs(p).includes('granary') && availableTechs(p).includes('trade'), 'both sides open before choosing');
+  let g2 = round(g, { [p.id]: [{ kind: 'research', techId: 'granary' }] });
+  const p2 = g2.players[0];
+  check(p2.techs.includes('granary') && !availableTechs(p2).includes('trade') && lockedBy(p2.techs, 'ottoman', 'trade') === 'granary', 'Taxıl anbarı chosen: Ticarət yolu is locked');
+  g2 = round(g2, { [p2.id]: [{ kind: 'research', techId: 'trade' }] });
+  check(!g2.players[0].techs.includes('trade') && g2.lastEvents.some((e) => e.kind === 'fail'), 'a research order for the locked side fails');
+  // a civ's own tech forms the fork in its slot
+  check(techTreeFor('safavid').find((t) => t.id === 'silkRoad')?.excludes === 'granary', 'İpək yolu ⟷ Taxıl anbarı (Səfəvi)');
+  check(techTreeFor('greatHuns').find((t) => t.id === 'decimalArmy')?.excludes === 'castle', 'Onluq sistem ⟷ Qala (Böyük Hun)');
+  check(techTreeFor('gokturk').find((t) => t.id === 'castle')?.excludes === 'orkhonOath', 'Qala ⟷ Orxon andı (Göytürk)');
+  // the computer picks by its play style and never both
+  {
+    const a = newGame({ seed: 11, size: 12, players: [{ civId: 'china', isAI: true }, { civId: 'mongols', isAI: true }] });
+    for (const pl of a.players) {
+      pl.techs.push('mining', 'smithing', 'walls', 'horsemanship', 'mounted', 'nomad');
+      pl.resources.gold = 999;
+    }
+    const plans = Object.fromEntries(a.players.map((pl) => [pl.id, planAI(a, pl.id)]));
+    const china = plans[a.players[0].id].filter((o) => o.kind === 'research').map((o) => (o as { techId: string }).techId);
+    const mongols = plans[a.players[1].id].filter((o) => o.kind === 'research').map((o) => (o as { techId: string }).techId);
+    check(!china.includes('armor') && !mongols.includes('stirrup'), `AI keeps to its style (China: no Zireh, Mongols: no Üzəngi) ${china} / ${mongols}`);
+  }
+  // conditional effects
+  const cap = citiesOf(g, p.id)[0];
+  const fx = cap.x <= 6 ? cap.x + 3 : cap.x - 4;
+  const fy = cap.y;
+  for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; t.owner = undefined; }
+  for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
+  const r = spawnUnit(g, p, 'rider', fx, fy);
+  const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+  p.techs.push('stirrup');
+  check(situationalAttack(g, r, d) === 1, 'Üzəngi: +1 against a unit on open field');
+  tileAt(g, d.x, d.y)!.terrain = 'forest';
+  check(situationalAttack(g, r, d) === 0, 'Üzəngi: nothing in a forest');
+  tileAt(g, d.x, d.y)!.terrain = 'field';
+  const plainCost = unitCost(p, 'warrior').stone ?? 0;
+  p.techs.push('armor');
+  check((unitCost(p, 'warrior').stone ?? 0) === plainCost + 1 && (unitCost(p, 'archer').stone ?? 0) === 0, 'Zireh: foot soldiers and riders +1 stone (archers not)');
+  const w = spawnUnit(g, p, 'warrior', fx, fy + 1);
+  p.techs.push('steel');
+  check(situationalAttack(g, w, d) === 0, 'Polad: no extra against a unit in the field');
+  const ct = spawnUnit(g, foe, 'warrior', cap.x, cap.y);
+  check(situationalAttack(g, w, ct) === 1, 'Polad: +1 more when attacking a city (+2 in all)');
+  // Rəsədxana: +1 per 5 techs, at most +4
+  const base = playerIncome(g, p).gold;
+  p.techs.push('observatory');
+  const bonus = playerIncome(g, p).gold - base;
+  check(bonus === Math.min(4, Math.floor(p.techs.length / 5)), `Rəsədxana: +1 gold per 5 techs (+${bonus} with ${p.techs.length})`);
+  // Taxıl anbarı: farm upgrades 1 wood dearer
+  const farm = g.tiles.find((t) => t.owner === p.id && !t.cityId)!;
+  farm.building = { type: 'farm', growIn: 0, worked: true, level: 1 };
+  const g1 = upgradeCost({ ...p, techs: p.techs.filter((t) => t !== 'granary') }, farm)?.wood ?? 0;
+  p.techs.push('granary');
+  check((upgradeCost(p, farm)?.wood ?? 0) === g1 + 1, 'Taxıl anbarı: farm upgrades +1 wood');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

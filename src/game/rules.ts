@@ -149,6 +149,8 @@ export function buildingCost(p: Player, type: BuildingType): Partial<Resources> 
 /** Ordugah: soldiers cost 1 food less */
 export function unitCost(p: Player, type: UnitType): Partial<Resources> {
   let c = UNIT_COST[type];
+  // Zireh: armouring foot soldiers and riders takes 1 stone more
+  if ((FOOT.includes(type) || CAVALRY.includes(type)) && hasTech(p.techs, p.civId, 'armor')) c = { ...c, stone: (c.stone ?? 0) + 1 };
   // İspaniya: big ships 2 wood cheaper (Armada)
   if (type === 'bigShip' && p.civId === 'spain' && c.wood) c = { ...c, wood: Math.max(0, c.wood - 2) };
   if (!p.techs.includes('camp') || !c.food) return c;
@@ -173,7 +175,10 @@ export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined 
   if (!b || !isWorkplace(b.type)) return undefined;
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return undefined;
-  return cheaper(p, UPGRADE_COST[b.type as Workplace][lvl - 1]);
+  const c = UPGRADE_COST[b.type as Workplace][lvl - 1];
+  // Taxıl anbarı: fields grow the city faster but cost 1 wood more to raise
+  if (b.type === 'farm' && p.techs.includes('granary')) return cheaper(p, { ...c, wood: (c.wood ?? 0) + 1 });
+  return cheaper(p, c);
 }
 
 /**
@@ -431,7 +436,7 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
   }
   if (u.type === 'grenadier' && t.includes('obliqueOrder')) st.attack += 1;
   if (CAVALRY.includes(u.type)) {
-    if (t.includes('stirrup')) st.attack += 1;
+    // Üzəngi: +1 only on open field, see situationalAttack
     if (t.includes('barding')) st.hp += 3;
   }
   if (FOOT.includes(u.type) && t.includes('steel')) st.attack += 1;
@@ -556,6 +561,7 @@ export function availableTechs(p: Player): string[] {
     .filter((t) => !p.techs.includes(t.id))
     .filter((t) => !t.requires || p.techs.includes(t.requires) || hasTech(p.techs, p.civId, t.requires))
     .filter((t) => !t.requires2 || hasTech(p.techs, p.civId, t.requires2))
+    .filter((t) => !t.excludes || !p.techs.includes(t.excludes)) // the other side of a fork was chosen
     .map((t) => t.id);
 }
 
@@ -816,6 +822,19 @@ export function cannonBonus(s: GameState, u: Unit): number {
 /** Fit verən ox (Böyük Hun): archers' hits slow the target by 1 move next round */
 export const WHISTLING: UnitType[] = ['archer', 'horseArcher'];
 
+/**
+ * Attack bonuses that depend on where the fight is:
+ * Üzəngi — riders +1 against a unit on open field; Polad — foot soldiers +1 more against a city.
+ */
+export function situationalAttack(s: GameState, a: Unit, d: Unit): number {
+  const p = player(s, a.owner);
+  const t = tileAt(s, d.x, d.y);
+  let b = 0;
+  if (CAVALRY.includes(a.type) && hasTech(p.techs, p.civId, 'stirrup') && t?.terrain === 'field' && !t.cityId) b += 1;
+  if (FOOT.includes(a.type) && p.techs.includes('steel') && t?.cityId) b += 1;
+  return b;
+}
+
 function decimalBonus(s: GameState, u: Unit): number {
   const p = player(s, u.owner);
   if (!p.techs.includes('decimalArmy')) return 0;
@@ -837,8 +856,9 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const dTile = tileAt(s, d.x, d.y);
   const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
-  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a)) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
-  const holy = dTile?.cityId && s.cities[dTile.cityId].owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 1 : 0;
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a) + situationalAttack(s, a, d)) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
+  // Tanrıçılıq: +0.5 defence anywhere on your own land
+  const holy = dTile?.owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 0.5 : 0;
   const dDef = (ds.defense + decimalBonus(s, d) + holy) * typeBonus(d.type, a.type);
   const aForce = aAtk * (a.hp / as.hp);
   const dForce = dDef * (d.hp / ds.hp) * defenseBonus(s, d, a);
@@ -963,7 +983,8 @@ export function playerIncome(s: GameState, p: Player): Resources {
     }
     if (c.isCapital && p.techs.includes('tore')) r.gold += 1;
     if (p.techs.includes('divan')) r.gold += 1;
-    if (p.techs.includes('harbourTrade') && cityHasPort(s, c)) r.gold += 1;
+    // Liman ticarəti: as much gold as the city's best port level (1 / 2 / 3)
+    if (p.techs.includes('harbourTrade')) r.gold += Math.max(0, ...s.tiles.filter((t) => t.ownerCity === c.id).map(portLevel));
     // Tərsanə (port level 3): the city +1 gold
     if (s.tiles.some((t) => t.ownerCity === c.id && portLevel(t) >= 3)) r.gold += 1;
     // only buildings with a villager produce anything
@@ -974,7 +995,8 @@ export function playerIncome(s: GameState, p: Player): Resources {
       (Object.keys(y) as (keyof Resources)[]).forEach((k) => (r[k] += y[k] ?? 0));
     }
   }
-  if (p.techs.includes('observatory')) r.gold += 2;
+  // Rəsədxana: +1 gold for every 5 techs researched, at most +4
+  if (p.techs.includes('observatory')) r.gold += Math.min(4, Math.floor(p.techs.length / 5));
   r.gold += caravanGold(s, p.id) + pearlGold(s, p.id);
   return r;
 }
@@ -1060,9 +1082,6 @@ export function pearlGold(s: GameState, pid: string): number {
   }).length * PEARL_GOLD;
 }
 
-function cityHasPort(s: GameState, c: City): boolean {
-  return s.tiles.some((t) => t.ownerCity === c.id && t.building?.type === 'port');
-}
 
 export function score(s: GameState, pid: string): number {
   const p = player(s, pid);
