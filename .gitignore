@@ -40,3 +40,7 @@ yarn-error.*
 /ios
 /android
 google-play-key.json
+
+# Windows app (desktop/): the bundled web build and installers are made by CI
+desktop/web/
+desktop/dist/

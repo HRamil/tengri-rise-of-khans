@@ -9,6 +9,17 @@ ROOT="$PWD"
 echo "== Kod yenilənir"
 git pull --ff-only || echo "(git pull alınmadı — yerli kodla davam edirik)"
 
+# Windows version: the newest game build (made by GitHub Actions, branch desktop-dist).
+# The Windows app downloads it from the server and offers "Yenilə".
+DESKTOP_DIR="$ROOT/server/data/desktop"
+if git fetch -q origin "+desktop-dist:refs/remotes/origin/desktop-dist" 2>/dev/null; then
+  mkdir -p "$DESKTOP_DIR"
+  git archive origin/desktop-dist | tar -x -C "$DESKTOP_DIR"
+  echo "== Windows versiyası: $(cat "$DESKTOP_DIR/version.json" 2>/dev/null)"
+else
+  echo "(Windows versiyası hələ qurulmayıb — desktop-dist branch-i yoxdur)"
+fi
+
 if [ ! -f server/.env ]; then
   cp server/.env.example server/.env
   echo
