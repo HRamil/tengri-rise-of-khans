@@ -620,12 +620,9 @@ static func _grow_city(s: Dictionary, p: Dictionary, c: Dictionary, amount: int,
 			_give_commander(s, p, c, ev)
 
 
+## Big city -> a commander (no name: just "Sərkərdə"). Commanders never revive.
 static func _give_commander(s: Dictionary, p: Dictionary, c: Dictionary, ev: Array) -> void:
-	var names: Array = Data.civs[p.civId].commanders
-	var i: int = p.commandersUsed
-	p.commandersUsed = i + 1
-	var rnd := floori(i / float(names.size()))
-	var name: String = names[i % names.size()] + ((" " + "I".repeat(rnd + 1)) if rnd > 0 else "")
+	p.commandersUsed = int(p.commandersUsed) + 1
 	var home = Rules.tile_at(s, c.x, c.y)
 	var occ = Rules.unit_at(s, c.x, c.y)
 	if occ != null and occ.owner == p.id:
@@ -646,8 +643,8 @@ static func _give_commander(s: Dictionary, p: Dictionary, c: Dictionary, ev: Arr
 			break
 	if spot == null:
 		return
-	var u := spawn_unit(s, p, "commander", spot.x, spot.y, name)
-	ev.append({"kind": "commander", "playerId": p.id, "unitId": u.id, "name": name})
+	var u := spawn_unit(s, p, "commander", spot.x, spot.y)
+	ev.append({"kind": "commander", "playerId": p.id, "unitId": u.id})
 
 
 static func _end_of_round(s: Dictionary, ev: Array) -> void:

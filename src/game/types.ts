@@ -306,7 +306,7 @@ export type GameEvent =
   | { kind: 'upgrade'; playerId: string; x: number; y: number; level: number }
   | { kind: 'upgradeShip'; playerId: string; unitId: string; to: UnitType }
   | { kind: 'levelUp'; playerId: string; cityId: string; level: number }
-  | { kind: 'commander'; playerId: string; unitId: string; name: string }
+  | { kind: 'commander'; playerId: string; unitId: string }
   | { kind: 'kingDied'; playerId: string }
   | { kind: 'kingReturns'; playerId: string; cityId: string }
   | { kind: 'rebellion'; playerId: string; roundsLeft: number }

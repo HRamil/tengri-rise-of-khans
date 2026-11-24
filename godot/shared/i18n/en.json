@@ -634,7 +634,9 @@
   "Kod 6 rəqəmdir": "The code has 6 digits",
   "Kodu göndər": "Send code",
   "Təsdiqlə": "Confirm",
-  "Şifrəni yaz": "Enter your password"
+  "Şifrəni yaz": "Enter your password",
+  "{p}: ordaya yeni sərkərdə qoşuldu": "{p}: a new commander joined the army",
+  "Yeni sərkərdə": "New commander"
  },
  "data": {
   "civs": {

@@ -38,8 +38,6 @@ export interface Civ {
   shipName: string;
   strengths: string[];
   weakness: string;
-  /** Historical commanders, granted by big cities. They do NOT revive. */
-  commanders: string[];
   cityNames: string[];
   levels: CivLevel[];
   /** +1 attack when fighting inside someone else's land (Malazgird) */

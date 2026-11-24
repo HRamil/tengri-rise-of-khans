@@ -316,7 +316,7 @@ function roundNotices(s: GameState, me: string): string[] {
           ? "🗡️ " + t("{a} kəndlini öldürdü ({b})", { a: name(e.playerId), b: buildingName(e.building) })
           : (isFlammable(e.building) ? "🔥 " : "💥 ") + t("{a} binanı dağıtdı: {b}", { a: name(e.playerId), b: buildingName(e.building) }),
       );
-    if (e.kind === "commander" && e.playerId === me) out.push("🎖️ " + t("Yeni sərkərdə: {name}", { name: e.name }));
+    if (e.kind === "commander" && e.playerId === me) out.push("🎖️ " + t("Yeni sərkərdə"));
   }
   return out;
 }

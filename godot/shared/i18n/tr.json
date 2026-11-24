@@ -634,7 +634,9 @@
   "Kod 6 rəqəmdir": "Kod 6 hanelidir",
   "Kodu göndər": "Kodu gönder",
   "Təsdiqlə": "Onayla",
-  "Şifrəni yaz": "Şifreni yaz"
+  "Şifrəni yaz": "Şifreni yaz",
+  "{p}: ordaya yeni sərkərdə qoşuldu": "{p}: orduya yeni komutan katıldı",
+  "Yeni sərkərdə": "Yeni komutan"
  },
  "data": {
   "civs": {

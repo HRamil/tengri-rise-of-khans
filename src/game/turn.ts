@@ -644,12 +644,9 @@ function growCity(s: GameState, p: Player, c: City, amount: number, ev: GameEven
   }
 }
 
-/** Big city -> a named historical commander. Commanders never revive. */
+/** Big city -> a commander (no name: just "Sərkərdə"). Commanders never revive. */
 function giveCommander(s: GameState, p: Player, c: City, ev: GameEvent[]) {
-  const names = CIVS[p.civId].commanders;
-  const i = p.commandersUsed++;
-  const round = Math.floor(i / names.length);
-  const name = names[i % names.length] + (round > 0 ? ` ${'I'.repeat(round + 1)}` : '');
+  p.commandersUsed++;
   // the commander appears in the city itself; our own unit standing there steps aside to a free tile next to it
   const home = tileAt(s, c.x, c.y)!;
   const occ = unitAt(s, c.x, c.y);
@@ -668,8 +665,8 @@ function giveCommander(s: GameState, p: Player, c: City, ev: GameEvent[]) {
     (t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !unitAt(s, t.x, t.y),
   );
   if (!spot) return;
-  const u = spawnUnit(s, p, 'commander', spot.x, spot.y, name);
-  ev.push({ kind: 'commander', playerId: p.id, unitId: u.id, name });
+  const u = spawnUnit(s, p, 'commander', spot.x, spot.y);
+  ev.push({ kind: 'commander', playerId: p.id, unitId: u.id });
 }
 
 function endOfRound(s: GameState, ev: GameEvent[]) {

@@ -19,7 +19,7 @@ const STAT_LABEL: [keyof UnitStats, string][] = [
   ['range', 'Məsafə'],
 ];
 
-/** Everything about one civ: ruler, strengths, army stats, research, levels, commanders */
+/** Everything about one civ: ruler, strengths, army stats, research, levels */
 export function CivDetails({ civId }: { civId: CivId }) {
   useLang();
   const civ = CIVS[civId];
@@ -111,8 +111,6 @@ export function CivDetails({ civId }: { civId: CivId }) {
           </View>
         ))}
 
-        <Text style={styles.section}>{t('Sərkərdələr ({n})', { n: civ.commanders.length })}</Text>
-        <Text style={styles.small}>{civ.commanders.join(', ')}</Text>
         <Text style={styles.small}>{t('Şəhər 4-cü səviyyədən sonra hər yeni səviyyədə bir sərkərdə gəlir. Ölən sərkərdə geri qayıtmır.')}</Text>
     </View>
   );

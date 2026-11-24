@@ -61,7 +61,7 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     case 'levelUp':
       return `⬆️ ${t('{city} {ord} səviyyəyə çatdı', { city: after.cities[e.cityId]?.name ?? '?', ord: ordinalAz(e.level), n: e.level })}`;
     case 'commander':
-      return `🎖️ ${t('{p}: sərkərdə {name} ordaya qoşuldu', { p, name: e.name })}`;
+      return `🎖️ ${t('{p}: ordaya yeni sərkərdə qoşuldu', { p })}`;
     case 'kingDied':
       return `👑💀 ${t('{p}: {ruler} həlak oldu! İmperiyada üsyan başladı', { p, ruler: ruler(e.playerId) })}`;
     case 'kingReturns':
