@@ -54,6 +54,9 @@ static func tech_text(id: String) -> String:
 
 
 static func unit_name(type: String, civ := "") -> String:
+	if type == "commander" and civ != "" and Data.commanders.has(civ):
+		var c: Dictionary = Data.commanders[civ]
+		return c.get(lang, c.az)
 	if type == "ship" and civ != "":
 		var row = _data("civs", civ)
 		return row[4] if row != null else String(Data.civs[civ].shipName)

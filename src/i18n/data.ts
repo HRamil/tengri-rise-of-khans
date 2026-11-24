@@ -5,7 +5,7 @@
  */
 import { CIVS, UNIT_NAMES } from '@/game/civs';
 import { DOCTRINES } from '@/game/doctrines';
-import { rulersOf } from '@/game/rulers';
+import { commanderTitle, rulersOf } from '@/game/rulers';
 import { BUILDING_NAMES } from '@/game/rules';
 import { ALL_TECHS, BRANCH_NAMES, type Branch, type Tech } from '@/game/techs';
 import type { BuildingType, CivId, GameState, Player, UnitType } from '@/game/types';
@@ -45,9 +45,10 @@ export const techName = (tech: Pick<Tech, 'id' | 'name'>) => table()?.techs[tech
 export const techText = (tech: Pick<Tech, 'id' | 'text'>) => table()?.techs[tech.id]?.[1] ?? tech.text;
 export const techNameById = (id: string) => (ALL_TECHS[id] ? techName(ALL_TECHS[id]) : id);
 
-/** Unit name; ships show the civ's own ship name when the civ is known */
+/** Unit name; ships show the civ's own ship name and commanders its own title (Paşa, Noyan…) when the civ is known */
 export function unitName(type: UnitType | 'villager', civ?: CivId): string {
   if (type === 'ship' && civ) return civShip(civ);
+  if (type === 'commander' && civ) return commanderTitle(civ, getLang()) || (table()?.units.commander ?? UNIT_NAMES.commander);
   if (type === 'villager') return table()?.units.villager ?? 'Kəndli';
   return table()?.units[type] ?? UNIT_NAMES[type];
 }

@@ -639,7 +639,7 @@ func _event_line(ev: Array, s := {}) -> String:
 			"deal":
 				return I18n.t("Razılaşma: {t}", {"t": e.text}) if e.accepted else I18n.t("Təklif rədd edildi")
 			"commander":
-				return I18n.t("Yeni sərkərdə")
+				return I18n.t("Yeni sərkərdə: {n}", {"n": I18n.unit_name("commander", pl.civId if pl != null else "")})
 	return ""
 
 

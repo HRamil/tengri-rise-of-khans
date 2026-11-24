@@ -1,0 +1,308 @@
+{
+ "europeanHuns": {
+  "az": "Loqad",
+  "en": "Logas",
+  "ru": "Логад",
+  "tr": "Logad"
+ },
+ "greatHuns": {
+  "az": "Tümənbaşı",
+  "en": "Tumen commander",
+  "ru": "Темник",
+  "tr": "Tümen Beyi"
+ },
+ "ottoman": {
+  "az": "Paşa",
+  "en": "Pasha",
+  "ru": "Паша",
+  "tr": "Paşa"
+ },
+ "safavid": {
+  "az": "Qorçubaşı",
+  "en": "Qurchibashi",
+  "ru": "Курчибаши",
+  "tr": "Korucubaşı"
+ },
+ "gokturk": {
+  "az": "Tarxan",
+  "en": "Tarkhan",
+  "ru": "Тархан",
+  "tr": "Tarkan"
+ },
+ "seljuk": {
+  "az": "Sübaşı",
+  "en": "Subashi",
+  "ru": "Субаши",
+  "tr": "Subaşı"
+ },
+ "timurid": {
+  "az": "Əmirül-ümərə",
+  "en": "Amir al-umara",
+  "ru": "Эмир аль-умара",
+  "tr": "Emirü'l-ümera"
+ },
+ "goldenHorde": {
+  "az": "Bəylərbəyi",
+  "en": "Beylerbey",
+  "ru": "Беклярбек",
+  "tr": "Beylerbeyi"
+ },
+ "massagetae": {
+  "az": "Tarxan",
+  "en": "Tarkhan",
+  "ru": "Тархан",
+  "tr": "Tarkan"
+ },
+ "persia": {
+  "az": "Spadapati",
+  "en": "Spadapati",
+  "ru": "Спадапати",
+  "tr": "Spadapati"
+ },
+ "macedon": {
+  "az": "Strateq",
+  "en": "Strategos",
+  "ru": "Стратег",
+  "tr": "Strateg"
+ },
+ "rome": {
+  "az": "Legat",
+  "en": "Legate",
+  "ru": "Легат",
+  "tr": "Legatus"
+ },
+ "france": {
+  "az": "Marşal",
+  "en": "Marshal",
+  "ru": "Маршал",
+  "tr": "Mareşal"
+ },
+ "mughal": {
+  "az": "Mənsəbdar",
+  "en": "Mansabdar",
+  "ru": "Мансабдар",
+  "tr": "Mansabdar"
+ },
+ "maratha": {
+  "az": "Senapati",
+  "en": "Senapati",
+  "ru": "Сенапати",
+  "tr": "Senapati"
+ },
+ "russia": {
+  "az": "Voyevoda",
+  "en": "Voivode",
+  "ru": "Воевода",
+  "tr": "Voyvoda"
+ },
+ "spain": {
+  "az": "Kapitan-general",
+  "en": "Captain general",
+  "ru": "Генерал-капитан",
+  "tr": "Kaptan general"
+ },
+ "prussia": {
+  "az": "Feldmarşal",
+  "en": "Field marshal",
+  "ru": "Фельдмаршал",
+  "tr": "Feldmareşal"
+ },
+ "england": {
+  "az": "Admiral",
+  "en": "Admiral",
+  "ru": "Адмирал",
+  "tr": "Amiral"
+ },
+ "china": {
+  "az": "Tszyantszyun",
+  "en": "Jiangjun",
+  "ru": "Цзянцзюнь",
+  "tr": "Jiangjun"
+ },
+ "mongols": {
+  "az": "Noyan",
+  "en": "Noyan",
+  "ru": "Нойон",
+  "tr": "Noyan"
+ },
+ "japan": {
+  "az": "Taişo",
+  "en": "Taishō",
+  "ru": "Тайсё",
+  "tr": "Taişo"
+ },
+ "akkoyunlu": {
+  "az": "Əmir",
+  "en": "Amir",
+  "ru": "Эмир",
+  "tr": "Emir"
+ },
+ "karakoyunlu": {
+  "az": "Bəy",
+  "en": "Bey",
+  "ru": "Бек",
+  "tr": "Bey"
+ },
+ "afshar": {
+  "az": "Sərdar",
+  "en": "Sardar",
+  "ru": "Сардар",
+  "tr": "Serdar"
+ },
+ "ghaznavid": {
+  "az": "Hacib",
+  "en": "Hajib",
+  "ru": "Хаджиб",
+  "tr": "Hacib"
+ },
+ "khazar": {
+  "az": "Tarxan",
+  "en": "Tarkhan",
+  "ru": "Тархан",
+  "tr": "Tarkan"
+ },
+ "uyghur": {
+  "az": "Sengün",
+  "en": "Sengün",
+  "ru": "Сенгюн",
+  "tr": "Sengün"
+ },
+ "karakhanid": {
+  "az": "Sübaşı",
+  "en": "Subashi",
+  "ru": "Субаши",
+  "tr": "Subaşı"
+ },
+ "khwarazm": {
+  "az": "Sipəhsalar",
+  "en": "Sipahsalar",
+  "ru": "Сипахсалар",
+  "tr": "Sipehsalar"
+ },
+ "mamluk": {
+  "az": "Əmir",
+  "en": "Amir",
+  "ru": "Эмир",
+  "tr": "Emir"
+ },
+ "hephthalite": {
+  "az": "Tarxan",
+  "en": "Tarkhan",
+  "ru": "Тархан",
+  "tr": "Tarkan"
+ },
+ "eldiguzid": {
+  "az": "Əmir",
+  "en": "Amir",
+  "ru": "Эмир",
+  "tr": "Emir"
+ },
+ "egypt": {
+  "az": "Mer-meşa",
+  "en": "Mer-mesha",
+  "ru": "Мер-меша",
+  "tr": "Mer-meşa"
+ },
+ "poland": {
+  "az": "Hetman",
+  "en": "Hetman",
+  "ru": "Гетман",
+  "tr": "Hetman"
+ },
+ "hungary": {
+  "az": "Kapitan",
+  "en": "Captain",
+  "ru": "Капитан",
+  "tr": "Kaptan"
+ },
+ "ayyubid": {
+  "az": "Əmir",
+  "en": "Amir",
+  "ru": "Эмир",
+  "tr": "Emir"
+ },
+ "byzantium": {
+  "az": "Domestik",
+  "en": "Domestikos",
+  "ru": "Доместик",
+  "tr": "Domestikos"
+ },
+ "sassanid": {
+  "az": "Spahbed",
+  "en": "Spahbed",
+  "ru": "Спахбед",
+  "tr": "Spahbed"
+ },
+ "babylon": {
+  "az": "Rab-tabbahi",
+  "en": "Rab-tabbahi",
+  "ru": "Раб-таббахи",
+  "tr": "Rab-tabbahi"
+ },
+ "assyria": {
+  "az": "Turtanu",
+  "en": "Turtanu",
+  "ru": "Туртан",
+  "tr": "Turtanu"
+ },
+ "hittite": {
+  "az": "Qal-meşedi",
+  "en": "Gal-mesedi",
+  "ru": "Гал-мешеди",
+  "tr": "Gal-meşedi"
+ },
+ "austria": {
+  "az": "Feldmarşal",
+  "en": "Field marshal",
+  "ru": "Фельдмаршал",
+  "tr": "Feldmareşal"
+ },
+ "sweden": {
+  "az": "Feldmarşal",
+  "en": "Field marshal",
+  "ru": "Фельдмаршал",
+  "tr": "Feldmareşal"
+ },
+ "portugal": {
+  "az": "Kapitan-mor",
+  "en": "Captain-major",
+  "ru": "Капитан-мор",
+  "tr": "Kaptan-mor"
+ },
+ "netherlands": {
+  "az": "Leytenant-admiral",
+  "en": "Lieutenant-admiral",
+  "ru": "Лейтенант-адмирал",
+  "tr": "Teğmen amiral"
+ },
+ "georgia": {
+  "az": "Amirspasalar",
+  "en": "Amirspasalar",
+  "ru": "Амирспасалар",
+  "tr": "Amirspasalar"
+ },
+ "zulu": {
+  "az": "İnduna",
+  "en": "Induna",
+  "ru": "Индуна",
+  "tr": "İnduna"
+ },
+ "mali": {
+  "az": "Farin",
+  "en": "Farin",
+  "ru": "Фарин",
+  "tr": "Farin"
+ },
+ "inca": {
+  "az": "Apuskipay",
+  "en": "Apusquipay",
+  "ru": "Апускипай",
+  "tr": "Apuskipay"
+ },
+ "aztec": {
+  "az": "Tlakatekatl",
+  "en": "Tlacateccatl",
+  "ru": "Тлакатеккатль",
+  "tr": "Tlakatekatl"
+ }
+}

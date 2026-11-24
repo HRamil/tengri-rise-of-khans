@@ -7,6 +7,8 @@ static var _ready := false
 static var civs: Dictionary  # civId -> civ (same fields as src/game/civs.ts)
 static var civ_ids: Array  # in file order
 static var rulers: Dictionary
+## what each state called its commanders (Paşa, Noyan…): civ -> {az, en, ru, tr}
+static var commanders: Dictionary
 static var units: Dictionary  # base, names, cost, cavalry, meleeCavalry, lancers, cargo, shipPortLevel, shipUpgrade, villagerCost
 static var buildings: Dictionary  # cost, names, maxLevel, levelTech, levelYield, upgradeCost, portLevelTech, portUpgradeCost
 static var techs: Dictionary  # branches, common, unique
@@ -23,6 +25,7 @@ static func ensure() -> void:
 	civs = JS.load_json("res://shared/civs.json")
 	civ_ids = civs.keys()
 	rulers = JS.load_json("res://shared/rulers.json")
+	commanders = JS.load_json("res://shared/commanders.json")
 	units = JS.load_json("res://shared/units.json")
 	buildings = JS.load_json("res://shared/buildings.json")
 	techs = JS.load_json("res://shared/techs.json")

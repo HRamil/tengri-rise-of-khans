@@ -316,7 +316,10 @@ function roundNotices(s: GameState, me: string): string[] {
           ? "🗡️ " + t("{a} kəndlini öldürdü ({b})", { a: name(e.playerId), b: buildingName(e.building) })
           : (isFlammable(e.building) ? "🔥 " : "💥 ") + t("{a} binanı dağıtdı: {b}", { a: name(e.playerId), b: buildingName(e.building) }),
       );
-    if (e.kind === "commander" && e.playerId === me) out.push("🎖️ " + t("Yeni sərkərdə"));
+    if (e.kind === "commander" && e.playerId === me) {
+      const civ = s.players.find((pp) => pp.id === me)?.civId;
+      out.push("🎖️ " + t("Yeni sərkərdə: {name}", { name: unitName("commander", civ) }));
+    }
   }
   return out;
 }
@@ -1498,7 +1501,7 @@ function Panel({
                 <View style={styles.row}>
                   {(u.cargo ?? []).map((c) => (
                     <Pressable key={c.id} style={styles.chip} onPress={() => onUnload(u.id, c.id)}>
-                      <Text style={styles.chipText}>⬇ {tr("{name} endir", { name: c.name ?? unitName(c.type) })}</Text>
+                      <Text style={styles.chipText}>⬇ {tr("{name} endir", { name: c.name ?? unitName(c.type, owner.civId) })}</Text>
                       <Text style={styles.chipCost}>❤️ {c.hp}</Text>
                     </Pressable>
                   ))}
