@@ -651,7 +651,20 @@
   "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Your army has {n} {title}. The fallen don't come back.",
   "Effektlər": "Effects",
   "Musiqi": "Music",
-  "Səs cavabı": "Voice"
+  "Səs cavabı": "Voice",
+  "Təlim": "Tutorial",
+  "Davam": "Next",
+  "Başlayaq!": "Let's go!",
+  "Xoş gəldin, {ruler}! Bu, sənin paytaxtındır. Məqsədin: şəhərləri böyütmək, torpaq tutmaq və qalib gəlmək. Gəl, ilk addımları birlikdə ataq.": "Welcome, {ruler}! This is your capital. Your aim: grow your cities, take land and win. Let's take the first steps together.",
+  "Bu, sənin hökmdarındır. Ona toxun.": "This is your ruler. Tap him.",
+  "İşıqlanan xanalar onun gedə biləcəyi yerlərdir. Birinə toxun — hökmdar ora gedəcək. Hər əmri \"↶\" ilə geri ala bilərsən.": "The lit tiles are where he can go. Tap one and your ruler walks there. You can take any order back with \"↶\".",
+  "İndi paytaxtına toxun. Şəhər əsgər və kəndli hazırlayır.": "Now tap your capital. The city trains soldiers and villagers.",
+  "Şəhərin yanındakı xanaya toxun və bina tik. Tarla və meyvə bağı ət, odunçu taxta, daş ocağı daş verir. Hər yeni bina şəhəri böyüdür.": "Tap the tile next to the city and build. Farms and orchards give food, a lumber camp wood, a quarry stone. Every new building grows the city.",
+  "Bina kəndlisiz işləmir. Paytaxta toxun və \"Kəndli\" hazırla — o, boş binaya özü gedəcək.": "A building does nothing without a villager. Tap the capital and train a \"Villager\" — they go to the idle building by themselves.",
+  "\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.": "Press \"Research\". Research costs gold and unlocks new buildings, soldiers and powers. If you have the gold, pick one.",
+  "Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.": "You've given your orders. Now press \"End turn\". All rulers play at the same time, then you'll see what happened in the round.",
+  "Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!": "Well done! Resources come in every round (at the top). Growing cities give more villager and soldier places, and from level 4 commanders come. Take villages, build roads, use diplomacy. Good luck!",
+  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Not enough gold yet — come back in a few rounds. Close this and press \"Skip\"."
  },
  "data": {
   "civs": {

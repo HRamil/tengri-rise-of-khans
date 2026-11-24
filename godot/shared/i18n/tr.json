@@ -651,7 +651,20 @@
   "Ordunda {n} {title} var. Ölən geri qayıtmır.": "Ordunda {n} {title} var. Ölen geri dönmez.",
   "Effektlər": "Efektler",
   "Musiqi": "Müzik",
-  "Səs cavabı": "Ses cevabı"
+  "Səs cavabı": "Ses cevabı",
+  "Təlim": "Eğitim",
+  "Davam": "Devam",
+  "Başlayaq!": "Başlayalım!",
+  "Xoş gəldin, {ruler}! Bu, sənin paytaxtındır. Məqsədin: şəhərləri böyütmək, torpaq tutmaq və qalib gəlmək. Gəl, ilk addımları birlikdə ataq.": "Hoş geldin, {ruler}! Burası senin başkentin. Amacın: şehirleri büyütmek, toprak almak ve kazanmak. Gel, ilk adımları birlikte atalım.",
+  "Bu, sənin hökmdarındır. Ona toxun.": "Bu senin hükümdarın. Ona dokun.",
+  "İşıqlanan xanalar onun gedə biləcəyi yerlərdir. Birinə toxun — hökmdar ora gedəcək. Hər əmri \"↶\" ilə geri ala bilərsən.": "Işıklı kareler gidebileceği yerlerdir. Birine dokun, hükümdar oraya gider. Her emri \"↶\" ile geri alabilirsin.",
+  "İndi paytaxtına toxun. Şəhər əsgər və kəndli hazırlayır.": "Şimdi başkentine dokun. Şehir asker ve köylü yetiştirir.",
+  "Şəhərin yanındakı xanaya toxun və bina tik. Tarla və meyvə bağı ət, odunçu taxta, daş ocağı daş verir. Hər yeni bina şəhəri böyüdür.": "Şehrin yanındaki kareye dokun ve bina kur. Tarla ve meyve bahçesi yiyecek, oduncu odun, taş ocağı taş verir. Her yeni bina şehri büyütür.",
+  "Bina kəndlisiz işləmir. Paytaxta toxun və \"Kəndli\" hazırla — o, boş binaya özü gedəcək.": "Bina köylüsüz çalışmaz. Başkente dokun ve \"Köylü\" yetiştir; boş binaya kendisi gider.",
+  "\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.": "\"Araştırma\" düğmesine bas. Araştırmalar altınla açılır ve yeni binalar, askerler, güçler verir. Altın yetiyorsa birini seç.",
+  "Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.": "Emirlerini verdin. Şimdi \"Turu bitir\" düğmesine bas. Bütün hükümdarlar aynı anda oynar, sonra turun sonucunu göreceksin.",
+  "Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!": "Aferin! Her tur kaynak gelir (yukarıda). Şehirler büyüdükçe daha çok köylü ve asker yeri verir, 4. seviyeden sonra komutan gelir. Köyleri al, yol yap, diplomasi kur. Bol şans!",
+  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Henüz altın yetmiyor; birkaç tur sonra dön. Kapat ve \"Geç\" bas."
  },
  "data": {
   "civs": {

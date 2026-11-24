@@ -25,6 +25,7 @@ var _next := 0
 var _music: AudioStreamPlayer
 var _last := {} ## name -> msec, so a burst of the same sound plays once
 var _last_voice := 0
+var _voice_cache := {} ## language -> voice ids (asked once: some systems have no speech engine)
 
 
 func _ready() -> void:
@@ -171,12 +172,19 @@ func say_ready() -> void:
 		return
 	_last_voice = now
 	var line: Array = READY.get(I18n.lang, READY.en)
-	var voices := DisplayServer.tts_get_voices_for_language(line[1])
+	var voices := _voices(line[1])
 	# few devices have an Azerbaijani voice: a Turkish one reads it closely enough
 	if voices.is_empty() and line[1] == "az":
 		line = ["Emre hazırık!", "tr"]
-		voices = DisplayServer.tts_get_voices_for_language("tr")
+		voices = _voices("tr")
 	if voices.is_empty():
 		return
 	DisplayServer.tts_stop()
 	DisplayServer.tts_speak(line[0], voices[0], 80, 0.85, 1.0)
+
+
+func _voices(lang: String) -> PackedStringArray:
+	if not _voice_cache.has(lang):
+		var ok := DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH)
+		_voice_cache[lang] = DisplayServer.tts_get_voices_for_language(lang) if ok else PackedStringArray()
+	return _voice_cache[lang]

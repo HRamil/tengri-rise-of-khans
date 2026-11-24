@@ -59,6 +59,7 @@ func _build() -> void:
 		v.add_child(b)
 	v.add_child(UiKit.button(I18n.t("Yeni oyun: kompüterə qarşı") if saved != null else I18n.t("Kompüterə qarşı"), func(): _setup("ai"), "second" if saved != null else "main"))
 	v.add_child(UiKit.button(I18n.t("Bir telefonda"), func(): _setup("hotseat")))
+	v.add_child(UiKit.button("📖 " + I18n.t("Təlim"), App.start_tutorial))
 	var online := UiKit.button("🌐 " + I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account"))
 	v.add_child(online)
 

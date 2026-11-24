@@ -1,0 +1,112 @@
+extends Node
+## The lesson, played through like a person: xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/tutorial_shots.tscn
+## Home → "Təlim" → the draw → each step done the way the card asks; screenshots to /tmp/godot_tutorial.
+const OUT := "/tmp/godot_tutorial/"
+var fails := 0
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(OUT)
+	get_window().size = Vector2i(540, 1170)
+	get_parent().remove_child.call_deferred(self)
+	get_tree().root.add_child.call_deferred(self)
+	await _frames(2)
+	_run()
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok: " if ok else "FAIL: ") + what)
+	if not ok:
+		fails += 1
+
+
+func _tut(g) -> Tutorial:
+	for c in g._ui.get_children():
+		if c is Tutorial:
+			return c
+	return null
+
+
+func _run() -> void:
+	App.start_tutorial()
+	await _frames(20)
+	var g = get_tree().current_scene
+	for c in g._ui.get_children():
+		if c is OrderDraw:
+			c._press()
+			c._press()
+	await _frames(5)
+	var t := _tut(g)
+	check(t != null and t._id() == "intro", "lesson starts after the draw")
+	await _shot("1_intro")
+	t.next_step()
+	await _frames(3)
+	check(t._id() == "king", "step: tap the ruler")
+	await _shot("2_king")
+	var k = t._king()
+	g.tap_tile(Vector2i(k.x, k.y))
+	await _frames(3)
+	check(t._id() == "move", "tapping the ruler moves on")
+	await _shot("3_move")
+	var target := ""
+	for key in g.reach:
+		target = key
+		break
+	var xy = Turn._xy(target)
+	g.tap_tile(Vector2i(xy[0], xy[1]))
+	await _frames(30)
+	check(t._id() == "city", "a move moves on")
+	var cap = t._capital()
+	g.tap_tile(Vector2i(cap.x, cap.y))
+	await _frames(3)
+	check(t._id() == "build", "tapping the capital moves on")
+	await _shot("4_build")
+	var spot = t._build_spot()
+	check(spot != null, "a building spot next to the capital")
+	var kinds: Array = Rules.buildable_here(g.plan, t._me(), spot).filter(func(b): return b != "road")
+	g.order({"kind": "build", "x": spot.x, "y": spot.y, "building": kinds[0]})
+	await _frames(3)
+	check(t._id() == "villager", "building moves on (%s)" % kinds[0])
+	await _shot("5_villager")
+	g.train_villager(cap.id)
+	await _frames(3)
+	check(t._id() == "research", "a villager moves on")
+	await _shot("6_research")
+	g.open_screen("research")
+	await _frames(3)
+	await _shot("6b_research_open")
+	var me = t._me()
+	var bought := false
+	for id in Rules.available_techs(me):
+		if g.order({"kind": "research", "techId": id}):
+			bought = true
+			break
+	if not bought:
+		g.close_screen()
+		t.next_step()
+	await _frames(3)
+	check(t._id() == "end", "research step done (bought: %s)" % bought)
+	await _shot("7_end")
+	g.end_turn()
+	while g._thread != null or g.busy:
+		if g._replay_final.size():
+			g.skip_replay()
+		await _frames(1)
+	await _frames(3)
+	check(t._id() == "outro", "the round played moves on")
+	await _shot("8_outro")
+	t.next_step()
+	await _frames(3)
+	check(_tut(g) == null, "the lesson closes")
+	print("DONE fails=%d" % fails)
+	get_tree().quit(1 if fails else 0)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OUT + name + ".png")

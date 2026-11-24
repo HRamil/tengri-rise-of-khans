@@ -83,6 +83,19 @@ record, language, log out, delete the account (password confirms; Google Play ne
 TENGRI_SERVER=http://127.0.0.1:3998 xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/online_shots.tscn
 ```
 
+## Tutorial (scripts/ui/tutorial.gd)
+
+The first game against the computer, and "📖 Təlim" on the home screen (a small map, one easy
+rival, Göytürk), open a step-by-step card: meet the capital → tap the ruler → walk → tap the
+city → build next to it → train a villager (goes to the idle building) → research → end the
+turn → what comes next. Each step moves on when the player does it (game.gd emits `ordered`,
+`selected`, `screen_opened`, `round_done`); a gold ring pulses on the tile to tap and the
+button to press glows. "Keç" skips a step, "✕" ends the lesson.
+
+```bash
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/tutorial_shots.tscn   # the lesson played through, screenshots to /tmp/godot_tutorial
+```
+
 ## Sound (scripts/sound.gd, godot/audio)
 
 The autoload `Sfx` plays the effects (a pool of 8 players), loops the background music and

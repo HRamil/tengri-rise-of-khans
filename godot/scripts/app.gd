@@ -49,9 +49,19 @@ func go(scene: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/%s.tscn" % scene)
 
 
-func new_game(opts: Dictionary, mode: String) -> void:
-	pending = {"opts": opts, "mode": mode}
+func new_game(opts: Dictionary, mode: String, tutorial := false) -> void:
+	pending = {"opts": opts, "mode": mode, "tutorial": tutorial}
 	go("game")
+
+
+## The lesson: a small map, one easy rival, the guide on
+func start_tutorial() -> void:
+	Data.ensure()
+	var others: Array = Data.civ_ids.filter(func(c): return c != "gokturk")
+	new_game({
+		"seed": 20261125, "size": 12, "mapType": "pangea", "winMode": "score", "scoreLimit": 3000, "difficulty": "easy",
+		"players": [{"civId": "gokturk", "isAI": false, "name": "Sən", "ruler": 2}, {"civId": others[randi() % others.size()], "isAI": true}],
+	}, "ai", true)
 
 
 ## An online game: the game screen loads it from the server

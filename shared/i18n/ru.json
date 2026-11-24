@@ -651,7 +651,20 @@
   "Ordunda {n} {title} var. Ölən geri qayıtmır.": "В твоей армии {n} {title}. Павшие не возвращаются.",
   "Effektlər": "Эффекты",
   "Musiqi": "Музыка",
-  "Səs cavabı": "Голос"
+  "Səs cavabı": "Голос",
+  "Təlim": "Обучение",
+  "Davam": "Далее",
+  "Başlayaq!": "Начнём!",
+  "Xoş gəldin, {ruler}! Bu, sənin paytaxtındır. Məqsədin: şəhərləri böyütmək, torpaq tutmaq və qalib gəlmək. Gəl, ilk addımları birlikdə ataq.": "Добро пожаловать, {ruler}! Это твоя столица. Твоя цель: растить города, захватывать земли и победить. Сделаем первые шаги вместе.",
+  "Bu, sənin hökmdarındır. Ona toxun.": "Это твой правитель. Нажми на него.",
+  "İşıqlanan xanalar onun gedə biləcəyi yerlərdir. Birinə toxun — hökmdar ora gedəcək. Hər əmri \"↶\" ilə geri ala bilərsən.": "Подсвеченные клетки — куда он может пойти. Нажми на одну — правитель пойдёт туда. Любой приказ можно отменить кнопкой «↶».",
+  "İndi paytaxtına toxun. Şəhər əsgər və kəndli hazırlayır.": "Теперь нажми на столицу. Город готовит солдат и крестьян.",
+  "Şəhərin yanındakı xanaya toxun və bina tik. Tarla və meyvə bağı ət, odunçu taxta, daş ocağı daş verir. Hər yeni bina şəhəri böyüdür.": "Нажми на клетку рядом с городом и построй здание. Поле и сад дают еду, лесопилка — дерево, каменоломня — камень. Каждое новое здание растит город.",
+  "Bina kəndlisiz işləmir. Paytaxta toxun və \"Kəndli\" hazırla — o, boş binaya özü gedəcək.": "Здание не работает без крестьянина. Нажми на столицу и подготовь «Крестьянина» — он сам пойдёт в свободное здание.",
+  "\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.": "Нажми «Исследования». Исследования стоят золота и открывают новые здания, солдат и способности. Если хватает золота — выбери одно.",
+  "Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.": "Ты отдал приказы. Теперь нажми «Завершить ход». Все правители ходят одновременно, потом ты увидишь итог хода.",
+  "Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!": "Молодец! Каждый ход приходят ресурсы (вверху). Растущие города дают больше мест для крестьян и солдат, а с 4-го уровня приходят полководцы. Захватывай деревни, строй дороги, веди дипломатию. Удачи!",
+  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Пока не хватает золота — вернись через несколько ходов. Закрой и нажми «Пропустить»."
  },
  "data": {
   "civs": {

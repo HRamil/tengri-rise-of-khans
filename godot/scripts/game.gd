@@ -8,6 +8,11 @@ extends Node3D
 ## Online: the server holds the game. The map is the fogged view it sends; "Göndər" sends my
 ## orders, "↶" takes them back while the others still play; a new round arrives with its replay.
 
+signal ordered(o: Dictionary) ## an order of mine was kept (the tutorial follows these)
+signal selected(c: Vector2i)
+signal screen_opened(kind: String)
+signal round_done
+
 ## the player whose eyes and orders the screen uses (on one phone it changes hands)
 var ME := "p0"
 var mode := "ai" ## "ai", "hotseat" or "online"
@@ -98,7 +103,9 @@ func _ready() -> void:
 		if mode == "hotseat":
 			_show_draw("", func(): _show_cover())
 		else:
-			_show_draw(ME)
+			# the lesson: asked for ("Təlim" on the home screen) or the very first game against the computer
+			var teach: bool = p.get("tutorial", false) or not App.seen_once("first_ai_game")
+			_show_draw(ME, start_tutorial if teach else Callable())
 		return
 	var opts := {
 		"seed": randi() % 1000000000,
@@ -213,6 +220,7 @@ func order(o: Dictionary) -> bool:
 	for e in ev:
 		Sfx.event(e, plan)
 	say(_event_line(ev))
+	ordered.emit(o)
 	_redraw()
 	if o.kind == "move" or o.kind == "attack":
 		_animate_events(ev, before)
@@ -446,6 +454,8 @@ func select_tile(c: Vector2i) -> void:
 	selected_id = u.id if u != null and u.owner == ME else ""
 	if selected_id != "" and selected_id != was and not busy:
 		Sfx.say_ready()
+	if map.grid.in_bounds(c):
+		selected.emit(c)
 	_refresh()
 	_ring.visible = map.grid.in_bounds(c)
 	if _ring.visible:
@@ -538,6 +548,10 @@ func _process(delta: float) -> void:
 			_replay_step()
 	if selected_id != "" and _ring.visible and units.has(selected_id):
 		_ring.position = units[selected_id].position + Vector3(0, 0.03, 0)
+
+
+func start_tutorial() -> void:
+	_ui.add_child(Tutorial.make(self))
 
 
 ## The opening draw for the turn order (then = what comes after, e.g. the one-phone cover)
@@ -682,6 +696,7 @@ func _finish_replay() -> void:
 	_new_round()
 	_save()
 	say(_round_summary())
+	round_done.emit()
 	if state.over and not _shown_over:
 		_shown_over = true
 		_game_over()
@@ -764,6 +779,7 @@ func open_screen(kind: String) -> void:
 	_screen_kind = kind
 	_screen = Screens.research(self) if kind == "research" else Screens.diplomacy(self)
 	_ui.add_child(_screen)
+	screen_opened.emit(kind)
 
 
 func close_screen() -> void:
