@@ -1,0 +1,275 @@
+class_name Setup
+extends Control
+## "Oyunu qur": step 1 — map size, map type, victory, rivals, difficulty;
+## step 2 — the state (a grid of flags) and one of its three rulers.
+## On one phone ("hotseat") the players tap their states in turn (2–8).
+
+static var mode := "ai"
+
+var step := 0
+var size_id := "medium"
+var map_type := "pangea"
+var win_mode := "score"
+var score_limit := 5000
+var difficulty := "normal"
+var rivals := 3
+var sel := "europeanHuns"
+var picked: Array = ["europeanHuns"]
+var ruler_pick := {} ## civ -> 0..2
+var _body: VBoxContainer
+var _bottom: VBoxContainer
+
+
+func _ready() -> void:
+	Data.ensure()
+	theme = UiKit.theme()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	if mode == "hotseat":
+		picked = ["europeanHuns", "ottoman"]
+		rivals = 1
+	_build()
+
+
+func _size() -> Dictionary:
+	for m in Data.game.mapSizes:
+		if m.id == size_id:
+			return m
+	return Data.game.mapSizes[1]
+
+
+func _seats() -> int:
+	return picked.size() if mode == "hotseat" else 1
+
+
+func _max_ai() -> int:
+	return maxi(0, int(_size().maxRivals) + 1 - _seats())
+
+
+static func default_ruler(id: String) -> int:
+	var i: int = Data.rulers[id].az.find(Data.civs[id].king)
+	return i if i >= 0 else 2
+
+
+func _ruler(id: String) -> int:
+	return ruler_pick.get(id, default_ruler(id))
+
+
+func _build() -> void:
+	UiKit.clear(self)
+	var bg := ColorRect.new()
+	bg.color = UiKit.BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for k in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + k, 18)
+	m.add_theme_constant_override("margin_top", 24)
+	m.add_theme_constant_override("margin_bottom", 18)
+	add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	m.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var back := UiKit.button("‹", _back)
+	back.custom_minimum_size = Vector2(64, 64)
+	head.add_child(back)
+	var tl := UiKit.title(I18n.t("Bir telefonda") if mode == "hotseat" else I18n.t("Oyunu qur"), 36)
+	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tl)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 10)
+	sc.add_child(_body)
+	_bottom = VBoxContainer.new()
+	_bottom.add_theme_constant_override("separation", 8)
+	v.add_child(_bottom)
+	if step == 0:
+		_settings()
+	else:
+		_states()
+
+
+func _back() -> void:
+	if step == 1:
+		step = 0
+		_build()
+	else:
+		App.go("home")
+
+
+func _section(text: String) -> void:
+	_body.add_child(UiKit.title(text, 26, UiKit.TEXT))
+
+
+func _pills(items: Array, current, cb: Callable) -> void:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	for it in items:
+		var b := UiKit.button(it[1], func(): cb.call(it[0]); _build(), "main" if it[0] == current else "second")
+		b.custom_minimum_size = Vector2(64, 56)
+		f.add_child(b)
+	_body.add_child(f)
+
+
+func _note(text: String) -> void:
+	_body.add_child(UiKit.label(text, 19, UiKit.DIM))
+
+
+func _settings() -> void:
+	_section(I18n.t("Xəritə ölçüsü"))
+	_pills(Data.game.mapSizes.map(func(m): return [m.id, "%s %d×%d" % [I18n.t(m.name), m.size, m.size]]), size_id, func(id):
+		size_id = id
+		var sz: int = _size().size
+		score_limit = 3000 if sz <= 12 else (5000 if sz <= 16 else (8000 if sz <= 20 else 12000))
+		rivals = mini(rivals, _max_ai()))
+	_section(I18n.t("Xəritə tipi"))
+	_pills(Data.game.mapTypes.map(func(m): return [m.id, I18n.t(m.name)]), map_type, func(id): map_type = id)
+	for mt in Data.game.mapTypes:
+		if mt.id == map_type:
+			_note(I18n.t(mt.text))
+	_section(I18n.t("Qələbə"))
+	_pills(Data.game.winModes.map(func(m): return [m.id, I18n.t(m.name)]), win_mode, func(id): win_mode = id)
+	if win_mode == "score":
+		_pills(Data.game.scoreLimits.map(func(n): return [n, "🏆 %d" % n]), score_limit, func(n): score_limit = n)
+	for wm in Data.game.winModes:
+		if wm.id == win_mode:
+			_note(I18n.t(wm.text) + ". " + I18n.t("Müttəfiqlər birlikdə qalib gəlir."))
+	_section(I18n.t("Rəqiblər") if mode == "ai" else I18n.t("Kompüter rəqiblər"))
+	var lo := 1 if mode == "ai" else 0
+	rivals = clampi(rivals, lo, _max_ai())
+	var nums := []
+	for n in range(lo, _max_ai() + 1):
+		nums.append([n, str(n)])
+	_pills(nums, rivals, func(n): rivals = n)
+	if rivals > 0:
+		_section(I18n.t("Kompüterin çətinliyi"))
+		var icons := {"easy": "🙂", "normal": "⚔️", "hard": "🔥", "khagan": "👑"}
+		_pills(Data.game.difficulties.map(func(d): return [d.id, icons[d.id] + " " + I18n.t(d.name)]), difficulty, func(id): difficulty = id)
+		for d in Data.game.difficulties:
+			if d.id == difficulty:
+				_note(I18n.t(d.text))
+	_bottom.add_child(UiKit.button(I18n.t("Davam et"), func(): step = 1; _build(), "main"))
+
+
+func _states() -> void:
+	_section(I18n.t("Oyunçuların dövlətlərinə ardıcıllıqla toxun") if mode == "hotseat" else I18n.t("Dövlətini seç"))
+	for group in [["turk", I18n.t("Türk xaqanlıqları")], ["world", I18n.t("Dünya imperiyaları")]]:
+		_body.add_child(UiKit.label(group[1], 20, UiKit.DIM, true))
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		for id in Data.civ_ids:
+			if Data.civs[id].group == group[0]:
+				grid.add_child(_card(id))
+		_body.add_child(grid)
+	# the rulers of the last tapped state
+	var civ: Dictionary = Data.civs[sel]
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 16, UiKit.LINE))
+	var bv := VBoxContainer.new()
+	box.add_child(bv)
+	var top := HBoxContainer.new()
+	bv.add_child(top)
+	if ResourceLoader.exists("res://art/portraits/%s.webp" % sel):
+		var pr := TextureRect.new()
+		pr.texture = load("res://art/portraits/%s.webp" % sel)
+		pr.custom_minimum_size = Vector2(72, 72)
+		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		top.add_child(pr)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(tv)
+	tv.add_child(UiKit.title(I18n.civ_name(sel), 24, Color(civ.color).lightened(0.3)))
+	tv.add_child(UiKit.label(" · ".join(PackedStringArray(I18n.civ_strengths(sel))), 16, UiKit.DIM))
+	bv.add_child(UiKit.label(I18n.t("Hökmdarını seç"), 18, UiKit.DIM))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var names: Array = Data.rulers[sel].get(I18n.lang, Data.rulers[sel].az)
+	for i in 3:
+		var b := UiKit.button(names[i], func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		row.add_child(b)
+	bv.add_child(row)
+	_bottom.add_child(box)
+	var ok := mode != "hotseat" or picked.size() >= 2
+	var text := I18n.t("{n} oyunçu ilə başla", {"n": picked.size()}) if mode == "hotseat" else I18n.t("{king} ilə başla", {"king": names[_ruler(sel)]})
+	_bottom.add_child(UiKit.button(text, _start, "main", ok))
+
+
+func _card(id: String) -> Control:
+	var c: Dictionary = Data.civs[id]
+	var order := picked.find(id)
+	var on: bool = order >= 0 if mode == "hotseat" else id == sel
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 150)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := UiKit.box(UiKit.PANEL2 if on else UiKit.PANEL, 16)
+	if on:
+		sb.border_color = Color(c.color)
+		sb.set_border_width_all(3)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	b.add_child(v)
+	var f := Home._flag(id, 80)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(f)
+	var l := UiKit.label(I18n.civ_short(id), 17, Color(c.color).lightened(0.35) if on else UiKit.TEXT, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	if mode == "hotseat" and order >= 0:
+		var n := UiKit.label(str(order + 1), 18, UiKit.ON_GOLD, true)
+		n.add_theme_stylebox_override("normal", UiKit.box(UiKit.GOLD, 12))
+		n.position = Vector2(4, 4)
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(n)
+	b.pressed.connect(func(): _tap(id))
+	return b
+
+
+func _tap(id: String) -> void:
+	sel = id
+	if mode == "hotseat":
+		if picked.has(id):
+			picked.erase(id)
+		elif picked.size() < 8:
+			picked.append(id)
+		rivals = mini(rivals, _max_ai())
+	_build()
+
+
+func _start() -> void:
+	var humans: Array = picked if mode == "hotseat" else [sel]
+	var players := []
+	for i in humans.size():
+		players.append({"civId": humans[i], "isAI": false, "ruler": _ruler(humans[i]), "name": "Oyunçu %d" % (i + 1) if humans.size() > 1 else "Sən"})
+	var others: Array = Data.civ_ids.filter(func(c): return not humans.has(c))
+	others.shuffle()
+	for i in rivals:
+		players.append({"civId": others[i], "isAI": true})
+	App.new_game({
+		"seed": randi() % 1000000000,
+		"size": int(_size().size),
+		"mapType": map_type,
+		"winMode": win_mode,
+		"scoreLimit": score_limit,
+		"difficulty": difficulty,
+		"players": players,
+	}, mode)

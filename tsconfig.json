@@ -13,6 +13,7 @@
     "scripts/i18n-check.ts",
     "scripts/engine-fingerprint.ts",
     "scripts/sync-shared.ts",
-    "scripts/conformance.ts"
+    "scripts/conformance.ts",
+    "scripts/godot-i18n-check.ts"
   ]
 }

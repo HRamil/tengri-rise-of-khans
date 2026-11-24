@@ -18,7 +18,7 @@ static func _table() -> Dictionary:
 	return _tables[lang]
 
 
-## t("{city}: şəhər xanası doludur", {"city": "Bursa"}); "@tech:id" and "@t:text" in params are translated
+## t("{city}: şəhər xanası doludur", params); "@tech:id" and "@t:text" in params are translated
 static func t(az: String, params := {}) -> String:
 	var tb := _table()
 	var out: String = tb.get("ui", {}).get(az, az) if tb.size() else az
@@ -71,6 +71,16 @@ static func branch_name(b: String) -> String:
 	return r if r != null else String(Data.techs.branches.get(b, b))
 
 
+static func civ_name(id: String) -> String:
+	var r = _data("civs", id)
+	return r[0] if r != null else String(Data.civs[id].name)
+
+
+static func civ_strengths(id: String) -> Array:
+	var r = _data("civs", id)
+	return [r[5], r[6], r[7]] if r != null else Data.civs[id].strengths
+
+
 static func civ_short(id: String) -> String:
 	var r = _data("civs", id)
 	return r[1] if r != null else String(Data.civs[id].short)
@@ -84,7 +94,10 @@ static func terrain(kind: String) -> String:
 static func player_name(p: Dictionary) -> String:
 	if p.isAI:
 		return civ_short(p.civId)
-	return t(p.name) if p.name == "Sən" else String(p.name)
+	var n := String(p.name)
+	if n.begins_with("Oyunçu "):
+		return t("Oyunçu {n}", {"n": n.substr(7)})
+	return t(n) if n == "Sən" else n
 
 
 static func ruler_name(p: Dictionary) -> String:

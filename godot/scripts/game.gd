@@ -6,7 +6,11 @@ extends Node3D
 ## "Turu bitir": the computer plans and the round is resolved on a worker thread (no freeze),
 ## then the round is played back: moves, fights and captures you could see.
 
-const ME := "p0"
+## the player whose eyes and orders the screen uses (on one phone it changes hands)
+var ME := "p0"
+var mode := "ai" ## "ai" or "hotseat"
+var pending_orders := {} ## hotseat: orders of the players who already finished this round
+var _cover: Control
 const STEP := 0.32 ## seconds per replay step
 
 var state: Dictionary ## the true state at the start of this round
@@ -46,6 +50,28 @@ func _ready() -> void:
 	_world()
 	map = GameMap.new()
 	add_child(map)
+	var p: Dictionary = App.pending
+	App.pending = {}
+	if p.has("save"):
+		var sv: Dictionary = p.save
+		mode = sv.get("mode", "ai")
+		ME = sv.get("me", "p0")
+		pending_orders = sv.get("pending", {})
+		start(sv.state)
+		for o in sv.get("orders", []):
+			order(o)
+		if mode == "hotseat":
+			_show_cover()
+		return
+	if p.has("opts"):
+		mode = p.mode
+		var st := MapGen.new_game(p.opts)
+		ME = _humans(st)[0]
+		start(st)
+		_save()
+		if mode == "hotseat":
+			_show_cover()
+		return
 	var opts := {
 		"seed": randi() % 1000000000,
 		"size": 16,
@@ -79,6 +105,22 @@ func start(s: Dictionary) -> void:
 			rig.focus_on(map.grid.to_world(Vector2i(c.x, c.y)))
 	rig.distance = 9.0
 	rig.snap()
+
+
+## The people at this phone, in turn order
+func _humans(s: Dictionary) -> Array:
+	var out := []
+	for p in TurnOrder.turn_order(s):
+		if not p.isAI and p.alive:
+			out.append(p.id)
+	return out
+
+
+func _save() -> void:
+	if state.over:
+		App.clear_save()
+		return
+	App.save_game({"mode": mode, "state": state, "orders": orders, "me": ME, "pending": pending_orders})
 
 
 func _world() -> void:
@@ -134,6 +176,7 @@ func order(o: Dictionary) -> bool:
 			_refresh()
 			return false
 	orders.append(o)
+	_save()
 	say(_event_line(ev))
 	_redraw()
 	if o.kind == "move" or o.kind == "attack":
@@ -191,7 +234,7 @@ func _redraw() -> void:
 func _refresh() -> void:
 	_refresh_hud()
 	_refresh_sheet()
-	if _screen != null:
+	if _screen != null and _screen_kind != "over":
 		open_screen(_screen_kind)
 	if selected_id != "" and plan.units.has(selected_id):
 		var u: Dictionary = plan.units[selected_id]
@@ -316,6 +359,17 @@ func _show_reach(r: Dictionary) -> void:
 func end_turn() -> void:
 	if busy or state.over:
 		return
+	# one phone: the next person plans the same round before it is played
+	if mode == "hotseat":
+		pending_orders[ME] = orders.duplicate(true)
+		var hs := _humans(state)
+		var i := hs.find(ME)
+		if i >= 0 and i + 1 < hs.size():
+			ME = hs[i + 1]
+			_new_round()
+			_save()
+			_show_cover()
+			return
 	busy = true
 	select_tile(Vector2i(-1, -1))
 	close_screen()
@@ -323,11 +377,15 @@ func end_turn() -> void:
 	_refresh_hud()
 	for p in state.players:
 		Data.tree_for(p.civId) # filled here: the cache is not written from the worker thread
-	var mine := orders.duplicate(true)
+	var mine := pending_orders.duplicate(true)
+	mine[ME] = orders.duplicate(true)
+	pending_orders = {}
 	var start_state := Turn.clone(state)
+	if mode == "hotseat":
+		ME = _humans(state)[0] # the replay is shown to the first person
 	_thread = Thread.new()
 	_thread.start(func() -> Array:
-		var all := {ME: mine}
+		var all := mine
 		for p in start_state.players:
 			if p.alive and p.isAI:
 				all[p.id] = AI.plan(start_state, p.id)
@@ -340,13 +398,62 @@ func _process(delta: float) -> void:
 	if _thread != null and not _thread.is_alive():
 		var res: Array = _thread.wait_to_finish()
 		_thread = null
-		_start_replay(res[0], res[1])
+		if mode == "hotseat":
+			_show_cover(func(): _start_replay(res[0], res[1]))
+		else:
+			_start_replay(res[0], res[1])
 	if _replay_final.size():
 		_replay_t -= delta
 		if _replay_t <= 0.0:
 			_replay_step()
 	if selected_id != "" and _ring.visible and units.has(selected_id):
 		_ring.position = units[selected_id].position + Vector3(0, 0.03, 0)
+
+
+## One phone: hide the map until the next person has the phone
+func _show_cover(then := Callable()) -> void:
+	if _cover != null:
+		_cover.queue_free()
+	var p := Rules.player(plan, ME)
+	var bg := PanelContainer.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.add_theme_stylebox_override("panel", UiKit.box(UiKit.BG, 0))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 16)
+	bg.add_child(v)
+	var f := Home._flag(p.civId, 160)
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(f)
+	for l in [UiKit.title(I18n.player_name(p), 40, Color(p.color).lightened(0.3)), UiKit.label("%s · %s" % [I18n.civ_short(p.civId), I18n.ruler_name(p)], 24), UiKit.label(I18n.t("Telefonu bu oyunçuya ver. Başqaları baxmasın!"), 20, UiKit.DIM)]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	v.add_child(UiKit.button(I18n.t("Hazıram"), func():
+		_cover.queue_free()
+		_cover = null
+		if then.is_valid():
+			then.call(), "main"))
+	_cover = bg
+	_ui.add_child(bg)
+
+
+func _game_over() -> void:
+	var w = state.get("winner")
+	var won: bool = state.get("winners", []).has(ME)
+	var parts := Screens.sheet(self, I18n.t("Qələbə!") if won else I18n.t("Oyun bitdi"))
+	var body: VBoxContainer = parts[1]
+	if w != null:
+		var wp := Rules.player(state, w)
+		body.add_child(UiKit.label(I18n.t("Oyun bitdi: {p} qalib gəldi", {"p": I18n.player_name(wp)}), 26, UiKit.GOLD, true))
+	var rank: Array = state.players.duplicate()
+	JS.stable_sort(rank, func(a, b): return Rules.score(state, b.id) - Rules.score(state, a.id))
+	for i in rank.size():
+		var p: Dictionary = rank[i]
+		body.add_child(UiKit.label("%d. %s — %d" % [i + 1, I18n.player_name(p), Rules.score(state, p.id) if p.alive else 0], 22, Color(p.color).lightened(0.3)))
+	body.add_child(UiKit.button(I18n.t("Ana ekran"), func(): App.go("home"), "main"))
+	_screen = parts[0]
+	_screen_kind = "over"
+	_ui.add_child(_screen)
 
 
 func _start_replay(next: Dictionary, frames: Array) -> void:
@@ -413,8 +520,15 @@ func _finish_replay() -> void:
 	_replay_final = {}
 	_skip.visible = false
 	busy = false
+	if mode == "hotseat":
+		var hs := _humans(state)
+		if hs.size():
+			ME = hs[0]
 	_new_round()
+	_save()
 	say(_round_summary())
+	if state.over:
+		_game_over()
 
 
 ## Walk the units of these move events (start excluded); s = the state before the moves
@@ -520,6 +634,12 @@ func _hud() -> void:
 	tv.add_child(_top_res)
 	_top_info = UiKit.label("", 19, UiKit.DIM)
 	tv.add_child(_top_info)
+	var menu := UiKit.button("☰", func(): _save(); App.go("home"))
+	menu.custom_minimum_size = Vector2(60, 56)
+	menu.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	menu.position = Vector2(-72, 8)
+	_ui.add_child(menu)
+	menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 8)
 
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
