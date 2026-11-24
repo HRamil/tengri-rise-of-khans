@@ -13,6 +13,8 @@ import {
   upgradeCost,
   availableTechs,
   canClimb,
+  FOOT_TYPES,
+  buildingYield,
   WHISTLING,
   portLevel,
   shipUpgradeInfo,
@@ -48,7 +50,7 @@ import {
   raidDamage,
   repairCost,
   marketsOf,
-  EXCHANGE_RATE,
+  exchangeRate,
   raidTargets,
   cargoRoom,
   isLand,
@@ -243,6 +245,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
       const u = port ? spawnUnit(s, p, o.unitType, port.x, port.y) : spawnUnit(s, p, o.unitType, c.x, c.y);
+      // Prussiya drill: foot soldiers are ready to act the round they are trained
+      if (p.civId === 'prussia' && FOOT_TYPES.includes(o.unitType)) u.fresh = false;
       ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
       return;
     }
@@ -434,6 +438,12 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
           lostIn = c.id;
         }
       } else b.hp = hp;
+      if (p.civId === 'europeanHuns') p.resources.gold += 2; // talan qızılı
+      if (p.civId === 'mongols') {
+        // loot: what the building yields in a round
+        const y = buildingYield(owner, b.type, b.level ?? 1);
+        (Object.keys(y) as (keyof typeof y)[]).forEach((k) => (p.resources[k] += y[k] ?? 0));
+      }
       ev.push({ kind: 'raid', playerId: p.id, unitId: u.id, x: t.x, y: t.y, target: 'building', building: b.type, damage, destroyed, tileOwner: owner.id, ...(lostIn ? { cityId: lostIn, growthLost } : {}) });
       return;
     }
@@ -441,8 +451,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!marketsOf(s, p.id).length) return fail(ev, p, 'Mübadilə üçün bazar lazımdır');
       const RES: ResourceKind[] = ['food', 'wood', 'stone', 'gold'];
       if (!RES.includes(o.give) || !RES.includes(o.get) || o.give === o.get) return fail(ev, p, 'Belə mübadilə olmaz');
-      if (p.resources[o.give] < EXCHANGE_RATE) return fail(ev, p, 'Resurs çatmır');
-      p.resources[o.give] -= EXCHANGE_RATE;
+      if (p.resources[o.give] < exchangeRate(p)) return fail(ev, p, 'Resurs çatmır');
+      p.resources[o.give] -= exchangeRate(p);
       p.resources[o.get] += 1;
       return;
     }
@@ -530,6 +540,8 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
   // Teppo: the musket needs a standing shot — no firing in a turn it moved
   if (u.type === 'teppo' && u.moved) return fail(ev, p, 'Teppo hərəkət etdiyi tur atəş aça bilmir');
   const { damage, retaliation } = previewCombat(s, u, target);
+  // Böyük Hun: a horse archer that has not moved yet may still ride after shooting
+  const skirmish = u.type === 'horseArcher' && p.civId === 'greatHuns' && !u.moved;
   target.hp -= damage;
   // Fit verən ox: the hit unit moves one tile less next round
   if (WHISTLING.includes(u.type) && p.techs.includes('whistlingArrow')) target.slowedRound = s.round + 1;
@@ -540,7 +552,7 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
     attackerDied = u.hp <= 0;
   }
   u.attacked = true;
-  u.moved = true;
+  if (!skirmish) u.moved = true;
   ev.push({
     kind: 'attack',
     playerId: p.id,
@@ -616,8 +628,10 @@ function captureCity(s: GameState, p: Player, c: City, ev: GameEvent[]) {
 
 function growCity(s: GameState, p: Player, c: City, amount: number, ev: GameEvent[]) {
   c.pop += amount;
-  while (c.pop >= c.level + 1) {
-    c.pop -= c.level + 1;
+  // Prussiya grows slowly: one more growth per level
+  const need = () => c.level + 1 + (p.civId === 'prussia' ? 1 : 0);
+  while (c.pop >= need()) {
+    c.pop -= need();
     c.level += 1;
     claimTerritory(s, c);
     ev.push({ kind: 'levelUp', playerId: p.id, cityId: c.id, level: c.level });
@@ -686,7 +700,9 @@ function endOfRound(s: GameState, ev: GameEvent[]) {
   if (s.diplomacy) {
     for (const o of [...s.diplomacy.offers]) {
       const to = s.players.find((pp) => pp.id === o.to);
-      if (!to || !isBot(to) || o.round !== s.round) continue;
+      // Teymurilər: their offers reach the other court a round late
+      const late = player(s, o.from).civId === 'timurid' ? 1 : 0;
+      if (!to || !isBot(to) || o.round + late !== s.round) continue;
       removeOffer(s, o.id);
       answerOffer(s, o, aiAccepts(s, o), ev);
     }

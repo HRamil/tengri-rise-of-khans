@@ -196,8 +196,17 @@ export function techCost(tech: Tech, cityCount: number, civId: CivId, techs: str
   const base = (tech.costTier ?? tech.tier) * 2 + Math.max(0, cityCount - 1) + Math.floor(researchedCount(techs, civId) / 2);
   const discount = (techs.includes('writing') ? 0.1 : 0) + (techs.includes('madrasa') ? 0.15 : 0);
   // Maratha are mountain people: Dağçılıq costs them half
-  const civMult = civId === 'maratha' && tech.id === 'mountaineering' ? 0.5 : 1;
+  const civMult = civId === 'maratha' && tech.id === 'mountaineering' ? 0.5 : doctrineTechMult(civId, tech);
   return Math.max(1, Math.round(base * (1 - discount) * civMult * (tech.costMult ?? 1)));
+}
+
+/** Doctrine research prices: Rusiya +10%; Göytürk sea techs +20%; Yaponiya diplomacy and intelligence +20% */
+const DIPLOMACY_TECHS = ['embassy', 'covenant', 'spies', 'informers', 'greatMap', 'spyNetwork'];
+function doctrineTechMult(civId: CivId, tech: Tech): number {
+  if (civId === 'russia') return 1.1;
+  if (civId === 'gokturk' && tech.branch === 'navy') return 1.2;
+  if (civId === 'japan' && DIPLOMACY_TECHS.includes(tech.id)) return 1.2;
+  return 1;
 }
 
 /** Resolve a common tech id to the one a civ actually has (e.g. 'trade' -> 'silkRoad'). */

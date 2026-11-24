@@ -561,4 +561,6 @@ export const TR: Record<string, string> = {
   // research forks
   "Seçim: bunu öyrənsən \"{tech}\" oyunun sonuna qədər bağlanır": "Seçim: bunu öğrenirsen \"{tech}\" oyun sonuna kadar kapanır",
   "Bu yol bağlanıb — seçimin: \"{tech}\"": "Bu yol kapandı — seçimin: \"{tech}\"",
+  // doctrines
+  "Doktrina": "Doktrin",
 };

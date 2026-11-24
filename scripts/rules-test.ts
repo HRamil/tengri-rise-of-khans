@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, lockedBy, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt, buildingCost, rebellionRounds, exchangeRate, raidDamage } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -670,7 +670,7 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     const hit = previewCombat(g, sp, l).damage;
     const onRider = previewCombat(g, sp, { ...l, type: 'warrior' } as never).damage;
     check(hit > onRider, `spearmen hit lancers harder (${hit} > ${onRider})`);
-    check(JSON.stringify(unitCost(p, 'lancer')) === JSON.stringify({ food: 3, stone: 1, gold: 2 }), 'lancer costs 3 food + 1 stone + 2 gold');
+    check(JSON.stringify(unitCost(p, 'lancer')) === JSON.stringify({ food: 4, stone: 1, gold: 2 }), 'lancer costs 3 food + 1 stone + 2 gold (Osmanlı riders +1 food)');
   }
   {
     const { g, p, foe, fx, fy } = mk('macedon');
@@ -773,15 +773,17 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     p.techs.push('artilleryCorps');
     check(cannonBonus(g, a) === 0 && lone === noTech, 'Böyük batareya: a lone cannon gets nothing (no flat +3 any more)');
     spawnUnit(g, p, 'catapult', fx + 1, fy);
-    check(cannonBonus(g, a) === 2, 'Böyük batareya: a cannon next to another +2');
+    check(cannonBonus(g, a) === 3, 'Böyük batareya: a cannon next to another +3 for Fransa (doctrine +2, tech +1)');
   }
   {
     const { g, p, fx, fy } = mk('mughal');
     p.techs.push('mughalArtillery');
     const a = spawnUnit(g, p, 'catapult', fx, fy);
     check(cannonBonus(g, a) === 0, 'Fil topları: no elephant, no bonus');
+    p.techs = p.techs.filter((t) => t !== 'mughalArtillery');
+    p.techs.push('mughalArtillery');
     spawnUnit(g, p, 'elephant', fx, fy + 1);
-    check(cannonBonus(g, a) === 2, 'Fil topları: a cannon next to a war elephant +2');
+    check(cannonBonus(g, a) === 3, 'Fil topları: a cannon next to a war elephant +3 for Baburlular (doctrine +2, tech +1)');
   }
   {
     const { g, p, foe, fx, fy } = mk('greatHuns');
@@ -815,7 +817,60 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     p.rebellion = 2;
     check(playerIncome(g, p).gold > 0, 'Şah yolu: the capital still pays in rebellion');
     p.techs = p.techs.filter((t) => t !== 'royalRoad');
-    check(playerIncome(g, p).gold === 0, 'without Şah yolu: nothing in rebellion');
+    check(playerIncome(g, p).gold > 0, 'Əhəmənilər doctrine: loyal cities pay in rebellion even without Şah yolu');
+  }
+  // ---- doctrines ----
+  {
+    const { g, p } = mk('rome');
+    check(Object.keys(buildingCost(p, 'road')).length === 0, 'Roma: roads are free');
+    const sp = mk('spain').p;
+    check((buildingCost(sp, 'road').wood ?? 0) === (buildingCost({ ...sp, civId: 'ottoman' }, 'road').wood ?? 0) + 1, 'İspaniya: roads +1 wood');
+    const h = mk('europeanHuns').p;
+    check((buildingCost(h, 'walls').stone ?? 0) === (buildingCost({ ...h, civId: 'ottoman' }, 'walls').stone ?? 0) + 1, 'Avropa Hunları: walls +1 stone');
+    check(rebellionRounds(mk('macedon').p) === rebellionRounds(p) + 2, 'Makedoniya: rebellion lasts 2 rounds longer');
+    check(rebellionRounds(mk('safavid').p) === rebellionRounds(p) + 1, 'Səfəvi: rebellion +1 round');
+    check(exchangeRate(mk('safavid').p) === 2 && exchangeRate(p) === 3, 'Səfəvi: market 2 → 1');
+    const pe = mk('persia');
+    check(!trainableUnits(pe.g, pe.p, citiesOf(pe.g, pe.p.id)[0]).includes('horseArcher'), 'Əhəmənilər: no horse archers');
+    const ru = mk('russia').p, ot = mk('ottoman').p;
+    const t = ALL_TECHS['spyNetwork'];
+    check(techCost(t, 1, ru.civId, []) > techCost(t, 1, ot.civId, []), 'Rusiya: research +10%');
+    const leg = spawnUnit(g, p, 'horseArcher', 0, 0);
+    const fake = { ...p, civId: 'ottoman' as CivId };
+    g.players = g.players.map((x) => (x.id === p.id ? fake : x));
+    const atk = unitStats(g, leg).attack;
+    g.players = g.players.map((x) => (x.id === p.id ? p : x));
+    check(unitStats(g, leg).attack === Math.max(1, atk - 1), 'Roma: cavalry -1 attack');
+  }
+  {
+    const { g, p, fx, fy } = mk('macedon');
+    const k = Object.values(g.units).find((u) => u.owner === p.id && u.type === 'king') ?? spawnUnit(g, p, 'king', fx, fy);
+    const mine = unitStats(g, k).attack;
+    p.civId = 'ottoman';
+    const other = unitStats(g, k).attack;
+    p.civId = 'macedon';
+    check(mine === other + 2, `Makedoniya: the king +2 attack (${mine} vs ${other})`);
+  }
+  {
+    const { g, p, fx, fy } = mk('japan');
+    const sm = spawnUnit(g, p, 'samurai', fx, fy);
+    const foe2 = g.players.find((x) => x.id !== p.id)!;
+    const d = spawnUnit(g, foe2, 'warrior', fx + 1, fy);
+    const full = situationalAttack(g, sm, d);
+    sm.hp = 2;
+    check(situationalAttack(g, sm, d) === full + 2, 'Yaponiya: a samurai below 3 health +2 attack');
+  }
+  {
+    const { g, p, fx, fy } = mk('europeanHuns');
+    const foe2 = g.players.find((x) => x.id !== p.id)!;
+    const r = spawnUnit(g, p, 'horseArcher', fx, fy);
+    const b = { type: 'farm' as const, growIn: 0, worked: true, level: 1, hp: 20 };
+    const huns = raidDamage(g, r, b as never);
+    p.civId = 'ottoman';
+    const plain = raidDamage(g, r, b as never);
+    p.civId = 'europeanHuns';
+    check(huns === Math.round(plain * 1.5) || huns > plain, `Avropa Hunları: raids hit harder (${huns} > ${plain})`);
+    void foe2;
   }
 }
 
