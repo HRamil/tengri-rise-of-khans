@@ -30,19 +30,17 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 10 if wide else 14)
 	m.add_child(v)
 
-	# a ring of flags around the name
-	var flags := HFlowContainer.new()
-	flags.alignment = FlowContainer.ALIGNMENT_CENTER
-	flags.add_theme_constant_override("h_separation", 6)
-	for id in ["gokturk", "ottoman", "safavid", "seljuk", "greatHuns", "timurid", "goldenHorde", "mongols"]:
-		flags.add_child(_flag(id, 44 if wide else 56))
-	v.add_child(flags)
-	var name := UiKit.title("Tengri", 60 if wide else 72)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(name)
-	var sub := UiKit.label(I18n.t("Xaqanların Savaşı"), 26, UiKit.TEXT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
+	# the logo (sun, wolf, "Tengri: War of Khans"); the subtitle in the chosen language below it
+	var logo := TextureRect.new()
+	logo.texture = load("res://art/logo.webp")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(0, 250 if wide else 480)
+	v.add_child(logo)
+	if I18n.lang != "en":
+		var sub := UiKit.label(I18n.t("Xaqanların Savaşı"), 26, UiKit.TEXT)
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sub)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
