@@ -4,7 +4,8 @@ import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } fro
 import { Text } from '@/components/IText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Emblem, Steppe } from '@/components/Emblem';
+import { Steppe } from '@/components/Emblem';
+import { Logo } from '@/components/Logo';
 import { Icon } from '@/components/Icon';
 import { KingPortrait } from '@/components/KingPortrait';
 import { civShort } from '@/i18n/data';
@@ -17,7 +18,7 @@ import { api, checkLogin, DEFAULT_SERVER, loadSession, subscribe } from '@/net/a
 const IN_ELECTRON = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Electron/.test(navigator.userAgent);
 
 export default function Menu() {
-  useLang();
+  const lang = useLang();
   // nobody plays without a login confirmed by an e-mail code
   const [me, setMe] = useState<string | null>(null);
   const [badge, setBadge] = useState(0);
@@ -99,9 +100,8 @@ export default function Menu() {
         </Pressable>
       </View>
       <View style={styles.center}>
-        <Emblem size={128} />
-        <Text style={styles.title}>Tengri</Text>
-        <Text style={styles.subtitle}>{t('Xaqanların Savaşı')}</Text>
+        <Logo size={260} />
+        {lang !== 'en' ? <Text style={styles.subtitle}>{t('Xaqanların Savaşı')}</Text> : <View style={{ height: 24 }} />}
         <View style={styles.menu}>
           {savedHuman ? (
             <Pressable
@@ -157,7 +157,6 @@ const styles = StyleSheet.create({
   badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingBottom: 90 },
-  title: { fontSize: 56, fontFamily: fonts.titleHeavy, color: theme.gold, marginTop: 6, lineHeight: 64 },
   subtitle: { fontSize: 17, fontFamily: fonts.title, color: theme.text, marginBottom: 36 },
   menu: { width: 260, gap: 10 },
   button: {

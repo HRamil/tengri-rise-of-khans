@@ -5,7 +5,7 @@ import { Text } from '@/components/IText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LangPicker } from '@/components/LangPicker';
-import { Emblem } from '@/components/Emblem';
+import { Logo } from '@/components/Logo';
 import { Icon } from '@/components/Icon';
 import { fonts, theme } from '@/components/theme';
 import { t, useLang } from '@/i18n';
@@ -18,7 +18,7 @@ type Mode = 'login' | 'signup' | 'signupCode' | 'reset' | 'resetCode';
  * Nobody plays without an account — the menu sends here until the device is logged in.
  */
 export default function Register() {
-  useLang();
+  const lang = useLang();
   const [mode, setMode] = useState<Mode>('login');
   const [loginName, setLoginName] = useState('');
   const [username, setUsername] = useState('');
@@ -110,11 +110,10 @@ export default function Register() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <LangPicker compact />
-          <Emblem />
           <Pressable onLongPress={() => setShowServer((v) => !v)} delayLongPress={1500}>
-            <Text style={styles.title}>Tengri</Text>
+            <Logo size={190} />
           </Pressable>
-          <Text style={styles.subtitle}>{t("Xaqanların Savaşı")}</Text>
+          {lang !== 'en' ? <Text style={styles.subtitle}>{t("Xaqanların Savaşı")}</Text> : <View style={{ height: 16 }} />}
 
           <View style={styles.card}>
             {mode === 'login' || mode === 'signup' ? (
@@ -254,7 +253,6 @@ function Big({ label, disabled, onPress }: { label: string; disabled: boolean; o
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
   body: { padding: 20, paddingBottom: 40, alignItems: 'center' },
-  title: { fontSize: 46, fontFamily: fonts.titleHeavy, color: theme.gold, marginTop: 4, lineHeight: 54 },
   subtitle: { fontSize: 16, fontFamily: fonts.title, color: theme.dim, marginBottom: 22 },
   card: { width: '100%', backgroundColor: theme.panel, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: theme.line },
   tabs: { flexDirection: 'row', backgroundColor: theme.bg, borderRadius: 12, padding: 4, marginBottom: 6 },
