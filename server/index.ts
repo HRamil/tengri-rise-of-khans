@@ -307,6 +307,41 @@ function awayPlayers(g: Game): string[] {
   });
 }
 
+/** Nobody is really playing any more: every human empire is dead, run by the computer, or silent for several rounds.
+ *  Then the bots would only play against each other, so the game is closed. */
+function abandoned(g: Game): boolean {
+  const s = g.state;
+  if (!s || g.status !== 'playing') return false;
+  return !g.seats.some((seat, i) => {
+    const p = s.players[i];
+    return !!p && p.alive && !isBot(p) && (seat.missed ?? 0) < AWAY_ROUNDS;
+  });
+}
+
+function closeAbandoned(g: Game): boolean {
+  if (!abandoned(g)) return false;
+  g.status = 'over';
+  g.state!.over = true;
+  g.deadline = undefined;
+  g.orders = {};
+  saveGame(g);
+  ping(g);
+  return true;
+}
+
+/** A game nobody started: removed after this long in the lobby */
+const LOBBY_MAX_MS = 24 * 60 * 60 * 1000;
+
+function dropStaleLobbies() {
+  const now = Date.now();
+  for (const g of [...games.values()]) {
+    if (g.status !== 'lobby' || now - g.createdAt < LOBBY_MAX_MS) continue;
+    games.delete(g.id);
+    fs.rmSync(path.join(DATA_DIR, 'games', `${g.id}.json`), { force: true });
+    ping(g);
+  }
+}
+
 function armDeadline(g: Game) {
   g.deadline = g.settings.turnSeconds > 0 ? Date.now() + g.settings.turnSeconds * 1000 : undefined;
 }
@@ -338,20 +373,23 @@ function resolve(g: Game) {
     g.deadline = undefined;
   } else armDeadline(g);
   saveGame(g);
+  if (closeAbandoned(g)) return;
   ping(g);
   // every human is in rebellion (or gone): nobody can send orders, keep the game moving
   if (g.status === 'playing' && waitingFor(g).length === 0) setTimeout(() => maybeResolve(g), 1500);
 }
 
 function maybeResolve(g: Game) {
-  if (g.status !== 'playing' || !g.state) return;
+  if (g.status !== 'playing' || !g.state || closeAbandoned(g)) return;
   if (waitingFor(g).length === 0 || (g.deadline && Date.now() >= g.deadline)) resolve(g);
 }
 
 // turn timers
 setInterval(() => {
-  for (const g of games.values()) if (g.status === 'playing' && g.deadline && Date.now() >= g.deadline) resolve(g);
+  for (const g of games.values()) if (g.status === 'playing' && g.deadline && Date.now() >= g.deadline && !closeAbandoned(g)) resolve(g);
 }, 2000);
+// lobbies nobody started
+setInterval(dropStaleLobbies, 10 * 60_000);
 
 function summary(g: Game, userId?: string) {
   return {
@@ -1014,6 +1052,9 @@ app.post('/api/games/:id/take-back', auth, (req, res) => {
 // ---------- start ----------
 
 load();
+// games left only to the computer before this rule existed, and old empty lobbies
+for (const g of games.values()) closeAbandoned(g);
+dropStaleLobbies();
 
 // ---------- admin panel: /admin (page) and /api/admin/* ----------
 // Admins are normal accounts whose e-mail is listed in ADMIN_EMAILS (server/.env).

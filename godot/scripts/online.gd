@@ -10,6 +10,7 @@ var loading := true
 var code := ""
 var _code_edit: LineEdit
 var _poll := 0.0
+static var games_open := false ## "my games" list unfolded (kept while the app runs)
 
 
 func _ready() -> void:
@@ -97,11 +98,23 @@ func _build() -> void:
 	_code_edit.text_submitted.connect(func(_t): _join())
 	body.add_child(jr)
 
-	body.add_child(UiKit.title(I18n.t("Oyunlarım"), 26, UiKit.TEXT))
-	if games.is_empty() and not loading:
-		body.add_child(UiKit.label(I18n.t("Hələ oyun yoxdur."), 20, UiKit.DIM))
+	# my games: one folded row; tap to show the list
+	var turns := 0
 	for g in games:
-		body.add_child(_game_row(g))
+		if g.yourTurn:
+			turns += 1
+	var head := "%s  %s (%d)" % ["▾" if games_open else "▸", I18n.t("Oyunlarım"), games.size()]
+	if turns:
+		head += "   ⚔️ %d" % turns
+	var hb := UiKit.button(head, func(): games_open = not games_open; _build(), "main" if turns and not games_open else "second")
+	hb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hb.custom_minimum_size = Vector2(0, 60)
+	body.add_child(hb)
+	if games_open:
+		if games.is_empty() and not loading:
+			body.add_child(UiKit.label(I18n.t("Hələ oyun yoxdur."), 20, UiKit.DIM))
+		for g in games:
+			body.add_child(_game_row(g))
 	if loading:
 		body.add_child(UiKit.label(I18n.t("Yüklənir…"), 20, UiKit.DIM))
 	if error != "":
