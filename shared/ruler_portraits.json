@@ -1,0 +1,10 @@
+{
+ "afshar": [{ "file": "afshar__nadir", "names": ["Nadir şah"] }],
+ "greatHuns": [{ "file": "greatHuns__mete", "names": ["Mete Xan"] }],
+ "macedon": [{ "file": "macedon__iskender", "names": ["İsgəndər", "Böyük İsgəndər", "Makedoniyalı İsgəndər"] }],
+ "mali": [{ "file": "mali__musa", "names": ["Mansa Musa"] }],
+ "massagetae": [{ "file": "massagetae__tomris", "names": ["Tomris"] }],
+ "mongols": [{ "file": "mongols__chingiz", "names": ["Çingiz Xan"] }],
+ "ottoman": [{ "file": "ottoman__suleyman", "names": ["Qanuni Sultan Süleyman"] }],
+ "safavid": [{ "file": "safavid__abbas", "names": ["Şah Abbas"] }]
+}

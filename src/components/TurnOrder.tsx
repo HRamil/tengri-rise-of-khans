@@ -84,7 +84,7 @@ export function TurnOrderSheet({ visible, onClose, state, current, me, waiting }
               <View key={p.id} style={[styles.row, small && styles.rowSmall, on && styles.rowOn, !p.alive && { opacity: 0.55 }]}>
                 <Text style={styles.place}>{place ?? '–'}</Text>
                 <View style={[styles.face, small && styles.faceSmall, { backgroundColor: p.color, borderColor: on ? theme.gold : 'transparent' }]}>
-                  <KingPortrait civ={p.civId} size={small ? 26 : 34} />
+                  <KingPortrait civ={p.civId} ruler={p.ruler} size={small ? 26 : 34} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.civ, small && { fontSize: 14 }]} numberOfLines={1}>
@@ -229,7 +229,7 @@ export function OrderDraw({ state, me, onDone }: { state: GameState; me: string;
                   return (
                     <View key={p.id} style={[styles.cell, small && styles.cellSmall, on && styles.rowOn, mine && !on && styles.cellMine]}>
                       <View style={[styles.face, small && styles.faceSmall, { backgroundColor: p.color, borderColor: 'transparent' }]}>
-                        <KingPortrait civ={p.civId} size={small ? 26 : 34} />
+                        <KingPortrait civ={p.civId} ruler={p.ruler} size={small ? 26 : 34} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.civ, two && { fontSize: 13 }]} numberOfLines={1}>

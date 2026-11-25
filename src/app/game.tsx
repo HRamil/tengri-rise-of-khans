@@ -1092,7 +1092,7 @@ export default function Game() {
               <View style={[styles.phase, { borderColor: phasePlayer?.color ?? theme.gold }]}>
                 {phasePlayer ? (
                   <View style={[styles.phaseFace, { backgroundColor: phasePlayer.color }]}>
-                    <KingPortrait civ={phasePlayer.civId} size={30} />
+                    <KingPortrait civ={phasePlayer.civId} ruler={phasePlayer.ruler} size={30} />
                   </View>
                 ) : null}
                 <Text style={styles.phaseText} numberOfLines={2}>
@@ -1342,7 +1342,7 @@ export default function Game() {
                   { backgroundColor: coverPlayer.color },
                 ]}
               >
-                <KingPortrait civ={coverPlayer.civId} size={160} />
+                <KingPortrait civ={coverPlayer.civId} ruler={coverPlayer.ruler} size={160} />
               </View>
               <Text style={styles.coverTitle}>{playerName(coverPlayer)}</Text>
               <Text style={styles.coverSub}>
@@ -1499,7 +1499,7 @@ function Panel({
       <View style={{ flexDirection: "row", gap: 10 }}>
         {u.type === "king" ? (
           <View style={[styles.portrait, { borderColor: owner.color }]}>
-            <KingPortrait civ={owner.civId} size={72} />
+            <KingPortrait civ={owner.civId} ruler={owner.ruler} size={72} />
           </View>
         ) : null}
         <View style={{ flex: 1 }}>

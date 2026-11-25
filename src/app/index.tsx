@@ -89,7 +89,7 @@ export default function Menu() {
               onPress={() => router.push({ pathname: '/game', params: { resume: '1', mode: saved!.mode } })}
             >
               <View style={[styles.resumeFace, { backgroundColor: savedHuman.color }]}>
-                <KingPortrait civ={savedHuman.civId} size={40} />
+                <KingPortrait civ={savedHuman.civId} ruler={savedHuman.ruler} size={40} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.buttonText}>{t('Davam et')}</Text>

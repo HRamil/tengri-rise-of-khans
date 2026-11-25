@@ -9,6 +9,8 @@ static var civ_ids: Array  # in file order
 static var rulers: Dictionary
 ## what each state called its commanders (Paşa, Noyan…): civ -> {az, en, ru, tr}
 static var commanders: Dictionary
+## painted portraits of single rulers: civ -> [{file, names (Azerbaijani)}], files in res://art/portraits/rulers/
+static var ruler_portraits: Dictionary
 static var units: Dictionary  # base, names, cost, cavalry, meleeCavalry, lancers, cargo, shipPortLevel, shipUpgrade, villagerCost
 static var buildings: Dictionary  # cost, names, maxLevel, levelTech, levelYield, upgradeCost, portLevelTech, portUpgradeCost
 static var techs: Dictionary  # branches, common, unique
@@ -26,6 +28,7 @@ static func ensure() -> void:
 	civ_ids = civs.keys()
 	rulers = JS.load_json("res://shared/rulers.json")
 	commanders = JS.load_json("res://shared/commanders.json")
+	ruler_portraits = JS.load_json("res://shared/ruler_portraits.json")
 	units = JS.load_json("res://shared/units.json")
 	buildings = JS.load_json("res://shared/buildings.json")
 	techs = JS.load_json("res://shared/techs.json")
@@ -124,3 +127,17 @@ static func locked_by(techs_list: Array, civ_id: String, tech_id: String):
 			var ex = t.get("excludes")
 			return ex if ex != null and techs_list.has(ex) else null
 	return null
+
+
+## The portrait of one ruler of a state (index 0-2, -1 = the default king): the ruler's own
+## painting if there is one, else the state's portrait, else "".
+static func portrait_path(civ: String, ruler: int = -1) -> String:
+	ensure()
+	var name: String = rulers[civ].az[ruler] if ruler >= 0 and ruler <= 2 else civs[civ].king
+	for p in ruler_portraits.get(civ, []):
+		if name in p.names:
+			var f := "res://art/portraits/rulers/%s.webp" % p.file
+			if ResourceLoader.exists(f):
+				return f
+	var c := "res://art/portraits/%s.webp" % civ
+	return c if ResourceLoader.exists(c) else ""

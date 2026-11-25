@@ -5,6 +5,8 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Re
 import { CIVS } from '@/game/civs';
 import type { CivId } from '@/game/types';
 
+import { rulerPhoto } from './rulerPortraits';
+
 /**
  * Vector portraits of the rulers, drawn after their best-known depictions:
  * Fatih after Gentile Bellini's portrait (1480), Şah İsmayıl after the Uffizi
@@ -704,8 +706,9 @@ const PHOTO: Partial<Record<CivId, ImageSourcePropType>> = {
   china: require('../../assets/portraits/china.webp'),
 };
 
-export const KingPortrait = memo(function KingPortrait({ civ, size = 64 }: { civ: CivId; size?: number }) {
-  const photo = PHOTO[civ];
+/** `ruler` = which of the state's three rulers leads (0-2); missing = the state's default king */
+export const KingPortrait = memo(function KingPortrait({ civ, ruler, size = 64 }: { civ: CivId; ruler?: number; size?: number }) {
+  const photo = rulerPhoto(civ, ruler) ?? PHOTO[civ];
   if (photo) return <Image source={photo} style={{ width: size, height: size }} resizeMode="contain" />;
   return <VectorPortrait civ={civ} size={size} />;
 });

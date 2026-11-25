@@ -151,7 +151,7 @@ export function DiplomacyModal({
                   }}
                 >
                   <View style={[styles.face, { backgroundColor: p.color }]}>
-                    <KingPortrait civ={p.civId} size={36} />
+                    <KingPortrait civ={p.civId} ruler={p.ruler} size={36} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.civName} numberOfLines={1}>

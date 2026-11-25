@@ -173,7 +173,7 @@ function SeatRow({ s, host }: { s: GameSummary['seats'][number]; host: boolean }
   return (
     <View style={styles.seat}>
       <View style={[styles.mini, { backgroundColor: CIVS[s.civId].color }]}>
-        <KingPortrait civ={s.civId} size={46} />
+        <KingPortrait civ={s.civId} ruler={s.ruler} size={46} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.name}>

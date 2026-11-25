@@ -95,7 +95,7 @@ export default function Online() {
                 >
                   {mine ? (
                     <View style={[styles.mini, { backgroundColor: CIVS[mine.civId].color }]}>
-                      <KingPortrait civ={mine.civId} size={40} />
+                      <KingPortrait civ={mine.civId} ruler={mine.ruler} size={40} />
                     </View>
                   ) : null}
                   <View style={{ flex: 1 }}>

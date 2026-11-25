@@ -298,7 +298,7 @@ function HpBar({ hp, max, width }: { hp: number; max: number; width: number }) {
 }
 
 const UnitView = memo(
-  function UnitView({ unit, h, color, maxHp, civ, pearl }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId; pearl?: boolean }) {
+  function UnitView({ unit, h, color, maxHp, civ, ruler, pearl }: { unit: Unit; h: number; color: string; maxHp: number; civ: CivId; ruler?: number; pearl?: boolean }) {
   const pos = isoPos(unit.x, unit.y, h);
   const cx = pos.left + TW / 2;
   const cy = pos.top + TH / 2;
@@ -312,7 +312,7 @@ const UnitView = memo(
       <View style={styles.unitInfo}>
         {king ? (
           <View style={[styles.kingBadge, { borderColor: color }]}>
-            <KingPortrait civ={civ} size={18} />
+            <KingPortrait civ={civ} ruler={ruler} size={18} />
           </View>
         ) : null}
         {/* health bar only on wounded units: a full bar on every figure made big armies hard to read */}
@@ -398,6 +398,7 @@ const Pieces = memo(function Pieces({
           color={colorOf(u.owner) ?? '#000'}
           maxHp={maxHp(u)}
           civ={state.players.find((p) => p.id === u.owner)?.civId ?? 'europeanHuns'}
+          ruler={state.players.find((p) => p.id === u.owner)?.ruler}
           pearl={isNaval(u.type) && tileAt(state, u.x, u.y)?.resource === 'pearl' && !isCoast(state, tileAt(state, u.x, u.y)!)}
         />
       ))}

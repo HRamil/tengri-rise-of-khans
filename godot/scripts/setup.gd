@@ -196,9 +196,10 @@ func _states() -> void:
 	box.add_child(bv)
 	var top := HBoxContainer.new()
 	bv.add_child(top)
-	if ResourceLoader.exists("res://art/portraits/%s.webp" % sel):
+	var portrait := Data.portrait_path(sel, _ruler(sel))
+	if portrait != "":
 		var pr := TextureRect.new()
-		pr.texture = load("res://art/portraits/%s.webp" % sel)
+		pr.texture = load(portrait)
 		pr.custom_minimum_size = Vector2(72, 72)
 		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
