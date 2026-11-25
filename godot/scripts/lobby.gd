@@ -67,6 +67,9 @@ func _build() -> void:
 		body.add_child(UiKit.label(error if error != "" else I18n.t("Yüklənir…"), 20, Color("ff8a80") if error != "" else UiKit.DIM))
 		return
 	var st: Dictionary = g.settings
+	var vis := UiKit.label("🌍 " + I18n.t("Hamıya açıq — açıq oyunlar siyahısındadır") if st.get("visibility") == "public" else "🔒 " + I18n.t("Gizli — yalnız otaq kodu ilə"), 20, UiKit.GOLD, true)
+	vis.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(vis)
 	var l := UiKit.label(I18n.t("Dəvət kodu — dostlarına göndər"), 20, UiKit.DIM)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(l)

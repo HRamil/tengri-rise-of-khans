@@ -1,8 +1,9 @@
 extends Control
-## Online home: who is logged in, "create a game", join a friend's game by its 6-digit code,
+## Online home: who is logged in, "create a game", the open lobby (public games), join a private game by its 6-digit code,
 ## and my games (lobby → waiting room, playing → the map). Refreshes on the server's pings.
 
 var games: Array = []
+var open_games: Array = [] ## public games waiting for players (the open lobby)
 var alerts := 0 ## game invitations + friend requests waiting
 var error := ""
 var loading := true
@@ -44,6 +45,11 @@ func refresh() -> void:
 	error = "" if r.ok else r.error
 	if r.ok:
 		games = r.data
+	var o: Dictionary = await Net.call_api("GET", "/api/lobby")
+	if not is_inside_tree():
+		return
+	if o.ok:
+		open_games = o.data
 	var f: Dictionary = await Net.call_api("GET", "/api/friends")
 	if not is_inside_tree():
 		return
@@ -70,7 +76,13 @@ func _build() -> void:
 	body.add_child(row)
 	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main"))
 
-	body.add_child(UiKit.title(I18n.t("Dostunun kodu ilə qoşul"), 26, UiKit.TEXT))
+	body.add_child(UiKit.title("🌍 " + I18n.t("Açıq oyunlar"), 26, UiKit.TEXT))
+	if open_games.is_empty() and not loading:
+		body.add_child(UiKit.label(I18n.t("İndi açıq oyun yoxdur — özün yarat."), 20, UiKit.DIM))
+	for g in open_games:
+		body.add_child(_open_row(g))
+
+	body.add_child(UiKit.title("🔒 " + I18n.t("Otaq kodu ilə qoşul"), 26, UiKit.TEXT))
 	var jr := HBoxContainer.new()
 	jr.add_theme_constant_override("separation", 8)
 	_code_edit = UiKit.input("123456", code)
@@ -147,6 +159,23 @@ func _game_row(g: Dictionary) -> Control:
 	return b
 
 
+## A public game in the open lobby: host, seats, map; tapping it goes to choosing a state, then joins
+func _open_row(g: Dictionary) -> Control:
+	var st: Dictionary = g.settings
+	var sz := ""
+	for m in Data.game.mapSizes:
+		if m.id == st.sizeId:
+			sz = I18n.t(m.name)
+	var line := "%s · %d/%d · %s" % [str(g.host), g.seats.size(), int(st.maxHumans), sz]
+	var sub := Net.turn_time_label(int(st.turnSeconds))
+	if int(st.aiCount) > 0:
+		sub += " · " + I18n.t("{n} kompüter", {"n": st.aiCount})
+	var b := UiKit.button("%s\n%s" % [line, sub], func(): _join_code(str(g.code)))
+	b.custom_minimum_size = Vector2(0, 80)
+	b.clip_text = true
+	return b
+
+
 func open_game(g: Dictionary) -> void:
 	if g.status == "lobby":
 		Lobby.game_id = g.id
@@ -161,6 +190,10 @@ func _join() -> void:
 		error = I18n.t("Kod 6 rəqəmdir")
 		_build()
 		return
+	_join_code(code)
+
+
+func _join_code(c: String) -> void:
 	Setup.mode = "join"
-	Setup.join_code = code
+	Setup.join_code = c
 	App.go("setup")

@@ -22,6 +22,7 @@ var ruler_pick := {} ## civ -> 0..2
 var humans := 2 ## online: people in the game
 var team_size := 0 ## online: people per alliance, 0 = everyone for themselves
 var turn_seconds := 180
+var visibility := "public" ## online: "public" = in the open lobby, "private" = join by code only
 var busy := false
 var error := ""
 var _body: VBoxContainer
@@ -283,6 +284,9 @@ func _tap(id: String) -> void:
 
 ## Online game settings: people, alliances, turn time
 func _online_settings() -> void:
+	_section(I18n.t("Oyun növü"))
+	_pills([["public", "🌍 " + I18n.t("Hamıya açıq")], ["private", "🔒 " + I18n.t("Gizli")]], visibility, func(v): visibility = v)
+	_note(I18n.t("Oyun açıq oyunlar siyahısına düşür, istənilən oyunçu qoşula bilər.") if visibility == "public" else I18n.t("Oyun siyahıda görünmür, yalnız otaq kodu ilə girmək olar."))
 	_section(I18n.t("Neçə nəfər oynayacaq (insan)"))
 	var nums := []
 	for n in range(2, 9):
@@ -324,6 +328,7 @@ func _start_online() -> void:
 			"civId": sel, "ruler": _ruler(sel), "sizeId": size_id, "aiCount": rivals, "maxHumans": humans,
 			"turnSeconds": turn_seconds, "mapType": map_type, "winMode": win_mode, "scoreLimit": score_limit,
 			"difficulty": difficulty, "teamSize": team_size if _team_ok(team_size) else null,
+			"visibility": visibility,
 		})
 	else:
 		r = await Net.call_api("POST", "/api/games/join", {"code": join_code, "civId": sel, "ruler": _ruler(sel)})

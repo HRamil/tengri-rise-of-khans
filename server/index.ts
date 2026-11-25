@@ -124,6 +124,8 @@ interface Game {
     difficulty?: Difficulty;
     /** team mode: players per alliance (2-4); missing = everyone for themselves */
     teamSize?: number;
+    /** public = listed in the open lobby for anyone to join; private (or missing, older games) = join by code only */
+    visibility?: 'public' | 'private';
   };
   seats: Seat[];
   state?: GameState;
@@ -794,7 +796,7 @@ app.post('/api/invites/dismiss', auth, (req, res) => {
 
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize } = req.body ?? {};
+  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize, visibility } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const size = MAP_SIZES.find((m) => m.id === sizeId);
   if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
@@ -817,6 +819,7 @@ app.post('/api/games', auth, (req, res) => {
       difficulty: DIFFICULTIES.some((d) => d.id === difficulty) ? difficulty : 'normal',
       // alliances of 2-4; a single alliance only makes sense against the computer
       teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
+      visibility: visibility === 'public' ? 'public' : 'private',
     },
     seats: [{ userId: u.id, name: u.name, civId, ruler: validRuler(req.body?.ruler) }],
     orders: {},
@@ -872,6 +875,17 @@ app.get('/api/games', auth, (req, res) => {
     .slice(0, 30)
     .map((g) => summary(g, u.id));
   res.json(mine);
+});
+
+// the open lobby: public games still waiting for players, with a free seat, that I am not in yet
+app.get('/api/lobby', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const open = [...games.values()]
+    .filter((g) => g.status === 'lobby' && g.settings.visibility === 'public' && g.seats.length < g.settings.maxHumans && !g.seats.some((s) => s.userId === u.id))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 30)
+    .map((g) => ({ ...summary(g, u.id), host: users.get(g.hostId)?.name ?? g.seats[0]?.name ?? '?' }));
+  res.json(open);
 });
 
 app.get('/api/games/:id', auth, (req, res) => {
