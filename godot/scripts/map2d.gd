@@ -22,6 +22,13 @@ var tiles: Array = [] ## tile dictionaries, index = y * width + x
 var players := {} ## id -> player dictionary
 var _font: Font
 var _sprites := {}
+var _city_tex := {} ## "seljuk_capital_07" -> Texture2D, or null when there is no picture
+
+
+## Nations with their own town pictures (scripts/make-city-art.py), level 1..CITY_ART_LEVELS
+const CITY_ART_LEVELS := 12
+const CITY_ART_W := 1.45 ## a town's full ground, in tiles
+const CITY_ART_TILE_PX := 224.0 ## in every picture one full town ground is this many pixels wide; the tile centre is the picture centre
 
 
 func _ready() -> void:
@@ -103,7 +110,10 @@ func _draw() -> void:
 			_resource(String(t.resource), o)
 		if t.get("intel", false):
 			_eye(o)
-	for city in data.get("cities", []):
+	# lower towns last: their pictures stand over the tile above
+	var towns: Array = data.get("cities", []).duplicate()
+	towns.sort_custom(func(a, b): return int(a.y) < int(b.y))
+	for city in towns:
 		_town(city)
 	for t in tiles:
 		if t.terrain == "fog":
@@ -283,7 +293,21 @@ func _resource(r: String, o: Vector2) -> void:
 			draw_arc(o + Vector2(T * 0.5, T * 0.55), T * 0.15, PI * 1.1, PI * 1.9, 10, Color("d7c7a8"), 3.0)
 
 
-## A town: houses around a keep, owner-coloured roofs, walls when it has them
+## The town picture of the owner's nation for this level, or null when that nation has none
+func _city_picture(city: Dictionary) -> Texture2D:
+	var owner = city.get("owner")
+	if owner == null or not players.has(owner):
+		return null
+	var lvl := clampi(int(city.get("level", 1)), 1, CITY_ART_LEVELS)
+	var key := "%s_%s_%02d" % [players[owner].get("civ", ""), "capital" if city.get("capital", false) else "city", lvl]
+	if not _city_tex.has(key):
+		var p := "res://art/map/city/%s.png" % key
+		_city_tex[key] = load(p) if ResourceLoader.exists(p) else null
+	return _city_tex[key]
+
+
+## A town: the nation's own picture when there is one, else houses around a keep with
+## owner-coloured roofs; walls when it has them
 func _town(city: Dictionary) -> void:
 	var c := Vector2i(int(city.x), int(city.y))
 	var o := to_px(c) - Vector2(T, T) * 0.5
@@ -292,6 +316,11 @@ func _town(city: Dictionary) -> void:
 	var lvl := int(city.get("level", 1))
 	if city.get("walls", false):
 		draw_rect(Rect2(o + Vector2(3, 3), Vector2(T - 6, T - 6)), Color("9e9e9e"), false, 5.0)
+	var pic := _city_picture(city)
+	if pic != null:
+		var sz := Vector2(pic.get_width(), pic.get_height()) * (T * CITY_ART_W / CITY_ART_TILE_PX)
+		draw_texture_rect(pic, Rect2(to_px(c) + Vector2(0, T * 0.04) - sz * 0.5, sz), false)
+		return
 	var spots := [Vector2(0.27, 0.3), Vector2(0.73, 0.3), Vector2(0.27, 0.68), Vector2(0.73, 0.68)]
 	var houses := mini(4, lvl + 1)
 	for i in houses:
