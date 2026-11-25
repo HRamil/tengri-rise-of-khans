@@ -1069,11 +1069,20 @@ function HatArt({ hat, color }: { hat: Hat; color: string }) {
  * Every ruler's own flag (16×11, top-left at the pole). Simple shapes so it reads at map size;
  * a thin rim in the player's colour still tells the armies apart.
  */
-export type FlagSpec = { field: string; mark: 'crescent' | 'sun' | 'disc' | 'eagle' | 'bird' | 'wolf' | 'rings' | 'tamga' | 'cross' | 'saltire' | 'lily' | 'dragon' | 'tricolor' | 'band' | 'flame' | 'lion'; ink: string; fork?: boolean };
+export type FlagSpec = {
+  field: string;
+  mark:
+    | 'crescent' | 'sun' | 'disc' | 'eagle' | 'bird' | 'wolf' | 'rings' | 'tamga' | 'cross' | 'saltire' | 'lily' | 'dragon' | 'tricolor' | 'band' | 'flame' | 'lion'
+    | 'alem' | 'flower' | 'crown' | 'swords' | 'arrows' | 'rose' | 'pattee' | 'shield' | 'bicolor' | 'tug' | 'wingsun' | 'arch' | 'none';
+  ink: string;
+  fork?: boolean;
+};
+// Historical banners and emblems only: no state flies a flag that looks like a country's flag today
+// (the round flags are made by scripts/make-flags.py from the same designs).
 const FLAGS: Record<CivId, FlagSpec> = {
   europeanHuns: { field: '#b71c1c', mark: 'bird', ink: '#f1c40f' },
   greatHuns: { field: '#5e35b1', mark: 'sun', ink: '#f1c40f' },
-  ottoman: { field: '#c62828', mark: 'crescent', ink: '#ffffff' },
+  ottoman: { field: '#9b1b1b', mark: 'alem', ink: '#f1c40f' },
   safavid: { field: '#2e7d32', mark: 'lion', ink: '#f1c40f' },
   gokturk: { field: '#29b6f6', mark: 'wolf', ink: '#f1c40f' },
   seljuk: { field: '#00695c', mark: 'eagle', ink: '#f1c40f' },
@@ -1081,18 +1090,18 @@ const FLAGS: Record<CivId, FlagSpec> = {
   goldenHorde: { field: '#f9a825', mark: 'tamga', ink: '#b71c1c' },
   massagetae: { field: '#d7b377', mark: 'band', ink: '#8d2b0b' },
   persia: { field: '#7b1f3a', mark: 'bird', ink: '#f1c40f' },
-  macedon: { field: '#b71c1c', mark: 'sun', ink: '#ffd54f' },
+  macedon: { field: '#7f0000', mark: 'shield', ink: '#f1c40f' },
   rome: { field: '#8e1b1b', mark: 'eagle', ink: '#ffd54f' },
   france: { field: '#1f3a93', mark: 'lily', ink: '#f1c40f' },
-  mughal: { field: '#1b5e20', mark: 'crescent', ink: '#f1c40f' },
-  maratha: { field: '#ff8f00', mark: 'flame', ink: '#ffe0a3', fork: true },
-  russia: { field: '#ffffff', mark: 'tricolor', ink: '#1e40af' },
+  mughal: { field: '#1b5e20', mark: 'rings', ink: '#f1c40f' },
+  maratha: { field: '#ff8f00', mark: 'none', ink: '#ff8f00', fork: true },
+  russia: { field: '#1c1c1c', mark: 'eagle', ink: '#f1c40f' },
   spain: { field: '#ffffff', mark: 'saltire', ink: '#c62828' },
   prussia: { field: '#ffffff', mark: 'eagle', ink: '#212121' },
-  england: { field: '#ffffff', mark: 'cross', ink: '#c62828' },
+  england: { field: '#f3ead2', mark: 'rose', ink: '#c62828' },
   china: { field: '#f9d71c', mark: 'dragon', ink: '#1565c0' },
-  mongols: { field: '#1565c0', mark: 'flame', ink: '#f1c40f' },
-  japan: { field: '#ffffff', mark: 'disc', ink: '#c62828' },
+  mongols: { field: '#0d47a1', mark: 'tug', ink: '#ffffff' },
+  japan: { field: '#1a2a5e', mark: 'flower', ink: '#f5f5f5' },
   akkoyunlu: { field: '#f5f0e1', mark: 'tamga', ink: '#8d6e63' },
   karakoyunlu: { field: '#212121', mark: 'crescent', ink: '#eceff1' },
   afshar: { field: '#00695c', mark: 'sun', ink: '#ffd54f' },
@@ -1102,10 +1111,10 @@ const FLAGS: Record<CivId, FlagSpec> = {
   karakhanid: { field: '#e65100', mark: 'crescent', ink: '#fff3e0' },
   khwarazm: { field: '#0d47a1', mark: 'lion', ink: '#ffd54f' },
   mamluk: { field: '#f57f17', mark: 'eagle', ink: '#3e2723' },
-  hephthalite: { field: '#eceff1', mark: 'band', ink: '#5d4037' },
+  hephthalite: { field: '#455a64', mark: 'arch', ink: '#eceff1' },
   eldiguzid: { field: '#b71c1c', mark: 'lion', ink: '#ffd54f' },
-  egypt: { field: '#1565c0', mark: 'disc', ink: '#fbc02d' },
-  poland: { field: '#ffffff', mark: 'band', ink: '#d32f2f' },
+  egypt: { field: '#e3b23c', mark: 'wingsun', ink: '#173a7a' },
+  poland: { field: '#7f1d1d', mark: 'crown', ink: '#f1c40f' },
   hungary: { field: '#2e7d32', mark: 'cross', ink: '#ffffff' },
   ayyubid: { field: '#fdd835', mark: 'eagle', ink: '#5d4037' },
   byzantium: { field: '#6a1b9a', mark: 'eagle', ink: '#ffd54f' },
@@ -1113,11 +1122,11 @@ const FLAGS: Record<CivId, FlagSpec> = {
   babylon: { field: '#1a237e', mark: 'lion', ink: '#ffca28' },
   assyria: { field: '#5d4037', mark: 'bird', ink: '#ffca28' },
   hittite: { field: '#6d4c41', mark: 'sun', ink: '#ffe082' },
-  austria: { field: '#ffffff', mark: 'eagle', ink: '#212121' },
-  sweden: { field: '#1565c0', mark: 'cross', ink: '#ffd600' },
-  portugal: { field: '#2e7d32', mark: 'band', ink: '#d32f2f' },
-  netherlands: { field: '#ef6c00', mark: 'tricolor', ink: '#ffffff' },
-  georgia: { field: '#ffffff', mark: 'cross', ink: '#880e4f' },
+  austria: { field: '#f1c40f', mark: 'bicolor', ink: '#1c1c1c' },
+  sweden: { field: '#123f7a', mark: 'swords', ink: '#f1c40f' },
+  portugal: { field: '#0d3b75', mark: 'pattee', ink: '#c62828' },
+  netherlands: { field: '#e8740c', mark: 'arrows', ink: '#ffffff' },
+  georgia: { field: '#5d0f2a', mark: 'pattee', ink: '#f1c40f' },
   zulu: { field: '#212121', mark: 'band', ink: '#fdd835' },
   mali: { field: '#f9a825', mark: 'disc', ink: '#2e7d32' },
   inca: { field: '#e64a19', mark: 'sun', ink: '#ffeb3b' },
@@ -1205,6 +1214,66 @@ export function FlagMark({ f }: { f: FlagSpec }) {
           <Circle cx={8} cy={7.5} r={1.5} />
         </G>
       );
+    case 'alem':
+      // the upturned crescent on top of Ottoman banners
+      return (
+        <G>
+          <Circle cx={8} cy={5} r={3.4} fill={c} />
+          <Circle cx={8} cy={3.9} r={2.8} fill={f.field} />
+          <Rect x={7.5} y={8.2} width={1} height={2.8} fill={c} />
+        </G>
+      );
+    case 'flower':
+      return (
+        <G fill={c}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <Circle key={a} cx={8 + 2 * Math.sin((a * Math.PI) / 180)} cy={5.5 - 2 * Math.cos((a * Math.PI) / 180)} r={1.4} />
+          ))}
+        </G>
+      );
+    case 'crown':
+      return <Path d="M4.5 8 L4.5 4 L6.3 5.8 L8 3 L9.7 5.8 L11.5 4 L11.5 8 Z" fill={c} />;
+    case 'swords':
+      return <Path d="M4.5 1.5 L11.5 9.5 M11.5 1.5 L4.5 9.5" stroke={c} strokeWidth={1} strokeLinecap="round" />;
+    case 'arrows':
+      return <Path d="M8 9 L4 2 M8 9 L6 1.5 M8 9 L8 1.2 M8 9 L10 1.5 M8 9 L12 2" stroke={c} strokeWidth={0.8} strokeLinecap="round" />;
+    case 'rose':
+      return (
+        <G>
+          <Circle cx={8} cy={5.5} r={3.4} fill={c} />
+          <Circle cx={8} cy={5.5} r={2} fill="#f5f5f5" />
+          <Circle cx={8} cy={5.5} r={0.8} fill="#f1c40f" />
+        </G>
+      );
+    case 'pattee':
+      return <Path d="M6.6 1 L9.4 1 L8.6 4.7 L12.5 3.8 L12.5 7.2 L8.6 6.3 L9.4 10 L6.6 10 L7.4 6.3 L3.5 7.2 L3.5 3.8 L7.4 4.7 Z" fill={c} />;
+    case 'shield':
+      return (
+        <G>
+          <Circle cx={8} cy={5.5} r={3.6} fill="none" stroke={c} strokeWidth={0.9} />
+          <Circle cx={8} cy={5.5} r={1.6} fill={c} />
+        </G>
+      );
+    case 'bicolor':
+      return <Rect x={0} y={0} width={16} height={5.5} fill={c} />;
+    case 'tug':
+      return (
+        <G fill={c}>
+          <Rect x={7.6} y={1.5} width={0.8} height={8.5} />
+          <Path d="M8 0.6 L8.8 2 L7.2 2 Z M8 3 Q6.2 4.5 6.6 7.5 Q8 6.4 9.4 7.5 Q9.8 4.5 8 3 Z" />
+        </G>
+      );
+    case 'wingsun':
+      return (
+        <G>
+          <Path d="M7 5.5 Q4.5 4 1.5 4.2 Q3 5.5 1.8 6.6 Q4.5 7 7 6 Z M9 5.5 Q11.5 4 14.5 4.2 Q13 5.5 14.2 6.6 Q11.5 7 9 6 Z" fill={c} />
+          <Circle cx={8} cy={5.6} r={1.4} fill="#b71c1c" />
+        </G>
+      );
+    case 'arch':
+      return <Path d="M5 8.5 L5 5 Q5 2.5 8 2.5 Q11 2.5 11 5 L11 8.5 M8 4.5 L8 9.5 M4 9.5 L12 9.5" stroke={c} strokeWidth={1} fill="none" />;
+    case 'none':
+      return null;
   }
 }
 
