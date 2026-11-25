@@ -1,5 +1,6 @@
-extends Node3D
+extends Node2D
 ## A game against the computer on the real rules (engine/*.gd, equal to the TS engine).
+## The map is flat 2D, seen from above (map2d.gd, unit2d.gd, map_camera.gd).
 ## Tap a tile → the sheet below shows what is there and every order you can give.
 ## Your unit: lit tiles = where it can go, tap one to walk, tap an enemy to attack.
 ## Orders are tried on a copy of the state first (like the app); "↶" takes the last one back.
@@ -23,9 +24,9 @@ const STEP := 0.32 ## seconds per replay step
 var state: Dictionary ## the true state at the start of this round
 var plan: Dictionary ## the state with my orders of this round applied (what I see)
 var orders: Array = []
-var map: GameMap
-var rig: CameraRig
-var units := {} ## unit id -> UnitView
+var map: GameMap2D
+var rig: MapCamera
+var units := {} ## unit id -> UnitView2D
 var selected_id := ""
 var selected_tile := Vector2i(-1, -1)
 var reach := {} ## "x,y" -> moves left (Rules.reachable)
@@ -33,8 +34,8 @@ var busy := false
 var _vis := {}
 var _mapped := {} ## Böyük xəritə: rival land known without going there
 var _intel := {} ## tiles seen only through spies
-var _marks: MultiMeshInstance3D
-var _ring: MeshInstance3D
+var _marks: MapOverlay
+var _ring: TileRing
 var _ui: Control
 var _top_res: Label
 var _top_info: Label
@@ -70,7 +71,7 @@ var _shown_over := false
 func _ready() -> void:
 	Data.ensure()
 	_world()
-	map = GameMap.new()
+	map = GameMap2D.new()
 	add_child(map)
 	var p: Dictionary = App.pending
 	App.pending = {}
@@ -128,18 +129,14 @@ func start(s: Dictionary) -> void:
 	_markers()
 	_hud()
 	_new_round()
-	rig = CameraRig.new()
+	rig = MapCamera.new()
 	add_child(rig)
-	var r := map.grid.world_rect()
-	rig.bounds = r.grow(-1.0)
-	rig.ground = map.ground_height
-	rig.max_distance = clampf(maxf(r.size.x, r.size.y) * 1.2, 12.0, 40.0)
+	rig.bounds = map.world_rect()
+	rig.level = 1.0
 	rig.tapped.connect(_on_tap)
 	for c in Rules.cities_of(state, ME):
 		if c.isCapital:
-			rig.focus_on(map.grid.to_world(Vector2i(c.x, c.y)))
-	rig.distance = 9.0
-	rig.snap()
+			rig.focus_on(map.to_px(Vector2i(c.x, c.y)))
 
 
 ## The people at this phone, in turn order
@@ -161,20 +158,12 @@ func _save() -> void:
 
 
 func _world() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("c9d6de")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("dfe8f0")
-	env.ambient_light_energy = 0.42
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-55), deg_to_rad(-35), 0)
-	sun.light_energy = 0.9
-	sun.shadow_enabled = Settings.level()["shadows"]
-	add_child(sun)
+	# the sea around the map
+	RenderingServer.set_default_clear_color(GameMap2D.TERRAIN.ocean)
+
+
+func _exit_tree() -> void:
+	RenderingServer.set_default_clear_color(UiKit.BG)
 
 
 # ---------- the plan of this round ----------
@@ -276,19 +265,19 @@ func _float_losses(ev: Array, s: Dictionary) -> void:
 		var c = s.cities.get(e.cityId)
 		if c == null or not sees(Vector2i(c.x, c.y)):
 			continue
-		var l := Label3D.new()
+		var l := Label.new()
 		l.text = "−%d" % int(e.growthLost)
-		l.font = UiKit.font("Commissioner_700Bold")
-		l.font_size = 96
-		l.outline_size = 18
-		l.modulate = Color("ff5a4e")
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
+		l.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
+		l.add_theme_font_size_override("font_size", 40)
+		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_outline_color", Color("3b1a16"))
+		l.add_theme_color_override("font_color", Color("ff5a4e"))
+		l.z_index = 5
 		add_child(l)
-		var at := map.grid.to_world(Vector2i(c.x, c.y), map.top_at(Vector2i(c.x, c.y))) + Vector3(0, 0.9, 0)
+		var at := map.to_px(Vector2i(c.x, c.y)) + Vector2(-20, -GameMap2D.T)
 		l.position = at
 		var tw := create_tween()
-		tw.tween_property(l, "position", at + Vector3(0, 0.8, 0), 1.4)
+		tw.tween_property(l, "position", at + Vector2(0, -40), 1.4)
 		tw.parallel().tween_property(l, "modulate:a", 0.0, 1.4).set_delay(0.6)
 		tw.tween_callback(l.queue_free)
 
@@ -371,9 +360,9 @@ func _sync_units(s: Dictionary, vis := _vis) -> void:
 	for id in s.units:
 		var u: Dictionary = s.units[id]
 		var at := Vector2i(u.x, u.y)
-		var v: UnitView
+		var v: UnitView2D
 		if not units.has(id):
-			v = UnitView.new()
+			v = UnitView2D.new()
 			add_child(v)
 			var p := Rules.player(s, u.owner)
 			v.setup(id, u.type, u.owner, Color(p.color), at, map)
@@ -388,42 +377,29 @@ func _sync_units(s: Dictionary, vis := _vis) -> void:
 		_hp_label(v, u, Rules.unit_stats(s, u).hp)
 
 
-func _hp_label(v: UnitView, u: Dictionary, max_hp: int) -> void:
-	var l: Label3D = v.get_node_or_null("hp")
-	if l == null:
-		l = Label3D.new()
-		l.name = "hp"
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.font_size = 36
-		l.font = UiKit.font("Commissioner_700Bold")
-		l.pixel_size = 0.004
-		l.outline_size = 8
-		l.position = Vector3(0, 0.72, 0)
-		v.add_child(l)
+func _hp_label(v: UnitView2D, u: Dictionary, max_hp: int) -> void:
 	var hurt: bool = u.hp < max_hp
 	var cargo: int = u.get("cargo", []).size()
-	l.visible = hurt or cargo > 0
-	l.text = ("❤%d" % u.hp if hurt else "") + (" ⛵%d" % cargo if cargo else "")
 	var f := float(u.hp) / maxf(1, max_hp)
-	l.modulate = UiKit.OK if f > 0.6 else (UiKit.GOLD if f > 0.3 else UiKit.DANGER)
+	var col := UiKit.OK if f > 0.6 else (UiKit.GOLD if f > 0.3 else UiKit.DANGER)
+	v.set_status(("❤%d" % u.hp if hurt else "") + (" ⛵%d" % cargo if cargo else ""), col)
 
 
 ## Where a unit stands on a tile: in a town, at its front edge, so the houses don't hide it
-func _stand(s: Dictionary, at: Vector2i) -> Vector3:
-	var p := map.grid.to_world(at, map.top_at(at))
+func _stand(s: Dictionary, at: Vector2i) -> Vector2:
+	var p := map.to_px(at)
 	if Rules.city_at(s, at.x, at.y) != null:
-		p += Vector3(0.0, 0.0, 0.36)
+		p += Vector2(0.0, GameMap2D.T * 0.2)
 	return p
 
 
 # ---------- taps ----------
 
 
-func _on_tap(screen_pos: Vector2) -> void:
+func _on_tap(world: Vector2) -> void:
 	if busy or _screen != null:
 		return
-	var c := map.grid.from_world(rig.ground_point(screen_pos))
+	var c := map.tile_at(world)
 	if not map.grid.in_bounds(c):
 		select_tile(Vector2i(-1, -1))
 		return
@@ -459,23 +435,16 @@ func select_tile(c: Vector2i) -> void:
 	_refresh()
 	_ring.visible = map.grid.in_bounds(c)
 	if _ring.visible:
-		_ring.position = (_stand(plan, c) if u != null else map.grid.to_world(c, map.top_at(c))) + Vector3(0, 0.03, 0)
+		_ring.position = map.to_px(c)
 
 
 func _show_reach(r: Dictionary) -> void:
 	reach = r
-	var mm := _marks.multimesh
-	var n := mini(r.size(), mm.instance_count)
-	var i := 0
+	var lit: Array[Vector2i] = []
 	for k in r:
-		if i >= n:
-			break
 		var xy := Turn._xy(k)
-		var c := Vector2i(xy[0], xy[1])
-		mm.set_instance_transform(i, Transform3D(Basis(), map.grid.to_world(c, map.top_at(c) + 0.012)))
-		mm.set_instance_color(i, Color(0.55, 0.95, 0.45, 0.45))
-		i += 1
-	mm.visible_instance_count = n
+		lit.append(Vector2i(xy[0], xy[1]))
+	_marks.show_tiles(lit)
 
 
 # ---------- end of round and replay ----------
@@ -546,8 +515,8 @@ func _process(delta: float) -> void:
 		_replay_t -= delta
 		if _replay_t <= 0.0:
 			_replay_step()
-	if selected_id != "" and _ring.visible and units.has(selected_id):
-		_ring.position = units[selected_id].position + Vector3(0, 0.03, 0)
+	if selected_id != "" and _ring.visible and units.has(selected_id) and units[selected_id].is_walking():
+		_ring.position = units[selected_id].position
 
 
 func start_tutorial() -> void:
@@ -707,7 +676,7 @@ func _animate_events(ev: Array, s: Dictionary) -> void:
 	for e in ev:
 		if e.kind != "move" or not units.has(e.unitId):
 			continue
-		var v: UnitView = units[e.unitId]
+		var v: UnitView2D = units[e.unitId]
 		var from := Vector2i(e.from[0], e.from[1])
 		var to := Vector2i(e.to[0], e.to[1])
 		var path: Array[Vector2i] = []
@@ -931,32 +900,9 @@ func say(text: String) -> void:
 
 
 func _markers() -> void:
-	var quad := PlaneMesh.new()
-	quad.size = Vector2(0.86, 0.86)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	quad.material = m
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = quad
-	mm.instance_count = 128
-	mm.visible_instance_count = 0
-	_marks = MultiMeshInstance3D.new()
-	_marks.multimesh = mm
+	_marks = MapOverlay.new(map)
 	add_child(_marks)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.36
-	ring.outer_radius = 0.42
-	var rm := StandardMaterial3D.new()
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rm.albedo_color = UiKit.GOLD
-	ring.material = rm
-	_ring = MeshInstance3D.new()
-	_ring.mesh = ring
-	_ring.visible = false
+	_ring = TileRing.new()
 	add_child(_ring)
 
 
