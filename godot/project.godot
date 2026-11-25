@@ -10,6 +10,7 @@ config/description="Turn-based tile strategy (Polytopia-like rules) with a 3D ma
 run/main_scene="res://scenes/home.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+config/windows_native_icon="res://icon.ico"
 run/max_fps=60
 boot_splash/bg_color=Color(0.07, 0.09, 0.2, 1)
 
@@ -19,6 +20,8 @@ general/text_to_speech=true
 
 [autoload]
 
+Boot="*res://scripts/boot.gd"
+Layout="*res://scripts/layout.gd"
 Settings="*res://scripts/settings.gd"
 App="*res://scripts/app.gd"
 Net="*res://scripts/net.gd"
@@ -29,6 +32,8 @@ FxPool="*res://scripts/fx_pool.gd"
 
 window/size/viewport_width=720
 window/size/viewport_height=1280
+window/size/window_width_override=1280
+window/size/window_height_override=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6

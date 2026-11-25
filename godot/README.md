@@ -147,3 +147,20 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/game_shots
 ```
 
 Fonts: Commissioner and Alegreya (SIL Open Font License), the same as the app — they have ə.
+
+## Windows (the PC version)
+
+Since 2026-11-25 Windows gets the Godot game; the old Electron app (`desktop/`) only points its players to it.
+
+- **Installer:** every push builds `Tengri-Setup.exe` (Actions → "Godot build" → Artifacts → `Tengri-Setup`).
+  On `main` it is also published: `bash server/deploy.sh` puts it on the server, and **`…/ramilisaugur/windows`**
+  downloads it. Per-user install (no admin), Start menu, optional desktop icon, uninstaller (`installer/tengri.iss`).
+- **Updates (`scripts/boot.gd`, autoload `Boot`, must stay first):** the game asks `…/desktop/godot/version.json`
+  on start, downloads the new game pack (a few MB) in the background, checks its sha256 and shows
+  "Yeni versiya hazırdır · Yenidən başlat". On the next start the pack is mounted before any other autoload.
+  A pack can only replace files: when the engine version, `project.godot` or the `class_name` list changes,
+  the build's `base` changes and the game offers the new installer ("Yüklə") instead.
+  Local test: `TENGRI_UPDATE_TEST=1 TENGRI_UPDATE_BASE=http://127.0.0.1:8811` with a `build.json` in `godot/`.
+- **PC screen (`scripts/layout.gd`, autoload `Layout`):** wide windows use a 1280×800 base size (readable text),
+  menus are a centred column, the window opens at 1280×800 and remembers its size and place.
+  "Bir telefonda" reads "Bir kompüterdə" on a PC.

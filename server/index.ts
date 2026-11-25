@@ -650,6 +650,9 @@ app.use(
   }),
 );
 
+// a short link to the Windows installer: …/windows
+app.get('/windows', (_req, res) => res.redirect(302, 'desktop/godot/Tengri-Setup.exe'));
+
 app.get('/privacy', (_req, res) => {
   res.type('html').send(
     PAGE(

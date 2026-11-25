@@ -89,7 +89,7 @@ func _build() -> void:
 	var back := UiKit.button("‹", _back)
 	back.custom_minimum_size = Vector2(64, 64)
 	head.add_child(back)
-	var titles := {"ai": "Oyunu qur", "hotseat": "Bir telefonda", "create": "Oyun yarat", "join": "Oyuna qoşul"}
+	var titles := {"ai": "Oyunu qur", "hotseat": Layout.one_device(), "create": "Oyun yarat", "join": "Oyuna qoşul"}
 	var tl := UiKit.title(I18n.t(titles[mode]), 36)
 	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

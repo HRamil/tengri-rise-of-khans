@@ -20,6 +20,17 @@ else
   echo "(Windows versiyası hələ qurulmayıb — desktop-dist branch-i yoxdur)"
 fi
 
+# Windows (Godot): installer, the newest game pack and version.json (GitHub Actions, branch godot-dist).
+# The installed game downloads the pack and offers "Yenidən başlat"; /windows gives the installer.
+if git fetch -q origin "+godot-dist:refs/remotes/origin/godot-dist" 2>/dev/null; then
+  mkdir -p "$DESKTOP_DIR/godot.new"
+  git archive origin/godot-dist | tar -x -C "$DESKTOP_DIR/godot.new"
+  rm -rf "$DESKTOP_DIR/godot" && mv "$DESKTOP_DIR/godot.new" "$DESKTOP_DIR/godot"
+  echo "== Windows (Godot) versiyası: $(cat "$DESKTOP_DIR/godot/version.json" 2>/dev/null)"
+else
+  echo "(Windows (Godot) versiyası hələ qurulmayıb — godot-dist branch-i yoxdur)"
+fi
+
 if [ ! -f server/.env ]; then
   cp server/.env.example server/.env
   echo
