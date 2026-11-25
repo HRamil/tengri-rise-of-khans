@@ -43,3 +43,7 @@ google-play-key.json
 
 # Godot exports
 /build/
+
+# Windows app (desktop/): the bundled web build and installers are made by CI
+desktop/web/
+desktop/dist/
