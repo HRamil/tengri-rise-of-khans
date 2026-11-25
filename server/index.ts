@@ -640,6 +640,16 @@ app.get('/delete-account', (_req, res) => {
   );
 });
 
+// Windows version: the game build the desktop app updates itself from (deploy.sh puts it here)
+app.use(
+  '/desktop',
+  express.static(path.join(DATA_DIR, 'desktop'), {
+    setHeaders: (res, file) => {
+      if (file.endsWith('version.json')) res.setHeader('Cache-Control', 'no-store');
+    },
+  }),
+);
+
 app.get('/privacy', (_req, res) => {
   res.type('html').send(
     PAGE(
