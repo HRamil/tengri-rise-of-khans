@@ -103,6 +103,14 @@ static func player_name(p: Dictionary) -> String:
 	return t(n) if n == "Sən" else n
 
 
+## The title of a ruler level ("Çöl başçısı"), or "" when the state has none (rulers.json "titles")
+static func ruler_title(civ: String, i: int) -> String:
+	var ts = Data.rulers[civ].get("titles")
+	if ts == null:
+		return ""
+	return String(ts.get(lang, ts.az)[i])
+
+
 static func ruler_name(p: Dictionary) -> String:
 	var r = p.get("ruler")
 	if r != null:

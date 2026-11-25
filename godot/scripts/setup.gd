@@ -59,9 +59,9 @@ func _max_ai() -> int:
 	return maxi(0, int(_size().maxRivals) + 1 - _seats())
 
 
-static func default_ruler(id: String) -> int:
-	var i: int = Data.rulers[id].az.find(Data.civs[id].king)
-	return i if i >= 0 else 2
+## A state starts with its strongest ruler, the third one
+static func default_ruler(_id: String) -> int:
+	return 2
 
 
 func _ruler(id: String) -> int:
@@ -213,7 +213,8 @@ func _states() -> void:
 	row.add_theme_constant_override("separation", 6)
 	var names: Array = Data.rulers[sel].get(I18n.lang, Data.rulers[sel].az)
 	for i in 3:
-		var b := UiKit.button(names[i], func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
+		var title := I18n.ruler_title(sel, i)
+		var b := UiKit.button(names[i] + ("\n" + title if title != "" else ""), func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		row.add_child(b)
