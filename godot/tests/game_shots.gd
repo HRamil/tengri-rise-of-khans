@@ -15,7 +15,7 @@ func _ready() -> void:
 	var cap := _my_city()
 	var king: Dictionary = _my_king()
 	# the king's tile: unit sheet and lit tiles
-	g.rig.distance = 7.0
+	g.rig.level = 1.2
 	g.select_tile(Vector2i(king.x, king.y))
 	await _frames(30)
 	await _shot("2_king")
@@ -56,7 +56,7 @@ func _ready() -> void:
 	await _frames(20)
 	await _shot("7_building")
 	g.select_tile(Vector2i(-1, -1))
-	g.rig.distance = g.rig.max_distance * 0.8
+	g.rig.fit_all()
 	await _frames(40)
 	await _shot("8_overview")
 	get_tree().quit()

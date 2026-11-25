@@ -1,4 +1,10 @@
-# Tengri — Godot 4 client (3D)
+# Tengri — Godot 4 client (2D)
+
+**The game map is flat 2D, seen from above** (2026-11-25: 3D is on hold until decided otherwise).
+The game screen uses `scripts/map2d.gd` (the map), `scripts/unit2d.gd` (units as tokens),
+`scripts/map_camera.gd` (drag / pinch / wheel), `scripts/map_overlay.gd` and `scripts/tile_ring.gd`.
+The 3D prototype files below (`game_map.gd`, `unit_view.gd`, `camera_rig.gd`, `map_decor.gd`,
+`fx_pool.gd`, `main.gd`) are kept only for later; no screen uses them.
 
 The 3D version of the game, built with **Godot 4.7 + GDScript** and the **Compatibility** renderer
 (OpenGL ES 3 / WebGL 2), so one code path runs on weak Android phones, Windows and the web.

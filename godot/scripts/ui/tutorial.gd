@@ -22,7 +22,7 @@ var step := 0
 var _text: Label
 var _count: Label
 var _next: Button
-var _ring: MeshInstance3D
+var _ring: TileRing
 var _glow: Tween
 var _glowing: Control
 
@@ -64,29 +64,13 @@ func _ready() -> void:
 	_next.custom_minimum_size = Vector2(150, 48)
 	row.add_child(_next)
 	# the gold ring on the tile to tap
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.44
-	tor.outer_radius = 0.52
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = UiKit.GOLD
-	m.no_depth_test = true
-	tor.material = m
-	_ring = MeshInstance3D.new()
-	_ring.mesh = tor
-	_ring.visible = false
+	_ring = TileRing.new(true)
 	g.add_child(_ring)
 	g.ordered.connect(_on_order)
 	g.selected.connect(_on_select)
 	g.screen_opened.connect(_on_screen)
 	g.round_done.connect(_on_round)
 	_show()
-
-
-func _process(delta: float) -> void:
-	if _ring.visible:
-		var k := 1.0 + 0.12 * sin(Time.get_ticks_msec() / 160.0)
-		_ring.scale = Vector3(k, 1, k)
 
 
 func _id() -> String:
@@ -180,8 +164,8 @@ func _show() -> void:
 
 func _point(c: Vector2i) -> void:
 	_ring.visible = true
-	_ring.position = g.map.grid.to_world(c, g.map.top_at(c)) + Vector3(0, 0.08, 0)
-	g.rig.focus_on(g.map.grid.to_world(c))
+	_ring.position = g.map.to_px(c)
+	g.rig.focus_on(g.map.to_px(c))
 
 
 func _glow_button(b: Control) -> void:
