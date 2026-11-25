@@ -1,4 +1,7 @@
-# Tengri for Windows
+# Tengri for Windows (old Electron app)
+
+> **Replaced by the Godot game** (`godot/`, see its README → "Windows"). This app keeps getting web updates
+> only so that its players see the "new Windows version" banner on the home screen and move over.
 
 A small Electron window around the game's web build.
 

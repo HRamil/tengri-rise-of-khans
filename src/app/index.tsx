@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/IText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,7 +11,10 @@ import { civShort } from '@/i18n/data';
 import { loadLocal, type LocalSave } from '@/game/save';
 import { fonts, theme } from '@/components/theme';
 import { t, useLang } from '@/i18n';
-import { api, checkLogin, loadSession, subscribe } from '@/net/api';
+import { api, checkLogin, DEFAULT_SERVER, loadSession, subscribe } from '@/net/api';
+
+/** The old Windows app (Electron around this web build) */
+const IN_ELECTRON = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Electron/.test(navigator.userAgent);
 
 export default function Menu() {
   useLang();
@@ -46,6 +49,15 @@ export default function Menu() {
     }, [refreshBadge]),
   );
   useEffect(() => subscribe(() => {}, refreshBadge), [refreshBadge]);
+  // the old Windows app: point to the new (Godot) Windows game once its installer is on the server
+  const [newWindows, setNewWindows] = useState(false);
+  useEffect(() => {
+    if (!IN_ELECTRON) return;
+    fetch(`${DEFAULT_SERVER}/desktop/godot/version.json`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => setNewWindows(!!v?.installer))
+      .catch(() => {});
+  }, []);
 
   if (me === null)
     return (
@@ -59,6 +71,14 @@ export default function Menu() {
   return (
     <SafeAreaView style={styles.root}>
       <Steppe height={170} />
+      {newWindows ? (
+        <View style={styles.newWin}>
+          <Text style={styles.newWinText}>✨ {t('Tengri-nin yeni Windows versiyası hazırdır')}</Text>
+          <Pressable style={({ pressed }) => [styles.newWinBtn, pressed && styles.pressed]} onPress={() => Linking.openURL(`${DEFAULT_SERVER}/windows`)}>
+            <Text style={styles.newWinBtnText}>{t('Yüklə')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.top}>
         <Pressable style={styles.chip} onPress={() => router.push('/friends')} hitSlop={6}>
           <Icon name="people" size={20} />
@@ -125,6 +145,10 @@ export default function Menu() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  newWin: { flexDirection: 'row', alignItems: 'center', gap: 12, margin: 10, marginBottom: 0, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 14, backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.gold },
+  newWinText: { flex: 1, color: theme.text, fontWeight: '700' },
+  newWinBtn: { backgroundColor: theme.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14 },
+  newWinBtnText: { color: theme.onGold, fontWeight: '800' },
   top: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.panel, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 200, borderWidth: 1, borderColor: theme.lineSoft },
   chipText: { color: theme.text, fontWeight: '600', flexShrink: 1 },
