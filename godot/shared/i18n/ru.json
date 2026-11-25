@@ -669,7 +669,18 @@
   "\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.": "Нажми «Исследования». Исследования стоят золота и открывают новые здания, солдат и способности. Если хватает золота — выбери одно.",
   "Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.": "Ты отдал приказы. Теперь нажми «Завершить ход». Все правители ходят одновременно, потом ты увидишь итог хода.",
   "Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!": "Молодец! Каждый ход приходят ресурсы (вверху). Растущие города дают больше мест для крестьян и солдат, а с 4-го уровня приходят полководцы. Захватывай деревни, строй дороги, веди дипломатию. Удачи!",
-  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Пока не хватает золота — вернись через несколько ходов. Закрой и нажми «Пропустить»."
+  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Пока не хватает золота — вернись через несколько ходов. Закрой и нажми «Пропустить».",
+  "Hamıya açıq — açıq oyunlar siyahısındadır": "Открыта для всех — в списке открытых игр",
+  "Gizli — yalnız otaq kodu ilə": "Закрытая — только по коду комнаты",
+  "Açıq oyunlar": "Открытые игры",
+  "İndi açıq oyun yoxdur — özün yarat.": "Сейчас открытых игр нет — создай свою.",
+  "Otaq kodu ilə qoşul": "Войти по коду комнаты",
+  "{n} kompüter": "{n} компьютер",
+  "Oyun növü": "Тип игры",
+  "Hamıya açıq": "Открытая",
+  "Gizli": "Закрытая",
+  "Oyun açıq oyunlar siyahısına düşür, istənilən oyunçu qoşula bilər.": "Игра попадает в список открытых игр, войти может любой игрок.",
+  "Oyun siyahıda görünmür, yalnız otaq kodu ilə girmək olar.": "Игры нет в списке, войти можно только по коду комнаты."
  },
  "data": {
   "civs": {

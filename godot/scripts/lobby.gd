@@ -67,6 +67,9 @@ func _build() -> void:
 		body.add_child(UiKit.label(error if error != "" else I18n.t("Yüklənir…"), 20, Color("ff8a80") if error != "" else UiKit.DIM))
 		return
 	var st: Dictionary = g.settings
+	var vis := UiKit.label("🌍 " + I18n.t("Hamıya açıq — açıq oyunlar siyahısındadır") if st.get("visibility") == "public" else "🔒 " + I18n.t("Gizli — yalnız otaq kodu ilə"), 20, UiKit.GOLD, true)
+	vis.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(vis)
 	var l := UiKit.label(I18n.t("Dəvət kodu — dostlarına göndər"), 20, UiKit.DIM)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(l)
@@ -162,7 +165,8 @@ func _seat(s: Dictionary, host: bool) -> Control:
 	v.add_child(UiKit.label("%s%s%s" % [s.name, " (" + I18n.t("sən") + ")" if s.isYou else "", " 👑" if host else ""], 21, UiKit.TEXT, true))
 	var names: Array = Data.rulers[s.civId].get(I18n.lang, Data.rulers[s.civId].az)
 	var ruler := int(s.get("ruler", Setup.default_ruler(s.civId)))
-	v.add_child(UiKit.label("%s · %s" % [names[clampi(ruler, 0, 2)], I18n.civ_short(s.civId)], 18, Color(Data.civs[s.civId].color).lightened(0.35)))
+	var rt := I18n.ruler_title(s.civId, clampi(ruler, 0, 2))
+	v.add_child(UiKit.label("%s%s · %s" % [names[clampi(ruler, 0, 2)], " (" + rt + ")" if rt != "" else "", I18n.civ_short(s.civId)], 18, Color(Data.civs[s.civId].color).lightened(0.35)))
 	return p
 
 

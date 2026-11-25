@@ -22,6 +22,7 @@ var ruler_pick := {} ## civ -> 0..2
 var humans := 2 ## online: people in the game
 var team_size := 0 ## online: people per alliance, 0 = everyone for themselves
 var turn_seconds := 180
+var visibility := "public" ## online: "public" = in the open lobby, "private" = join by code only
 var busy := false
 var error := ""
 var _body: VBoxContainer
@@ -59,9 +60,9 @@ func _max_ai() -> int:
 	return maxi(0, int(_size().maxRivals) + 1 - _seats())
 
 
-static func default_ruler(id: String) -> int:
-	var i: int = Data.rulers[id].az.find(Data.civs[id].king)
-	return i if i >= 0 else 2
+## A state starts with its strongest ruler, the third one
+static func default_ruler(_id: String) -> int:
+	return 2
 
 
 func _ruler(id: String) -> int:
@@ -213,7 +214,8 @@ func _states() -> void:
 	row.add_theme_constant_override("separation", 6)
 	var names: Array = Data.rulers[sel].get(I18n.lang, Data.rulers[sel].az)
 	for i in 3:
-		var b := UiKit.button(names[i], func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
+		var title := I18n.ruler_title(sel, i)
+		var b := UiKit.button(names[i] + ("\n" + title if title != "" else ""), func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		row.add_child(b)
@@ -282,6 +284,9 @@ func _tap(id: String) -> void:
 
 ## Online game settings: people, alliances, turn time
 func _online_settings() -> void:
+	_section(I18n.t("Oyun növü"))
+	_pills([["public", "🌍 " + I18n.t("Hamıya açıq")], ["private", "🔒 " + I18n.t("Gizli")]], visibility, func(v): visibility = v)
+	_note(I18n.t("Oyun açıq oyunlar siyahısına düşür, istənilən oyunçu qoşula bilər.") if visibility == "public" else I18n.t("Oyun siyahıda görünmür, yalnız otaq kodu ilə girmək olar."))
 	_section(I18n.t("Neçə nəfər oynayacaq (insan)"))
 	var nums := []
 	for n in range(2, 9):
@@ -323,6 +328,7 @@ func _start_online() -> void:
 			"civId": sel, "ruler": _ruler(sel), "sizeId": size_id, "aiCount": rivals, "maxHumans": humans,
 			"turnSeconds": turn_seconds, "mapType": map_type, "winMode": win_mode, "scoreLimit": score_limit,
 			"difficulty": difficulty, "teamSize": team_size if _team_ok(team_size) else null,
+			"visibility": visibility,
 		})
 	else:
 		r = await Net.call_api("POST", "/api/games/join", {"code": join_code, "civId": sel, "ruler": _ruler(sel)})

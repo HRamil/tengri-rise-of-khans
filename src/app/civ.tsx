@@ -13,17 +13,16 @@ import { CIV_LIST, CIVS } from "@/game/civs";
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES } from "@/game/mapgen";
 import type { CivId, Difficulty, MapType, WinMode } from "@/game/types";
 import { t as tr, useLang } from "@/i18n";
-import { RULERS, rulersOf } from "@/game/rulers";
+import { rulerTitle, rulersOf } from "@/game/rulers";
 import { civName, civShort } from "@/i18n/data";
 import { Sheet } from "@/components/Sheet";
 import { api, TURN_TIMES } from "@/net/api";
 
 type Mode = "ai" | "hotseat" | "create" | "join";
 
-/** A state starts with its best-known ruler (the game's king), else the third one */
-function defaultRuler(id: CivId): number {
-  const i = RULERS[id].az.indexOf(CIVS[id].king);
-  return i >= 0 ? i : 2;
+/** A state starts with its strongest ruler, the third one */
+function defaultRuler(_id: CivId): number {
+  return 2;
 }
 
 /**
@@ -442,12 +441,13 @@ export default function CivSelect() {
                 const on = i === ruler;
                 return (
                   <Pressable
-                    key={name}
+                    key={i}
                     onPress={() => setRulerPick((m) => ({ ...m, [civ.id]: i }))}
                     style={[styles.rulerChip, on && { backgroundColor: theme.gold, borderColor: theme.gold }]}
                   >
                     <Text style={[styles.rulerChipText, on && { color: theme.onGold }]} numberOfLines={2}>
                       {name}
+                      {rulerTitle(civ.id, i, lang) ? `\n${rulerTitle(civ.id, i, lang)}` : ""}
                     </Text>
                   </Pressable>
                 );

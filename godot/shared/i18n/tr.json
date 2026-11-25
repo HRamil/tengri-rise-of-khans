@@ -669,7 +669,18 @@
   "\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.": "\"Araştırma\" düğmesine bas. Araştırmalar altınla açılır ve yeni binalar, askerler, güçler verir. Altın yetiyorsa birini seç.",
   "Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.": "Emirlerini verdin. Şimdi \"Turu bitir\" düğmesine bas. Bütün hükümdarlar aynı anda oynar, sonra turun sonucunu göreceksin.",
   "Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!": "Aferin! Her tur kaynak gelir (yukarıda). Şehirler büyüdükçe daha çok köylü ve asker yeri verir, 4. seviyeden sonra komutan gelir. Köyleri al, yol yap, diplomasi kur. Bol şans!",
-  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Henüz altın yetmiyor; birkaç tur sonra dön. Kapat ve \"Geç\" bas."
+  "Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.": "Henüz altın yetmiyor; birkaç tur sonra dön. Kapat ve \"Geç\" bas.",
+  "Hamıya açıq — açıq oyunlar siyahısındadır": "Herkese açık — açık oyunlar listesinde",
+  "Gizli — yalnız otaq kodu ilə": "Gizli — yalnızca oda koduyla",
+  "Açıq oyunlar": "Açık oyunlar",
+  "İndi açıq oyun yoxdur — özün yarat.": "Şu an açık oyun yok — kendin kur.",
+  "Otaq kodu ilə qoşul": "Oda koduyla katıl",
+  "{n} kompüter": "{n} bilgisayar",
+  "Oyun növü": "Oyun türü",
+  "Hamıya açıq": "Herkese açık",
+  "Gizli": "Gizli",
+  "Oyun açıq oyunlar siyahısına düşür, istənilən oyunçu qoşula bilər.": "Oyun açık oyunlar listesine düşer, herkes katılabilir.",
+  "Oyun siyahıda görünmür, yalnız otaq kodu ilə girmək olar.": "Oyun listede görünmez, yalnızca oda koduyla girilir."
  },
  "data": {
   "civs": {

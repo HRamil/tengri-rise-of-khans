@@ -50,6 +50,15 @@ try {
   await expectFail('old password dead after reset', () => call('POST', '/api/auth/login', undefined, { login: 'ramil', password: 'gizli123' }), 'səhvdir');
   a.token = reset.token;
   const g = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
+  // private by default: not in the open lobby
+  if ((await call('GET', '/api/lobby', b.token)).some((x: { id: string }) => x.id === g.id)) throw new Error('private game listed in the lobby');
+  const pub = await call('POST', '/api/games', a.token, { civId: 'mongols', sizeId: 'small', aiCount: 0, maxHumans: 2, turnSeconds: 0, visibility: 'public' });
+  const open = await call('GET', '/api/lobby', b.token);
+  if (!open.some((x: { id: string; host: string }) => x.id === pub.id && x.host)) throw new Error('public game missing from the lobby');
+  if ((await call('GET', '/api/lobby', a.token)).some((x: { id: string }) => x.id === pub.id)) throw new Error('own game listed in my lobby');
+  await call('POST', '/api/games/join', b.token, { code: pub.code, civId: 'china' });
+  if ((await call('GET', '/api/lobby', b.token)).some((x: { id: string }) => x.id === pub.id)) throw new Error('full game still listed');
+  console.log('ok   open lobby: public listed, private and full hidden');
   console.log('code', g.code);
   let err = '';
   try { await call('POST', '/api/games/join', b.token, { code: g.code, civId: 'ottoman' }); } catch (e) { err = String(e); }

@@ -65,20 +65,6 @@ func _build() -> void:
 	var online := UiKit.button("🌐 " + I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account"))
 	v.add_child(online)
 
-	# a wide window is short: languages and sound share one row
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 16)
-	var langs := HBoxContainer.new()
-	langs.alignment = BoxContainer.ALIGNMENT_CENTER
-	langs.add_theme_constant_override("separation", 8)
-	for l in App.LANGS:
-		var b := UiKit.button(l[0].to_upper(), func(): App.set_lang(l[0]); _build(), "main" if I18n.lang == l[0] else "second")
-		b.custom_minimum_size = Vector2(72, 52)
-		langs.add_child(b)
-	if wide:
-		bottom.add_child(langs)
-	else:
-		v.add_child(langs)
 	# sound: effects, music, the soldiers' answer
 	var snd := HBoxContainer.new()
 	snd.add_theme_constant_override("separation", 8)
@@ -90,16 +76,60 @@ func _build() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		snd.add_child(b)
-	if wide:
-		snd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bottom.add_child(snd)
-		v.add_child(bottom)
-	else:
-		v.add_child(snd)
+	v.add_child(snd)
 	var note_text := "{n} xalq · kompüterə qarşı, bir kompüterdə və ya online" if Layout.is_pc() else "{n} xalq · kompüter, bir telefonda və ya online"
 	var note := UiKit.label(I18n.t(note_text, {"n": Data.civ_ids.size()}), 18, UiKit.DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
+
+	# one language button in the top-right corner; the list comes from App.LANGS (add a language there)
+	var lang_btn := UiKit.button("🌍 " + I18n.lang.to_upper() + " ▾", _open_langs)
+	lang_btn.custom_minimum_size = Vector2(120, 52)
+	if wide:
+		lang_btn.anchor_left = 1.0
+		lang_btn.anchor_right = 1.0
+		lang_btn.offset_left = -136
+		lang_btn.offset_right = -16
+		lang_btn.offset_top = 16
+		lang_btn.offset_bottom = 68
+		add_child(lang_btn)
+	else:
+		# a tall phone screen has room: its own row above the flags
+		var top := HBoxContainer.new()
+		top.alignment = BoxContainer.ALIGNMENT_END
+		top.add_child(lang_btn)
+		v.add_child(top)
+		v.move_child(top, 0)
+
+
+## The language list: a dim cover with one button per language; tapping outside closes it
+func _open_langs() -> void:
+	var cover := ColorRect.new()
+	cover.color = Color(0, 0, 0, 0.6)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			cover.queue_free())
+	add_child(cover)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.LINE))
+	center.add_child(panel)
+	var m := MarginContainer.new()
+	for k in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + k, 18)
+	panel.add_child(m)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	m.add_child(list)
+	list.add_child(UiKit.title(I18n.t("Dil"), 26))
+	for l in App.LANGS:
+		var b := UiKit.button(l[1], func(): App.set_lang(l[0]); _build(), "main" if I18n.lang == l[0] else "second")
+		b.custom_minimum_size = Vector2(280, 56)
+		list.add_child(b)
 
 
 func _setup(mode: String) -> void:
