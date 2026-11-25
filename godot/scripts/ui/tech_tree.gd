@@ -1,0 +1,378 @@
+class_name TechTree
+extends Control
+## The research tree, as in the phone app (src/components/TechTree.tsx): the ruler in the centre,
+## each first-tier research starts a branch, every tier is one ring further out. Drag to move,
+## mouse wheel / two fingers / the buttons to zoom, tap a research to see it and learn it.
+## Drawn in _draw (one control, no node per research), in screen pixels so text stays sharp.
+
+const RING := 150.0 # distance between rings
+const NODE := 100.0 # research circle
+const CORE := 130.0 # the ruler in the centre
+const PAD := 60.0
+const BRANCH_GAP := 1
+const MAX_ZOOM := 2.5
+const SKY := Color("0b0f26")
+const LOCKED_LINE := Color("3a4170")
+
+const BRANCH_COLOR := {
+	"economy": Color("c9a227"), "riding": Color("b5651d"), "forest": Color("2e7d32"),
+	"mining": Color("7f8c8d"), "navy": Color("1e88e5"), "state": Color("8e44ad"),
+}
+const BRANCH_ICON := {"economy": "🌾", "riding": "🐎", "forest": "🌲", "mining": "⛏", "navy": "⚓", "state": "👑"}
+
+## the camera survives the screen being rebuilt after an order (keyed by state)
+static var _cams := {}
+
+## emitted with a tech id when its circle is tapped ("" = empty space)
+signal picked_changed(id: String)
+
+var tree: Array = []
+var known: Array = []
+var available: Array = []
+var civ := ""
+var picked := ""
+var cost: Callable
+
+var _nodes: Array = [] # {tech, pos, parent, parent2}
+var _size := 0.0
+var _stars: Array = []
+var _cam := Vector2.ZERO
+var _zoom := 1.0
+var _portrait: Texture2D
+var _ptr := {} # pointer index -> position
+var _start := {}
+var _moved := false
+var _cam_key := ""
+
+
+func setup(tree_: Array, known_: Array, available_: Array, civ_: String, cost_: Callable, cam_key: String) -> void:
+	tree = tree_
+	known = known_
+	available = available_
+	civ = civ_
+	cost = cost_
+	_cam_key = cam_key
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_NONE
+	for p in ["res://art/portraits/%s.webp" % civ, "res://art/flags/%s.webp" % civ]:
+		if ResourceLoader.exists(p):
+			_portrait = load(p)
+			break
+	_layout()
+	_make_stars()
+	resized.connect(_on_resized)
+
+
+# ---------- layout (same maths as the app) ----------
+
+
+func _layout() -> void:
+	var kids := {}
+	for t in tree:
+		var r = t.get("requires")
+		var k: String = r if r != null else ""
+		if not kids.has(k):
+			kids[k] = []
+		kids[k].append(t)
+	var angles := {}
+	var depth := {}
+	var state := {"slot": 0.0, "max": 1}
+	var walk := func(t: Dictionary, d: int, self_ref: Callable) -> float:
+		depth[t.id] = d
+		state.max = maxi(state.max, d)
+		var ks: Array = kids.get(t.id, [])
+		var a: float
+		if ks.is_empty():
+			a = state.slot
+			state.slot += 1.0
+		else:
+			var first := 0.0
+			var last := 0.0
+			for i in ks.size():
+				var v: float = self_ref.call(ks[i], d + 1, self_ref)
+				if i == 0:
+					first = v
+				last = v
+			a = (first + last) / 2.0
+		angles[t.id] = a
+		return a
+	for r in kids.get("", []):
+		walk.call(r, 1, walk)
+		state.slot += BRANCH_GAP
+	var total: float = state.slot
+	# ring radii: at least RING apart, and far enough that neighbours on a ring don't touch
+	var radius := [0.0]
+	for d in range(1, state.max + 1):
+		var a := []
+		for t in tree:
+			if depth.get(t.id) == d:
+				a.append(angles[t.id])
+		a.sort()
+		var gap := total
+		for i in a.size():
+			gap = minf(gap, (a[i + 1] - a[i]) if i + 1 < a.size() else (a[0] + total - a[i]))
+		var rad := minf(PI, maxf(gap, 1e-6) / total * TAU)
+		var need := (NODE + 16) / (2.0 * sin(rad / 2.0))
+		radius.append(maxf(radius[d - 1] + (CORE / 2 + NODE / 2 + 34 if d == 1 else RING), need))
+	_size = ceilf(2 * (radius[state.max] + NODE / 2 + PAD))
+	var c := _size / 2
+	var pos := func(id) -> Vector2:
+		if id == null or not angles.has(id):
+			return Vector2(c, c)
+		var ang: float = angles[id] / total * TAU - PI / 2
+		var r: float = radius[depth[id]]
+		return Vector2(c + cos(ang) * r, c + sin(ang) * r)
+	_nodes.clear()
+	for t in tree:
+		if not angles.has(t.id):
+			continue
+		var p2 = t.get("requires2")
+		_nodes.append({
+			"tech": t, "pos": pos.call(t.id), "parent": pos.call(t.get("requires")), "root": t.get("requires") == null,
+			"parent2": pos.call(p2) if p2 != null and angles.has(p2) else null,
+		})
+
+
+func _make_stars() -> void:
+	var seed := 7
+	_stars.clear()
+	for i in roundi(_size / 6):
+		var v := []
+		for k in 4:
+			seed = (seed * 16807) % 2147483647
+			v.append(seed / 2147483647.0)
+		_stars.append([Vector2(v[0] * _size, v[1] * _size), 0.6 + v[2] * 1.4, 0.3 + v[3] * 0.6])
+
+
+# ---------- camera ----------
+
+
+func _min_zoom() -> float:
+	return clampf(minf(size.x, size.y) / _size * 0.95, 0.2, 0.6)
+
+
+func _on_resized() -> void:
+	if size.x < 2:
+		return
+	if _cams.has(_cam_key):
+		# the player moved the camera before (the screen is rebuilt after every order): keep it
+		var k: Array = _cams[_cam_key]
+		_zoom = k[1]
+		_cam = k[0] + (size - k[2]) / 2
+	else:
+		# start at a readable size, centred on the ruler
+		center(maxf(_min_zoom(), 0.8))
+		_cams.erase(_cam_key)
+	queue_redraw()
+
+
+func center(z: float) -> void:
+	_zoom = z
+	_cam = size / 2 - Vector2(_size, _size) / 2 * z
+	_keep()
+
+
+func zoom_by(f: float) -> void:
+	_zoom_at(clampf(_zoom * f, _min_zoom(), MAX_ZOOM), size / 2)
+
+
+func _zoom_at(z: float, at: Vector2) -> void:
+	var w := (at - _cam) / _zoom
+	_zoom = z
+	_cam = at - w * z
+	_keep()
+
+
+func _keep() -> void:
+	_cams[_cam_key] = [_cam, _zoom, size]
+	queue_redraw()
+
+
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+			_zoom_at(clampf(_zoom * 1.12, _min_zoom(), MAX_ZOOM), e.position)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+			_zoom_at(clampf(_zoom / 1.12, _min_zoom(), MAX_ZOOM), e.position)
+		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			_pointer(-1 - e.button_index, e.position, e.pressed)
+		accept_event()
+	elif e is InputEventMouseMotion:
+		for k in _ptr.keys():
+			if k < 0:
+				_drag(k, e.position)
+		accept_event()
+	elif e is InputEventScreenTouch:
+		_pointer(e.index, e.position, e.pressed)
+		accept_event()
+	elif e is InputEventScreenDrag:
+		_drag(e.index, e.position)
+		accept_event()
+	elif e is InputEventMagnifyGesture:
+		_zoom_at(clampf(_zoom * e.factor, _min_zoom(), MAX_ZOOM), e.position)
+		accept_event()
+	elif e is InputEventPanGesture:
+		_cam -= e.delta * 8
+		_keep()
+		accept_event()
+
+
+func _pointer(idx: int, p: Vector2, down: bool) -> void:
+	if down:
+		if _ptr.is_empty():
+			_moved = false
+		_ptr[idx] = p
+		_restart()
+	else:
+		var was_single := _ptr.size() == 1
+		_ptr.erase(idx)
+		if was_single and not _moved:
+			_tap(p)
+		_restart()
+
+
+## a finger came or went: the gesture starts again from here
+func _restart() -> void:
+	_start = {"cam": _cam, "zoom": _zoom, "ptr": _ptr.duplicate()}
+
+
+func _drag(idx: int, p: Vector2) -> void:
+	if not _ptr.has(idx):
+		return
+	_ptr[idx] = p
+	var s: Dictionary = _start.ptr
+	if _ptr.size() == 1:
+		var d: Vector2 = p - s[idx]
+		if d.length() > 8:
+			_moved = true
+		if _moved:
+			_cam = _start.cam + d
+			_keep()
+	elif _ptr.size() >= 2:
+		_moved = true
+		var k: Array = _ptr.keys().slice(0, 2)
+		var d0: float = (s[k[0]] as Vector2).distance_to(s[k[1]])
+		var d1: float = (_ptr[k[0]] as Vector2).distance_to(_ptr[k[1]])
+		var m0: Vector2 = (s[k[0]] + s[k[1]]) / 2
+		var m1: Vector2 = (_ptr[k[0]] + _ptr[k[1]]) / 2
+		var z := clampf(_start.zoom * d1 / maxf(d0, 1.0), _min_zoom(), MAX_ZOOM)
+		var w: Vector2 = (m0 - _start.cam) / _start.zoom
+		_zoom = z
+		_cam = m1 - w * z
+		_keep()
+
+
+func _tap(p: Vector2) -> void:
+	var w := (p - _cam) / _zoom
+	var best := ""
+	var bd := pow(NODE / 2 + 10, 2)
+	for n in _nodes:
+		var d: float = (n.pos as Vector2).distance_squared_to(w)
+		if d < bd:
+			bd = d
+			best = n.tech.id
+	picked = best
+	picked_changed.emit(best)
+	queue_redraw()
+
+
+# ---------- drawing ----------
+
+
+func _s(p: Vector2) -> Vector2:
+	return _cam + p * _zoom
+
+
+## where a line from a towards b leaves a circle of radius r around a
+static func _edge(a: Vector2, b: Vector2, r: float) -> Vector2:
+	var d := a.distance_to(b)
+	return a + (b - a) / maxf(d, 1.0) * r
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), SKY)
+	var z := _zoom
+	for st in _stars:
+		draw_circle(_s(st[0]), maxf(0.6, st[1] * z), Color(1, 1, 1, st[2]))
+	# lines: dashed for a second parent, solid for the main one; coloured once learned
+	for n in _nodes:
+		var done: bool = known.has(n.tech.id)
+		var col: Color = BRANCH_COLOR.get(n.tech.branch, UiKit.GOLD) if done else LOCKED_LINE
+		if n.parent2 != null:
+			var a := _edge(n.parent2, n.pos, NODE / 2)
+			var b := _edge(n.pos, n.parent2, NODE / 2)
+			draw_dashed_line(_s(a), _s(b), col, (6.0 if done else 4.0) * z, 10 * z, true, true)
+		var from_r := CORE / 2 if n.root else NODE / 2
+		draw_line(_s(_edge(n.parent, n.pos, from_r)), _s(_edge(n.pos, n.parent, NODE / 2)), col, (8.0 if done else 5.0) * z, true)
+	# the ruler in the centre
+	var c := _s(Vector2(_size, _size) / 2)
+	var cr := CORE / 2 * z
+	draw_circle(c, cr, UiKit.PANEL2)
+	if _portrait != null:
+		_draw_round_texture(_portrait, c, cr - 4 * z)
+	draw_arc(c, cr, 0, TAU, 64, UiKit.GOLD, 4 * z, true)
+	var font := UiKit.font("Commissioner_700Bold")
+	var emoji := UiKit.font("NotoEmoji")
+	for n in _nodes:
+		_draw_node(n, font, emoji)
+
+
+func _draw_node(n: Dictionary, font: Font, emoji: Font) -> void:
+	var t: Dictionary = n.tech
+	var z := _zoom
+	var p := _s(n.pos)
+	var r := NODE / 2 * z
+	if not Rect2(Vector2.ZERO, size).grow(r).has_point(p):
+		return
+	var done: bool = known.has(t.id)
+	var open: bool = available.has(t.id)
+	var col: Color = BRANCH_COLOR.get(t.branch, UiKit.GOLD)
+	var ex = t.get("excludes")
+	var forked: bool = not done and ex != null and known.has(ex)
+	var alpha := 1.0 if done or open else 0.45
+	if t.id == picked:
+		r *= 1.08
+	if open:
+		# a soft gold glow around what can be learned now
+		draw_circle(p, r + 8 * z, Color(UiKit.GOLD, 0.35))
+	draw_circle(p, r, Color(col, alpha) if done else Color(UiKit.PANEL, maxf(alpha, 0.85)))
+	var ring := Color.WHITE if t.id == picked else Color(col, alpha)
+	draw_arc(p, r, 0, TAU, 48, ring, (6.0 if open else 4.0) * z, true)
+	var text_col := Color(UiKit.TEXT, alpha)
+	# icon, name (two lines), cost
+	var icon: String = "⭐" if t.get("unique", false) else BRANCH_ICON.get(t.branch, "•")
+	var fs_icon := int(24 * z)
+	var fs_name := int(14 * z)
+	var w := r * 1.8
+	if fs_name >= 6:
+		draw_string(emoji, p + Vector2(-w / 2, -r * 0.32), icon, HORIZONTAL_ALIGNMENT_CENTER, w, fs_icon, Color(1, 1, 1, alpha))
+		# a long word ("Horsemanship") shrinks until it fits the circle instead of being cut
+		var name := I18n.tech_name(t.id)
+		var longest := 0.0
+		for word in name.split(" "):
+			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name).x)
+		if longest > w * 0.92:
+			fs_name = maxi(6, int(fs_name * w * 0.92 / longest))
+		draw_multiline_string(font, p + Vector2(-w / 2, fs_name * 0.55), name, HORIZONTAL_ALIGNMENT_CENTER, w, fs_name, 2, text_col)
+	if open and int(15 * z) >= 6:
+		draw_string(font, p + Vector2(-w / 2, r * 0.78), "🪙%d" % cost.call(t), HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * z), UiKit.GOLD)
+	if forked:
+		draw_string(emoji, p + Vector2(r * 0.45, -r * 0.6), "🔒", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * z), Color.WHITE)
+	elif ex != null and done:
+		draw_string(font, p + Vector2(r * 0.5, -r * 0.6), "✔", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * z), Color.WHITE)
+
+
+## a texture cut into a circle (a textured polygon)
+func _draw_round_texture(tex: Texture2D, c: Vector2, r: float) -> void:
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var ts := tex.get_size()
+	var side := minf(ts.x, ts.y)
+	var off := (ts - Vector2(side, side)) / 2
+	for i in 48:
+		var a := TAU * i / 48
+		var u := Vector2(cos(a), sin(a))
+		pts.append(c + u * r)
+		uvs.append((off + (u * 0.5 + Vector2(0.5, 0.5)) * side) / ts)
+	draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, tex)
