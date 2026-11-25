@@ -1,10 +1,21 @@
-# Tengri — Godot 4 client (2D)
+# Tengri — Godot 4 client
 
-**The game map is flat 2D, seen from above** (2026-11-25: 3D is on hold until decided otherwise).
-The game screen uses `scripts/map2d.gd` (the map), `scripts/unit2d.gd` (units as tokens),
-`scripts/map_camera.gd` (drag / pinch / wheel), `scripts/map_overlay.gd` and `scripts/tile_ring.gd`.
-The 3D prototype files below (`game_map.gd`, `unit_view.gd`, `camera_rig.gd`, `map_decor.gd`,
-`fx_pool.gd`, `main.gd`) are kept only for later; no screen uses them.
+**The game map looks the same as on the phone** (2026-11-25): diamond tiles seen from an angle, land as
+low blocks, and the phone's own pictures (forests, mountains, animals, buildings by level, towns, unit
+figures with the rulers' faces). 3D is on hold until decided otherwise.
+
+- The pictures are not drawn twice: `scripts/bake` renders the phone's art (`src/components/MapArt.tsx`)
+  and icons (`src/components/icons.ts`) to PNGs in `art/map/baked/` and `art/icons/`. After changing the
+  phone's art: `cd scripts/bake && npm ci && npm run bake`.
+- Pieces in a player's colour are baked twice (colour black / colour white, in one PNG); `MapArt.material()`
+  mixes them with any colour in a shader.
+- `scripts/map2d.gd` (map), `map_art.gd` (the baked pieces), `unit2d.gd` (units), `map_labels.gd` (town
+  names), `map_overlay.gd` / `tile_ring.gd` (moves, targets, selection), `map_camera.gd` (drag / pinch / wheel).
+- The game screen's bars (resource chips, round, population and ranking cards, "Sıran", the action row)
+  follow the phone's `src/app/game.tsx`.
+- `tests/map_shots.tscn`: the map close up (`TENGRI_WIDE=1` for a PC window).
+- The 3D prototype files below (`game_map.gd`, `unit_view.gd`, `camera_rig.gd`, `map_decor.gd`,
+  `fx_pool.gd`, `main.gd`) are kept only for later; no screen uses them.
 
 The 3D version of the game, built with **Godot 4.7 + GDScript** and the **Compatibility** renderer
 (OpenGL ES 3 / WebGL 2), so one code path runs on weak Android phones, Windows and the web.

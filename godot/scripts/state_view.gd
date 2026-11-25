@@ -46,6 +46,8 @@ static func to_map(s: Dictionary, me := "") -> Dictionary:
 			"dim": me != "" and not vis.has(i),
 			"intel": intel.has(i),
 			"links": links.get("%d,%d" % [t.x, t.y], 0),
+			"mine": me != "" and t.get("owner") == me,
+			"hurt": b != null and b.has("hp") and (me == "" or vis.has(i)),
 		})
 	var cities := []
 	for id in s.cities:

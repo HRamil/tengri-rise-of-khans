@@ -12,13 +12,16 @@ static func build(g, c: Vector2i) -> Control:
 	var t: Dictionary = Rules.tile_at(s, c.x, c.y)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	var seen: bool = g.sees(c)
 	var known: bool = g.explored(c)
 	if not known:
 		box.add_child(UiKit.title(I18n.terrain("fog"), 26))
 		box.add_child(UiKit.label(I18n.t("Bu torpağı hələ heç kim görməyib."), 20, UiKit.DIM))
 		return box
 
+	# the unit on it comes first, as on the phone (portrait, name, numbers)
+	var u = Rules.unit_at(s, c.x, c.y) if g.sees(c) else null
+	if u != null:
+		_unit(g, box, u)
 	var city = Rules.city_at(s, c.x, c.y)
 	var head: String
 	if city != null:
@@ -30,7 +33,7 @@ static func build(g, c: Vector2i) -> Control:
 		var res = t.get("resource")
 		if res != null:
 			head += "  ·  " + I18n.t({"fruit": "meyvə", "animal": "heyvan", "fish": "balıq", "gold": "qızıl", "pearl": "mirvari"}.get(res, res))
-	box.add_child(UiKit.title(head, 28))
+	box.add_child(UiKit.title(head, 28 if u == null else 22, UiKit.GOLD if u == null else UiKit.TEXT))
 	if g.spied(c):
 		box.add_child(UiKit.label("👁 " + I18n.t("Bunu casusların vasitəsilə görürsən."), 18, Color("c9a8e0")))
 	var owner = t.get("owner")
@@ -42,11 +45,6 @@ static func build(g, c: Vector2i) -> Control:
 		box.add_child(UiKit.label(I18n.t("Sahibi: {p}", {"p": I18n.player_name(op)}) + rel, 20, Color(op.color).lightened(0.3)))
 	elif t.terrain != "water" and t.terrain != "ocean":
 		box.add_child(UiKit.label(I18n.t("Bu torpaq sənin deyil."), 20, UiKit.DIM))
-
-	# --- the unit on it ---
-	var u = Rules.unit_at(s, c.x, c.y) if seen else null
-	if u != null:
-		_unit(g, box, u)
 
 	# --- the selected unit can strike something here ---
 	var sel = s.units.get(g.selected_id)
@@ -85,11 +83,39 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 	var s: Dictionary = g.plan
 	var p := Rules.player(s, u.owner)
 	var st := Rules.unit_stats(s, u)
-	var name := I18n.unit_name(u.type, p.civId)
-	if u.get("name"):
-		name = "%s (%s)" % [u.name, name]
-	box.add_child(UiKit.label(name, 22, UiKit.TEXT, true))
-	box.add_child(UiKit.label("❤ %d/%d   ⚔ %d   🛡 %d   👣 %d   🎯 %d" % [u.hp, st.hp, st.attack, st.defense, st.move, st.range], 20, UiKit.TURQ))
+	# as on the phone: the ruler's portrait, then "Name · Rank (Player)" and the numbers
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	if u.type == "king":
+		row.add_child(_portrait(p))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	row.add_child(col)
+	var name := I18n.t(String(Data.civs[p.civId].get("title", ""))) if u.type == "king" else I18n.unit_name(u.type, p.civId)
+	if u.type == "king":
+		name = I18n.ruler_name(p) + " · " + name
+	elif u.get("name"):
+		name = "%s · %s" % [u.name, name]
+	var title := RichTextLabel.new()
+	title.bbcode_enabled = true
+	title.fit_content = true
+	title.scroll_active = false
+	title.add_theme_font_override("normal_font", UiKit.font("Alegreya_800ExtraBold"))
+	title.add_theme_font_size_override("normal_font_size", 25)
+	title.add_theme_color_override("default_color", UiKit.GOLD)
+	title.text = "%s [color=#%s](%s)[/color]" % [name, Color(p.color).lightened(0.25).to_html(false), I18n.player_name(p)]
+	col.add_child(title)
+	var state := ""
+	if u.owner == g.ME:
+		state = "  ·  " + (I18n.t("yeni hazırlanıb") if u.fresh else (I18n.t("hərəkət edib") if u.moved else I18n.t("hazırdır")))
+	col.add_child(UiKit.label("❤ %d/%d  ·  ⚔ %d  ·  🛡 %d  ·  👣 %d  ·  🎯 %d%s" % [u.hp, st.hp, st.attack, st.defense, st.move, st.range, state], 19, UiKit.TEXT))
+	if u.type == "king":
+		col.add_child(UiKit.label(I18n.t("{title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.", {"title": I18n.t(String(Data.civs[p.civId].get("title", "")))}), 17, UiKit.DIM))
+	elif u.type == "commander":
+		col.add_child(UiKit.label(I18n.t("Sərkərdə ölsə, geri qayıtmır."), 17, UiKit.DIM))
+	box = col
 	if u.owner != g.ME:
 		var sel = s.units.get(g.selected_id)
 		if sel != null and sel.owner == g.ME and Diplomacy.hostile(s, g.ME, u.owner):
@@ -237,3 +263,19 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 		var cost := Rules.building_cost(me, kind)
 		flow.add_child(UiKit.button("🧱 %s · %s" % [I18n.building_name(kind), UiKit.cost_text(cost)], func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, cost)))
 	_last(box, flow)
+
+
+## The ruler's painted portrait in a round frame of the player's colour (the phone's unit panel)
+static func _portrait(p: Dictionary) -> Control:
+	var pic := MapArt.portrait(p.civId)
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(99, 99)
+	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var col := Color(p.color)
+	c.draw.connect(func():
+		var mid := Vector2(49.5, 49.5)
+		c.draw_circle(mid, 49.5, col)
+		c.draw_circle(mid, 46.0, Color("fdf6e3"))
+		if pic != null:
+			MapArt.disc(c, pic, mid, 46.0, Rect2(0.04, 0.0, 0.92, 0.92)))
+	return c

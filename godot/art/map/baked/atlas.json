@@ -1,0 +1,1368 @@
+{
+"faceSpots": {
+"archer": [
+0,
+-25,
+6
+],
+"bargir": [
+-2,
+-31.5,
+4.92
+],
+"bigShip": null,
+"boat": null,
+"boru": [
+-2,
+-31.5,
+4.92
+],
+"catapult": null,
+"chukonu": [
+0,
+-25,
+6
+],
+"commander": [
+0,
+-25,
+6
+],
+"conquistador": [
+-2,
+-31.5,
+4.92
+],
+"cossack": [
+-2,
+-31.5,
+4.92
+],
+"elephant": [
+-1,
+-38.75,
+4.5
+],
+"ghulam": [
+-2,
+-31.5,
+4.92
+],
+"grenadier": [
+0,
+-25,
+6
+],
+"guard": [
+0,
+-25,
+6
+],
+"horseArcher": [
+-2,
+-31.5,
+4.92
+],
+"immortal": [
+0,
+-25,
+6
+],
+"janissary": [
+0,
+-25,
+6
+],
+"keshik": [
+-2,
+-31.5,
+4.92
+],
+"king": [
+0,
+-25,
+6
+],
+"kipchak": [
+-2,
+-31.5,
+4.92
+],
+"lancer": [
+-2,
+-31.5,
+4.92
+],
+"legionary": [
+0,
+-25,
+6
+],
+"longbowman": [
+0,
+-25,
+6
+],
+"phalanx": [
+0,
+-25,
+6
+],
+"qizilbash": [
+-2,
+-31.5,
+4.92
+],
+"rider": [
+-2,
+-31.5,
+4.92
+],
+"sakaArcher": [
+-2,
+-31.5,
+4.92
+],
+"samurai": [
+0,
+-25,
+6
+],
+"ship": null,
+"spearman": [
+0,
+-25,
+6
+],
+"teppo": [
+0,
+-25,
+6
+],
+"villager": [
+0,
+-25,
+6
+],
+"warrior": [
+0,
+-25,
+6
+]
+},
+"faces": [
+"china",
+"england",
+"europeanHuns",
+"france",
+"gokturk",
+"goldenHorde",
+"greatHuns",
+"macedon",
+"maratha",
+"massagetae",
+"mughal",
+"ottoman",
+"persia",
+"prussia",
+"rome",
+"russia",
+"safavid",
+"seljuk",
+"spain",
+"timurid"
+],
+"pieces": {
+"animal": {
+"h": 29.0,
+"ox": 12.333,
+"oy": 19.0,
+"team": false,
+"w": 20.667
+},
+"b_farm_1": {
+"h": 25.333,
+"ox": 24.667,
+"oy": 12.667,
+"team": false,
+"w": 49.333
+},
+"b_farm_1_grow": {
+"h": 25.333,
+"ox": 24.667,
+"oy": 12.667,
+"team": false,
+"w": 49.333
+},
+"b_farm_2": {
+"h": 30.667,
+"ox": 30.667,
+"oy": 15.333,
+"team": false,
+"w": 60.333
+},
+"b_farm_2_grow": {
+"h": 30.667,
+"ox": 30.667,
+"oy": 15.333,
+"team": false,
+"w": 60.333
+},
+"b_farm_3": {
+"h": 52.333,
+"ox": 34.667,
+"oy": 35.0,
+"team": false,
+"w": 68.333
+},
+"b_farm_3_grow": {
+"h": 52.333,
+"ox": 34.667,
+"oy": 35.0,
+"team": false,
+"w": 68.333
+},
+"b_fishery_1": {
+"h": 18.333,
+"ox": 14.667,
+"oy": 6.667,
+"team": false,
+"w": 30.333
+},
+"b_fishery_2": {
+"h": 20.667,
+"ox": 14.667,
+"oy": 9.0,
+"team": false,
+"w": 30.333
+},
+"b_fishery_3": {
+"h": 24.333,
+"ox": 23.667,
+"oy": 10.0,
+"team": false,
+"w": 40.0
+},
+"b_gatherer_1": {
+"h": 30.333,
+"ox": 7.667,
+"oy": 19.333,
+"team": false,
+"w": 27.333
+},
+"b_gatherer_2": {
+"h": 35.667,
+"ox": 19.0,
+"oy": 24.667,
+"team": false,
+"w": 38.667
+},
+"b_gatherer_3": {
+"h": 37.333,
+"ox": 27.667,
+"oy": 24.667,
+"team": false,
+"w": 50.667
+},
+"b_goldmine_1": {
+"h": 30.333,
+"ox": 8.667,
+"oy": 19.667,
+"team": false,
+"w": 33.333
+},
+"b_goldmine_2": {
+"h": 32.333,
+"ox": 16.667,
+"oy": 19.667,
+"team": false,
+"w": 41.333
+},
+"b_goldmine_3": {
+"h": 47.333,
+"ox": 22.667,
+"oy": 30.333,
+"team": false,
+"w": 49.0
+},
+"b_hunter_1": {
+"h": 37.667,
+"ox": 7.667,
+"oy": 27.333,
+"team": false,
+"w": 31.333
+},
+"b_hunter_2": {
+"h": 37.667,
+"ox": 21.667,
+"oy": 27.333,
+"team": false,
+"w": 45.333
+},
+"b_hunter_3": {
+"h": 47.0,
+"ox": 27.667,
+"oy": 32.667,
+"team": false,
+"w": 53.667
+},
+"b_lumber_1": {
+"h": 33.333,
+"ox": 7.667,
+"oy": 23.0,
+"team": false,
+"w": 31.333
+},
+"b_lumber_2": {
+"h": 37.0,
+"ox": 19.667,
+"oy": 23.0,
+"team": false,
+"w": 43.333
+},
+"b_lumber_3": {
+"h": 40.0,
+"ox": 27.667,
+"oy": 26.0,
+"team": false,
+"w": 53.0
+},
+"b_market_1": {
+"h": 32.333,
+"ox": 22.667,
+"oy": 17.667,
+"team": false,
+"w": 45.333
+},
+"b_market_2": {
+"h": 31.333,
+"ox": 22.667,
+"oy": 17.667,
+"team": false,
+"w": 51.333
+},
+"b_market_3": {
+"h": 57.0,
+"ox": 27.667,
+"oy": 40.333,
+"team": false,
+"w": 60.0
+},
+"b_port_1": {
+"h": 35.333,
+"ox": 22.667,
+"oy": 18.667,
+"team": false,
+"w": 45.333
+},
+"b_quarry_1": {
+"h": 27.0,
+"ox": 7.667,
+"oy": 16.667,
+"team": false,
+"w": 31.333
+},
+"b_quarry_2": {
+"h": 30.0,
+"ox": 20.667,
+"oy": 16.667,
+"team": false,
+"w": 44.333
+},
+"b_quarry_3": {
+"h": 35.0,
+"ox": 23.667,
+"oy": 21.667,
+"team": false,
+"w": 49.0
+},
+"fish": {
+"h": 11.667,
+"ox": 15.0,
+"oy": 0.333,
+"team": false,
+"w": 25.667
+},
+"forest": {
+"h": 34.333,
+"ox": 23.0,
+"oy": 26.0,
+"team": false,
+"w": 44.667
+},
+"forest_lumber": {
+"h": 23.667,
+"ox": 22.0,
+"oy": 20.0,
+"team": false,
+"w": 16.0
+},
+"fruit": {
+"h": 27.333,
+"ox": 16.667,
+"oy": 17.667,
+"team": false,
+"w": 25.333
+},
+"fruit_small": {
+"h": 21.333,
+"ox": 15.667,
+"oy": 11.667,
+"team": false,
+"w": 23.0
+},
+"idle": {
+"h": 35.0,
+"ox": 32.667,
+"oy": 17.667,
+"team": false,
+"w": 65.667
+},
+"mountain": {
+"h": 30.333,
+"ox": 22.667,
+"oy": 18.667,
+"team": false,
+"w": 43.333
+},
+"mountain_gold": {
+"h": 30.333,
+"ox": 22.667,
+"oy": 18.667,
+"team": false,
+"w": 43.333
+},
+"pearl": {
+"h": 15.667,
+"ox": 9.667,
+"oy": 7.333,
+"team": false,
+"w": 23.333
+},
+"town_1": {
+"h": 26.667,
+"ox": 26.667,
+"oy": 15.0,
+"team": true,
+"w": 53.333
+},
+"town_1_cap": {
+"h": 60.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_1_cap_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"town_1_walls": {
+"h": 35.667,
+"ox": 31.333,
+"oy": 16.333,
+"team": true,
+"w": 62.667
+},
+"town_2": {
+"h": 29.667,
+"ox": 26.667,
+"oy": 15.0,
+"team": true,
+"w": 53.333
+},
+"town_2_cap": {
+"h": 63.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_2_cap_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"town_2_walls": {
+"h": 35.667,
+"ox": 31.333,
+"oy": 16.333,
+"team": true,
+"w": 62.667
+},
+"town_3": {
+"h": 63.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_3_cap": {
+"h": 63.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_3_cap_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"town_3_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"town_4": {
+"h": 63.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_4_cap": {
+"h": 63.333,
+"ox": 26.667,
+"oy": 48.667,
+"team": true,
+"w": 53.333
+},
+"town_4_cap_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"town_4_walls": {
+"h": 68.0,
+"ox": 31.333,
+"oy": 48.667,
+"team": true,
+"w": 62.667
+},
+"u_archer_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_archer_b": {
+"h": 27.0,
+"ox": 7.0,
+"oy": 33.667,
+"team": true,
+"w": 19.667
+},
+"u_bargir_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_bargir_b": {
+"h": 48.333,
+"ox": 18.667,
+"oy": 47.0,
+"team": true,
+"w": 42.333
+},
+"u_bigShip_a": {
+"h": 58.0,
+"ox": 20.333,
+"oy": 52.667,
+"team": true,
+"w": 40.667
+},
+"u_bigShip_b": {
+"h": 0.333,
+"ox": 64.0,
+"oy": 96.0,
+"team": true,
+"w": 0.333
+},
+"u_boat_a": {
+"h": 36.0,
+"ox": 13.667,
+"oy": 30.667,
+"team": true,
+"w": 27.333
+},
+"u_boat_b": {
+"h": 0.333,
+"ox": 64.0,
+"oy": 96.0,
+"team": true,
+"w": 0.333
+},
+"u_boru_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_boru_b": {
+"h": 48.333,
+"ox": 18.667,
+"oy": 47.0,
+"team": true,
+"w": 42.333
+},
+"u_catapult_a": {
+"h": 33.333,
+"ox": 13.667,
+"oy": 28.0,
+"team": true,
+"w": 27.333
+},
+"u_catapult_b": {
+"h": 0.333,
+"ox": 64.0,
+"oy": 96.0,
+"team": true,
+"w": 0.333
+},
+"u_chukonu_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_chukonu_b": {
+"h": 28.333,
+"ox": 11.667,
+"oy": 35.0,
+"team": true,
+"w": 24.333
+},
+"u_commander_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_commander_b": {
+"h": 50.333,
+"ox": 6.333,
+"oy": 49.667,
+"team": true,
+"w": 28.667
+},
+"u_conquistador_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_conquistador_b": {
+"h": 48.333,
+"ox": 18.667,
+"oy": 47.0,
+"team": true,
+"w": 42.333
+},
+"u_cossack_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_cossack_b": {
+"h": 41.667,
+"ox": 18.667,
+"oy": 40.333,
+"team": true,
+"w": 42.333
+},
+"u_elephant_a": {
+"h": 49.0,
+"ox": 13.667,
+"oy": 43.667,
+"team": true,
+"w": 27.333
+},
+"u_elephant_b": {
+"h": 55.667,
+"ox": 14.667,
+"oy": 53.0,
+"team": true,
+"w": 38.333
+},
+"u_ghulam_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_ghulam_b": {
+"h": 44.333,
+"ox": 18.667,
+"oy": 43.0,
+"team": true,
+"w": 42.333
+},
+"u_grenadier_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_grenadier_b": {
+"h": 37.333,
+"ox": 6.333,
+"oy": 43.667,
+"team": true,
+"w": 20.0
+},
+"u_guard_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_guard_b": {
+"h": 26.0,
+"ox": 10.667,
+"oy": 32.333,
+"team": true,
+"w": 24.333
+},
+"u_horseArcher_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_horseArcher_b": {
+"h": 43.333,
+"ox": 18.667,
+"oy": 42.0,
+"team": true,
+"w": 42.333
+},
+"u_immortal_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_immortal_b": {
+"h": 27.0,
+"ox": 5.667,
+"oy": 33.667,
+"team": true,
+"w": 18.333
+},
+"u_janissary_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_janissary_b": {
+"h": 36.333,
+"ox": 5.667,
+"oy": 42.667,
+"team": true,
+"w": 19.333
+},
+"u_keshik_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_keshik_b": {
+"h": 44.333,
+"ox": 18.667,
+"oy": 43.0,
+"team": true,
+"w": 42.333
+},
+"u_king_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_king_b": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_afshar": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_akkoyunlu": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_assyria": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_austria": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_ayyubid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_aztec": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_babylon": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_byzantium": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_china": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_egypt": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_eldiguzid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_england": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_europeanHuns": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_france": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_georgia": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_ghaznavid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_gokturk": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_goldenHorde": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_greatHuns": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_hephthalite": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_hittite": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_hungary": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_inca": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_japan": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_karakhanid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_karakoyunlu": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_khazar": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_khwarazm": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_macedon": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_mali": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_mamluk": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_maratha": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_massagetae": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_mongols": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_mughal": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_netherlands": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_ottoman": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_persia": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_poland": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_portugal": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_prussia": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_rome": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_russia": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_safavid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_sassanid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_seljuk": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_spain": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_sweden": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_timurid": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_uyghur": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_king_b_zulu": {
+"h": 50.0,
+"ox": 6.667,
+"oy": 49.333,
+"team": true,
+"w": 32.0
+},
+"u_kipchak_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_kipchak_b": {
+"h": 43.333,
+"ox": 18.667,
+"oy": 42.0,
+"team": true,
+"w": 42.333
+},
+"u_lancer_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_lancer_b": {
+"h": 48.333,
+"ox": 18.667,
+"oy": 47.0,
+"team": true,
+"w": 42.333
+},
+"u_legionary_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_legionary_b": {
+"h": 31.667,
+"ox": 13.333,
+"oy": 37.333,
+"team": true,
+"w": 28.0
+},
+"u_longbowman_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_longbowman_b": {
+"h": 27.0,
+"ox": 7.0,
+"oy": 33.667,
+"team": true,
+"w": 19.667
+},
+"u_phalanx_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_phalanx_b": {
+"h": 44.333,
+"ox": 14.333,
+"oy": 43.667,
+"team": true,
+"w": 25.0
+},
+"u_qizilbash_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_qizilbash_b": {
+"h": 46.0,
+"ox": 18.667,
+"oy": 44.667,
+"team": true,
+"w": 42.333
+},
+"u_rider_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_rider_b": {
+"h": 48.333,
+"ox": 18.667,
+"oy": 47.0,
+"team": true,
+"w": 42.333
+},
+"u_sakaArcher_a": {
+"h": 42.0,
+"ox": 13.667,
+"oy": 36.667,
+"team": true,
+"w": 27.333
+},
+"u_sakaArcher_b": {
+"h": 43.333,
+"ox": 18.667,
+"oy": 42.0,
+"team": true,
+"w": 42.333
+},
+"u_samurai_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_samurai_b": {
+"h": 31.0,
+"ox": 9.667,
+"oy": 40.667,
+"team": true,
+"w": 24.333
+},
+"u_ship_a": {
+"h": 46.0,
+"ox": 15.667,
+"oy": 40.667,
+"team": true,
+"w": 31.333
+},
+"u_ship_b": {
+"h": 0.333,
+"ox": 64.0,
+"oy": 96.0,
+"team": true,
+"w": 0.333
+},
+"u_spearman_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_spearman_b": {
+"h": 44.333,
+"ox": 14.333,
+"oy": 43.667,
+"team": true,
+"w": 25.0
+},
+"u_teppo_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_teppo_b": {
+"h": 27.333,
+"ox": 6.333,
+"oy": 33.667,
+"team": true,
+"w": 20.0
+},
+"u_warrior_a": {
+"h": 36.333,
+"ox": 13.667,
+"oy": 31.0,
+"team": true,
+"w": 27.333
+},
+"u_warrior_b": {
+"h": 27.0,
+"ox": 14.333,
+"oy": 33.667,
+"team": true,
+"w": 29.0
+},
+"village": {
+"h": 39.333,
+"ox": 20.667,
+"oy": 30.667,
+"team": false,
+"w": 41.333
+}
+},
+"scale": 3
+}

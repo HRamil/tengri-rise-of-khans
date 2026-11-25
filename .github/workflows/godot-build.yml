@@ -74,6 +74,7 @@ jobs:
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:3998/api/health && break; sleep 0.5; done
           TENGRI_SERVER=http://127.0.0.1:3998 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/online_shots.tscn
           xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/tutorial_shots.tscn
+          xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/map_shots.tscn
 
       - name: Android SDK and debug key for Godot
         run: |
