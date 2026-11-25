@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -144,7 +145,7 @@ function maxTrainable(
  * Population on the side of the map: villagers + soldiers out of the room
  * the cities give. The room grows as cities level up or villages are taken.
  */
-function PopulationCard({ state }: { state: GameState }) {
+const PopulationCard = memo(function PopulationCard({ state }: { state: GameState }) {
   const ME = useMe();
   const villagersAll = totalVillagers(state, ME);
   const free = freeVillagers(state, ME);
@@ -182,13 +183,13 @@ function PopulationCard({ state }: { state: GameState }) {
       {bar(army, aCap)}
     </View>
   );
-}
+});
 
 /**
  * Polytopia-style scoreboard: everyone's place, score and city count.
  * Rivals you haven't met yet stay anonymous.
  */
-function RankCard({ state, room }: { state: GameState; room: number }) {
+const RankCard = memo(function RankCard({ state, room }: { state: GameState; room: number }) {
   const ME = useMe();
   const [open, setOpen] = useState(false);
   const rows = ranking(state);
@@ -241,7 +242,7 @@ function RankCard({ state, room }: { state: GameState; room: number }) {
       ) : null}
     </Pressable>
   );
-}
+});
 
 /** Placeholder while an online game is loading */
 const EMPTY: GameState = {

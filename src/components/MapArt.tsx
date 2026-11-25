@@ -1299,6 +1299,7 @@ function Person({
   cape,
   face,
   civ,
+  clipId = 'face',
 }: {
   color: string;
   hat: Hat;
@@ -1308,6 +1309,8 @@ function Person({
   civ?: CivId;
   /** the ruler's painted face instead of the drawn one */
   face?: ImageSourcePropType;
+  /** unique clip id when many figures share one SVG */
+  clipId?: string;
 }) {
   return (
     <G>
@@ -1324,12 +1327,12 @@ function Person({
       {face ? (
         <G>
           <Defs>
-            <ClipPath id="face">
+            <ClipPath id={clipId}>
               <Circle cx={0} cy={-25} r={6} />
             </ClipPath>
           </Defs>
           <Circle cx={0} cy={-25} r={6} fill={SKIN_F} />
-          <SvgImage href={face} x={-6} y={-31} width={12} height={12} clipPath="url(#face)" preserveAspectRatio="xMidYMid slice" />
+          <SvgImage href={face} x={-6} y={-31} width={12} height={12} clipPath={`url(#${clipId})`} preserveAspectRatio="xMidYMid slice" />
           <Circle cx={0} cy={-25} r={6} fill="none" stroke="#7a4b2a" strokeOpacity={0.45} strokeWidth={0.6} />
         </G>
       ) : (
@@ -1520,6 +1523,7 @@ export function UnitFigure({
   elite,
   face,
   civ,
+  clipId,
 }: {
   type: Unit['type'] | 'villager';
   color: string;
@@ -1527,9 +1531,10 @@ export function UnitFigure({
   face?: ImageSourcePropType;
   /** whose flag a king carries */
   civ?: CivId;
+  clipId?: string;
 }) {
   const f = FIGURES[type];
-  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} face={face} civ={civ} />;
+  const person = <Person color={color} hat={f.hat} weapon={f.weapon} shield={f.shield} cape={f.cape} face={face} civ={civ} clipId={clipId} />;
   return (
     <G>
       <Ellipse cx={0} cy={0} rx={13} ry={4.5} fill="#000" opacity={0.22} />
