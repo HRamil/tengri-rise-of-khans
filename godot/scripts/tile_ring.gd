@@ -1,13 +1,13 @@
 class_name TileRing
 extends Node2D
-## A gold square around one tile: the selected tile, or (pulsing) the tile the lesson points at.
+## A gold diamond on one tile (as on the phone): the selected tile, or (pulsing) the tile the lesson points at.
 
 var pulse := false
 
 
 func _init(pulsing := false) -> void:
 	pulse = pulsing
-	z_index = 3
+	z_index = 1
 	visible = false
 
 
@@ -18,5 +18,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var h := GameMap2D.T * 0.5
-	draw_rect(Rect2(Vector2(-h, -h), Vector2(h, h) * 2.0), UiKit.GOLD, false, 4.0)
+	var d := GameMap2D.diamond(Vector2.ZERO, 2.0)
+	draw_colored_polygon(d, Color(1.0, 0.835, 0.31, 0.25))
+	d.append(d[0])
+	draw_polyline(d, Color("ffd54f"), 3.0 if not pulse else 4.0, true)
