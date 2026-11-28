@@ -4,7 +4,7 @@ name: Godot build (Android APK/AAB, Windows, Web)
 # ("Run workflow" in the Actions tab). The files are under the run's "Artifacts".
 # - tengri-android-apk: debug build (net.ocaq.tengri.godot), installs next to the Play Store app.
 # - tengri-android-aab: Play Store release bundle (built automatically when ANDROID_KEYSTORE_BASE64,
-#   ANDROID_KEYSTORE_USER and ANDROID_KEYSTORE_PASS secrets are set in GitHub repo Settings -> Secrets).
+#   ANDROID_KEYSTORE_USER, ANDROID_KEYSTORE_PASS and ANDROID_KEY_PASS secrets are set).
 #
 # Windows: on main the build is also published on the godot-dist branch — the installer
 # (Tengri-Setup.exe), the game pack of this build and version.json. `bash server/deploy.sh`
@@ -153,6 +153,7 @@ jobs:
           # Install Godot Android Gradle build template on the fly
           mkdir -p godot/android/build
           unzip -qo ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d godot/android/build
+          echo "${GODOT_VERSION}.stable" > godot/android/.build_version
           touch godot/android/build/.gdignore
           # Inject release keystore settings into Android AAB preset
           python3 - <<'PY'
