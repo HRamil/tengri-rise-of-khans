@@ -12,13 +12,16 @@ const PAD := 60.0
 const BRANCH_GAP := 1
 const MAX_ZOOM := 2.5
 const SKY := Color("0b0f26")
-const LOCKED_LINE := Color("3a4170")
+const LOCKED_LINE := Color("4c5691")
 
 const BRANCH_COLOR := {
-	"economy": Color("c9a227"), "riding": Color("b5651d"), "forest": Color("2e7d32"),
-	"mining": Color("7f8c8d"), "navy": Color("1e88e5"), "state": Color("8e44ad"),
+	"economy": Color("e0b83a"), "riding": Color("d47b2a"), "forest": Color("3ea846"),
+	"mining": Color("9aa8ab"), "navy": Color("2fa0f5"), "state": Color("b05cd6"),
 }
-const BRANCH_ICON := {"economy": "🌾", "riding": "🐎", "forest": "🌲", "mining": "⛏", "navy": "⚓", "state": "👑"}
+const BRANCH_ICON_NAME := {
+	"economy": "wheat", "riding": "horse", "forest": "tree",
+	"mining": "pickaxe", "navy": "anchor", "state": "crown",
+}
 
 ## the camera survives the screen being rebuilt after an order (keyed by state)
 static var _cams := {}
@@ -313,12 +316,11 @@ func _draw() -> void:
 		_draw_round_texture(_portrait, c, cr - 4 * z)
 	draw_arc(c, cr, 0, TAU, 64, UiKit.GOLD, 4 * z, true)
 	var font := UiKit.font("Commissioner_700Bold")
-	var emoji := UiKit.font("NotoEmoji")
 	for n in _nodes:
-		_draw_node(n, font, emoji)
+		_draw_node(n, font)
 
 
-func _draw_node(n: Dictionary, font: Font, emoji: Font) -> void:
+func _draw_node(n: Dictionary, font: Font) -> void:
 	var t: Dictionary = n.tech
 	var z := _zoom
 	var p := _s(n.pos)
@@ -330,23 +332,28 @@ func _draw_node(n: Dictionary, font: Font, emoji: Font) -> void:
 	var col: Color = BRANCH_COLOR.get(t.branch, UiKit.GOLD)
 	var ex = t.get("excludes")
 	var forked: bool = not done and ex != null and known.has(ex)
-	var alpha := 1.0 if done or open else 0.45
+	# Bright, crisp readability even on locked nodes (no muddy 0.45 fade)
+	var ring_alpha := 1.0 if done or open else 0.78
+	var icon_alpha := 1.0 if done or open else 0.86
+	var text_alpha := 1.0 if done or open else 0.84
 	if t.id == picked:
 		r *= 1.08
 	if open:
-		# a soft gold glow around what can be learned now
-		draw_circle(p, r + 8 * z, Color(UiKit.GOLD, 0.35))
-	draw_circle(p, r, Color(col, alpha) if done else Color(UiKit.PANEL, maxf(alpha, 0.85)))
-	var ring := Color.WHITE if t.id == picked else Color(col, alpha)
+		# a warm gold glow around what can be learned now
+		draw_circle(p, r + 9 * z, Color(UiKit.GOLD, 0.42))
+	draw_circle(p, r, col if done else Color(UiKit.PANEL2 if open else UiKit.PANEL, 0.96))
+	var ring := Color.WHITE if t.id == picked else Color(col, ring_alpha)
 	draw_arc(p, r, 0, TAU, 48, ring, (6.0 if open else 4.0) * z, true)
-	var text_col := Color(UiKit.TEXT, alpha)
-	# icon, name (two lines), cost
-	var icon: String = "⭐" if t.get("unique", false) else BRANCH_ICON.get(t.branch, "•")
-	var fs_icon := int(24 * z)
+	var text_col := Color(UiKit.TEXT, text_alpha)
+	# Full-color custom PNG icon instead of dull monochrome NotoEmoji
+	var icon_name: String = "star" if t.get("unique", false) else BRANCH_ICON_NAME.get(t.branch, "star")
+	var icon_tex := MapArt.icon(icon_name)
 	var fs_name := int(14 * z)
 	var w := r * 1.8
+	if icon_tex != null and r >= 16.0:
+		var isz := r * 0.62
+		draw_texture_rect(icon_tex, Rect2(p + Vector2(-isz * 0.5, -r * 0.74), Vector2(isz, isz)), false, Color(1, 1, 1, icon_alpha))
 	if fs_name >= 6:
-		draw_string(emoji, p + Vector2(-w / 2, -r * 0.32), icon, HORIZONTAL_ALIGNMENT_CENTER, w, fs_icon, Color(1, 1, 1, alpha))
 		# a long word ("Horsemanship") shrinks until it fits the circle instead of being cut
 		var name := I18n.tech_name(t.id)
 		var longest := 0.0
@@ -354,13 +361,27 @@ func _draw_node(n: Dictionary, font: Font, emoji: Font) -> void:
 			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name).x)
 		if longest > w * 0.92:
 			fs_name = maxi(6, int(fs_name * w * 0.92 / longest))
-		draw_multiline_string(font, p + Vector2(-w / 2, fs_name * 0.55), name, HORIZONTAL_ALIGNMENT_CENTER, w, fs_name, 2, text_col)
+		draw_multiline_string(font, p + Vector2(-w / 2, fs_name * 0.65), name, HORIZONTAL_ALIGNMENT_CENTER, w, fs_name, 2, text_col)
 	if open and int(15 * z) >= 6:
-		draw_string(font, p + Vector2(-w / 2, r * 0.78), "🪙%d" % cost.call(t), HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * z), UiKit.GOLD)
+		var ctext := str(cost.call(t))
+		var gold_tex := MapArt.icon("gold")
+		var cfs := int(15 * z)
+		var csz := 16.0 * z
+		var tw := font.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
+		var start_x := p.x - (csz + 3.0 * z + tw) * 0.5
+		if gold_tex != null:
+			draw_texture_rect(gold_tex, Rect2(Vector2(start_x, p.y + r * 0.54), Vector2(csz, csz)), false)
+		draw_string(font, Vector2(start_x + csz + 3.0 * z, p.y + r * 0.80), ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, UiKit.GOLD)
 	if forked:
-		draw_string(emoji, p + Vector2(r * 0.45, -r * 0.6), "🔒", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * z), Color.WHITE)
+		var ltex := MapArt.icon("lock")
+		if ltex != null:
+			var bsz := 20.0 * z
+			draw_texture_rect(ltex, Rect2(p + Vector2(r * 0.42, -r * 0.85), Vector2(bsz, bsz)), false)
 	elif ex != null and done:
-		draw_string(font, p + Vector2(r * 0.5, -r * 0.6), "✔", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * z), Color.WHITE)
+		var otex := MapArt.icon("ok")
+		if otex != null:
+			var bsz := 20.0 * z
+			draw_texture_rect(otex, Rect2(p + Vector2(r * 0.42, -r * 0.85), Vector2(bsz, bsz)), false)
 
 
 ## a texture cut into a circle (a textured polygon)
