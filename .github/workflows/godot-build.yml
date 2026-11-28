@@ -116,12 +116,17 @@ jobs:
           ls -la build/godot build/godot/*
 
       - name: Export Android AAB (Google Play release)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        id: aab
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 secret not set — skipping AAB export."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           echo "$KEYSTORE_B64" | base64 -d > ~/release.keystore
           # Install Godot Android Gradle build template on the fly
@@ -143,13 +148,14 @@ jobs:
           PY
           $GODOT --headless --path godot --export-release "Android AAB" ../build/godot/tengri.aab
           ls -lh build/godot/tengri.aab
+          echo "built=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: tengri-android-apk
           path: build/godot/tengri.apk
       - uses: actions/upload-artifact@v4
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: steps.aab.outputs.built == 'true'
         with:
           name: tengri-android-aab
           path: build/godot/tengri.aab
