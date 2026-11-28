@@ -536,6 +536,7 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   if (t.terrain === 'water' && unlocked.has('port') && neighbors(s, t.x, t.y).some((n) => isLand(n) && n.owner === p.id)) out.push('port');
   // one market per city, on open land
   if (t.terrain === 'field' && !t.resource && unlocked.has('market') && t.ownerCity && !cityHasMarket(s, t.ownerCity)) out.push('market');
+  if (t.terrain === 'field' && !t.resource && t.ownerCity && cityBarracksLevel(s, t.ownerCity) === 0) out.push('barracks');
   return out;
 }
 
