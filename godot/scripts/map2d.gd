@@ -369,5 +369,3 @@ func _cloud(p: Vector2) -> void:
 	draw_circle(p + Vector2(-14, -2), 10.0, Color("fbfaf6"))
 	draw_circle(p + Vector2(2, -8), 13.0, Color("ffffff"))
 	draw_circle(p + Vector2(16, -1), 9.0, Color("f8f6f0"))
-
-	
