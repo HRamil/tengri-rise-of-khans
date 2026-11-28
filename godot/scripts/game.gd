@@ -928,7 +928,7 @@ func _hud() -> void:
 	tb.border_color = UiKit.LINE
 	tb.border_width_bottom = 1
 	tb.content_margin_left = 13
-	tb.content_margin_right = 13
+	tb.content_margin_right = 128 if Layout.is_pc() else 13
 	tb.content_margin_top = 8
 	tb.content_margin_bottom = 10
 	top.add_theme_stylebox_override("panel", tb)

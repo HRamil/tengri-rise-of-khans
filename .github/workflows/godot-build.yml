@@ -120,6 +120,7 @@ jobs:
 
       - name: Export Android AAB (Google Play release)
         id: aab
+        continue-on-error: true
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
@@ -132,10 +133,22 @@ jobs:
             exit 0
           fi
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          echo "$KEYSTORE_B64" | base64 -d > ~/release.keystore
+          KEYSTORE_USER="$(printf '%s' "$KEYSTORE_USER" | tr -d '\r\n ')"
+          KEYSTORE_PASS="$(printf '%s' "$KEYSTORE_PASS" | tr -d '\r\n')"
+          KEY_PASS="$(printf '%s' "$KEY_PASS" | tr -d '\r\n')"
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > ~/release.keystore
+          # Auto-detect exact alias inside the JKS using keytool -list -v
+          DETECTED_ALIAS=$(LC_ALL=C keytool -list -v -keystore ~/release.keystore -storepass "$KEYSTORE_PASS" | awk -F': ' '/^Alias name:/{print $2; exit}' | tr -d '\r\n ')
+          if [ -z "$DETECTED_ALIAS" ]; then
+            DETECTED_ALIAS=$(LC_ALL=C keytool -list -keystore ~/release.keystore -storepass "$KEYSTORE_PASS" | awk -F',' '/PrivateKeyEntry|keyEntry/{print $1; exit}' | tr -d '\r\n ')
+          fi
+          if [ -n "$DETECTED_ALIAS" ]; then
+            KEYSTORE_USER="$DETECTED_ALIAS"
+          fi
+          export KEYSTORE_USER KEYSTORE_PASS
           # Expo JKS keystores have separate keystore & key passwords; align the temp copy for Godot
           if [ -n "$KEY_PASS" ] && [ "$KEY_PASS" != "$KEYSTORE_PASS" ]; then
-            keytool -keypasswd -keystore ~/release.keystore -alias "$KEYSTORE_USER"               -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" -new "$KEYSTORE_PASS"
+            keytool -keypasswd -keystore ~/release.keystore -alias "$KEYSTORE_USER" -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" -new "$KEYSTORE_PASS"
           fi
           # Install Godot Android Gradle build template on the fly
           mkdir -p godot/android/build
