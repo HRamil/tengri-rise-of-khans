@@ -1,12 +1,14 @@
-name: Godot build (Android APK, Windows, Web)
+name: Godot build (Android APK/AAB, Windows, Web)
 
 # Runs on every push that touches the Godot client or the shared tables, and by hand
 # ("Run workflow" in the Actions tab). The files are under the run's "Artifacts".
-# The APK is a debug build (net.ocaq.tengri.godot): it installs next to the Play Store app.
+# - tengri-android-apk: debug build (net.ocaq.tengri.godot), installs next to the Play Store app.
+# - tengri-android-aab: Play Store release bundle (built automatically when ANDROID_KEYSTORE_BASE64,
+#   ANDROID_KEYSTORE_USER and ANDROID_KEYSTORE_PASS secrets are set in GitHub repo Settings -> Secrets).
 #
 # Windows: on main the build is also published on the godot-dist branch — the installer
 # (Tengri-Setup.exe), the game pack of this build and version.json. `bash server/deploy.sh`
-# puts them on the server (/desktop/godot/…); installed games download the new pack and
+# puts them on the server (/desktop/godot/...); installed games download the new pack and
 # offer "Yenidən başlat" (scripts/boot.gd). When the build's "base" changes (engine version,
 # project.godot or the global classes) a pack is not enough: the game offers the installer.
 on:
@@ -94,13 +96,15 @@ jobs:
 
       - name: Stamp the build (number and base)
         run: |
-          # base: what a pack cannot change — the engine, project.godot (autoloads, settings), the global classes
+          # base: what a pack cannot change - the engine, project.godot (autoloads, settings), the global classes
           BASE=$( { echo "$GODOT_VERSION"; cat godot/project.godot; grep -rH --include='*.gd' '^class_name ' godot | sort; } | sha256sum | cut -c1-16)
           echo "{\"build\": ${{ github.run_number }}, \"base\": \"$BASE\", \"commit\": \"${GITHUB_SHA::7}\"}" > godot/build.json
           cat godot/build.json
-          sed -i "s/^application\/file_version=.*/application\/file_version=\"1.0.${{ github.run_number }}.0\"/; s/^application\/product_version=.*/application\/product_version=\"1.0.${{ github.run_number }}.0\"/" godot/export_presets.cfg
+          N=${{ github.run_number }}
+          sed -i "s/^application\/file_version=.*/application\/file_version=\"1.0.${N}.0\"/; s/^application\/product_version=.*/application\/product_version=\"1.0.${N}.0\"/" godot/export_presets.cfg
+          sed -i "s/^version\/code=.*/version\/code=${N}/; s/^version\/name=.*/version\/name=\"1.0.${N}\"/" godot/export_presets.cfg
 
-      - name: Export
+      - name: Export APK, Windows, Web
         run: |
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           N=${{ github.run_number }}
@@ -111,10 +115,44 @@ jobs:
           $GODOT --headless --path godot --export-release "Web" ../build/godot/web/index.html
           ls -la build/godot build/godot/*
 
+      - name: Export Android AAB (Google Play release)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          echo "$KEYSTORE_B64" | base64 -d > ~/release.keystore
+          # Install Godot Android Gradle build template on the fly
+          mkdir -p godot/android/build
+          unzip -qo ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d godot/android/build
+          touch godot/android/build/.gdignore
+          # Inject release keystore settings into Android AAB preset
+          python3 - <<'PY'
+          import os, re
+          p = "godot/export_presets.cfg"
+          s = open(p, "r", encoding="utf-8").read()
+          ks = os.path.expanduser("~/release.keystore")
+          u = os.environ["KEYSTORE_USER"].replace('"', '\\"')
+          pw = os.environ["KEYSTORE_PASS"].replace('"', '\\"')
+          s = re.sub(r'^keystore/release=.*', f'keystore/release="{ks}"', s, flags=re.M)
+          s = re.sub(r'^keystore/release_user=.*', f'keystore/release_user="{u}"', s, flags=re.M)
+          s = re.sub(r'^keystore/release_password=.*', f'keystore/release_password="{pw}"', s, flags=re.M)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          $GODOT --headless --path godot --export-release "Android AAB" ../build/godot/tengri.aab
+          ls -lh build/godot/tengri.aab
+
       - uses: actions/upload-artifact@v4
         with:
           name: tengri-android-apk
           path: build/godot/tengri.apk
+      - uses: actions/upload-artifact@v4
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        with:
+          name: tengri-android-aab
+          path: build/godot/tengri.aab
       - uses: actions/upload-artifact@v4
         with:
           name: tengri-windows
