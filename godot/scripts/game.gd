@@ -616,7 +616,7 @@ func _show_cover(then := Callable()) -> void:
 	var f := Home._flag(p.civId, 160)
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(f)
-	for l in [UiKit.title(I18n.player_name(p), 40, Color(p.color).lightened(0.3)), UiKit.label("%s · %s" % [I18n.civ_short(p.civId), I18n.ruler_name(p)], 24, UiKit.MUTED)]:
+	for l in [UiKit.title(I18n.player_name(p), 40, Color(p.color).lightened(0.3)), UiKit.label("%s · %s" % [I18n.civ_short(p.civId), I18n.ruler_name(p)], 24, UiKit.DIM)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	v.add_child(UiKit.button(I18n.t("Hazıram"), func():
