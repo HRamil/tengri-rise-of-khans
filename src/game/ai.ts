@@ -131,6 +131,13 @@ export function planAI(state: GameState, pid: string): Order[] {
     }
   }
 
+  // 1b. one barracks per city so AI can train an army
+  if (canAfford(p.resources, buildingCost(p, 'barracks')))
+    for (const c of citiesOf(s, pid)) {
+      const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('barracks'));
+      if (spot && tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'barracks' })) break;
+    }
+
   // 2. one market per city once it is known (trade and caravans)
   if (canAfford(p.resources, buildingCost(p, 'market')))
     for (const c of citiesOf(s, pid)) {
@@ -197,6 +204,13 @@ export function planAI(state: GameState, pid: string): Order[] {
     const cost = upgradeCost(p, t);
     if (cost && canAfford(p.resources, cost)) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
   }
+  // 2c. barracks: raise them when smithing / armor are ready
+  for (const t of s.tiles) {
+    if (t.owner !== pid || t.building?.type !== 'barracks' || upgradeBlocker(p, t)) continue;
+    const cost = upgradeCost(p, t);
+    if (cost && canAfford(p.resources, cost)) tryOrder({ kind: 'upgrade', x: t.x, y: t.y });
+  }
+
   // 2d. ports: raise them once the sea techs allow (more ship places, bigger ships)
   for (const t of s.tiles) {
     if (t.owner !== pid || t.building?.type !== 'port' || upgradeBlocker(p, t)) continue;
@@ -355,7 +369,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   // early on, cheap and fast units grab villages; later the elite units fight
   const expanding = citiesOf(s, pid).length < 4 && Object.values(s.cities).some((c) => c.owner === null && p.explored[c.y * s.width + c.x]);
   const pref: UnitType[] = expanding
-    ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman']
+    ? ['bargir', 'kipchak', 'keshik', 'cossack', 'sakaArcher', 'rider', 'horseArcher', 'warrior', 'archer', 'spearman', 'militia']
     : ['samurai', 'teppo', 'grenadier', 'conquistador', 'keshik', 'cossack', 'longbowman', 'chukonu', 'legionary', 'guard', 'phalanx', 'immortal', 'sakaArcher', 'boru', 'ghulam', 'elephant', 'kipchak', 'qizilbash', 'janissary', 'lancer', 'horseArcher', 'rider', 'archer', 'catapult', 'spearman', 'warrior'];
   const fleetRoom = unitsOf(s, pid).filter((u) => isNaval(u.type)).reduce((a, u) => a + cargoRoom(u), 0);
   for (const c of citiesOf(s, pid)) {

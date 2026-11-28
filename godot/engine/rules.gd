@@ -101,6 +101,12 @@ static func upgrade_cost(p: Dictionary, t: Dictionary):
 		if lvl == 1 and p.civId == "england" and c.get("wood", 0):
 			c.wood -= 1
 		return cheaper(p, c)
+	if b != null and b.type == "barracks":
+		var blvl: int = b.get("level", 1)
+		if blvl >= max_level():
+			return null
+		var bc: Dictionary = Data.buildings.barracksUpgradeCost[blvl - 1].duplicate()
+		return cheaper(p, bc)
 	if b == null or not is_workplace(b.type):
 		return null
 	var lvl2: int = b.get("level", 1)
@@ -120,12 +126,12 @@ static func upgrade_cost(p: Dictionary, t: Dictionary):
 static func upgrade_blocker_info(p: Dictionary, t: Dictionary):
 	Data.ensure()
 	var b = t.get("building")
-	if b == null or not (is_workplace(b.type) or b.type == "port") or t.get("owner") != p.id:
+	if b == null or not (is_workplace(b.type) or b.type == "port" or b.type == "barracks") or t.get("owner") != p.id:
 		return {"text": "Burada yüksəldiləcək bina yoxdur"}
 	var lvl: int = b.get("level", 1)
 	if lvl >= max_level():
 		return {"text": "Bina ən yüksək səviyyədədir"}
-	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else Data.buildings.levelTech[b.type][lvl - 1]
+	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else (Data.buildings.barracksLevelTech[lvl - 1] if b.type == "barracks" else Data.buildings.levelTech[b.type][lvl - 1])
 	if not Data.has_tech(p.techs, p.civId, tech):
 		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + tech}}
 	return null
@@ -463,7 +469,8 @@ static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
 
 static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> Array:
 	Data.ensure()
-	var list := ["warrior"]
+	var b_lvl := city_barracks_level(s, city.id)
+	var list := ["militia"] if b_lvl == 0 else ["warrior"]
 	for id in p.techs:
 		var tech = Data.all_techs.get(id)
 		if tech == null:
@@ -476,14 +483,46 @@ static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> A
 	for ut in list:
 		if banned.has(ut):
 			continue
-		if is_naval(ut) and free_port(s, city, int(Data.units.shipPortLevel.get(ut, 1))) == null:
+		if is_naval(ut):
+			if free_port(s, city, int(Data.units.shipPortLevel.get(ut, 1))) != null:
+				out.append(ut)
 			continue
-		out.append(ut)
+		if b_lvl == 0:
+			if ut == "militia":
+				out.append(ut)
+		elif ut != "militia" and unit_barracks_level(ut) <= b_lvl:
+			out.append(ut)
 	return out
 
 
 static func is_workplace(type: String) -> bool:
-	return type != "road" and type != "walls" and type != "port" and type != "market"
+	return type != "road" and type != "walls" and type != "port" and type != "market" and type != "barracks"
+
+
+static func city_barracks_level(s: Dictionary, city_id: String) -> int:
+	var lvl := 0
+	for t in s.tiles:
+		var b = t.get("building")
+		if t.get("ownerCity") == city_id and b != null and b.type == "barracks":
+			lvl = maxi(lvl, clampi(int(b.get("level", 1)), 1, max_level()))
+	return lvl
+
+
+static func unit_barracks_level(ut: String) -> int:
+	Data.ensure()
+	var m: Dictionary = Data.units.get("barracksUnitLevel", {})
+	if m.has(ut):
+		return int(m[ut])
+	return 2
+
+
+static func army_cap(s: Dictionary, pid: String) -> int:
+	var bonus := 0
+	for t in s.tiles:
+		var b = t.get("building")
+		if t.get("owner") == pid and b != null and b.type == "barracks" and int(b.get("level", 1)) >= max_level():
+			bonus += 1
+	return villager_cap(s, pid) + bonus
 
 
 static func building_max_hp(b: Dictionary) -> int:
@@ -583,6 +622,8 @@ static func buildable_here(s: Dictionary, p: Dictionary, t: Dictionary) -> Array
 				break
 	if t.terrain == "field" and res == null and unlocked.has("market") and t.get("ownerCity") and not city_has_market(s, t.ownerCity):
 		out.append("market")
+	if t.terrain == "field" and res == null and t.get("ownerCity") and city_barracks_level(s, t.ownerCity) == 0:
+		out.append("barracks")
 	return out
 
 
@@ -624,7 +665,7 @@ static func can_train_villager(s: Dictionary, pid: String) -> bool:
 
 
 static func can_train_soldier(s: Dictionary, pid: String) -> bool:
-	return army_count(s, pid) < villager_cap(s, pid)
+	return army_count(s, pid) < army_cap(s, pid)
 
 
 static func navy_cap(s: Dictionary, pid: String) -> int:

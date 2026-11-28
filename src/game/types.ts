@@ -17,7 +17,8 @@ export type BuildingType =
   | 'port' // liman — gəmilər burada hazırlanır
   | 'road' // yol
   | 'walls' // divar (şəhər xanasında)
-  | 'market'; // bazar — resurs mübadiləsi, yolla bağlı bazarlar arasında karvan qızılı
+  | 'market'
+  | 'barracks'; // bazar — resurs mübadiləsi, yolla bağlı bazarlar arasında karvan qızılı
 
 export interface Building {
   type: BuildingType;
@@ -63,6 +64,7 @@ export interface City {
 }
 
 export type UnitType =
+  | 'militia'
   | 'warrior' // piyada
   | 'spearman' // nizəçi
   | 'archer' // oxçu

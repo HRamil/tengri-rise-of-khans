@@ -194,7 +194,7 @@ static func new_game(opts: Dictionary, pick = null) -> Dictionary:
 			"color": civ.color,
 			"isAI": po.isAI,
 			"resources": {"food": 6, "wood": 4, "stone": 2, "gold": 4},
-			"techs": [civ.startTech],
+			"techs": Data.starting_techs(po.civId),
 			"rebellion": 0,
 			"alive": true,
 			"commandersUsed": 0,

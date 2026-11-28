@@ -10,7 +10,7 @@ const FORK_PICK := {
 	"maneuver": ["granary", "camp", "armor", "harbourTrade", "madrasa"],
 	"naval": ["trade", "stirrup", "armor", "cannonShips", "divan"],
 }
-const PREF_EXPAND := ["bargir", "kipchak", "keshik", "cossack", "sakaArcher", "rider", "horseArcher", "warrior", "archer", "spearman"]
+const PREF_EXPAND := ["bargir", "kipchak", "keshik", "cossack", "sakaArcher", "rider", "horseArcher", "warrior", "archer", "spearman", "militia"]
 const PREF_LATE := ["samurai", "teppo", "grenadier", "conquistador", "keshik", "cossack", "longbowman", "chukonu", "legionary", "guard", "phalanx", "immortal", "sakaArcher", "boru", "ghulam", "elephant", "kipchak", "qizilbash", "janissary", "lancer", "horseArcher", "rider", "archer", "catapult", "spearman", "warrior"]
 const RES := ["food", "wood", "stone", "gold"]
 
@@ -107,6 +107,17 @@ static func plan(state: Dictionary, pid: String) -> Array:
 			if not lazy.call():
 				try_order.call({"kind": "research", "techId": t.id})
 			break
+
+	# 1b. one barracks per city
+	if Rules.can_afford(p.resources, Rules.building_cost(p, "barracks")):
+		for c in Rules.cities_of(s, pid):
+			var spot = null
+			for t in s.tiles:
+				if t.get("ownerCity") == c.id and Rules.buildable_here(s, p, t).has("barracks"):
+					spot = t
+					break
+			if spot != null and try_order.call({"kind": "build", "x": spot.x, "y": spot.y, "building": "barracks"}):
+				break
 
 	# 2. one market per city
 	if Rules.can_afford(p.resources, Rules.building_cost(p, "market")):
@@ -216,6 +227,15 @@ static func plan(state: Dictionary, pid: String) -> Array:
 		var cost = Rules.upgrade_cost(p, t)
 		if cost != null and Rules.can_afford(p.resources, cost):
 			try_order.call({"kind": "upgrade", "x": t.x, "y": t.y})
+	# 2c. barracks upgrade
+	for t in s.tiles:
+		var b = t.get("building")
+		if t.get("owner") != pid or b == null or b.type != "barracks" or Rules.upgrade_blocker(p, t) != null:
+			continue
+		var cost = Rules.upgrade_cost(p, t)
+		if cost != null and Rules.can_afford(p.resources, cost):
+			try_order.call({"kind": "upgrade", "x": t.x, "y": t.y})
+
 	# 2d. ports
 	for t in s.tiles:
 		var b = t.get("building")

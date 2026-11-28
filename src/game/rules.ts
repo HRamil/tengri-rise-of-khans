@@ -117,7 +117,7 @@ export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined 
  */
 export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?: Record<string, string> } | undefined {
   const b = t.building;
-  if (!b || !(isWorkplace(b.type) || b.type === 'port') || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
+  if (!b || !(isWorkplace(b.type) || b.type === 'port' || b.type === 'barracks') || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
   const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
@@ -404,22 +404,48 @@ export function unitMaxHp(s: GameState, u: Unit): number {
 
 /** Unit types this player may train now */
 export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] {
-  const list: UnitType[] = ['warrior'];
+  const bLvl = cityBarracksLevel(s, city.id);
+  const list: UnitType[] = bLvl === 0 ? ['militia'] : ['warrior'];
   for (const id of p.techs) {
-    const tech = ALL_TECHS[id];
-    tech?.unlocksUnits?.forEach((ut) => {
+    for (const ut of ALL_TECHS[id]?.unlocksUnits ?? []) {
       if (!list.includes(ut)) list.push(ut);
-    });
+    }
   }
-  // Əhəmənilər field the Immortals instead of horse archers
   const banned: UnitType[] = p.civId === 'persia' ? ['horseArcher'] : [];
-  // ships are launched from a port in the city's land, big ones only from a big enough port
-  return list.filter((ut) => !banned.includes(ut) && (isNaval(ut) ? !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1) : true));
+  return list.filter((ut) => {
+    if (banned.includes(ut)) return false;
+    if (isNaval(ut)) return !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1);
+    if (bLvl === 0) return ut === 'militia';
+    return ut !== 'militia' && unitBarracksLevel(ut) <= bLvl;
+  });
 }
 
 /** Buildings that need a villager to produce (roads, walls and ports don't) */
 export function isWorkplace(type: BuildingType): boolean {
-  return type !== 'road' && type !== 'walls' && type !== 'port' && type !== 'market';
+  return type !== 'road' && type !== 'walls' && type !== 'port' && type !== 'market' && type !== 'barracks';
+}
+
+export function cityBarracksLevel(s: GameState, cityId: string): number {
+  let lvl = 0;
+  for (const t of s.tiles) {
+    if (t.ownerCity === cityId && t.building?.type === 'barracks') {
+      lvl = Math.max(lvl, Math.min(MAX_BUILDING_LEVEL, t.building.level ?? 1));
+    }
+  }
+  return lvl;
+}
+
+export function unitBarracksLevel(ut: UnitType): number {
+  const map = (unitsJson as { barracksUnitLevel?: Record<string, number> }).barracksUnitLevel ?? {};
+  return ut in map ? map[ut] : 2;
+}
+
+export function armyCap(s: GameState, pid: string): number {
+  let bonus = 0;
+  for (const t of s.tiles) {
+    if (t.owner === pid && t.building?.type === 'barracks' && (t.building.level ?? 1) >= MAX_BUILDING_LEVEL) bonus++;
+  }
+  return villagerCap(s, pid) + bonus;
 }
 
 // ---------- raids: burning fields and killing villagers ----------

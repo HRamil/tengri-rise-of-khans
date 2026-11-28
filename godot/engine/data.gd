@@ -90,11 +90,45 @@ static func has_tech(techs_list: Array, civ_id: String, common_id: String) -> bo
 	return techs_list.has(civ_tech_id(civ_id, common_id)) or techs_list.has(common_id)
 
 
+static func starting_techs(civ_id: String) -> Array:
+	ensure()
+	var c: Dictionary = civs[civ_id]
+	var start_id := civ_tech_id(civ_id, c.startTech)
+	var out: Array = [start_id]
+	var start_units := {}
+	var st = all_techs.get(start_id)
+	if st != null:
+		for u in st.get("unlocksUnits", []):
+			start_units[u] = true
+	if start_id != c.startTech:
+		var raw_st = all_techs.get(c.startTech)
+		if raw_st != null:
+			for u in raw_st.get("unlocksUnits", []):
+				start_units[u] = true
+	if start_units.is_empty():
+		return out
+	for t in tree_for(civ_id):
+		if t.get("unique", false):
+			continue
+		var uu: Array = t.get("unlocksUnits", [])
+		var ub: Array = t.get("unlocksBuildings", [])
+		if uu.is_empty() or not ub.is_empty():
+			continue
+		var all_known := true
+		for u in uu:
+			if not start_units.has(u):
+				all_known = false
+				break
+		if all_known and not out.has(t.id):
+			out.append(t.id)
+	return out
+
+
 static func researched_count(techs_list: Array, civ_id: String) -> int:
-	var start: String = civs[civ_id].startTech
+	var free := starting_techs(civ_id)
 	var n := 0
 	for t in techs_list:
-		if t != start:
+		if not free.has(t):
 			n += 1
 	return n
 

@@ -1,3 +1,4 @@
+import { startingTechs } from './techs';
 import { RULERS, validRuler } from './rulers';
 import { setRelation } from './diplomacy';
 import { CIVS } from './civs';
@@ -207,7 +208,7 @@ export function newGame(opts: NewGameOptions): GameState {
       color: civ.color,
       isAI: po.isAI,
       resources: { food: 6, wood: 4, stone: 2, gold: 4 },
-      techs: [civ.startTech],
+      techs: startingTechs(po.civId),
       rebellion: 0,
       alive: true,
       commandersUsed: 0,

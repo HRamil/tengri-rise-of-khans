@@ -3,8 +3,7 @@ import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
 import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
-import {
-  COMMANDER_LEVEL,
+import {COMMANDER_LEVEL,
   FARM_GROW_TURNS,
   VILLAGER_COST,
   buildingCost,
@@ -58,8 +57,7 @@ import {
   isNaval,
   unitStats,
   unitsOf,
-  updateExplored,
-} from './rules';
+  updateExplored,, cityBarracksLevel, unitBarracksLevel } from './rules';
 import { dropFromOrder, ensureTurnOrder, isBot, turnOrder } from './order';
 import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
 
@@ -239,6 +237,12 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
           ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
           : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
       if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
+      if (!naval && o.unitType !== 'militia') {
+        const bLvl = cityBarracksLevel(s, c.id);
+        const needB = unitBarracksLevel(o.unitType);
+        if (bLvl === 0) return fail(ev, p, '{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik', { city: c.name });
+        if (bLvl < needB) return fail(ev, p, '{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(needB) });
+      }
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
         return fail(ev, p, naval ? 'Gəmi limiti doludur — limanın səviyyəsi qədər gəmi yeri var' : 'Əsgər limiti doludur — şəhərləri böyüt və ya kənd tut');
@@ -301,7 +305,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
       // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (c && c.owner === p.id && b.type !== 'port') growCity(s, p, c, 1, ev);
+      if (c && c.owner === p.id && b.type !== 'port' && b.type !== 'barracks') growCity(s, p, c, 1, ev);
       return;
     }
     case 'upgradeShip': {

@@ -1,245 +1,266 @@
 {
- "cost": {
-  "hunter": {
-   "wood": 1
+  "cost": {
+    "hunter": {
+      "wood": 1
+    },
+    "gatherer": {
+      "wood": 1
+    },
+    "farm": {
+      "wood": 2
+    },
+    "lumber": {
+      "food": 2
+    },
+    "quarry": {
+      "wood": 3
+    },
+    "goldmine": {
+      "wood": 3,
+      "stone": 2
+    },
+    "fishery": {
+      "wood": 2
+    },
+    "port": {
+      "wood": 3
+    },
+    "road": {
+      "wood": 1
+    },
+    "walls": {
+      "stone": 5,
+      "wood": 2
+    },
+    "market": {
+      "wood": 3,
+      "stone": 2
+    },
+    "barracks": {
+      "wood": 3,
+      "stone": 1
+    }
   },
-  "gatherer": {
-   "wood": 1
+  "names": {
+    "hunter": "Ovçu daxması",
+    "gatherer": "Meyvə bağı",
+    "farm": "Tarla",
+    "lumber": "Odunçu",
+    "quarry": "Daş ocağı",
+    "goldmine": "Qızıl mədəni",
+    "fishery": "Balıqçılıq",
+    "port": "Liman",
+    "road": "Yol",
+    "walls": "Divar",
+    "market": "Bazar",
+    "barracks": "Qışla"
   },
-  "farm": {
-   "wood": 2
+  "maxLevel": 3,
+  "levelTech": {
+    "farm": [
+      "irrigation",
+      "plough"
+    ],
+    "gatherer": [
+      "orchard",
+      "irrigation"
+    ],
+    "hunter": [
+      "traps",
+      "hounds"
+    ],
+    "fishery": [
+      "nets",
+      "seaFishing"
+    ],
+    "lumber": [
+      "saw",
+      "workshop"
+    ],
+    "quarry": [
+      "masonry",
+      "ironTools"
+    ],
+    "goldmine": [
+      "deepShaft",
+      "mint"
+    ]
   },
-  "lumber": {
-   "food": 2
+  "levelYield": {
+    "farm": [
+      {
+        "food": 2
+      },
+      {
+        "food": 3
+      },
+      {
+        "food": 5
+      }
+    ],
+    "gatherer": [
+      {
+        "food": 1
+      },
+      {
+        "food": 2
+      },
+      {
+        "food": 3
+      }
+    ],
+    "hunter": [
+      {
+        "food": 2
+      },
+      {
+        "food": 3
+      },
+      {
+        "food": 4
+      }
+    ],
+    "fishery": [
+      {
+        "food": 2
+      },
+      {
+        "food": 3
+      },
+      {
+        "food": 4
+      }
+    ],
+    "lumber": [
+      {
+        "wood": 2
+      },
+      {
+        "wood": 3
+      },
+      {
+        "wood": 4
+      }
+    ],
+    "quarry": [
+      {
+        "stone": 2
+      },
+      {
+        "stone": 3
+      },
+      {
+        "stone": 4
+      }
+    ],
+    "goldmine": [
+      {
+        "gold": 3
+      },
+      {
+        "gold": 4
+      },
+      {
+        "gold": 6
+      }
+    ]
   },
-  "quarry": {
-   "wood": 3
+  "upgradeCost": {
+    "farm": [
+      {
+        "wood": 3
+      },
+      {
+        "wood": 3,
+        "stone": 2
+      }
+    ],
+    "gatherer": [
+      {
+        "wood": 2
+      },
+      {
+        "wood": 2,
+        "stone": 1
+      }
+    ],
+    "hunter": [
+      {
+        "wood": 2
+      },
+      {
+        "wood": 2,
+        "stone": 1
+      }
+    ],
+    "fishery": [
+      {
+        "wood": 3
+      },
+      {
+        "wood": 3,
+        "stone": 2
+      }
+    ],
+    "lumber": [
+      {
+        "food": 3
+      },
+      {
+        "food": 3,
+        "stone": 2
+      }
+    ],
+    "quarry": [
+      {
+        "wood": 4
+      },
+      {
+        "wood": 4,
+        "gold": 2
+      }
+    ],
+    "goldmine": [
+      {
+        "wood": 4,
+        "stone": 3
+      },
+      {
+        "wood": 4,
+        "stone": 4,
+        "gold": 2
+      }
+    ]
   },
-  "goldmine": {
-   "wood": 3,
-   "stone": 2
-  },
-  "fishery": {
-   "wood": 2
-  },
-  "port": {
-   "wood": 3
-  },
-  "road": {
-   "wood": 1
-  },
-  "walls": {
-   "stone": 5,
-   "wood": 2
-  },
-  "market": {
-   "wood": 3,
-   "stone": 2
-  }
- },
- "names": {
-  "hunter": "Ovçu daxması",
-  "gatherer": "Meyvə bağı",
-  "farm": "Tarla",
-  "lumber": "Odunçu",
-  "quarry": "Daş ocağı",
-  "goldmine": "Qızıl mədəni",
-  "fishery": "Balıqçılıq",
-  "port": "Liman",
-  "road": "Yol",
-  "walls": "Divar",
-  "market": "Bazar"
- },
- "maxLevel": 3,
- "levelTech": {
-  "farm": [
-   "irrigation",
-   "plough"
+  "portLevelTech": [
+    "sailing",
+    "navigation"
   ],
-  "gatherer": [
-   "orchard",
-   "irrigation"
+  "portUpgradeCost": [
+    {
+      "wood": 3,
+      "stone": 1
+    },
+    {
+      "wood": 4,
+      "stone": 2,
+      "gold": 2
+    }
   ],
-  "hunter": [
-   "traps",
-   "hounds"
+  "barracksLevelTech": [
+    "smithing",
+    "armor"
   ],
-  "fishery": [
-   "nets",
-   "seaFishing"
-  ],
-  "lumber": [
-   "saw",
-   "workshop"
-  ],
-  "quarry": [
-   "masonry",
-   "ironTools"
-  ],
-  "goldmine": [
-   "deepShaft",
-   "mint"
+  "barracksUpgradeCost": [
+    {
+      "wood": 3,
+      "stone": 2,
+      "gold": 1
+    },
+    {
+      "wood": 4,
+      "stone": 3,
+      "gold": 2
+    }
   ]
- },
- "levelYield": {
-  "farm": [
-   {
-    "food": 2
-   },
-   {
-    "food": 3
-   },
-   {
-    "food": 5
-   }
-  ],
-  "gatherer": [
-   {
-    "food": 1
-   },
-   {
-    "food": 2
-   },
-   {
-    "food": 3
-   }
-  ],
-  "hunter": [
-   {
-    "food": 2
-   },
-   {
-    "food": 3
-   },
-   {
-    "food": 4
-   }
-  ],
-  "fishery": [
-   {
-    "food": 2
-   },
-   {
-    "food": 3
-   },
-   {
-    "food": 4
-   }
-  ],
-  "lumber": [
-   {
-    "wood": 2
-   },
-   {
-    "wood": 3
-   },
-   {
-    "wood": 4
-   }
-  ],
-  "quarry": [
-   {
-    "stone": 2
-   },
-   {
-    "stone": 3
-   },
-   {
-    "stone": 4
-   }
-  ],
-  "goldmine": [
-   {
-    "gold": 3
-   },
-   {
-    "gold": 4
-   },
-   {
-    "gold": 6
-   }
-  ]
- },
- "upgradeCost": {
-  "farm": [
-   {
-    "wood": 3
-   },
-   {
-    "wood": 3,
-    "stone": 2
-   }
-  ],
-  "gatherer": [
-   {
-    "wood": 2
-   },
-   {
-    "wood": 2,
-    "stone": 1
-   }
-  ],
-  "hunter": [
-   {
-    "wood": 2
-   },
-   {
-    "wood": 2,
-    "stone": 1
-   }
-  ],
-  "fishery": [
-   {
-    "wood": 3
-   },
-   {
-    "wood": 3,
-    "stone": 2
-   }
-  ],
-  "lumber": [
-   {
-    "food": 3
-   },
-   {
-    "food": 3,
-    "stone": 2
-   }
-  ],
-  "quarry": [
-   {
-    "wood": 4
-   },
-   {
-    "wood": 4,
-    "gold": 2
-   }
-  ],
-  "goldmine": [
-   {
-    "wood": 4,
-    "stone": 3
-   },
-   {
-    "wood": 4,
-    "stone": 4,
-    "gold": 2
-   }
-  ]
- },
- "portLevelTech": [
-  "sailing",
-  "navigation"
- ],
- "portUpgradeCost": [
-  {
-   "wood": 3,
-   "stone": 1
-  },
-  {
-   "wood": 4,
-   "stone": 2,
-   "gold": 2
-  }
- ]
 }

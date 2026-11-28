@@ -156,6 +156,13 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "{city}: boş liman yoxdur — dəniz kənarında liman tik", {"city": c.name})
 			if not naval and Rules.unit_at(s, c.x, c.y) != null:
 				return _fail(ev, p, "{city}: şəhər xanası doludur", {"city": c.name})
+			if not naval and o.unitType != "militia":
+				var b_lvl := Rules.city_barracks_level(s, c.id)
+				var need_b := Rules.unit_barracks_level(o.unitType)
+				if b_lvl == 0:
+					return _fail(ev, p, "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik", {"city": c.name})
+				if b_lvl < need_b:
+					return _fail(ev, p, "{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır", {"city": c.name, "n": str(need_b)})
 			if not Rules.trainable_units(s, p, c).has(o.unitType):
 				return _fail(ev, p, "Bu vahid açılmayıb")
 			var room: bool = Rules.can_train_ship(s, p.id) if naval else Rules.can_train_soldier(s, p.id)
@@ -225,7 +232,7 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			b.level = b.get("level", 1) + 1
 			ev.append({"kind": "upgrade", "playerId": p.id, "x": t.x, "y": t.y, "level": b.level})
 			var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
-			if c != null and c.get("owner") == p.id and b.type != "port":
+			if c != null and c.get("owner") == p.id and b.type != "port" and b.type != "barracks":
 				_grow_city(s, p, c, 1, ev)
 		"upgradeShip":
 			var u = s.units.get(o.unitId)
