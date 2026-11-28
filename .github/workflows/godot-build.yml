@@ -124,6 +124,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             echo "ANDROID_KEYSTORE_BASE64 secret not set — skipping AAB export."
@@ -132,6 +133,10 @@ jobs:
           fi
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           echo "$KEYSTORE_B64" | base64 -d > ~/release.keystore
+          # Expo JKS keystores have separate keystore & key passwords; align the temp copy for Godot
+          if [ -n "$KEY_PASS" ] && [ "$KEY_PASS" != "$KEYSTORE_PASS" ]; then
+            keytool -keypasswd -keystore ~/release.keystore -alias "$KEYSTORE_USER"               -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" -new "$KEYSTORE_PASS"
+          fi
           # Install Godot Android Gradle build template on the fly
           mkdir -p godot/android/build
           unzip -qo ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d godot/android/build
