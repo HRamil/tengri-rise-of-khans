@@ -1,16 +1,16 @@
 extends Node
 ## Autoload "Layout": the game on a PC screen.
 ##
-## The screens are laid out for a phone (720×1280). In a wide window (Windows, a desktop browser)
+## The screens are laid out for a phone (720x1280). In a wide window (Windows, a desktop browser)
 ## that made everything tiny and stretched the menus across the whole width. Here:
-## - landscape windows use a 1280×800 base size, so text keeps a readable size;
+## - landscape windows use a 1600x1000 base size, so text and HUD stay crisp and compact on PC;
 ## - menu screens become a centred column on the dark background; the game screen stays full width;
-## - on Windows the window opens at 1280×800 (or where the player left it) and is remembered.
+## - on Windows the window opens at 1280x800 (or where the player left it) and is remembered.
 
-const LANDSCAPE := Vector2i(1280, 800)
+const LANDSCAPE := Vector2i(1600, 1000)
 const PORTRAIT := Vector2i(720, 1280)
 ## widest a menu column gets (base pixels)
-const COLUMN := 880
+const COLUMN := 960
 const SETTINGS := "user://settings.cfg"
 
 var _scene: Node
@@ -32,7 +32,7 @@ func _ready() -> void:
 	_fit()
 
 
-## A desktop game (Windows, Linux, macOS) — not a phone and not the browser
+## A desktop game (Windows, Linux, macOS) – not a phone and not the browser
 static func is_pc() -> bool:
 	return OS.has_feature("pc") and not OS.has_feature("web")
 

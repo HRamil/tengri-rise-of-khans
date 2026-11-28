@@ -38,7 +38,7 @@ static func build(g, c: Vector2i) -> Control:
 		box.add_child(UiKit.label("👁 " + I18n.t("Bunu casusların vasitəsilə görürsən."), 18, Color("c9a8e0")))
 	var owner = t.get("owner")
 	if city != null and city.get("owner") == null:
-		box.add_child(UiKit.label(I18n.t("Neytral kənd — bir tur orada dayanıb tut"), 20, UiKit.DIM))
+		box.add_child(UiKit.label(I18n.t("Neytral kənd – bir tur orada dayanıb tut"), 20, UiKit.DIM))
 	elif owner != null:
 		var op := Rules.player(s, owner)
 		var rel := "" if owner == g.ME else "  ·  " + I18n.t({"war": "müharibə", "peace": "sülh", "alliance": "ittifaq"}[Diplomacy.relation(s, g.ME, owner)])
@@ -53,9 +53,9 @@ static func build(g, c: Vector2i) -> Control:
 		for target in Rules.raid_targets(s, sel, c.x, c.y):
 			var label := I18n.t("Kəndlini vur") if target == "villager" else (I18n.t("Yandır") if Rules.is_flammable(t.building.type) else I18n.t("Dağıt"))
 			flow.add_child(UiKit.button("🔥 " + label, func(): g.order({"kind": "raid", "unitId": sel.id, "x": c.x, "y": c.y, "target": target}), "danger"))
-		if Rules.is_naval(sel.type) and sel.get("cargo", []).size() and Rules.idist(sel.x, sel.y, c.x, c.y) == 1 and Rules.is_land(t):
+		if Rules.is_naval(sel.type) and sel.get("cargo", []).size() and Rules.idist(sel.x, sel.y, c.x, c.y) == 1 and (Rules.is_land(t) or t.get("road", false)) and u == null:
 			for cu in sel.cargo:
-				flow.add_child(UiKit.button(I18n.t("Düş: {u}", {"u": I18n.unit_name(cu.type, me.civId)}), func(): g.order({"kind": "disembark", "shipId": sel.id, "unitId": cu.id, "x": c.x, "y": c.y})))
+				flow.add_child(UiKit.button("⬇ " + I18n.t("Düş: {u}", {"u": I18n.unit_name(cu.type, me.civId)}), func(): g.order({"kind": "disembark", "shipId": sel.id, "unitId": cu.id, "x": c.x, "y": c.y}), "main"))
 
 	# --- my town ---
 	if city != null and city.get("owner") == g.ME:
@@ -109,12 +109,8 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 	col.add_child(title)
 	var state := ""
 	if u.owner == g.ME:
-		state = "  ·  " + (I18n.t("yeni hazırlanıb") if u.fresh else (I18n.t("hərəkət edib") if u.moved else I18n.t("hazırdır")))
-	col.add_child(UiKit.label("❤ %d/%d  ·  ⚔ %d  ·  🛡 %d  ·  👣 %d  ·  🎯 %d%s" % [u.hp, st.hp, st.attack, st.defense, st.move, st.range, state], 19, UiKit.TEXT))
-	if u.type == "king":
-		col.add_child(UiKit.label(I18n.t("{title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.", {"title": I18n.t(String(Data.civs[p.civId].get("title", "")))}), 17, UiKit.DIM))
-	elif u.type == "commander":
-		col.add_child(UiKit.label(I18n.t("Sərkərdə ölsə, geri qayıtmır."), 17, UiKit.DIM))
+		state = " · " + (I18n.t("yeni hazırlanıb") if u.fresh else (I18n.t("hərəkət edib") if u.moved else I18n.t("hazırdır")))
+	col.add_child(UiKit.label("❤️ %d/%d · ⚔️ %d · 🛡️ %d · 👣 %d · 🎯 %d%s" % [u.hp, st.hp, st.attack, st.defense, st.move, st.range, state], 19, UiKit.TEXT))
 	box = col
 	if u.owner != g.ME:
 		var sel = s.units.get(g.selected_id)
@@ -122,12 +118,8 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 			var pc := Rules.preview_combat(s, sel, u)
 			box.add_child(UiKit.label(I18n.t("Hücum etsən: {d} zərər vurarsan, {r} zərər alarsan", {"d": pc.damage, "r": pc.retaliation}), 20, UiKit.GOLD))
 		return
-	if u.fresh:
-		box.add_child(UiKit.label(I18n.t("Yeni hazırlanıb — gələn tur hərəkət edər"), 19, UiKit.DIM))
-	elif u.moved and u.attacked:
-		box.add_child(UiKit.label(I18n.t("Bu tur artıq hərəkət edib"), 19, UiKit.DIM))
-	elif not u.moved:
-		box.add_child(UiKit.label(I18n.t("Yaşıl xanaya toxun — get; düşmənə toxun — hücum et"), 19, UiKit.DIM))
+
+	# Action buttons stay near the top so Capture / Disembark are always immediately clickable on PC
 	var flow := _flow(box)
 	var here: Dictionary = Rules.tile_at(s, u.x, u.y)
 	var city = Rules.city_at(s, u.x, u.y)
@@ -147,11 +139,25 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 				break
 	if Rules.is_naval(u.type):
 		for cu in u.get("cargo", []):
-			box.add_child(UiKit.label(I18n.t("Gəmidə: {u} — sahilə toxun, düşsün", {"u": I18n.unit_name(cu.type, Rules.player(s, u.owner).civId)}), 19, UiKit.DIM))
+			flow.add_child(UiKit.button("⬇ " + I18n.t("{u} endir", {"u": I18n.unit_name(cu.type, p.civId)}) + " (❤️%d)" % int(cu.hp), func(): g.start_unload(u.id, cu.id), "main"))
+		if u.get("cargo", []).size() > 0:
+			box.add_child(UiKit.label(I18n.t("Gəmini sahilə yaxınlaşdır, sonra əsgəri endir və ya birbaşa qonşu sahilə toxun."), 17, UiKit.DIM))
 		var info := Rules.ship_upgrade_info(s, u)
 		if not info.has("text"):
-			flow.add_child(UiKit.button("⏫ %s · %s" % [I18n.t("Gəmini böyüt"), UiKit.cost_text(info.cost)], func(): g.order({"kind": "upgradeShip", "unitId": u.id}), "second", Rules.can_afford(Rules.player(s, g.ME).resources, info.cost)))
-	_last(box, flow)
+			flow.add_child(UiKit.button("⬆️ %s · %s" % [I18n.t("Gəmini böyüt"), UiKit.cost_text(info.cost)], func(): g.order({"kind": "upgradeShip", "unitId": u.id}), "second", Rules.can_afford(Rules.player(s, g.ME).resources, info.cost)))
+	if flow.get_child_count() == 0:
+		flow.visible = false
+
+	if u.type == "king":
+		box.add_child(UiKit.label(I18n.t("{title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.", {"title": I18n.t(String(Data.civs[p.civId].get("title", "")))}), 17, UiKit.DIM))
+	elif u.type == "commander":
+		box.add_child(UiKit.label(I18n.t("Sərkərdə ölsə, geri qayıtmır."), 17, UiKit.DIM))
+	if u.fresh:
+		box.add_child(UiKit.label(I18n.t("Yeni hazırlanıb – gələn tur hərəkət edər"), 18, UiKit.DIM))
+	elif u.moved and u.attacked:
+		box.add_child(UiKit.label(I18n.t("Bu tur artıq hərəkət edib"), 18, UiKit.DIM))
+	elif not u.moved:
+		box.add_child(UiKit.label(I18n.t("Yaşıl xanaya toxun – get; düşmənə toxun – hücum et"), 18, UiKit.DIM))
 
 
 static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
@@ -159,7 +165,7 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	var me := Rules.player(s, g.ME)
 	var need: int = city.level + 1 + (1 if me.civId == "prussia" else 0)
 	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.villager_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
-	box.add_child(UiKit.label(I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + "   ·   " + room, 19, UiKit.DIM))
+	box.add_child(UiKit.label(I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + "  ·  " + room, 19, UiKit.DIM))
 	_city_details(g, box, city, need)
 	box.add_child(UiKit.label(I18n.t("Hazırla"), 22, UiKit.TEXT, true))
 	var flow := _flow(box)
@@ -170,9 +176,9 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 		var ok: bool = Rules.can_afford(me.resources, cost) and (Rules.can_train_ship(s, g.ME) if naval else (Rules.can_train_soldier(s, g.ME) and free_tile))
 		flow.add_child(UiKit.button("%s · %s" % [I18n.unit_name(ut, me.civId), UiKit.cost_text(cost)], func(): g.order({"kind": "train", "cityId": city.id, "unitType": ut}), "second", ok))
 	var vc: Dictionary = Data.units.villagerCost
-	flow.add_child(UiKit.button("👨‍🌾 %s · %s" % [I18n.t("Kəndli"), UiKit.cost_text(vc)], func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
+	flow.add_child(UiKit.button("👷 %s · %s" % [I18n.t("Kəndli"), UiKit.cost_text(vc)], func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
 	if not free_tile:
-		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur — əsgər hazırlamaq üçün oranı boşalt"), 18, UiKit.DIM))
+		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 18, UiKit.DIM))
 	var t: Dictionary = Rules.tile_at(s, city.x, city.y)
 	for b in Rules.buildable_here(s, me, t):
 		var cost := Rules.building_cost(me, b)
@@ -198,9 +204,9 @@ static func _city_details(g, box: VBoxContainer, city: Dictionary, need: int) ->
 	var s: Dictionary = g.plan
 	var me := Rules.player(s, g.ME)
 	var blds := Rules.city_buildings(s, city)
-	var line := (("🏰 " + I18n.t("Paytaxt")) if city.isCapital else "🏠") + "  ·  " + I18n.t("+{n} kəndli və əsgər yeri", {"n": int(city.level) + 1}) + "  ·  " + I18n.t("binalar: {n}", {"n": blds.size()})
+	var line := (("🏰 " + I18n.t("Paytaxt")) if city.isCapital else "🏠") + " · " + I18n.t("+{n} kəndli və əsgər yeri", {"n": int(city.level) + 1}) + " · " + I18n.t("binalar: {n}", {"n": blds.size()})
 	if city.walls:
-		line += "  ·  🧱 " + I18n.t("divar")
+		line += " · 🧱 " + I18n.t("divar")
 	box.add_child(UiKit.label(line, 18, UiKit.DIM))
 	if not city.isCapital:
 		var linked := Rules.connected_to_capital(s, city)
@@ -239,22 +245,22 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 			if b.growIn > 0:
 				line += " · " + I18n.t("{n} tura yetişir", {"n": b.growIn})
 			var y := Rules.building_yield(me, b.type, b.get("level", 1))
-			box.add_child(UiKit.label(line + "   (+" + UiKit.cost_text(y) + ")", 20, UiKit.TURQ))
+			box.add_child(UiKit.label(line + "  (+" + UiKit.cost_text(y) + ")", 20, UiKit.TURQ))
 			if b.worked:
 				flow.add_child(UiKit.button(I18n.t("Kəndlini çağır"), func(): g.order({"kind": "assign", "x": t.x, "y": t.y, "on": false})))
 			else:
-				flow.add_child(UiKit.button("👨‍🌾 " + I18n.t("Kəndli göndər"), func(): g.order({"kind": "assign", "x": t.x, "y": t.y, "on": true}), "main", Rules.free_villagers(s, g.ME) > 0))
+				flow.add_child(UiKit.button("👷 " + I18n.t("Kəndli göndər"), func(): g.order({"kind": "assign", "x": t.x, "y": t.y, "on": true}), "main", Rules.free_villagers(s, g.ME) > 0))
 		else:
 			box.add_child(UiKit.label(line, 20, UiKit.TURQ))
 		if b.get("hp") != null:
-			var rc = Rules.repair_cost(b)
+			var rc := Rules.repair_cost(b)
 			box.add_child(UiKit.label(I18n.t("Zədələnib: {a}/{b}", {"a": b.hp, "b": Rules.building_max_hp(b)}), 19, UiKit.DANGER))
 			flow.add_child(UiKit.button("🔨 %s · %s" % [I18n.t("Təmir et"), UiKit.cost_text(rc)], func(): g.order({"kind": "repair", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, rc)))
 		if Rules.is_workplace(b.type) or b.type == "port":
 			var why = Rules.upgrade_blocker_info(me, t)
 			if why == null:
 				var cost: Dictionary = Rules.upgrade_cost(me, t)
-				flow.add_child(UiKit.button("⏫ %s · %s" % [I18n.t("Yüksəlt"), UiKit.cost_text(cost)], func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
+				flow.add_child(UiKit.button("⬆️ %s · %s" % [I18n.t("Yüksəlt"), UiKit.cost_text(cost)], func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
 			elif b.get("level", 1) < Rules.max_level():
 				box.add_child(UiKit.label(I18n.t(why.text, why.get("params", {})), 18, UiKit.DIM))
 		if t.get("owner") == g.ME:

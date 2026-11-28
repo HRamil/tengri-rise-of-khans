@@ -1,13 +1,13 @@
 extends Node2D
 ## A game against the computer on the real rules (engine/*.gd, equal to the TS engine).
 ## The map is drawn as on the phone: diamond tiles seen from an angle, the phone's own art (map2d.gd, map_art.gd, unit2d.gd, map_camera.gd).
-## Tap a tile → the sheet below shows what is there and every order you can give.
+## Tap a tile -> the sheet below shows what is there and every order you can give.
 ## Your unit: lit tiles = where it can go, tap one to walk, tap an enemy to attack.
-## Orders are tried on a copy of the state first (like the app); "↶" takes the last one back.
+## Orders are tried on a copy of the state first (like the app); "↩" takes the last one back.
 ## "Turu bitir": the computer plans and the round is resolved on a worker thread (no freeze),
 ## then the round is played back: moves, fights and captures you could see.
 ## Online: the server holds the game. The map is the fogged view it sends; "Göndər" sends my
-## orders, "↶" takes them back while the others still play; a new round arrives with its replay.
+## orders, "↩" takes them back while the others still play; a new round arrives with its replay.
 
 signal ordered(o: Dictionary) ## an order of mine was kept (the tutorial follows these)
 signal selected(c: Vector2i)
@@ -29,6 +29,7 @@ var rig: MapCamera
 var units := {} ## unit id -> UnitView2D
 var selected_id := ""
 var selected_tile := Vector2i(-1, -1)
+var unload_pick := {} ## {"shipId": ..., "unitId": ...} when disembarking from a ship
 var reach := {} ## "x,y" -> moves left (Rules.reachable)
 var busy := false
 var _vis := {}
@@ -89,7 +90,7 @@ func _ready() -> void:
 	if p.has("online"):
 		mode = "online"
 		game_id = p.online
-		_wait_screen(I18n.t("Yüklənir…"))
+		_wait_screen(I18n.t("Yüklənir..."))
 		Net.game_changed.connect(func(id): if id == game_id: load_online())
 		Net.bot_note.connect(_on_bot_note)
 		load_online()
@@ -120,7 +121,7 @@ func _ready() -> void:
 			_show_draw(ME, start_tutorial if teach else Callable())
 		return
 	var opts := {
-		"seed": randi() % 1000000000,
+		"seed": randi() % 100000000,
 		"size": 16,
 		"mapType": "pangea",
 		"difficulty": "normal",
@@ -197,6 +198,7 @@ func _new_round() -> void:
 	orders = []
 	selected_id = ""
 	selected_tile = Vector2i(-1, -1)
+	unload_pick = {}
 	_redraw()
 
 
@@ -205,7 +207,7 @@ func order(o: Dictionary) -> bool:
 	if busy:
 		return false
 	if mode == "online" and (net.submitted or _bot_me()):
-		say(I18n.t("Xalqını indi kompüter idarə edir.") if _bot_me() else I18n.t("Əmrlər göndərilib. Dəyişmək üçün ↶ ilə geri al."))
+		say(I18n.t("Xalqını indi kompüter idarə edir.") if _bot_me() else I18n.t("Əmrlər göndərilib. Dəyişmək üçün ↩ ilə geri al."))
 		return false
 	var ev := []
 	var before := Turn.clone(plan)
@@ -220,7 +222,7 @@ func order(o: Dictionary) -> bool:
 	_save()
 	for e in ev:
 		Sfx.event(e, plan)
-	say(_event_line(ev))
+		say(_event_line(ev))
 	ordered.emit(o)
 	_redraw()
 	if o.kind == "move" or o.kind == "attack":
@@ -236,7 +238,7 @@ func ask_demolish(t: Dictionary) -> void:
 	var c = plan.cities.get(t.ownerCity) if t.get("ownerCity") != null else null
 	var body := I18n.t("{b} dağıdılacaq.", {"b": I18n.building_name(b.type)})
 	if c != null and c.owner == ME:
-		body += "\n" + I18n.t("{city} şəhəri −{n} inkişaf itirəcək.", {"city": c.name, "n": lvl})
+		body += "\n" + I18n.t("{city} şəhəri -{n} inkişaf itirəcək.", {"city": c.name, "n": lvl})
 	confirm(I18n.t("Əminsən?"), body, "🔨 " + I18n.t("Bəli, dağıt"), func(): order({"kind": "demolish", "x": t.x, "y": t.y}))
 
 
@@ -269,7 +271,7 @@ func confirm(title: String, body: String, yes: String, cb: Callable) -> void:
 	_ui.add_child(bg)
 
 
-## A red "−N" rises over a city that lost growth (a building of it was torn down or burned)
+## A red "-N" rises over a city that lost growth (a building of it was torn down or burned)
 func _float_losses(ev: Array, s: Dictionary) -> void:
 	for e in ev:
 		if not (e.kind == "demolish" or (e.kind == "raid" and e.get("destroyed"))) or not e.get("cityId") or not e.get("growthLost"):
@@ -278,7 +280,7 @@ func _float_losses(ev: Array, s: Dictionary) -> void:
 		if c == null or not sees(Vector2i(c.x, c.y)):
 			continue
 		var l := Label.new()
-		l.text = "−%d" % int(e.growthLost)
+		l.text = "-%d" % int(e.growthLost)
 		l.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
 		l.add_theme_font_size_override("font_size", 40)
 		l.add_theme_constant_override("outline_size", 10)
@@ -296,6 +298,7 @@ func _float_losses(ev: Array, s: Dictionary) -> void:
 
 ## Take the last order back: the plan is made again from the round's start
 func undo() -> void:
+	unload_pick = {}
 	if mode == "online" and net.submitted:
 		_withdraw()
 		return
@@ -356,6 +359,9 @@ func _refresh() -> void:
 	_refresh_sheet()
 	if _screen != null and _screen_kind != "over":
 		open_screen(_screen_kind)
+	if not unload_pick.is_empty():
+		_show_unload_tiles()
+		return
 	if selected_id != "" and plan.units.has(selected_id):
 		var u: Dictionary = plan.units[selected_id]
 		_show_reach({} if u.moved or u.fresh else Rules.reachable(plan, u))
@@ -398,6 +404,29 @@ func _stand(_s: Dictionary, at: Vector2i) -> Vector2:
 	return map.to_px(at)
 
 
+# ---------- disembark from ship ----------
+
+
+func start_unload(ship_id: String, unit_id: String) -> void:
+	unload_pick = {"shipId": ship_id, "unitId": unit_id}
+	_show_unload_tiles()
+	say(I18n.t("Əsgəri endirmək üçün sahildə yaşıl xanaya toxun"))
+
+
+func _show_unload_tiles() -> void:
+	var ship = plan.units.get(unload_pick.get("shipId", ""))
+	var lit: Array[Vector2i] = []
+	if ship != null:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dy == 0:
+					continue
+				var t = Rules.tile_at(plan, ship.x + dx, ship.y + dy)
+				if t != null and (Rules.is_land(t) or t.get("road", false)) and Rules.unit_at(plan, t.x, t.y) == null:
+					lit.append(Vector2i(t.x, t.y))
+	_marks.show_tiles(lit, [])
+
+
 # ---------- taps ----------
 
 
@@ -406,6 +435,7 @@ func _on_tap(world: Vector2) -> void:
 		return
 	var c := map.tile_at(world)
 	if not map.grid.in_bounds(c):
+		unload_pick = {}
 		select_tile(Vector2i(-1, -1))
 		return
 	tap_tile(c)
@@ -413,6 +443,19 @@ func _on_tap(world: Vector2) -> void:
 
 ## A tap on a tile (also used by tests)
 func tap_tile(c: Vector2i) -> void:
+	if not unload_pick.is_empty():
+		var ship = plan.units.get(unload_pick.shipId)
+		var u_id: String = unload_pick.unitId
+		unload_pick = {}
+		if ship != null and Rules.idist(ship.x, ship.y, c.x, c.y) == 1:
+			var t = Rules.tile_at(plan, c.x, c.y)
+			if t != null and (Rules.is_land(t) or t.get("road", false)) and Rules.unit_at(plan, c.x, c.y) == null:
+				if order({"kind": "disembark", "shipId": ship.id, "unitId": u_id, "x": c.x, "y": c.y}):
+					select_tile(c)
+				return
+		say(I18n.t("Endirmə ləğv olundu"))
+		_refresh()
+		return
 	var key := "%d,%d" % [c.x, c.y]
 	var here = Rules.unit_at(plan, c.x, c.y)
 	var sel = plan.units.get(selected_id)
@@ -420,6 +463,13 @@ func tap_tile(c: Vector2i) -> void:
 		if here != null and here.owner != ME and sees(c) and Diplomacy.hostile(plan, ME, here.owner) and not sel.attacked:
 			order({"kind": "attack", "unitId": sel.id, "targetId": here.id})
 			return
+		# Tapping an adjacent empty shore tile while a loaded ship is selected disembarks the first soldier
+		if here == null and Rules.is_naval(sel.type) and sel.get("cargo", []).size() > 0:
+			var t = Rules.tile_at(plan, c.x, c.y)
+			if t != null and Rules.idist(sel.x, sel.y, c.x, c.y) == 1 and (Rules.is_land(t) or t.get("road", false)):
+				if order({"kind": "disembark", "shipId": sel.id, "unitId": sel.cargo[0].id, "x": c.x, "y": c.y}):
+					select_tile(c)
+				return
 		if reach.has(key) and here == null:
 			var id: String = sel.id
 			if order({"kind": "move", "unitId": id, "x": c.x, "y": c.y}) and plan.units.has(id):
@@ -466,6 +516,7 @@ func _show_reach(r: Dictionary) -> void:
 
 
 func end_turn() -> void:
+	unload_pick = {}
 	if busy or state.over:
 		return
 	if mode == "online":
@@ -565,7 +616,7 @@ func _show_cover(then := Callable()) -> void:
 	var f := Home._flag(p.civId, 160)
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(f)
-	for l in [UiKit.title(I18n.player_name(p), 40, Color(p.color).lightened(0.3)), UiKit.label("%s · %s" % [I18n.civ_short(p.civId), I18n.ruler_name(p)], 24), UiKit.label(I18n.t("Telefonu bu oyunçuya ver. Başqaları baxmasın!"), 20, UiKit.DIM)]:
+	for l in [UiKit.title(I18n.player_name(p), 40, Color(p.color).lightened(0.3)), UiKit.label("%s · %s" % [I18n.civ_short(p.civId), I18n.ruler_name(p)], 24, UiKit.MUTED)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	v.add_child(UiKit.button(I18n.t("Hazıram"), func():
@@ -590,7 +641,7 @@ func _game_over() -> void:
 	JS.stable_sort(rank, func(a, b): return Rules.score(state, b.id) - Rules.score(state, a.id))
 	for i in rank.size():
 		var p: Dictionary = rank[i]
-		body.add_child(UiKit.label("%d. %s — %d" % [i + 1, I18n.player_name(p), Rules.score(state, p.id) if p.alive else 0], 22, Color(p.color).lightened(0.3)))
+		body.add_child(UiKit.label("%d. %s – %d" % [i + 1, I18n.player_name(p), Rules.score(state, p.id) if p.alive else 0], 22, Color(p.color).lightened(0.3)))
 	body.add_child(UiKit.button(I18n.t("Ana ekran"), func(): App.go("home"), "main"))
 	_screen = parts[0]
 	_screen_kind = "over"
@@ -713,7 +764,7 @@ func _event_line(ev: Array, s := {}) -> String:
 		var who := I18n.player_name(pl) if pl != null else ""
 		match e.kind:
 			"attack":
-				return I18n.t("{p}: hücum — {d} zərər", {"p": who, "d": e.damage}) + (" · " + I18n.t("düşmən həlak oldu") if e.killed else "")
+				return I18n.t("{p}: hücum – {d} zərər", {"p": who, "d": e.damage}) + (" · " + I18n.t("düşmən həlak oldu") if e.killed else "")
 			"capture":
 				return I18n.t("{p} {c} şəhərini tutdu", {"p": who, "c": s.cities[e.cityId].name})
 			"train":
@@ -731,7 +782,7 @@ func _event_line(ev: Array, s := {}) -> String:
 			"demolish":
 				var line := I18n.t("{p}: {b} dağıdıldı", {"p": who, "b": I18n.building_name(e.building)})
 				if e.get("cityId") and s.cities.has(e.cityId):
-					line += " · " + I18n.t("{city}: inkişaf −{n}", {"city": s.cities[e.cityId].name, "n": e.growthLost})
+					line += " · " + I18n.t("{city}: inkişaf -{n}", {"city": s.cities[e.cityId].name, "n": e.growthLost})
 				return line
 			"kingDied":
 				return I18n.t("{p} hökmdarını itirdi!", {"p": who})
@@ -773,6 +824,80 @@ func close_screen() -> void:
 	_screen_kind = ""
 
 
+## Popup modal showing the full turn order when clicking the right-side "Sıran X/Y" panel
+func _open_turn_order() -> void:
+	if plan.is_empty():
+		return
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.03, 0.04, 0.1, 0.72)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			overlay.queue_free())
+	_ui.add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(460, 0)
+	var sb := UiKit.box(UiKit.PANEL, 18, UiKit.LINE)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var tl := UiKit.title(I18n.t("Oyun sırası"), 26)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tl)
+	var close_b := UiKit.button("✕", func(): overlay.queue_free(), "second")
+	close_b.custom_minimum_size = Vector2(44, 44)
+	head.add_child(close_b)
+	v.add_child(UiKit.label(I18n.t("Sıra oyunun əvvəlində püşklə (1-{n}) təyin olundu və oyunun sonuna qədər dəyişmir.", {"n": plan.players.size()}), 14, UiKit.DIM))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(420, minf(plan.players.size() * 44.0 + 12.0, 420.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var lv := VBoxContainer.new()
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 6)
+	sc.add_child(lv)
+	var order_ids: Array = plan.get("turnOrder", [])
+	if order_ids.is_empty():
+		for pl in plan.players:
+			order_ids.append(pl.id)
+	var place := 0
+	for id in order_ids:
+		var pl := Rules.player(plan, id)
+		if pl.alive:
+			place += 1
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.modulate.a = 1.0 if pl.alive else 0.55
+		var p_lbl := UiKit.label("%d." % place if pl.alive else "-", 16, UiKit.GOLD, true)
+		p_lbl.custom_minimum_size.x = 26
+		row.add_child(p_lbl)
+		var dot := ColorRect.new()
+		dot.color = Color(pl.color)
+		dot.custom_minimum_size = Vector2(12, 12)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(dot)
+		var nm_text := I18n.civ_short(pl.civId) + (" · " + I18n.t("Sən") if pl.id == ME else "")
+		var nm := UiKit.label(nm_text, 16, UiKit.GOLD if pl.id == ME else UiKit.TEXT, true)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(nm)
+		var st_text := ("☠️ " + I18n.t("məğlub")) if not pl.alive else (("🤖 " + I18n.t("bot idarə edir")) if pl.get("controlledBy") == "bot" else (I18n.t("üsyanda") if int(pl.get("rebellion", 0)) > 0 else I18n.t("oynayır")))
+		row.add_child(UiKit.label(I18n.player_name(pl) + " · " + st_text, 14, UiKit.DIM))
+		lv.add_child(row)
+
+
 # ---------- HUD ----------
 
 
@@ -785,7 +910,7 @@ func _hud() -> void:
 	_ui.theme = UiKit.theme()
 	layer.add_child(_ui)
 
-	# ---- top bar, as on the phone: four resource chips, then the round, the goal and the buttons ----
+	# --- top bar, as on the phone: four resource chips, then the round, the goal and the buttons ---
 	var top := PanelContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	var tb := UiKit.box(UiKit.PANEL, 0)
@@ -859,7 +984,7 @@ func _hud() -> void:
 		Sfx.set_all(not Sfx.all_on())
 		mute.text = "🔊" if Sfx.all_on() else "🔇")
 	meta.add_child(mute)
-	meta.add_child(_round_btn("☰", func(): _save(); App.go("online" if mode == "online" else "home")))
+	meta.add_child(_round_btn("⌂", func(): _save(); App.go("online" if mode == "online" else "home")))
 	_net_label = UiKit.label("", 17, UiKit.TURQ, true)
 	_net_label.visible = false
 	tv.add_child(_net_label)
@@ -867,50 +992,6 @@ func _hud() -> void:
 	_top_res = Label.new()
 	_top_res.visible = false
 	tv.add_child(_top_res)
-
-	# ---- on the map: population and ranking on the left, your place in the order on the right ----
-	var over := Control.new()
-	over.set_anchors_preset(Control.PRESET_FULL_RECT)
-	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ui.add_child(over)
-	top.resized.connect(func(): over.offset_top = top.size.y)
-	var left := VBoxContainer.new()
-	left.position = Vector2(10, 10)
-	left.add_theme_constant_override("separation", 8)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.add_child(left)
-	_pop_card = _glass_card()
-	_pop_card.custom_minimum_size.x = 150
-	left.add_child(_pop_card)
-	_rank_card = _glass_card()
-	_rank_card.custom_minimum_size.x = 150
-	_rank_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_rank_card.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_rank_open = not _rank_open
-			_refresh_cards())
-	left.add_child(_rank_card)
-	_rail = PanelContainer.new()
-	var rb := UiKit.box(Color(0.071, 0.09, 0.2, 0.78), 16, UiKit.LINE)
-	rb.content_margin_left = 13
-	rb.content_margin_right = 13
-	rb.content_margin_top = 6
-	rb.content_margin_bottom = 6
-	_rail.add_theme_stylebox_override("panel", rb)
-	_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.add_child(_rail)
-	_rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	_rail.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_rail_text = RichTextLabel.new()
-	_rail_text.bbcode_enabled = true
-	_rail_text.fit_content = true
-	_rail_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_rail_text.scroll_active = false
-	_rail_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_text.add_theme_font_override("normal_font", UiKit.font("Commissioner_700Bold"))
-	_rail_text.add_theme_font_size_override("normal_font_size", 16)
-	_rail_text.add_theme_color_override("default_color", UiKit.DIM)
-	_rail.add_child(_rail_text)
 
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -942,12 +1023,12 @@ func _hud() -> void:
 	dk.border_width_top = 1
 	dk.content_margin_left = 16
 	dk.content_margin_right = 16
-	dk.content_margin_top = 16
-	dk.content_margin_bottom = 13
+	dk.content_margin_top = 12
+	dk.content_margin_bottom = 10
 	dock.add_theme_stylebox_override("panel", dk)
 	bottom.add_child(dock)
 	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 14)
+	dv.add_theme_constant_override("separation", 10)
 	dock.add_child(dv)
 	_hint = UiKit.label(I18n.t("Vahidə və ya şəhərə toxun. Xəritəni barmaqla sürüşdür."), 17, UiKit.DIM)
 	dv.add_child(_hint)
@@ -970,7 +1051,7 @@ func _hud() -> void:
 	_btn_dip = _act_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _act_btn("g-undo", I18n.t("Geri"), undo)
 	_btn_end = UiKit.button(I18n.t("Turu bitir"), end_turn, "main")
-	_btn_end.custom_minimum_size = Vector2(0, 73)
+	_btn_end.custom_minimum_size = Vector2(0, 68)
 	_btn_end.add_theme_font_size_override("font_size", 21)
 	for b in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(b)
@@ -990,6 +1071,55 @@ func _hud() -> void:
 	_dip_badge.position = Vector2(86 - 18, -8)
 	_dip_badge.visible = false
 	_btn_dip.add_child(_dip_badge)
+
+	# ---- on the map (added after bottom so expanded rank & turn order cards are never hidden behind the dock) ----
+	var over := Control.new()
+	over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(over)
+	top.resized.connect(func(): over.offset_top = top.size.y)
+	var left := VBoxContainer.new()
+	left.position = Vector2(10, 10)
+	left.add_theme_constant_override("separation", 8)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(left)
+	_pop_card = _glass_card()
+	_pop_card.custom_minimum_size.x = 150
+	left.add_child(_pop_card)
+	_rank_card = _glass_card()
+	_rank_card.custom_minimum_size.x = 150
+	_rank_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_rank_card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_rank_card.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_rank_open = not _rank_open
+			_refresh_cards())
+	left.add_child(_rank_card)
+	_rail = PanelContainer.new()
+	var rb := UiKit.box(Color(0.071, 0.09, 0.2, 0.85), 16, UiKit.LINE)
+	rb.content_margin_left = 13
+	rb.content_margin_right = 13
+	rb.content_margin_top = 6
+	rb.content_margin_bottom = 6
+	_rail.add_theme_stylebox_override("panel", rb)
+	_rail.mouse_filter = Control.MOUSE_FILTER_STOP
+	_rail.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_rail.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_open_turn_order())
+	over.add_child(_rail)
+	_rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_rail.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_rail_text = RichTextLabel.new()
+	_rail_text.bbcode_enabled = true
+	_rail_text.fit_content = true
+	_rail_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_rail_text.scroll_active = false
+	_rail_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rail_text.add_theme_font_override("normal_font", UiKit.font("Commissioner_700Bold"))
+	_rail_text.add_theme_font_size_override("normal_font_size", 16)
+	_rail_text.add_theme_color_override("default_color", UiKit.DIM)
+	_rail.add_child(_rail_text)
 
 
 ## A picture from the phone's icon set, `size` pixels square
@@ -1021,7 +1151,7 @@ func _round_btn(text: String, cb: Callable) -> Button:
 func _act_btn(icon: String, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(86, 73)
+	b.custom_minimum_size = Vector2(86, 68)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var sb := UiKit.box(UiKit.PANEL2 if st != "pressed" else UiKit.PANEL2.darkened(0.15), 18, Color(0.953, 0.914, 0.824, 0.1))
 		sb.set_border_width_all(1)
@@ -1034,7 +1164,7 @@ func _act_btn(icon: String, text: String, cb: Callable) -> Button:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var ic := _icon_rect(icon, 30, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE)
+	var ic := _icon_rect(icon, 28, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var l := UiKit.label(text, 13, UiKit.DIM, true)
@@ -1077,7 +1207,7 @@ func _refresh_hud() -> void:
 	for k in _res_labels:
 		_res_labels[k][0].text = str(int(r[k]))
 		_res_labels[k][1].text = "+%d" % int(inc[k])
-	_top_res.text = "🍖%d +%d    🪵%d +%d    🪨%d +%d    🪙%d +%d" % [r.food, inc.food, r.wood, inc.wood, r.stone, inc.stone, r.gold, inc.gold]
+	_top_res.text = "🍖%d +%d   🪵%d +%d   🪨%d +%d   🪙%d +%d" % [r.food, inc.food, r.wood, inc.wood, r.stone, inc.stone, r.gold, inc.gold]
 	var wm = plan.get("winMode")
 	if wm != null and wm != "rounds":
 		_meta_round.text = I18n.t("Tur {n}", {"n": plan.round})
@@ -1095,11 +1225,11 @@ func _refresh_hud() -> void:
 		_meta_goal_icon.visible = false
 		_meta_goal.text = ""
 	_refresh_cards()
-	_btn_end.text = I18n.t("Gözlə…") if busy else I18n.t("Turu bitir")
+	_btn_end.text = I18n.t("Gözlə...") if busy else I18n.t("Turu bitir")
 	_btn_end.disabled = busy or state.over
 	_btn_undo.disabled = busy or orders.is_empty()
 	if mode == "online":
-		_btn_end.text = I18n.t("Göndərildi") if net.submitted else (I18n.t("Gözlə…") if busy else I18n.t("Göndər"))
+		_btn_end.text = I18n.t("Göndərildi") if net.submitted else (I18n.t("Gözlə...") if busy else I18n.t("Göndər"))
 		_btn_end.disabled = busy or state.over or net.submitted or _bot_me()
 		_btn_undo.disabled = busy or (orders.is_empty() and not net.submitted)
 		_refresh_net()
@@ -1131,13 +1261,13 @@ func _refresh_cards() -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pop_card.add_child(v)
 	v.add_child(_card_line("villager", vil, cap))
-	v.add_child(_bar(vil, cap))
+	v.add_child(_card_bar(vil, cap))
 	v.add_child(UiKit.label(I18n.t("{w} işləyir · {f} boş", {"w": vil - free, "f": free}), 14, UiKit.DIM))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
 	v.add_child(_card_line("swords", army, cap))
-	v.add_child(_bar(army, cap))
+	v.add_child(_card_bar(army, cap))
 	# ranking: everyone's place and score; rivals not met yet stay unnamed
 	var rows := []
 	for pl in plan.players:
@@ -1154,8 +1284,17 @@ func _refresh_cards() -> void:
 	_rank_card.add_child(rv)
 	rv.add_child(_card_line("trophy", mine, rows.size()))
 	rv.add_child(UiKit.label(I18n.t("{n} xal", {"n": Rules.score(plan, ME)}), 14, UiKit.DIM))
-	_rank_card.custom_minimum_size.x = 240 if _rank_open else 150
+	_rank_card.custom_minimum_size.x = 250 if _rank_open else 150
 	if _rank_open:
+		var sc := ScrollContainer.new()
+		sc.custom_minimum_size = Vector2(224, minf(rows.size() * 28.0 + 8.0, 260.0))
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		rv.add_child(sc)
+		var list_v := VBoxContainer.new()
+		list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list_v.add_theme_constant_override("separation", 4)
+		list_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sc.add_child(list_v)
 		for i in rows.size():
 			var pl: Dictionary = rows[i].p
 			var known: bool = pl.id == ME or pl.get("met", []).has(ME) or Rules.player(plan, ME).get("met", []).has(pl.id) or not pl.alive
@@ -1165,22 +1304,27 @@ func _refresh_cards() -> void:
 			h.modulate.a = 1.0 if pl.alive else 0.55
 			var place := UiKit.label("%d." % (i + 1), 14, UiKit.DIM)
 			place.custom_minimum_size.x = 20
+			place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(place)
 			var dot := ColorRect.new()
 			dot.color = Color(pl.color) if known else Color("5a6088")
 			dot.custom_minimum_size = Vector2(10, 10)
 			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(dot)
 			var nm := UiKit.label(I18n.t("Sən") if pl.id == ME else (I18n.civ_short(pl.civId) if known else I18n.t("❓ Naməlum")), 15, UiKit.GOLD if pl.id == ME else UiKit.TEXT)
 			nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			nm.clip_text = true
 			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(nm)
-			h.add_child(UiKit.label("🏠%d · %d" % [Rules.cities_of(plan, pl.id).size(), rows[i].score] if pl.alive else I18n.t("məğlub"), 14, UiKit.DIM))
-			rv.add_child(h)
+			var inf := UiKit.label("🏘️%d · %d" % [Rules.cities_of(plan, pl.id).size(), rows[i].score] if pl.alive else I18n.t("məğlub"), 14, UiKit.DIM)
+			inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			h.add_child(inf)
+			list_v.add_child(h)
 	var order_ids: Array = plan.get("turnOrder", [])
 	var live := order_ids.filter(func(id): return Rules.player(plan, id).alive)
-	_rail_text.text = "%s [color=#e9b949][font_size=18]%s[/font_size][/color]/%d" % [I18n.t("Sıran"), str(live.find(ME) + 1) if live.has(ME) else "–", live.size()]
+	_rail_text.text = "%s [color=#e9b949][font_size=18]%s[/font_size][/color]/%d" % [I18n.t("Sıran"), str(live.find(ME) + 1) if live.has(ME) else "-", live.size()]
 
 
 func _card_line(icon: String, n: int, cap: int) -> Control:
@@ -1204,7 +1348,7 @@ func _card_line(icon: String, n: int, cap: int) -> Control:
 	return h
 
 
-func _bar(n: int, cap: int) -> Control:
+func _card_bar(n: int, cap: int) -> Control:
 	var bg := Panel.new()
 	bg.custom_minimum_size = Vector2(0, 5)
 	bg.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 3))
@@ -1230,10 +1374,11 @@ func _refresh_sheet() -> void:
 	_hint.visible = false
 	var content := TilePanel.build(self, selected_tile)
 	_sheet_body.add_child(content)
-	# at most ~40% of the screen; the rest scrolls. Wrapped text knows its height only once it has a
-	# width, so the sheet is measured again after a frame
+	# Compact on PC/landscape so the map stays spacious and bottom tiles remain clickable
 	var sc: ScrollContainer = _sheet.get_child(0)
-	var most := get_viewport().get_visible_rect().size.y * 0.4
+	var vp := get_viewport().get_visible_rect().size
+	var wide := vp.x > vp.y
+	var most := minf(vp.y * 0.25, 220.0) if wide else vp.y * 0.4
 	sc.custom_minimum_size.y = most
 	await get_tree().process_frame
 	if is_instance_valid(content) and content.get_parent() == _sheet_body:
@@ -1352,7 +1497,7 @@ func load_online() -> void:
 			_shown_over = true
 			_game_over()
 		return
-	# the same round: something changed for me (an offer, the computer took a seat…).
+	# the same round: something changed for me (an offer, the computer took a seat...).
 	# My planned orders are tried again on top of the new view.
 	var keep := orders.duplicate()
 	state = view
@@ -1382,6 +1527,7 @@ func _play_online_replay(rp: Dictionary, view: Dictionary) -> void:
 
 
 func _send_orders() -> void:
+	unload_pick = {}
 	if net.submitted or _bot_me():
 		return
 	busy = true
@@ -1417,7 +1563,7 @@ func _withdraw() -> void:
 			Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
 			orders.append(o)
 		_redraw()
-		say(I18n.t("Əmrlər geri alındı — dəyişib yenidən göndər"))
+		say(I18n.t("Əmrlər geri alındı – dəyişib yenidən göndər"))
 	else:
 		say(r.error)
 		_refresh_hud()
@@ -1437,7 +1583,7 @@ func _refresh_net() -> void:
 		return
 	var line := ""
 	if net.submitted and not busy and not state.over:
-		var who: String = ", ".join(PackedStringArray(net.waitingFor)) if net.waitingFor.size() else I18n.t("tur həll olunur…")
+		var who: String = ", ".join(PackedStringArray(net.waitingFor)) if net.waitingFor.size() else I18n.t("tur həll olunur...")
 		line = "⏳ " + I18n.t("Gözlənilir:") + " " + who
 	if net.deadline != null and not state.over and _replay_final.is_empty():
 		var left := int((float(net.deadline) - Time.get_unix_time_from_system() * 1000.0) / 1000.0)
@@ -1468,7 +1614,7 @@ func _refresh_net() -> void:
 		var l := UiKit.label("🚪 " + I18n.t("{name} oyundan çıxıb", {"name": I18n.player_name(p)}), 20, UiKit.TEXT, true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l)
-		var x := UiKit.button("✕", func(): _away_closed.append(pid); _refresh_net())
+		var x := UiKit.button("▫", func(): _away_closed.append(pid); _refresh_net())
 		x.custom_minimum_size = Vector2(56, 52)
 		h.add_child(x)
 		v.add_child(h)

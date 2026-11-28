@@ -1,10 +1,10 @@
 class_name Setup
 extends Control
-## "Oyunu qur": step 1 — map size, map type, victory, rivals, difficulty;
-## step 2 — the state (a grid of flags) and one of its three rulers.
+## "Oyunu qur": step 1 – map size, map type, victory, rivals, difficulty;
+## step 2 – the state (a grid of flags) and one of its three rulers.
 ## On one phone ("hotseat") the players tap their states in turn (2–8).
 ## Online: "create" adds the number of people, alliances and the turn time and makes a game on the
-## server; "join" (a friend's code) only picks the state and ruler — the host made the settings.
+## server; "join" (a friend's code) only picks the state and ruler – the host made the settings.
 
 static var mode := "ai" ## ai, hotseat, create, join
 static var join_code := ""
@@ -179,10 +179,12 @@ func _settings() -> void:
 
 func _states() -> void:
 	_section(I18n.t("Oyunçuların dövlətlərinə ardıcıllıqla toxun") if mode == "hotseat" else I18n.t("Dövlətini seç"))
+	var vp := get_viewport().get_visible_rect().size
+	var cols := 5 if vp.x > vp.y else 4
 	for group in [["turk", I18n.t("Türk xaqanlıqları")], ["world", I18n.t("Dünya imperiyaları")]]:
 		_body.add_child(UiKit.label(group[1], 20, UiKit.DIM, true))
 		var grid := GridContainer.new()
-		grid.columns = 4
+		grid.columns = cols
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		for id in Data.civ_ids:
@@ -194,8 +196,10 @@ func _states() -> void:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 16, UiKit.LINE))
 	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 6)
 	box.add_child(bv)
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
 	bv.add_child(top)
 	if ResourceLoader.exists("res://art/portraits/%s.webp" % sel):
 		var pr := TextureRect.new()
@@ -209,6 +213,10 @@ func _states() -> void:
 	top.add_child(tv)
 	tv.add_child(UiKit.title(I18n.civ_name(sel), 24, Color(civ.color).lightened(0.3)))
 	tv.add_child(UiKit.label(" · ".join(PackedStringArray(I18n.civ_strengths(sel))), 16, UiKit.DIM))
+	var info_btn := UiKit.button("? " + I18n.t("Özəlliklər"), func(): _show_civ_details(sel), "second")
+	info_btn.custom_minimum_size = Vector2(130, 48)
+	info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(info_btn)
 	bv.add_child(UiKit.label(I18n.t("Hökmdarını seç"), 18, UiKit.DIM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -240,7 +248,7 @@ func _card(id: String) -> Control:
 	var on: bool = order >= 0 if mode == "hotseat" else id == sel
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 150)
+	b.custom_minimum_size = Vector2(0, 146)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := UiKit.box(UiKit.PANEL2 if on else UiKit.PANEL, 16)
 	if on:
@@ -253,11 +261,11 @@ func _card(id: String) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	b.add_child(v)
-	var f := Home._flag(id, 80)
+	var f := Home._flag(id, 76)
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(f)
-	var l := UiKit.label(I18n.civ_short(id), 17, Color(c.color).lightened(0.35) if on else UiKit.TEXT, true)
+	var l := UiKit.label(I18n.civ_short(id), 16, Color(c.color).lightened(0.35) if on else UiKit.TEXT, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
@@ -267,8 +275,141 @@ func _card(id: String) -> Control:
 		n.position = Vector2(4, 4)
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(n)
+	# Small "?" button in top-right corner of each card to inspect ruler/civ details
+	var q := Button.new()
+	q.text = "?"
+	q.focus_mode = Control.FOCUS_NONE
+	q.custom_minimum_size = Vector2(30, 30)
+	q.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
+	q.add_theme_font_size_override("font_size", 15)
+	for st in ["normal", "hover", "pressed"]:
+		q.add_theme_stylebox_override(st, UiKit.box(UiKit.BG if st != "pressed" else UiKit.PANEL2, 15, UiKit.LINE))
+	q.pressed.connect(func(): _show_civ_details(id))
+	b.add_child(q)
 	b.pressed.connect(func(): _tap(id))
 	return b
+
+
+## Popup showing full ruler & civilization traits, weakness, doctrine, starting tech and unique/boosted units
+func _show_civ_details(id: String) -> void:
+	var civ: Dictionary = Data.civs[id]
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.03, 0.04, 0.1, 0.78)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			overlay.queue_free())
+	add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+	var vp := get_viewport().get_visible_rect().size
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(minf(vp.x - 48.0, 740.0), minf(vp.y - 80.0, 720.0))
+	var sb := UiKit.box(UiKit.BG, 20, UiKit.LINE)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 12)
+	panel.add_child(wrap)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	wrap.add_child(sc)
+
+	var bv := VBoxContainer.new()
+	bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bv.add_theme_constant_override("separation", 6)
+	sc.add_child(bv)
+
+	# Header: portrait + civ name + rulers
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation", 14)
+	bv.add_child(hero)
+	if ResourceLoader.exists("res://art/portraits/%s.webp" % id):
+		var pr := TextureRect.new()
+		pr.texture = load("res://art/portraits/%s.webp" % id)
+		pr.custom_minimum_size = Vector2(96, 96)
+		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hero.add_child(pr)
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero.add_child(hv)
+	hv.add_child(UiKit.title(I18n.civ_name(id), 28, Color(civ.color).lightened(0.3)))
+	var r_names: Array = Data.rulers[id].get(I18n.lang, Data.rulers[id].az)
+	hv.add_child(UiKit.label("👑 " + ", ".join(PackedStringArray(r_names)), 16, UiKit.TEXT))
+	if civ.has("startTech"):
+		hv.add_child(UiKit.label(I18n.t("Başlanğıc: {tech}", {"tech": I18n.tech_name(String(civ.startTech))}), 15, UiKit.TURQ))
+
+	# Strengths & weakness
+	bv.add_child(UiKit.title(I18n.t("Güclü tərəflər"), 20, UiKit.GOLD))
+	for s in I18n.civ_strengths(id):
+		bv.add_child(UiKit.label("✅ " + String(s), 16, UiKit.TEXT))
+	var weak := String(civ.get("weakness", ""))
+	if weak != "":
+		bv.add_child(UiKit.label("❌ " + I18n.t(weak), 16, Color("ff8a80")))
+
+	# Doctrine
+	var doc = civ.get("doctrine")
+	if doc is Array and doc.size() >= 2:
+		bv.add_child(UiKit.title(I18n.t("Doktrina"), 20, UiKit.GOLD))
+		bv.add_child(UiKit.label("➕ " + I18n.t(String(doc[0])), 16, UiKit.TEXT))
+		bv.add_child(UiKit.label("➖ " + I18n.t(String(doc[1])), 16, UiKit.DIM))
+
+	# Unique techs
+	var tree := Data.tree_for(id)
+	var uniq_techs := []
+	for x in tree:
+		if x.get("unique", false):
+			uniq_techs.append(x)
+	if uniq_techs.size() > 0:
+		bv.add_child(UiKit.title(I18n.t("Xüsusi araşdırmalar"), 20, UiKit.GOLD))
+		for x in uniq_techs:
+			bv.add_child(UiKit.label("⭐ " + I18n.tech_name(String(x.id)) + " — " + I18n.tech_text(String(x.id)), 15, UiKit.TEXT))
+
+	# Unit overrides / stats
+	var unit_overrides: Dictionary = civ.get("units", {})
+	var base_units: Dictionary = Data.units.get("base", Data.units)
+	var shown_units := []
+	for x in uniq_techs:
+		for uu in x.get("unlocksUnits", []):
+			if not shown_units.has(uu):
+				shown_units.append(uu)
+	for ut in unit_overrides.keys():
+		if not shown_units.has(ut):
+			shown_units.append(ut)
+	if shown_units.size() > 0:
+		bv.add_child(UiKit.title(I18n.t("Xüsusi və gücləndirilmiş ordu"), 20, UiKit.GOLD))
+		for ut in shown_units:
+			var base_st: Dictionary = base_units.get(ut, {})
+			var over: Dictionary = unit_overrides.get(ut, {})
+			var hp = over.get("hp", base_st.get("hp", 0))
+			var atk = over.get("attack", base_st.get("attack", 0))
+			var def = over.get("defense", base_st.get("defense", 0))
+			var mv = over.get("move", base_st.get("move", 0))
+			var rng = over.get("range", base_st.get("range", 0))
+			var line := "⭐ %s — ❤️%s · ⚔️%s · 🛡️%s · 👣%s · 🎯%s" % [I18n.unit_name(String(ut), id), str(hp), str(atk), str(def), str(mv), str(rng)]
+			bv.add_child(UiKit.label(line, 15, UiKit.TEXT))
+
+	# Action buttons
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	wrap.add_child(btns)
+	var close_b := UiKit.button(I18n.t("Bağla"), func(): overlay.queue_free(), "second")
+	close_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btns.add_child(close_b)
+	var pick_b := UiKit.button(I18n.t("Seç"), func(): overlay.queue_free(); _tap(id), "main")
+	pick_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btns.add_child(pick_b)
 
 
 func _tap(id: String) -> void:
