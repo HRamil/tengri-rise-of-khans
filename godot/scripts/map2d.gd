@@ -2,13 +2,10 @@ class_name GameMap2D
 extends Node2D
 ## The map as on the phone (src/components/IsoMap.tsx): diamond tiles seen from an angle, land as low
 ## blocks, the phone's own pictures for forests, mountains, animals, buildings and towns (MapArt).
-## Same input as before (StateView.to_map: tiles, cities, players), same tile coordinates.
-## Back to front: each tile's block, roads, the shade over land we don't see now, then its decoration
-## or town; then borders and spy eyes. Town names and flames are on a layer over the units.
 
 const TW := MapArt.TW
 const TH := MapArt.TH
-const T := TH ## a tile's height on screen (for things placed "a tile above")
+const T := TH
 
 const TERRAIN := {
 	"field": Color("a5cf5e"),
@@ -17,7 +14,7 @@ const TERRAIN := {
 	"water": Color("5cb8e8"),
 	"ocean": Color("2c6fae"),
 }
-const SEA := Color("2c6fae") ## around the map (the phone's map background)
+const SEA := Color("2c6fae")
 const TOP := {
 	"field": Color("a5cf5e"),
 	"forest": Color("8fbf55"),
@@ -26,16 +23,15 @@ const TOP := {
 	"ocean": Color("3f92d6"),
 }
 
-## Nations with their own town pictures (scripts/make-city-art.py), level 1..CITY_ART_LEVELS
 const CITY_ART_LEVELS := 12
-const CITY_ART_SCALE := 0.46 ## picture pixels -> board pixels
+const CITY_ART_SCALE := 0.46
 
 var grid: TileGrid
 var data: Dictionary
-var tiles: Array = [] ## tile dictionaries, index = y * width + x
-var players := {} ## id -> player dictionary
-var cities := {} ## "x,y" -> city dictionary
-var linked := {} ## city id -> linked to its capital by road
+var tiles: Array = []
+var players := {}
+var cities := {}
+var linked := {}
 var labels: Node2D
 var _order: Array = []
 var _city_tex := {}
@@ -63,7 +59,6 @@ func load_data(d: Dictionary) -> void:
 		cities["%d,%d" % [int(c.x), int(c.y)]] = c
 	linked = _capital_links()
 	if size_changed:
-		# back to front: rows of x+y, left to right inside a row
 		_order = []
 		for s in grid.width + grid.height - 1:
 			for x in grid.width:
@@ -75,13 +70,11 @@ func load_data(d: Dictionary) -> void:
 		labels.queue_redraw()
 
 
-## Tile centre, in board pixels
 func to_px(c: Vector2i) -> Vector2:
 	var h := grid.height if grid != null else 1
 	return Vector2((c.x - c.y + h - 1) * TW * 0.5 + TW * 0.5, (c.x + c.y) * TH * 0.5 + MapArt.PAD + TH * 0.5)
 
 
-## The tile under a point (may be out of the map)
 func tile_at(p: Vector2) -> Vector2i:
 	var h := grid.height if grid != null else 1
 	var a := (p.x - (h - 1) * TW * 0.5 - TW * 0.5) / (TW * 0.5)
@@ -116,7 +109,6 @@ static func diamond(c: Vector2, inset := 0.0) -> PackedVector2Array:
 	return PackedVector2Array([c + Vector2(0, -hh), c + Vector2(hw, 0), c + Vector2(0, hh), c + Vector2(-hw, 0)])
 
 
-## Cities joined to their capital by road (the chain mark on the name plate)
 func _capital_links() -> Dictionary:
 	var out := {}
 	for k in cities:
@@ -142,9 +134,6 @@ func _capital_links() -> Dictionary:
 				seen[n] = true
 				q.append(n)
 	return out
-
-
-# ----------- drawing -----------
 
 
 func _draw() -> void:
@@ -188,7 +177,6 @@ func _cell(t: Dictionary) -> void:
 		_decor(t, p)
 
 
-## Wooden bridge drawn across a shallow water tile that has `road = true`
 func _bridge(c: Vector2i, p: Vector2) -> void:
 	var dirs: Array[Vector2i] = []
 	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
@@ -208,21 +196,37 @@ func _bridge(c: Vector2i, p: Vector2) -> void:
 		var m := (p + to_px(c + d)) * 0.5
 		var seg := m - p
 		var perp := Vector2(-seg.y, seg.x).normalized() * 4.5
-		# shadow on water
 		draw_line(p + Vector2(0, 6), m + Vector2(0, 6), shadow_col, 11.0, true)
-		# support pilings
 		draw_line(m, m + Vector2(0, 6), rail_col, 2.5, true)
-		# wooden deck
 		draw_line(p, m, deck_col, 9.0, true)
 		draw_line(p, m, plank_col, 5.0, true)
-		# side rails
 		draw_line(p + perp + Vector2(0, -2), m + perp + Vector2(0, -2), rail_col, 2.0, true)
 		draw_line(p - perp + Vector2(0, -2), m - perp + Vector2(0, -2), rail_col, 2.0, true)
 	draw_circle(p, 5.0, deck_col)
 	draw_circle(p, 2.8, plank_col)
 
 
-## The ground: water is a flat diamond a little lower; land a block with two soil sides
+## Isometric Barracks (Lv 1: wooden fort, Lv 2: stone keep, Lv 3: citadel + watchtower)
+func _barracks(p: Vector2, lv: int, col: Color) -> void:
+	var team := col if col.a > 0.0 else Color("c93b2b")
+	var base := Color("8d633a") if lv == 1 else Color("8c8a84")
+	var dark := base.darkened(0.28)
+	var roof := team.darkened(0.15)
+	var h := 14.0 + lv * 5.0
+	var w := 14.0 + lv * 2.0
+	draw_colored_polygon(diamond(p + Vector2(0, 2), 10), Color(0, 0, 0, 0.22))
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-w, 2), p + Vector2(0, 8), p + Vector2(0, 8 - h), p + Vector2(-w, 2 - h)]), base)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, 8), p + Vector2(w, 2), p + Vector2(w, 2 - h), p + Vector2(0, 8 - h)]), dark)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-w, 2 - h), p + Vector2(0, -4 - h), p + Vector2(w, 2 - h), p + Vector2(0, 8 - h)]), roof)
+	draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 7)), Color("2d1e14"))
+	if lv >= 3:
+		draw_rect(Rect2(p + Vector2(w - 5, -h - 7), Vector2(7, h + 6)), base.lightened(0.08))
+		draw_rect(Rect2(p + Vector2(w - 6, -h - 9), Vector2(9, 3)), Color("e6b84c"))
+	var pole := p + Vector2(0, -4 - h)
+	draw_line(pole, pole + Vector2(0, -14), Color("e6b84c"), 2.0, true)
+	draw_colored_polygon(PackedVector2Array([pole + Vector2(0, -14), pole + Vector2(11, -11), pole + Vector2(0, -7)]), team)
+
+
 func _block(t: Dictionary, p: Vector2) -> void:
 	var land: bool = t.terrain != "water" and t.terrain != "ocean"
 	var top: Color = TOP.get(t.terrain, TOP.field)
@@ -248,7 +252,6 @@ func _block(t: Dictionary, p: Vector2) -> void:
 	draw_polyline(PackedVector2Array([p + Vector2(-hw, 0), p + Vector2(0, -hh), p + Vector2(hw, 0)]), MapArt.tint(top, 0.25), 1.0, true)
 
 
-## A small arc of a wave (the phone's "q4 -3 8 0")
 func _wave(from: Vector2, w: float, lift: float, col: Color, width: float) -> void:
 	var pts := PackedVector2Array()
 	for i in 7:
@@ -278,18 +281,19 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 	if b == null or bt in ["road", "walls"]:
 		return
 	var lv := clampi(int(b.get("level", 1)), 1, 3)
+	if bt == "barracks":
+		_barracks(p, lv, _owner_color(t.get("owner")))
+		return
 	if bt == "market":
 		lv = 1 + mini(2, int(t.get("links", 0)))
 	if bt == "port":
 		lv = 1
 	var key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]
 	MapArt.piece(self, key, p)
-	# an empty workplace of mine: dashed frame and "worker wanted"
-	if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market"]:
+	if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 		MapArt.piece(self, "idle", p)
 
 
-## The town picture of the owner's nation for this level, or null when that nation has none
 func _city_picture(city: Dictionary) -> Texture2D:
 	var owner = city.get("owner")
 	if owner == null or not players.has(owner):
@@ -325,7 +329,6 @@ static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 	return pts
 
 
-## A line along each edge where the owner changes
 func _borders(t: Dictionary) -> void:
 	var own = t.get("owner")
 	if own == null or t.terrain == "fog":
@@ -361,7 +364,6 @@ func _eye(p: Vector2) -> void:
 	draw_circle(p + Vector2(0, -2), 1.5, Color(0.357, 0.173, 0.435, 0.75))
 
 
-## Unexplored land: a pale diamond with three puffs
 func _cloud(p: Vector2) -> void:
 	draw_colored_polygon(diamond(p + Vector2(0, -2)), Color("f4f1ea"))
 	draw_circle(p + Vector2(-14, -2), 10.0, Color("fbfaf6"))

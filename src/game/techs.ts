@@ -15,7 +15,7 @@ export interface Tech {
   unlocksUnits?: UnitType[];
   unlocksBuildings?: BuildingType[];
   text: string;
-  /** Only for one civ — replaces a common tech in the same slot */
+  /** Only for one civ – replaces a common tech in the same slot */
   unique?: boolean;
   /** Priced as this tier instead of its own (a tech moved deeper in the tree keeps its old price) */
   costTier?: number;
@@ -46,23 +46,40 @@ export const ALL_TECHS: Record<string, Tech> = Object.fromEntries([...COMMON, ..
 export function techTreeFor(civId: CivId): Tech[] {
   const civ = CIVS[civId];
   return COMMON.map((t) => {
-    // the parent may itself be replaced by a unique tech: point at that one, or the whole
-    // branch under it (e.g. Yol under a unique Atçılıq) vanished from the tree
     const requires = t.requires ? civTechId(civId, t.requires) : undefined;
     const requires2 = t.requires2 ? civTechId(civId, t.requires2) : undefined;
-    // a fork with a slot a civ replaces is made with that civ's tech (İpək yolu ⟷ Taxıl anbarı…)
     const excludes = t.excludes ? civTechId(civId, t.excludes) : undefined;
     const uid = civ.uniqueTechs[t.id];
     if (!uid) return requires === t.requires && requires2 === t.requires2 && excludes === t.excludes ? t : { ...t, requires, requires2, excludes };
     const u = ALL_TECHS[uid];
-    // a unique tech sits in the same place of the tree as the one it replaces (and in its fork)
     return { ...u, branch: t.branch, tier: t.tier, requires, requires2, excludes };
   });
 }
 
-/** How many techs a player has researched (the free starting tech does not count). */
+/** Starting techs for a civ: its startTech + any common unit-only tech already unlocked on Turn 1. */
+export function startingTechs(civId: CivId): string[] {
+  const civ = CIVS[civId];
+  const startId = civTechId(civId, civ.startTech);
+  const out: string[] = [startId];
+  const startUnits = new Set<UnitType>(ALL_TECHS[startId]?.unlocksUnits ?? []);
+  if (startId !== civ.startTech) {
+    for (const u of ALL_TECHS[civ.startTech]?.unlocksUnits ?? []) startUnits.add(u);
+  }
+  if (startUnits.size === 0) return out;
+  for (const t of techTreeFor(civId)) {
+    if (t.unique) continue;
+    if (!t.unlocksUnits?.length || t.unlocksBuildings?.length) continue;
+    if (t.unlocksUnits.every((u) => startUnits.has(u)) && !out.includes(t.id)) {
+      out.push(t.id);
+    }
+  }
+  return out;
+}
+
+/** How many techs a player has researched (the free starting techs do not count). */
 export function researchedCount(techs: string[], civId: CivId): number {
-  return techs.filter((t) => t !== CIVS[civId].startTech).length;
+  const free = new Set(startingTechs(civId));
+  return techs.filter((t) => !free.has(t)).length;
 }
 
 /**
@@ -73,7 +90,6 @@ export function researchedCount(techs: string[], civId: CivId): number {
 export function techCost(tech: Tech, cityCount: number, civId: CivId, techs: string[]): number {
   const base = (tech.costTier ?? tech.tier) * 2 + Math.max(0, cityCount - 1) + Math.floor(researchedCount(techs, civId) / 2);
   const discount = (techs.includes('writing') ? 0.1 : 0) + (techs.includes('madrasa') ? 0.15 : 0);
-  // Maratha are mountain people: Dağçılıq costs them half
   const civMult = civId === 'maratha' && tech.id === 'mountaineering' ? 0.5 : doctrineTechMult(civId, tech);
   return Math.max(1, Math.round(base * (1 - discount) * civMult * (tech.costMult ?? 1)));
 }

@@ -26,7 +26,7 @@ static func _unit_icon_name(ut: String) -> String:
 		return "horse"
 	if ut in ["catapult", "grenadier"]:
 		return "fire"
-	if ut in ["spearman", "phalanx", "guard", "legionary", "immortal"]:
+	if ut in ["militia", "spearman", "phalanx", "guard", "legionary", "immortal"]:
 		return "shield"
 	if ut == "commander":
 		return "medal"
@@ -38,6 +38,7 @@ static func _unit_icon_name(ut: String) -> String:
 static func _building_icon_name(bt: String) -> String:
 	match bt:
 		"walls": return "wall"
+		"barracks": return "swords"
 		"farm", "gatherer": return "wheat"
 		"lumber", "hunter": return "tree"
 		"quarry", "goldmine": return "pickaxe"
@@ -92,7 +93,6 @@ static func _action_btn(icon_name: String, label_text: String, cost: Dictionary,
 			fr.autowrap_mode = TextServer.AUTOWRAP_OFF
 			fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(fr)
-	# Let the button size itself to its inner HBox content
 	m.resized.connect(func(): b.custom_minimum_size = Vector2(m.get_combined_minimum_size().x + 4, 48))
 	b.custom_minimum_size = Vector2(m.get_combined_minimum_size().x + 28, 48)
 	return b
@@ -111,7 +111,6 @@ static func build(g, c: Vector2i) -> Control:
 		box.add_child(UiKit.label(I18n.t("Bu torpağı hələ heç kim görməyib."), 18, UiKit.DIM))
 		return box
 
-	# the unit on it comes first, as on the phone (portrait, name, numbers)
 	var u = Rules.unit_at(s, c.x, c.y) if g.sees(c) else null
 	if u != null:
 		_unit(g, box, u)
@@ -139,7 +138,6 @@ static func build(g, c: Vector2i) -> Control:
 	elif t.terrain != "water" and t.terrain != "ocean" and owner == null:
 		box.add_child(UiKit.label(I18n.t("Bu torpaq sənin deyil."), 18, UiKit.DIM))
 
-	# --- the selected unit can strike something here ---
 	var sel = s.units.get(g.selected_id)
 	if sel != null and sel.owner == g.ME and (u == null or u.id != sel.id):
 		var flow := _flow(box)
@@ -150,10 +148,8 @@ static func build(g, c: Vector2i) -> Control:
 			for cu in sel.cargo:
 				flow.add_child(_action_btn("down", I18n.t("Düş: {u}", {"u": I18n.unit_name(cu.type, me.civId)}), {}, func(): g.order({"kind": "disembark", "shipId": sel.id, "unitId": cu.id, "x": c.x, "y": c.y}), "main"))
 
-	# --- my town ---
 	if city != null and city.get("owner") == g.ME:
 		_city(g, box, city)
-	# --- my land: buildings ---
 	elif owner == g.ME:
 		_land(g, box, t)
 	return box
@@ -199,7 +195,6 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 	title.text = "%s [color=#%s](%s)[/color]" % [name, Color(p.color).lightened(0.25).to_html(false), I18n.player_name(p)]
 	col.add_child(title)
 
-	# Full-color PNG stat icons instead of monochrome emojis
 	var stats_h := HBoxContainer.new()
 	stats_h.add_theme_constant_override("separation", 10)
 	col.add_child(stats_h)
@@ -230,7 +225,6 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 			box.add_child(UiKit.label(I18n.t("Hücum etsən: {d} zərər vurarsan, {r} zərər alarsan", {"d": pc.damage, "r": pc.retaliation}), 18, UiKit.GOLD))
 		return
 
-	# Action buttons stay near the top so Capture / Disembark are always immediately clickable
 	var flow := _flow(box)
 	var here: Dictionary = Rules.tile_at(s, u.x, u.y)
 	var city = Rules.city_at(s, u.x, u.y)
@@ -275,13 +269,18 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	var s: Dictionary = g.plan
 	var me: Dictionary = Rules.player(s, g.ME)
 	var need: int = city.level + 1 + (1 if me.civId == "prussia" else 0)
+	var b_lvl: int = Rules.city_barracks_level(s, city.id)
 	var tag := (I18n.t("Paytaxt") + " · ") if city.isCapital else ""
 	if city.walls:
 		tag += I18n.t("divar") + " · "
-	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.villager_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
+	if b_lvl > 0:
+		tag += I18n.t("Qışla {n}", {"n": b_lvl}) + " · "
+	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.army_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
 	box.add_child(UiKit.label(tag + I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + " · " + room, 15, UiKit.DIM))
 
-	# Action buttons right at the top: Villager ALWAYS FIRST, with crisp full-color PNG icons
+	if b_lvl == 0:
+		box.add_child(UiKit.label(I18n.t("Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik."), 15, UiKit.GOLD))
+
 	var flow := _flow(box)
 	var vc: Dictionary = Data.units.villagerCost
 	flow.add_child(_action_btn("villager", I18n.t("Kəndli"), vc, func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
@@ -298,7 +297,6 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	if not free_tile:
 		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 15, UiKit.GOLD))
 
-	# market: give a pile of what you have most of for what you lack
 	if Rules.markets_of(s, g.ME).size():
 		var rate := Rules.exchange_rate(me)
 		var rich: String = "food"
@@ -312,7 +310,6 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 				continue
 			mf.add_child(_action_btn(k, "1", {rich: rate}, func(): g.order({"kind": "exchange", "give": rich, "get": k}), "second", me.resources[rich] >= rate))
 
-	# Extra city details go below the buttons
 	_city_details(g, box, city, need)
 
 
@@ -352,35 +349,38 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 	var flow := _flow(box)
 	var b = t.get("building")
 	if b != null:
-		var line := "%s · %s" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": b.get("level", 1)})]
+		var lvl := int(b.get("level", 1))
+		var line := "%s · %s" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": lvl})]
 		if Rules.is_workplace(b.type):
 			line += " · " + (I18n.t("kəndli işləyir") if b.worked else I18n.t("boşdur"))
 			if b.growIn > 0:
 				line += " · " + I18n.t("{n} tura yetişir", {"n": b.growIn})
-			var y: Dictionary = Rules.building_yield(me, b.type, b.get("level", 1))
+			var y: Dictionary = Rules.building_yield(me, b.type, lvl)
 			box.add_child(UiKit.label(line + "  (+" + UiKit.cost_text(y) + ")", 17, UiKit.TURQ))
 			if b.worked:
 				flow.add_child(_action_btn("villager", I18n.t("Kəndlini çağır"), {}, func(): g.order({"kind": "assign", "x": t.x, "y": t.y, "on": false}), "second"))
 			else:
 				flow.add_child(_action_btn("villager", I18n.t("Kəndli göndər"), {}, func(): g.order({"kind": "assign", "x": t.x, "y": t.y, "on": true}), "main", Rules.free_villagers(s, g.ME) > 0))
+		elif b.type == "barracks":
+			var desc := I18n.t("Əsas ordu açıqdır") if lvl == 1 else (I18n.t("Elit və xüsusi ordu açıqdır") if lvl == 2 else I18n.t("Mühasirə və ağır ordu açıqdır (+1 əsgər yeri)"))
+			box.add_child(UiKit.label(line + " · " + desc, 17, UiKit.TURQ))
 		else:
 			box.add_child(UiKit.label(line, 17, UiKit.TURQ))
 		if b.get("hp") != null:
 			var rc: Dictionary = Rules.repair_cost(b)
 			box.add_child(UiKit.label(I18n.t("Zədələnib: {a}/{b}", {"a": b.hp, "b": Rules.building_max_hp(b)}), 16, UiKit.DANGER))
 			flow.add_child(_action_btn("hammer", I18n.t("Təmir et"), rc, func(): g.order({"kind": "repair", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, rc)))
-		if Rules.is_workplace(b.type) or b.type == "port":
+		if Rules.is_workplace(b.type) or b.type == "port" or b.type == "barracks":
 			var why = Rules.upgrade_blocker_info(me, t)
 			if why == null:
 				var cost: Dictionary = Rules.upgrade_cost(me, t)
 				flow.add_child(_action_btn("up", I18n.t("Yüksəlt"), cost, func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
-			elif b.get("level", 1) < Rules.max_level():
+			elif lvl < Rules.max_level():
 				box.add_child(UiKit.label(I18n.t(why.text, why.get("params", {})), 15, UiKit.DIM))
 		if t.get("owner") == g.ME:
 			flow.add_child(_action_btn("trash", I18n.t("Dağıt"), {}, func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
 		if kind == "road" and t.terrain == "water":
-			# Only allow building a bridge on shallow water touching land or another bridge (no roads in open sea)
 			var can_bridge := Rules.is_coast(s, t)
 			if not can_bridge:
 				for n in Rules.neighbors(s, t.x, t.y):
@@ -396,7 +396,6 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 		flow.add_child(_action_btn(_building_icon_name(String(kind)), I18n.building_name(kind), cost, func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, cost)))
 
 
-## The ruler's painted portrait in a round frame of the player's colour (the phone's unit panel)
 static func _portrait(p: Dictionary) -> Control:
 	var pic := MapArt.portrait(p.civId)
 	var c := Control.new()
