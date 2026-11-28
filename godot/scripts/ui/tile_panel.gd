@@ -40,10 +40,10 @@ static func build(g, c: Vector2i) -> Control:
 	var owner = t.get("owner")
 	if city != null and city.get("owner") == null:
 		box.add_child(UiKit.label(I18n.t("Neytral kənd – bir tur orada dayanıb tut"), 20, UiKit.DIM))
-	elif owner != null:
+	elif owner != null and not (city != null and city.get("owner") == g.ME):
 		var op: Dictionary = Rules.player(s, owner)
 		var rel := "" if owner == g.ME else "  ·  " + I18n.t({"war": "müharibə", "peace": "sülh", "alliance": "ittifaq"}[Diplomacy.relation(s, g.ME, owner)])
-		box.add_child(UiKit.label(I18n.t("Sahibi: {p}", {"p": I18n.player_name(op)}) + rel, 20, Color(op.color).lightened(0.3)))
+		box.add_child(UiKit.label(I18n.t("Sahibi: {p}", {"p": I18n.player_name(op)}) + rel, 18, Color(op.color).lightened(0.3)))
 	elif t.terrain != "water" and t.terrain != "ocean":
 		box.add_child(UiKit.label(I18n.t("Bu torpaq sənin deyil."), 20, UiKit.DIM))
 
@@ -165,25 +165,29 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	var s: Dictionary = g.plan
 	var me: Dictionary = Rules.player(s, g.ME)
 	var need: int = city.level + 1 + (1 if me.civId == "prussia" else 0)
+	var tag := ("🏰 " + I18n.t("Paytaxt") + " · ") if city.isCapital else ""
+	if city.walls:
+		tag += "🧱 " + I18n.t("divar") + " · "
 	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.villager_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
-	box.add_child(UiKit.label(I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + "  ·  " + room, 19, UiKit.DIM))
-	_city_details(g, box, city, need)
-	box.add_child(UiKit.label(I18n.t("Hazırla"), 22, UiKit.TEXT, true))
+	box.add_child(UiKit.label(tag + I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + " · " + room, 16, UiKit.DIM))
+
+	# Action buttons right at the top: Villager ALWAYS FIRST, then soldiers/ships and walls
 	var flow := _flow(box)
+	var vc: Dictionary = Data.units.villagerCost
+	flow.add_child(UiKit.button("👷 %s · %s" % [I18n.t("Kəndli"), UiKit.cost_text(vc)], func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
 	var free_tile: bool = Rules.unit_at(s, city.x, city.y) == null
 	for ut in Rules.trainable_units(s, me, city):
 		var cost: Dictionary = Rules.unit_cost(me, ut)
 		var naval := Rules.is_naval(ut)
 		var ok: bool = Rules.can_afford(me.resources, cost) and (Rules.can_train_ship(s, g.ME) if naval else (Rules.can_train_soldier(s, g.ME) and free_tile))
 		flow.add_child(UiKit.button("%s · %s" % [I18n.unit_name(ut, me.civId), UiKit.cost_text(cost)], func(): g.order({"kind": "train", "cityId": city.id, "unitType": ut}), "second", ok))
-	var vc: Dictionary = Data.units.villagerCost
-	flow.add_child(UiKit.button("👷 %s · %s" % [I18n.t("Kəndli"), UiKit.cost_text(vc)], func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
-	if not free_tile:
-		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 18, UiKit.DIM))
 	var t: Dictionary = Rules.tile_at(s, city.x, city.y)
 	for b in Rules.buildable_here(s, me, t):
 		var cost: Dictionary = Rules.building_cost(me, b)
 		flow.add_child(UiKit.button("🧱 %s · %s" % [I18n.building_name(b), UiKit.cost_text(cost)], func(): g.order({"kind": "build", "x": city.x, "y": city.y, "building": b}), "second", Rules.can_afford(me.resources, cost)))
+	if not free_tile:
+		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 16, UiKit.GOLD))
+
 	# market: give a pile of what you have most of for what you lack
 	if Rules.markets_of(s, g.ME).size():
 		var rate := Rules.exchange_rate(me)
@@ -191,12 +195,15 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 		for k in RES:
 			if me.resources[k] > me.resources[rich]:
 				rich = k
-		box.add_child(UiKit.label(I18n.t("Bazar: {n} ver, 1 al", {"n": rate}), 20, UiKit.TEXT, true))
+		box.add_child(UiKit.label(I18n.t("Bazar: {n} ver, 1 al", {"n": rate}), 17, UiKit.TEXT, true))
 		var mf := _flow(box)
 		for k in RES:
 			if k == rich:
 				continue
 			mf.add_child(UiKit.button("%s%d → %s1" % [Diplomacy.RES_ICON[rich], rate, Diplomacy.RES_ICON[k]], func(): g.order({"kind": "exchange", "give": rich, "get": k}), "second", me.resources[rich] >= rate))
+
+	# Extra city details go below the buttons
+	_city_details(g, box, city, need)
 
 
 ## What the town is and gives: room, walls, buildings, the road to the capital, idle buildings,
