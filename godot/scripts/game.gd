@@ -143,7 +143,7 @@ func start(s: Dictionary) -> void:
 	_new_round()
 	rig = MapCamera.new()
 	add_child(rig)
-	rig.bounds = map.world_rect()
+	rig.bounds = map.world_rect().grow_individual(140, 140, 140, 440)
 	# about as close as the phone starts (a tile a quarter of a phone's width)
 	rig.level = clampf(get_viewport_rect().size.x / 330.0, 1.0, 1.7)
 	rig.tapped.connect(_on_tap)
@@ -999,12 +999,12 @@ func _hud() -> void:
 	bottom.add_theme_constant_override("separation", 8)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(bottom)
-	_toast = UiKit.label("", 20, UiKit.TEXT, true)
-	var toast_box := UiKit.box(Color(0.071, 0.09, 0.2, 0.9), 16, UiKit.GOLD)
-	toast_box.content_margin_left = 16
-	toast_box.content_margin_right = 16
-	toast_box.content_margin_top = 10
-	toast_box.content_margin_bottom = 10
+	_toast = UiKit.label("", 16, UiKit.TEXT, true)
+	var toast_box := UiKit.box(Color(0.071, 0.09, 0.2, 0.9), 12, UiKit.GOLD)
+	toast_box.content_margin_left = 12
+	toast_box.content_margin_right = 12
+	toast_box.content_margin_top = 5
+	toast_box.content_margin_bottom = 5
 	_toast.add_theme_stylebox_override("normal", toast_box)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.visible = false
@@ -1023,12 +1023,12 @@ func _hud() -> void:
 	dk.border_width_top = 1
 	dk.content_margin_left = 16
 	dk.content_margin_right = 16
-	dk.content_margin_top = 12
-	dk.content_margin_bottom = 10
+	dk.content_margin_top = 8
+	dk.content_margin_bottom = 8
 	dock.add_theme_stylebox_override("panel", dk)
 	bottom.add_child(dock)
 	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 10)
+	dv.add_theme_constant_override("separation", 6)
 	dock.add_child(dv)
 	_hint = UiKit.label(I18n.t("Vahidə və ya şəhərə toxun. Xəritəni barmaqla sürüşdür."), 17, UiKit.DIM)
 	dv.add_child(_hint)
@@ -1041,6 +1041,7 @@ func _hud() -> void:
 	_sheet.add_child(sc)
 	_sheet_body = MarginContainer.new()
 	_sheet_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sheet_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sc.add_child(_sheet_body)
 
 	# ---- the action row, as on the phone: icon over a short label, then the big gold button ----
@@ -1051,7 +1052,7 @@ func _hud() -> void:
 	_btn_dip = _act_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _act_btn("g-undo", I18n.t("Geri"), undo)
 	_btn_end = UiKit.button(I18n.t("Turu bitir"), end_turn, "main")
-	_btn_end.custom_minimum_size = Vector2(0, 68)
+	_btn_end.custom_minimum_size = Vector2(0, 54)
 	_btn_end.add_theme_font_size_override("font_size", 21)
 	for b in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(b)
@@ -1151,7 +1152,7 @@ func _round_btn(text: String, cb: Callable) -> Button:
 func _act_btn(icon: String, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(86, 68)
+	b.custom_minimum_size = Vector2(82, 54)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var sb := UiKit.box(UiKit.PANEL2 if st != "pressed" else UiKit.PANEL2.darkened(0.15), 18, Color(0.953, 0.914, 0.824, 0.1))
 		sb.set_border_width_all(1)
@@ -1164,7 +1165,7 @@ func _act_btn(icon: String, text: String, cb: Callable) -> Button:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var ic := _icon_rect(icon, 28, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE)
+	var ic := _icon_rect(icon, 22, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var l := UiKit.label(text, 13, UiKit.DIM, true)
@@ -1287,7 +1288,7 @@ func _refresh_cards() -> void:
 	_rank_card.custom_minimum_size.x = 250 if _rank_open else 150
 	if _rank_open:
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(224, minf(rows.size() * 28.0 + 8.0, 260.0))
+		sc.custom_minimum_size = Vector2(236, minf(rows.size() * 26.0 + 10.0, 240.0))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		rv.add_child(sc)
 		var list_v := VBoxContainer.new()
@@ -1303,7 +1304,8 @@ func _refresh_cards() -> void:
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.modulate.a = 1.0 if pl.alive else 0.55
 			var place := UiKit.label("%d." % (i + 1), 14, UiKit.DIM)
-			place.custom_minimum_size.x = 20
+			place.custom_minimum_size.x = 22
+			place.autowrap_mode = TextServer.AUTOWRAP_OFF
 			place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(place)
 			var dot := ColorRect.new()
@@ -1319,6 +1321,7 @@ func _refresh_cards() -> void:
 			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(nm)
 			var inf := UiKit.label("🏘️%d · %d" % [Rules.cities_of(plan, pl.id).size(), rows[i].score] if pl.alive else I18n.t("məğlub"), 14, UiKit.DIM)
+			inf.autowrap_mode = TextServer.AUTOWRAP_OFF
 			inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(inf)
 			list_v.add_child(h)
@@ -1378,7 +1381,8 @@ func _refresh_sheet() -> void:
 	var sc: ScrollContainer = _sheet.get_child(0)
 	var vp := get_viewport().get_visible_rect().size
 	var wide := vp.x > vp.y
-	var most := minf(vp.y * 0.25, 220.0) if wide else vp.y * 0.4
+	var most := minf(vp.y * 0.22, 190.0) if wide else vp.y * 0.4
+	sc.scroll_vertical = 0
 	sc.custom_minimum_size.y = most
 	await get_tree().process_frame
 	if is_instance_valid(content) and content.get_parent() == _sheet_body:
