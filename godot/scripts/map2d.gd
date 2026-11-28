@@ -28,7 +28,7 @@ const TOP := {
 
 ## Nations with their own town pictures (scripts/make-city-art.py), level 1..CITY_ART_LEVELS
 const CITY_ART_LEVELS := 12
-const CITY_ART_SCALE := 0.46 ## picture pixels → board pixels
+const CITY_ART_SCALE := 0.46 ## picture pixels -> board pixels
 
 var grid: TileGrid
 var data: Dictionary
@@ -144,7 +144,7 @@ func _capital_links() -> Dictionary:
 	return out
 
 
-# ---------- drawing ----------
+# ----------- drawing -----------
 
 
 func _draw() -> void:
@@ -168,7 +168,9 @@ func _cell(t: Dictionary) -> void:
 		_cloud(p)
 		return
 	_block(t, p)
-	if (t.get("road", false) or t.get("city")) and t.terrain != "water" and t.terrain != "ocean":
+	if t.get("road", false) and t.terrain == "water":
+		_bridge(c, p)
+	elif (t.get("road", false) or t.get("city")) and t.terrain != "water" and t.terrain != "ocean":
 		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 			var n := _tile(c + d)
 			if n.is_empty() or n.terrain == "fog" or not (n.get("road", false) or n.get("city")) or not (t.get("road", false) or n.get("road", false)):
@@ -184,6 +186,40 @@ func _cell(t: Dictionary) -> void:
 		_town(city, p)
 	else:
 		_decor(t, p)
+
+
+## Wooden bridge drawn across a shallow water tile that has `road = true`
+func _bridge(c: Vector2i, p: Vector2) -> void:
+	var dirs: Array[Vector2i] = []
+	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var n := _tile(c + d)
+		if n.is_empty() or n.terrain == "fog":
+			continue
+		var is_land_n: bool = n.terrain != "water" and n.terrain != "ocean"
+		if is_land_n or n.get("road", false) or n.get("city"):
+			dirs.append(d)
+	if dirs.is_empty():
+		dirs = [Vector2i(1, 0), Vector2i(-1, 0)]
+	var deck_col := Color("a8713c")
+	var plank_col := Color("d4a36a")
+	var rail_col := Color("5c381a")
+	var shadow_col := Color(0.08, 0.22, 0.36, 0.45)
+	for d in dirs:
+		var m := (p + to_px(c + d)) * 0.5
+		var seg := m - p
+		var perp := Vector2(-seg.y, seg.x).normalized() * 4.5
+		# shadow on water
+		draw_line(p + Vector2(0, 6), m + Vector2(0, 6), shadow_col, 11.0, true)
+		# support pilings
+		draw_line(m, m + Vector2(0, 6), rail_col, 2.5, true)
+		# wooden deck
+		draw_line(p, m, deck_col, 9.0, true)
+		draw_line(p, m, plank_col, 5.0, true)
+		# side rails
+		draw_line(p + perp + Vector2(0, -2), m + perp + Vector2(0, -2), rail_col, 2.0, true)
+		draw_line(p - perp + Vector2(0, -2), m - perp + Vector2(0, -2), rail_col, 2.0, true)
+	draw_circle(p, 5.0, deck_col)
+	draw_circle(p, 2.8, plank_col)
 
 
 ## The ground: water is a flat diamond a little lower; land a block with two soil sides

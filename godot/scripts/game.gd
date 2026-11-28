@@ -48,7 +48,7 @@ var _pop_card: PanelContainer
 var _rank_card: PanelContainer
 var _rank_open := false
 var _rail: PanelContainer
-var _rail_text: RichTextLabel
+var _rail_open := true
 var _dip_badge: Label
 var _hint: Label
 var _sheet: PanelContainer
@@ -460,6 +460,10 @@ func tap_tile(c: Vector2i) -> void:
 	var here = Rules.unit_at(plan, c.x, c.y)
 	var sel = plan.units.get(selected_id)
 	if sel != null and sel.owner == ME:
+		if here != null and here.owner == ME and Rules.is_naval(here.type) and not Rules.is_naval(sel.type) and not sel.moved and not sel.fresh and Rules.cargo_room(here) > 0 and Rules.idist(sel.x, sel.y, here.x, here.y) <= 1:
+			if order({"kind": "embark", "unitId": sel.id, "shipId": here.id}):
+				select_tile(c)
+			return
 		if here != null and here.owner != ME and sees(c) and Diplomacy.hostile(plan, ME, here.owner) and not sel.attacked:
 			order({"kind": "attack", "unitId": sel.id, "targetId": here.id})
 			return
@@ -502,6 +506,13 @@ func _show_reach(r: Dictionary) -> void:
 	# enemies the selected unit can attack (red diamonds)
 	var foes: Array[Vector2i] = []
 	var sel = plan.units.get(selected_id) if not plan.is_empty() else null
+	if sel != null and sel.owner == ME and not Rules.is_naval(sel.type) and not sel.moved and not sel.get("fresh", false):
+		for id in plan.units:
+			var sh: Dictionary = plan.units[id]
+			if sh.owner == ME and Rules.is_naval(sh.type) and Rules.cargo_room(sh) > 0 and Rules.idist(sel.x, sel.y, sh.x, sh.y) <= 1:
+				var at_sh := Vector2i(sh.x, sh.y)
+				if not lit.has(at_sh):
+					lit.append(at_sh)
 	if sel != null and sel.owner == ME and not sel.attacked and not sel.get("fresh", false):
 		var rng: float = Rules.unit_stats(plan, sel).get("range", 1)
 		for id in plan.units:
@@ -1107,20 +1118,11 @@ func _hud() -> void:
 	_rail.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_rail.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_open_turn_order())
+			_rail_open = not _rail_open
+			_refresh_cards())
 	over.add_child(_rail)
 	_rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	_rail.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_rail_text = RichTextLabel.new()
-	_rail_text.bbcode_enabled = true
-	_rail_text.fit_content = true
-	_rail_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_rail_text.scroll_active = false
-	_rail_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_text.add_theme_font_override("normal_font", UiKit.font("Commissioner_700Bold"))
-	_rail_text.add_theme_font_size_override("normal_font_size", 16)
-	_rail_text.add_theme_color_override("default_color", UiKit.DIM)
-	_rail.add_child(_rail_text)
 
 
 ## A picture from the phone's icon set, `size` pixels square
@@ -1326,8 +1328,54 @@ func _refresh_cards() -> void:
 			h.add_child(inf)
 			list_v.add_child(h)
 	var order_ids: Array = plan.get("turnOrder", [])
+	if order_ids.is_empty():
+		for pl in plan.players:
+			order_ids.append(pl.id)
 	var live := order_ids.filter(func(id): return Rules.player(plan, id).alive)
-	_rail_text.text = "%s [color=#e9b949][font_size=18]%s[/font_size][/color]/%d" % [I18n.t("Sıran"), str(live.find(ME) + 1) if live.has(ME) else "-", live.size()]
+	UiKit.clear(_rail)
+	var trv := VBoxContainer.new()
+	trv.add_theme_constant_override("separation", 4)
+	trv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rail.add_child(trv)
+	var hdr := RichTextLabel.new()
+	hdr.bbcode_enabled = true
+	hdr.fit_content = true
+	hdr.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hdr.scroll_active = false
+	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_theme_font_override("normal_font", UiKit.font("Commissioner_700Bold"))
+	hdr.add_theme_font_size_override("normal_font_size", 15)
+	hdr.add_theme_color_override("default_color", UiKit.DIM)
+	hdr.text = "%s [color=#e9b949][font_size=17]%s[/font_size][/color]/%d %s" % [I18n.t("Sıran"), str(live.find(ME) + 1) if live.has(ME) else "-", live.size(), "▾" if _rail_open else "▸"]
+	trv.add_child(hdr)
+	_rail.custom_minimum_size.x = 200 if _rail_open else 0
+	if _rail_open:
+		var place_i := 0
+		for oid in order_ids:
+			var opl: Dictionary = Rules.player(plan, oid)
+			if opl.alive:
+				place_i += 1
+			var oh := HBoxContainer.new()
+			oh.add_theme_constant_override("separation", 6)
+			oh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			oh.modulate.a = 1.0 if opl.alive else 0.5
+			var opl_lbl := UiKit.label("%d." % place_i if opl.alive else "-", 13, UiKit.GOLD if opl.id == ME else UiKit.DIM, true)
+			opl_lbl.custom_minimum_size.x = 20
+			opl_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			opl_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			oh.add_child(opl_lbl)
+			var odot := ColorRect.new()
+			odot.color = Color(opl.color)
+			odot.custom_minimum_size = Vector2(9, 9)
+			odot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			odot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			oh.add_child(odot)
+			var onm_text := I18n.civ_short(opl.civId) + (" · " + I18n.t("Sən") if opl.id == ME else "") + ("" if opl.alive else " ☠️")
+			var onm := UiKit.label(onm_text, 13, UiKit.GOLD if opl.id == ME else UiKit.TEXT, opl.id == ME)
+			onm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			onm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			oh.add_child(onm)
+			trv.add_child(oh)
 
 
 func _card_line(icon: String, n: int, cap: int) -> Control:

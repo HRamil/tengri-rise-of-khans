@@ -267,6 +267,19 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 		if t.get("owner") == g.ME:
 			flow.add_child(UiKit.button("🔨 " + I18n.t("Dağıt"), func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
+		if kind == "road" and t.terrain == "water":
+			# Only allow building a bridge on shallow water touching land or another bridge (no roads in open sea)
+			var can_bridge := Rules.is_coast(s, t)
+			if not can_bridge:
+				for n in Rules.neighbors(s, t.x, t.y):
+					if n.get("road", false):
+						can_bridge = true
+						break
+			if not can_bridge:
+				continue
+			var bcost: Dictionary = Rules.building_cost(me, kind)
+			flow.add_child(UiKit.button("🌉 %s · %s" % [I18n.t("Körpü"), UiKit.cost_text(bcost)], func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, bcost)))
+			continue
 		var cost: Dictionary = Rules.building_cost(me, kind)
 		flow.add_child(UiKit.button("🧱 %s · %s" % [I18n.building_name(kind), UiKit.cost_text(cost)], func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, cost)))
 	_last(box, flow)
