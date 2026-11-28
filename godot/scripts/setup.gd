@@ -442,15 +442,23 @@ func _show_civ_details(id: String) -> void:
 			continue
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 12, UiKit.GOLD if unique_units.has(ut) else UiKit.LINE))
+		var csb := UiKit.box(UiKit.PANEL, 12, UiKit.GOLD if unique_units.has(ut) else UiKit.LINE)
+		csb.content_margin_left = 12
+		csb.content_margin_right = 12
+		csb.content_margin_top = 8
+		csb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", csb)
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 4)
+		cv.add_theme_constant_override("separation", 6)
 		card.add_child(cv)
 		var uh := HBoxContainer.new()
 		uh.add_theme_constant_override("separation", 6)
 		if unique_units.has(ut):
 			uh.add_child(_icon("star", 18))
-		uh.add_child(UiKit.label(I18n.unit_name(String(ut), id), 16, UiKit.GOLD if unique_units.has(ut) else UiKit.TEXT, true))
+		var un_lbl := UiKit.label(I18n.unit_name(String(ut), id), 16, UiKit.GOLD if unique_units.has(ut) else UiKit.TEXT, true)
+		un_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		un_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		uh.add_child(un_lbl)
 		cv.add_child(uh)
 		var sh := HFlowContainer.new()
 		sh.add_theme_constant_override("h_separation", 10)
@@ -489,7 +497,12 @@ func _show_civ_details(id: String) -> void:
 			var is_u: bool = x.get("unique", false)
 			var tc := PanelContainer.new()
 			tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			tc.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 12, UiKit.GOLD if is_u else UiKit.LINE))
+			var tsb := UiKit.box(UiKit.PANEL, 12, UiKit.GOLD if is_u else UiKit.LINE)
+			tsb.content_margin_left = 10
+			tsb.content_margin_right = 10
+			tsb.content_margin_top = 8
+			tsb.content_margin_bottom = 8
+			tc.add_theme_stylebox_override("panel", tsb)
 			var tv2 := VBoxContainer.new()
 			tv2.add_theme_constant_override("separation", 3)
 			tc.add_child(tv2)
