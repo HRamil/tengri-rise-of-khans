@@ -184,7 +184,7 @@ static func diplomacy(g) -> Control:
 				if rel == "peace":
 					row.add_child(UiKit.button("🤝 " + I18n.t("İttifaq təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "alliance"}), "second", can_ally and room and not s.get("teamMode", false)))
 				if rel == "alliance":
-					var can_at: bool = Rules.has_tech(me.techs, me.civId, "allianceTrade")
+					var can_at: bool = me.techs.has("allianceTrade")
 					if can_at:
 						row.add_child(UiKit.button("🪙5 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 5}, "want": {}}), "main", room and me.resources.gold >= 5))
 						row.add_child(UiKit.button("🪙15 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 15}, "want": {}}), "second", room and me.resources.gold >= 15))

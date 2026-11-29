@@ -11,6 +11,7 @@ var error := ""
 var _poll := 0.0
 var _gone := false
 var _busy := false
+var _again := false
 
 
 func _ready() -> void:
@@ -30,7 +31,10 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
-	if _busy or _gone:
+	if _gone:
+		return
+	if _busy:
+		_again = true
 		return
 	_busy = true
 	_poll = 5.0
@@ -48,6 +52,9 @@ func refresh() -> void:
 			App.open_online(game_id)
 			return
 	_build()
+	if _again and not _gone:
+		_again = false
+		refresh()
 
 
 func _size() -> Dictionary:
