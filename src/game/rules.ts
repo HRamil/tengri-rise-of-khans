@@ -436,7 +436,7 @@ export function cityBarracksLevel(s: GameState, cityId: string): number {
 }
 
 export function unitBarracksLevel(ut: UnitType): number {
-  const map = (unitsJson as { barracksUnitLevel?: Record<string, number> }).barracksUnitLevel ?? {};
+  const map = { militia: 0, warrior: 1, spearman: 1, archer: 1, rider: 1, horseArcher: 1, catapult: 3, grenadier: 3, elephant: 3 };
   return ut in map ? map[ut] : 2;
 }
 
