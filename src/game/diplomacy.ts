@@ -36,6 +36,8 @@ export function treatyAge(s: GameState, a: string, b: string): number {
 /** Can a and b fight? (null = neutral villages: always) */
 export function hostile(s: GameState, a: string, b: string | null | undefined): boolean {
   if (!b) return true;
+  const _wg = (s.diplomacy as any)?.warGrace?.[key(a, b)];
+  if (_wg != null && s.round < _wg) return false;
   return a !== b && relation(s, a, b) === 'war';
 }
 

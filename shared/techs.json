@@ -571,6 +571,15 @@
       "tier": 3,
       "requires": "tengri",
       "text": "Dincələn vahidlər +2 əlavə sağalır"
+    },
+    {
+      "id": "allianceTrade",
+      "name": "İttifaq Ticarəti",
+      "branch": "state",
+      "tier": 4,
+      "requires": "covenant",
+      "text": "İttifaq təklifi göndərmək olar",
+      "desc": "Müttəfiqlərə qızıl və şəhər göndərməyi açır"
     }
   ],
   "unique": [

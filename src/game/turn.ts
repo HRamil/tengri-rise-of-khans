@@ -253,11 +253,13 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
           ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
           : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
       const isMilitia = o.unitType === 'militia';
-      const bar = !naval && !isMilitia ? freeBarracks(s, c, unitBarracksLevel(o.unitType)) : undefined;
+      const _isStartUnit = (ALL_TECHS[(CIVS as any)[p.civId]?.startTech]?.unlocksUnits ?? []).includes(o.unitType);
+      const _needBarLv = _isStartUnit ? 1 : unitBarracksLevel(o.unitType);
+      const bar = !naval && !isMilitia ? freeBarracks(s, c, _needBarLv) : undefined;
       if (!naval && isMilitia && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
       if (!naval && !isMilitia) {
         const bLvl = cityBarracksLevel(s, c.id);
-        const needB = unitBarracksLevel(o.unitType);
+        const needB = _needBarLv;
         if (bLvl === 0) return fail(ev, p, '{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik', { city: c.name });
         if (bLvl < needB) return fail(ev, p, '{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(needB) });
         if (!bar) return fail(ev, p, '{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik', { city: c.name });
@@ -427,7 +429,15 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!t || !t.alive || t.id === p.id) return fail(ev, p, 'Belə oyunçu yoxdur');
       if (relation(s, p.id, t.id) === 'war') return fail(ev, p, 'Onsuz da müharibədəsiniz');
       if (p.team !== undefined && p.team === t.team) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
+      const _wasPeace = relation(s, p.id, t.id) !== 'war';
       setRelation(s, p.id, t.id, 'war');
+      if (_wasPeace) {
+        const _dip: any = (s.diplomacy ??= { relations: {}, since: {}, offers: [] } as any);
+        _dip.warGrace = _dip.warGrace ?? {};
+        const _k = p.id < t.id ? `${p.id}|${t.id}` : `${t.id}|${p.id}`;
+        _dip.warGrace[_k] = s.round + 1;
+        ev.push({ kind: 'notice', playerId: t.id, text: '{who} sülhü pozdu! 1 tur sonra hücum edə bilər.', params: { who: p.name } } as any);
+      }
       const d = dip(s);
       d.offers = d.offers.filter((x) => !((x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id)));
       ev.push({ kind: 'war', playerId: p.id, target: t.id });

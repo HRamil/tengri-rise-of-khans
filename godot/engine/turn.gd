@@ -155,12 +155,13 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 					return _fail(ev, p, "{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır", {"city": c.name, "n": str(need)})
 				return _fail(ev, p, "{city}: boş liman yoxdur — dəniz kənarında liman tik", {"city": c.name})
 			var is_militia: bool = o.unitType == "militia"
-			var bar = Rules.free_barracks(s, c, Rules.unit_barracks_level(o.unitType)) if (not naval and not is_militia) else null
+			var _need_bar_lv: int = 1 if Rules._start_tech_unlocks_unit(p.civId, o.unitType) else Rules.unit_barracks_level(o.unitType)
+			var bar = Rules.free_barracks(s, c, _need_bar_lv) if (not naval and not is_militia) else null
 			if not naval and is_militia and Rules.unit_at(s, c.x, c.y) != null:
 				return _fail(ev, p, "{city}: şəhər xanası doludur", {"city": c.name})
 			if not naval and not is_militia:
 				var b_lvl := Rules.city_barracks_level(s, c.id)
-				var need_b := Rules.unit_barracks_level(o.unitType)
+				var need_b := _need_bar_lv
 				if b_lvl == 0:
 					return _fail(ev, p, "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik", {"city": c.name})
 				if b_lvl < need_b:
@@ -380,7 +381,15 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Onsuz da müharibədəsiniz")
 			if p.get("team") != null and p.get("team") == t.get("team"):
 				return _fail(ev, p, "Komanda yoldaşına müharibə elan etmək olmaz")
+			var _was_peace: bool = Diplomacy.relation(s, p.id, t.id) != "war"
 			Diplomacy.set_relation(s, p.id, t.id, "war")
+			if _was_peace:
+				if not s.has("diplomacy") or s.diplomacy == null:
+					s["diplomacy"] = {"relations": {}, "since": {}, "offers": []}
+				if not s.diplomacy.has("warGrace"):
+					s.diplomacy["warGrace"] = {}
+				s.diplomacy["warGrace"][Diplomacy.key(p.id, t.id)] = int(s.round) + 1
+				ev.append({"kind": "notice", "playerId": t.id, "text": "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.", "params": {"who": p.name}})
 			var d := Diplomacy.dip(s)
 			d.offers = d.offers.filter(func(x): return not ((x.from == p.id and x.to == t.id) or (x.from == t.id and x.to == p.id)))
 			ev.append({"kind": "war", "playerId": p.id, "target": t.id})

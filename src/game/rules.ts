@@ -409,6 +409,13 @@ export function unitMaxHp(s: GameState, u: Unit): number {
 }
 
 /** Unit types this player may train now */
+
+function startTechUnlocksUnit(civId: string, ut: UnitType): boolean {
+  const st = (CIVS as any)[civId]?.startTech;
+  if (!st) return false;
+  return (ALL_TECHS[st]?.unlocksUnits ?? []).includes(ut);
+}
+
 export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] {
   const bLvl = cityBarracksLevel(s, city.id);
   const list: UnitType[] = bLvl === 0 ? ['militia'] : ['militia', 'warrior'];
@@ -422,7 +429,7 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
     if (banned.includes(ut)) return false;
     if (isNaval(ut)) return !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1);
     if (ut === 'militia') return true;
-    return bLvl > 0 && !!freeBarracks(s, city, unitBarracksLevel(ut));
+    return bLvl > 0 && !!freeBarracks(s, city, startTechUnlocksUnit(p.civId, ut) ? 1 : unitBarracksLevel(ut));
   });
 }
 

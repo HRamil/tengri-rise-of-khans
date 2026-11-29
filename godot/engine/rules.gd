@@ -467,6 +467,17 @@ static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
 	return st
 
 
+
+static func _start_tech_unlocks_unit(civ_id: String, ut: String) -> bool:
+	Data.ensure()
+	var civ = Data.civs.get(civ_id)
+	if civ == null:
+		return false
+	var tech = Data.all_techs.get(civ.get("startTech", ""))
+	if tech == null:
+		return false
+	return tech.get("unlocksUnits", []).has(ut)
+
 static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> Array:
 	Data.ensure()
 	var b_lvl := city_barracks_level(s, city.id)
@@ -489,7 +500,7 @@ static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> A
 			continue
 		if ut == "militia":
 			out.append(ut)
-		elif b_lvl > 0 and free_barracks(s, city, unit_barracks_level(ut)) != null:
+		elif b_lvl > 0 and free_barracks(s, city, 1 if _start_tech_unlocks_unit(p.civId, ut) else unit_barracks_level(ut)) != null:
 			out.append(ut)
 	return out
 

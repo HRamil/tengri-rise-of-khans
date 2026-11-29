@@ -40,6 +40,10 @@ static func treaty_age(s: Dictionary, a: String, b: String) -> int:
 static func hostile(s: Dictionary, a: String, b) -> bool:
 	if not b:
 		return true
+	var _d = s.get("diplomacy")
+	var _wg = _d.get("warGrace", {}).get(key(a, b)) if _d != null else null
+	if _wg != null and int(s.round) < int(_wg):
+		return false
 	return a != b and relation(s, a, b) == "war"
 
 

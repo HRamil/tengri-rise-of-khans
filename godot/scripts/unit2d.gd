@@ -120,7 +120,7 @@ func _draw() -> void:
 	if str(unit_type) == "king":
 		var _ktex := _load_3d_king(str(civ), int(get_meta("ruler", 2)))
 		if _ktex != null:
-			draw_texture_rect(_ktex, Rect2(Vector2(-28.0, -48.0), Vector2(56.0, 56.0)), false)
+			draw_texture_rect(_ktex, Rect2(Vector2(-30.0, -58.0), Vector2(60.0, 60.0)), false)
 			return
 	var art: Texture2D = king_art(civ) if unit_type == "king" else null
 	if art != null:
