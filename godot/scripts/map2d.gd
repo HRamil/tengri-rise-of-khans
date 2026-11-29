@@ -392,7 +392,12 @@ func _borders(t: Dictionary) -> void:
 			draw_circle(s[2], 1.4, wcol)
 		else:
 			var ocol := Color(0.95, 0.90, 0.72, 0.62)
-			draw_dashed_line(s[1], s[2], ocol, 1.6, 5.0, true)
+			var _p1: Vector2 = s[1].lerp(s[2], 0.08)
+			var _p2: Vector2 = s[1].lerp(s[2], 0.44)
+			var _p3: Vector2 = s[1].lerp(s[2], 0.56)
+			var _p4: Vector2 = s[1].lerp(s[2], 0.92)
+			draw_line(_p1, _p2, ocol, 1.8, false)
+			draw_line(_p3, _p4, ocol, 1.8, false)
 
 func _eye(p: Vector2) -> void:
 	var pts := PackedVector2Array()

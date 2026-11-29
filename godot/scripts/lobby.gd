@@ -10,6 +10,7 @@ var g := {}
 var error := ""
 var _poll := 0.0
 var _gone := false
+var _busy := false
 
 
 func _ready() -> void:
@@ -29,8 +30,12 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
+	if _busy or _gone:
+		return
+	_busy = true
 	_poll = 5.0
 	var r: Dictionary = await Net.call_api("GET", "/api/games/" + game_id)
+	_busy = false
 	if not is_inside_tree() or _gone:
 		return
 	if not r.ok:
@@ -171,7 +176,11 @@ func _seat(s: Dictionary, host: bool) -> Control:
 
 
 func _team(team) -> void:
+	if _gone:
+		return
 	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/team" % game_id, {"team": team})
+	if not is_inside_tree() or _gone:
+		return
 	if r.ok:
 		g = r.data
 		error = ""
@@ -181,7 +190,11 @@ func _team(team) -> void:
 
 
 func _start() -> void:
+	if _gone:
+		return
 	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/start" % game_id)
+	if not is_inside_tree() or _gone:
+		return
 	if not r.ok:
 		error = r.error
 		_build()
