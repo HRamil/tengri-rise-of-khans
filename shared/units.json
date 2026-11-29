@@ -492,16 +492,16 @@
     "food": 2
   },
   "barracksUnitLevel": {
-    "militia": "Mühafizəçi",
+    "militia": 0,
     "warrior": 1,
     "spearman": 1,
     "archer": 1,
     "rider": 1,
     "horseArcher": 1,
+    "spartan": 2,
+    "berserker": 2,
     "catapult": 3,
     "grenadier": 3,
-    "elephant": 3,
-    "spartan": "Spartalı Hoplit",
-    "berserker": "Bersekr"
+    "elephant": 3
   }
 }
