@@ -183,6 +183,18 @@ static func diplomacy(g) -> Control:
 			else:
 				if rel == "peace":
 					row.add_child(UiKit.button("🤝 " + I18n.t("İttifaq təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "alliance"}), "second", can_ally and room and not s.get("teamMode", false)))
+				if rel == "alliance":
+					var can_at: bool = Rules.has_tech(me.techs, me.civId, "allianceTrade")
+					if can_at:
+						row.add_child(UiKit.button("🪙5 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 5}, "want": {}}), "main", room and me.resources.gold >= 5))
+						row.add_child(UiKit.button("🪙15 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 15}, "want": {}}), "second", room and me.resources.gold >= 15))
+						for my_c in Rules.cities_of(s, g.ME):
+							if not my_c.get("capital", false):
+								var cid_str: String = my_c.id
+								row.add_child(UiKit.button("🏰 " + my_c.name + " " + I18n.t("ver"), func(): g.order({"kind": "offer", "to": p.id, "give": {"cities": [cid_str]}, "want": {}}), "second", room))
+								break
+					else:
+						v.add_child(UiKit.label(I18n.t("Qızıl/şəhər göndərmək üçün Araşdırma → «İttifaq Ticarəti» aç"), 15, UiKit.GOLD))
 				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger"))
 		body.add_child(box)
 	return parts[0]
