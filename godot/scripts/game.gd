@@ -378,6 +378,7 @@ func _sync_units(s: Dictionary, vis := _vis) -> void:
 			v = UnitView2D.new()
 			_units_layer.add_child(v)
 			var p := Rules.player(s, u.owner)
+			v.set_meta("ruler", int(p.get("ruler", 2)))
 			v.setup(id, u.type, u.owner, Color(p.color), at, map, p.civId)
 			v.position = _stand(s, at)
 			units[id] = v

@@ -300,6 +300,14 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 	if b == null or bt in ["road", "walls"]:
 		return
 	var lv := clampi(int(b.get("level", 1)), 1, 3)
+	var _btex := _building_3d(bt, lv)
+	if _btex != null:
+		var _bsz := Vector2(66.0, 66.0) if bt != "barracks" else Vector2(62.0 + lv * 4.0, 62.0 + lv * 4.0)
+		draw_texture_rect(_btex, Rect2(p - Vector2(_bsz.x * 0.5, _bsz.y * 0.62), _bsz), false)
+		if t.get("owner") != null:
+			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 18.0, 12.0, 8.0, false)
+		_draw_building_hp(p, b)
+		return
 	if bt == "barracks":
 		_barracks(p, lv, t.get("owner"))
 		_draw_building_hp(p, b)
@@ -587,3 +595,19 @@ func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
 		draw_line(p + Vector2(-7, 7), p + Vector2(-7, -1), Color("68707d"), 1.2, true)
 		draw_circle(p + Vector2(-7, -5), 2.2, gold)
 		_draw_civ_flag(p + Vector2(0, -31), owner, 18.0, 16.0, 10.0, false)
+
+var _b3d_tex := {}
+
+
+func _building_3d(bt: String, lv: int) -> Texture2D:
+	var key := "%s_%d" % [bt, lv]
+	if not _b3d_tex.has(key):
+		var p_lv := "res://art/buildings/%s_%d.png" % [bt, lv]
+		var p_base := "res://art/buildings/%s.png" % bt
+		if ResourceLoader.exists(p_lv):
+			_b3d_tex[key] = load(p_lv)
+		elif ResourceLoader.exists(p_base):
+			_b3d_tex[key] = load(p_base)
+		else:
+			_b3d_tex[key] = null
+	return _b3d_tex[key]

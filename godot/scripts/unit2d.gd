@@ -117,6 +117,11 @@ func _draw_king_art(tex: Texture2D) -> void:
 
 
 func _draw() -> void:
+	if str(unit_type) == "king":
+		var _ktex := _load_3d_king(str(civ), int(get_meta("ruler", 2)))
+		if _ktex != null:
+			draw_texture_rect(_ktex, Rect2(Vector2(-28.0, -48.0), Vector2(56.0, 56.0)), false)
+			return
 	var art: Texture2D = king_art(civ) if unit_type == "king" else null
 	if art != null:
 		_draw_king_art(art)
@@ -212,3 +217,19 @@ func _draw_unit_flag(ut: String, cid: String, fallback_col: Color) -> void:
 		else:
 			draw_colored_polygon(pts, fallback_col)
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.15, 0.12, 0.08, 0.55), 0.8, true)
+
+static var _king_3d_cache := {}
+
+
+func _load_3d_king(cid: String, ridx: int) -> Texture2D:
+	var key := "%s_%d" % [cid, ridx]
+	if not _king_3d_cache.has(key):
+		var p1 := "res://art/kings/%s_%d.png" % [cid, ridx]
+		var p2 := "res://art/kings/%s.png" % cid
+		if ResourceLoader.exists(p1):
+			_king_3d_cache[key] = load(p1)
+		elif ResourceLoader.exists(p2):
+			_king_3d_cache[key] = load(p2)
+		else:
+			_king_3d_cache[key] = null
+	return _king_3d_cache[key]
