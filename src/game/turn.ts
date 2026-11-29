@@ -305,7 +305,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
       // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (c && c.owner === p.id && b.type !== 'port' && b.type !== 'barracks') growCity(s, p, c, 1, ev);
+      if (c && c.owner === p.id) growCity(s, p, c, 1, ev);
       return;
     }
     case 'upgradeShip': {
