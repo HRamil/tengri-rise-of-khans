@@ -232,9 +232,10 @@ func _states() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	bv.add_child(top)
-	if ResourceLoader.exists("res://art/portraits/%s.webp" % sel):
+	var _ptex1 := _portrait_tex(sel, _ruler(sel))
+	if _ptex1 != null:
 		var pr := TextureRect.new()
-		pr.texture = load("res://art/portraits/%s.webp" % sel)
+		pr.texture = _ptex1
 		pr.custom_minimum_size = Vector2(72, 72)
 		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -380,11 +381,12 @@ func _show_civ_details(id: String) -> void:
 	var hero := HBoxContainer.new()
 	hero.add_theme_constant_override("separation", 16)
 	bv.add_child(hero)
-	if ResourceLoader.exists("res://art/portraits/%s.webp" % id):
+	var _ptex2 := _portrait_tex(id, _ruler(id))
+	if _ptex2 != null:
 		var frame := PanelContainer.new()
 		frame.add_theme_stylebox_override("panel", UiKit.box(Color("fdf6e3"), 16, Color(civ.color)))
 		var pr := TextureRect.new()
-		pr.texture = load("res://art/portraits/%s.webp" % id)
+		pr.texture = _ptex2
 		pr.custom_minimum_size = Vector2(116, 116)
 		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -636,3 +638,15 @@ func _start() -> void:
 		"difficulty": difficulty,
 		"players": players,
 	}, mode)
+
+func _portrait_tex(cid: String, ridx: int) -> Texture2D:
+	for path in [
+		"res://art/portraits/%s_%d.webp" % [cid, ridx],
+		"res://art/portraits/%s_%d.png" % [cid, ridx],
+		"res://art/portraits/%s_%d.jpg" % [cid, ridx],
+		"res://art/portraits/%s.webp" % cid,
+		"res://art/portraits/%s.png" % cid,
+	]:
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
