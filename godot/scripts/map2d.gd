@@ -206,27 +206,6 @@ func _bridge(c: Vector2i, p: Vector2) -> void:
 	draw_circle(p, 2.8, plank_col)
 
 
-## Isometric Barracks (Lv 1: wooden fort, Lv 2: stone keep, Lv 3: citadel + watchtower)
-func _barracks(p: Vector2, lv: int, col: Color) -> void:
-	var team := col if col.a > 0.0 else Color("c93b2b")
-	var base := Color("8d633a") if lv == 1 else Color("8c8a84")
-	var dark := base.darkened(0.28)
-	var roof := team.darkened(0.15)
-	var h := 14.0 + lv * 5.0
-	var w := 14.0 + lv * 2.0
-	draw_colored_polygon(diamond(p + Vector2(0, 2), 10), Color(0, 0, 0, 0.22))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-w, 2), p + Vector2(0, 8), p + Vector2(0, 8 - h), p + Vector2(-w, 2 - h)]), base)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, 8), p + Vector2(w, 2), p + Vector2(w, 2 - h), p + Vector2(0, 8 - h)]), dark)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-w, 2 - h), p + Vector2(0, -4 - h), p + Vector2(w, 2 - h), p + Vector2(0, 8 - h)]), roof)
-	draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 7)), Color("2d1e14"))
-	if lv >= 3:
-		draw_rect(Rect2(p + Vector2(w - 5, -h - 7), Vector2(7, h + 6)), base.lightened(0.08))
-		draw_rect(Rect2(p + Vector2(w - 6, -h - 9), Vector2(9, 3)), Color("e6b84c"))
-	var pole := p + Vector2(0, -4 - h)
-	draw_line(pole, pole + Vector2(0, -14), Color("e6b84c"), 2.0, true)
-	draw_colored_polygon(PackedVector2Array([pole + Vector2(0, -14), pole + Vector2(11, -11), pole + Vector2(0, -7)]), team)
-
-
 func _block(t: Dictionary, p: Vector2) -> void:
 	var land: bool = t.terrain != "water" and t.terrain != "ocean"
 	var top: Color = TOP.get(t.terrain, TOP.field)
@@ -280,7 +259,8 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		return
 	var lv := clampi(int(b.get("level", 1)), 1, 3)
 	if bt == "barracks":
-		_barracks(p, lv, _owner_color(t.get("owner")))
+		_barracks(p, lv, t.get("owner"))
+		_draw_building_hp(p, b)
 		return
 	if bt == "market":
 		lv = 1 + mini(2, int(t.get("links", 0)))
@@ -288,6 +268,9 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		lv = 1
 	var key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]
 	MapArt.piece(self, key, p)
+	if t.get("owner") != null and not bt in ["port", "market"]:
+		_draw_civ_flag(p + Vector2(12, -2), t.get("owner"), 18.0, 12.0, 8.0, false)
+	_draw_building_hp(p, b)
 	if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 		MapArt.piece(self, "idle", p)
 
@@ -374,3 +357,191 @@ func _cloud(p: Vector2) -> void:
 	draw_circle(p + Vector2(-14, -2), 10.0, Color("fbfaf6"))
 	draw_circle(p + Vector2(2, -8), 13.0, Color("ffffff"))
 	draw_circle(p + Vector2(16, -1), 9.0, Color("f8f6f0"))
+
+
+var viewer_id: String = ""
+var _flag_tex := {}
+
+
+func _civ_of_owner(owner: Variant) -> String:
+	if owner == null or not players.has(owner):
+		return ""
+	return str(players[owner].get("civ", players[owner].get("civId", "")))
+
+
+func _flag_picture(civ_id: String) -> Texture2D:
+	if civ_id == "":
+		return null
+	if not _flag_tex.has(civ_id):
+		var p_png := "res://art/flags/%s.png" % civ_id
+		var p_webp := "res://art/flags/%s.webp" % civ_id
+		if ResourceLoader.exists(p_png):
+			_flag_tex[civ_id] = load(p_png)
+		elif ResourceLoader.exists(p_webp):
+			_flag_tex[civ_id] = load(p_webp)
+		else:
+			_flag_tex[civ_id] = null
+	return _flag_tex[civ_id]
+
+
+## Draw a crisp civ flag on a wooden flagpole (falls back to clean banner if PNG not yet placed)
+func _draw_civ_flag(base_pos: Vector2, owner: Variant, pole_h := 22.0, flag_w := 14.0, flag_h := 9.0, triangular := false) -> void:
+	if owner == null:
+		return
+	var civ_id := _civ_of_owner(owner)
+	var col := _owner_color(owner)
+	if col.a < 0.1:
+		col = Color("c94a38")
+	var top_pos := base_pos + Vector2(0, -pole_h)
+	draw_line(base_pos, top_pos, Color("5a391e"), 1.8, true)
+	draw_circle(top_pos + Vector2(0, -1), 1.6, Color("d8b24c"))
+	var tex := _flag_picture(civ_id)
+	if tex != null and not triangular:
+		draw_texture_rect(tex, Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), false)
+		draw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color(0.15, 0.12, 0.1, 0.45), false, 0.8)
+	elif triangular:
+		draw_colored_polygon(PackedVector2Array([
+			top_pos + Vector2(1, 0),
+			top_pos + Vector2(1 + flag_w, flag_h * 0.5),
+			top_pos + Vector2(1, flag_h),
+		]), col)
+	else:
+		draw_colored_polygon(PackedVector2Array([
+			top_pos + Vector2(1, 0),
+			top_pos + Vector2(1 + flag_w, 1),
+			top_pos + Vector2(1 + flag_w, flag_h + 1),
+			top_pos + Vector2(1, flag_h),
+		]), col)
+		draw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color("e6c86e"), false, 0.8)
+
+
+## Mini HP bar under damaged buildings so higher-level durability is visible on the map
+func _draw_building_hp(p: Vector2, b: Dictionary) -> void:
+	if b == null or b.get("hp") == null:
+		return
+	var mhp: int = maxi(1, Rules.building_max_hp(b))
+	var chp: int = clampi(int(b.hp), 0, mhp)
+	if chp >= mhp:
+		return
+	var w := 24.0
+	var h := 3.5
+	var pos := p + Vector2(-w * 0.5, 11.0)
+	draw_rect(Rect2(pos - Vector2(1, 1), Vector2(w + 2, h + 2)), Color(0.08, 0.08, 0.08, 0.75))
+	var ratio := float(chp) / float(mhp)
+	var bar_col := Color("59c257") if ratio > 0.5 else (Color("e6b83c") if ratio > 0.25 else Color("d9453a"))
+	draw_rect(Rect2(pos, Vector2(w * ratio, h)), bar_col)
+
+
+## Isometric 3D-style Barracks (Qışla) with distinct visuals for Level 1, 2, and 3
+func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
+	var col := _owner_color(owner)
+	var flag_col := col if col.a > 0.1 else Color("c94a38")
+	var shadow := Color(0.06, 0.08, 0.06, 0.34)
+	draw_colored_polygon(PackedVector2Array([
+		p + Vector2(-22, 2), p + Vector2(0, -8), p + Vector2(22, 2), p + Vector2(0, 12)
+	]), shadow)
+
+	if lv <= 1:
+		# Level 1: Wooden timber palisade barracks with pitched roof
+		var wall_l := Color("a67442")
+		var wall_r := Color("7d542d")
+		var roof_l := Color("6e4422")
+		var roof_r := Color("4f2f16")
+		var door := Color("2e1d10")
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-15, 1), p + Vector2(0, 8), p + Vector2(0, -4), p + Vector2(-15, -11)
+		]), wall_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, 8), p + Vector2(15, 1), p + Vector2(15, -11), p + Vector2(0, -4)
+		]), wall_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-17, -10), p + Vector2(0, -3), p + Vector2(0, -19), p + Vector2(-11, -21)
+		]), roof_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, -3), p + Vector2(17, -10), p + Vector2(11, -21), p + Vector2(0, -19)
+		]), roof_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-8, 4), p + Vector2(-3, 6), p + Vector2(-3, -1), p + Vector2(-8, -3)
+		]), door)
+		_draw_civ_flag(p + Vector2(12, -2), owner, 22.0, 12.0, 8.0, false)
+
+	elif lv == 2:
+		# Level 2: Fortified stone bastion + timber upper barracks + terracotta tiled roof
+		var stone_l := Color("a6a094")
+		var stone_r := Color("7d786e")
+		var upper_l := Color("9c6c3b")
+		var upper_r := Color("754e28")
+		var roof_l := Color("9e3d2d")
+		var roof_r := Color("73291d")
+		var gate := Color("2b2017")
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-18, 2), p + Vector2(0, 10), p + Vector2(0, 0), p + Vector2(-18, -8)
+		]), stone_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, 10), p + Vector2(18, 2), p + Vector2(18, -8), p + Vector2(0, 0)
+		]), stone_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-14, -6), p + Vector2(0, 0), p + Vector2(0, -10), p + Vector2(-14, -16)
+		]), upper_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, 0), p + Vector2(14, -6), p + Vector2(14, -16), p + Vector2(0, -10)
+		]), upper_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-16, -15), p + Vector2(0, -9), p + Vector2(0, -24), p + Vector2(-11, -25)
+		]), roof_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, -9), p + Vector2(16, -15), p + Vector2(11, -25), p + Vector2(0, -24)
+		]), roof_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-10, 5), p + Vector2(-3, 8), p + Vector2(-3, 0), p + Vector2(-10, -3)
+		]), gate)
+		draw_circle(p + Vector2(7, 2), 2.8, Color("c49b3b"))
+		draw_circle(p + Vector2(13, -1), 2.8, Color("c49b3b"))
+		_draw_civ_flag(p + Vector2(15, -4), owner, 26.0, 14.0, 9.0, false)
+
+	else:
+		# Level 3: Grand stone citadel-barracks with twin watchtowers, battlements & royal banner
+		var stone_l := Color("bdb7ab")
+		var stone_r := Color("8c877c")
+		var roof_dark := Color("434852")
+		var gold := Color("e3b84c")
+		var keep_roof := Color("7d2b22")
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-20, 2), p + Vector2(0, 11), p + Vector2(0, -3), p + Vector2(-20, -12)
+		]), stone_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, 11), p + Vector2(20, 2), p + Vector2(20, -12), p + Vector2(0, -3)
+		]), stone_r)
+		draw_polyline(PackedVector2Array([
+			p + Vector2(-20, -12), p + Vector2(0, -3), p + Vector2(20, -12)
+		]), Color("d9d4c7"), 2.5, true)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-21, -8), p + Vector2(-13, -5), p + Vector2(-13, -22), p + Vector2(-21, -25)
+		]), stone_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-23, -24), p + Vector2(-17, -33), p + Vector2(-11, -22)
+		]), roof_dark)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(13, -5), p + Vector2(21, -8), p + Vector2(21, -25), p + Vector2(13, -22)
+		]), stone_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(11, -22), p + Vector2(17, -33), p + Vector2(23, -24)
+		]), roof_dark)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-11, -8), p + Vector2(0, -3), p + Vector2(0, -18), p + Vector2(-11, -23)
+		]), stone_l)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, -3), p + Vector2(11, -8), p + Vector2(11, -23), p + Vector2(0, -18)
+		]), stone_r)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-13, -22), p + Vector2(0, -17), p + Vector2(13, -22), p + Vector2(0, -32)
+		]), keep_roof)
+		draw_polyline(PackedVector2Array([
+			p + Vector2(-13, -22), p + Vector2(0, -32), p + Vector2(13, -22)
+		]), gold, 1.8, true)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-11, 6), p + Vector2(-3, 9), p + Vector2(-3, 0), p + Vector2(-11, -3)
+		]), Color("252930"))
+		draw_line(p + Vector2(-7, 7), p + Vector2(-7, -1), Color("68707d"), 1.2, true)
+		draw_circle(p + Vector2(-7, -5), 2.2, gold)
+		_draw_civ_flag(p + Vector2(0, -31), owner, 18.0, 16.0, 10.0, false)
