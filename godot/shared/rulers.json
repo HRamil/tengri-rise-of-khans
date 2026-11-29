@@ -24,7 +24,7 @@
   "greatHuns": {
     "az": [
       "Teoman",
-      "Kiyuk",
+      "Kiyuk (Laoşan)",
       "Mete Xan"
     ],
     "en": [
@@ -245,7 +245,7 @@
     "az": [
       "II Antiqon Qonat",
       "II Filipp",
-      "İsgəndər"
+      "Böyük İsgəndər"
     ],
     "en": [
       "Antigonus II Gonatas",
@@ -266,8 +266,8 @@
   "rome": {
     "az": [
       "Sezar",
-      "Trayan",
-      "Avqust"
+      "Avqust",
+      "Trayan"
     ],
     "en": [
       "Julius Caesar",
@@ -353,7 +353,7 @@
   },
   "prussia": {
     "az": [
-      "Fridrix Vilhelm",
+      "Fridrix Vilhelm I",
       "I Vilhelm",
       "Böyük Fridrix"
     ],
@@ -419,9 +419,9 @@
   },
   "japan": {
     "az": [
-      "Nobunaqa",
-      "Hideyoşi",
-      "İeyasu"
+      "Oda Nobunaqa",
+      "Toyotomi Hideyoşi",
+      "Tokuqava İeyasu"
     ],
     "en": [
       "Nobunaga",
@@ -463,7 +463,7 @@
   },
   "spain": {
     "az": [
-      "I İzabella",
+      "İzabella I",
       "II Filipp",
       "V Karl"
     ],
@@ -551,8 +551,8 @@
   },
   "afshar": {
     "az": [
-      "Adil şah",
       "Şahrux şah",
+      "Adil şah",
       "Nadir şah"
     ],
     "en": [
@@ -1036,8 +1036,8 @@
   "georgia": {
     "az": [
       "V Georgi",
-      "Kraliça Tamara",
-      "IV David Qurucu"
+      "IV David Quruculu",
+      "Kraliça Tamara"
     ],
     "en": [
       "George V",

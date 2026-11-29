@@ -411,7 +411,7 @@ export function unitMaxHp(s: GameState, u: Unit): number {
 /** Unit types this player may train now */
 export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] {
   const bLvl = cityBarracksLevel(s, city.id);
-  const list: UnitType[] = bLvl === 0 ? ['militia'] : ['warrior'];
+  const list: UnitType[] = bLvl === 0 ? ['militia'] : ['militia', 'warrior'];
   for (const id of p.techs) {
     for (const ut of ALL_TECHS[id]?.unlocksUnits ?? []) {
       if (!list.includes(ut)) list.push(ut);
@@ -421,8 +421,8 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
   return list.filter((ut) => {
     if (banned.includes(ut)) return false;
     if (isNaval(ut)) return !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1);
-    if (bLvl === 0) return ut === 'militia';
-    return ut !== 'militia' && unitBarracksLevel(ut) <= bLvl;
+    if (ut === 'militia') return true;
+    return bLvl > 0 && !!freeBarracks(s, city, unitBarracksLevel(ut));
   });
 }
 
@@ -439,6 +439,16 @@ export function cityBarracksLevel(s: GameState, cityId: string): number {
     }
   }
   return lvl;
+}
+
+export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | undefined {
+  return s.tiles.find(
+    (t) =>
+      t.ownerCity === city.id &&
+      t.building?.type === 'barracks' &&
+      Math.min(MAX_BUILDING_LEVEL, t.building.level ?? 1) >= minLevel &&
+      !unitAt(s, t.x, t.y),
+  );
 }
 
 export function unitBarracksLevel(ut: UnitType): number {
@@ -458,7 +468,12 @@ export function armyCap(s: GameState, pid: string): number {
 
 /** Buildings have health: 10 / 15 / 20 by level. Missing hp = full (older saves). */
 export function buildingMaxHp(b: Building): number {
-  return 5 + 5 * Math.min(MAX_BUILDING_LEVEL, Math.max(1, b.level ?? 1));
+  // TENGRI_SCALED_BUILDING_HP
+  const _baseHp = (5 + 5 * Math.min(MAX_BUILDING_LEVEL, Math.max(1, b.level ?? 1)));
+  const _lvl = Math.max(1, Math.min(MAX_BUILDING_LEVEL, (b?.level ?? 1)));
+  const _isBar = b?.type === 'barracks';
+  const _bonus = _lvl === 1 ? (_isBar ? 4 : 2) : _lvl === 2 ? (_isBar ? 6 : 3) : (_isBar ? 10 : 5);
+  return _baseHp * _lvl + _bonus;
 }
 
 export function buildingHp(b: Building): number {
@@ -542,7 +557,7 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   if (t.terrain === 'water' && unlocked.has('port') && neighbors(s, t.x, t.y).some((n) => isLand(n) && n.owner === p.id)) out.push('port');
   // one market per city, on open land
   if (t.terrain === 'field' && !t.resource && unlocked.has('market') && t.ownerCity && !cityHasMarket(s, t.ownerCity)) out.push('market');
-  if (t.terrain === 'field' && !t.resource && t.ownerCity && cityBarracksLevel(s, t.ownerCity) === 0) out.push('barracks');
+  if (t.terrain === 'field' && !t.resource && t.ownerCity) out.push('barracks');
   return out;
 }
 

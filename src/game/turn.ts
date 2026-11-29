@@ -57,9 +57,25 @@ import {COMMANDER_LEVEL,
   isNaval,
   unitStats,
   unitsOf,
-  updateExplored, cityBarracksLevel, unitBarracksLevel } from './rules';
+  updateExplored, cityBarracksLevel, unitBarracksLevel, freeBarracks } from './rules';
 import { dropFromOrder, ensureTurnOrder, isBot, turnOrder } from './order';
 import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
+
+
+const _CITY_PREFIXES = ['Yeni ', 'Şərqi ', 'Qərbi ', 'Yuxarı ', 'Aşağı ', 'Böyük ', 'Kiçik ', 'Qala '];
+function nextFallbackCityName(s: GameState, civCityNames: string[]): string {
+  const used = new Set(s.cities.map((cc) => cc.name));
+  for (const nm of civCityNames) {
+    if (!used.has(nm)) return nm;
+  }
+  for (const pre of _CITY_PREFIXES) {
+    for (const nm of civCityNames) {
+      const cand = pre + nm;
+      if (!used.has(cand)) return cand;
+    }
+  }
+  return (civCityNames[0] ?? 'Şəhər') + ' ' + String(s.cities.length + 1);
+}
 
 export { turnOrder } from './order';
 
@@ -236,12 +252,15 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
         return (SHIP_PORT_LEVEL[o.unitType] ?? 1) > 1
           ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
           : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
-      if (!naval && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
-      if (!naval && o.unitType !== 'militia') {
+      const isMilitia = o.unitType === 'militia';
+      const bar = !naval && !isMilitia ? freeBarracks(s, c, unitBarracksLevel(o.unitType)) : undefined;
+      if (!naval && isMilitia && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
+      if (!naval && !isMilitia) {
         const bLvl = cityBarracksLevel(s, c.id);
         const needB = unitBarracksLevel(o.unitType);
         if (bLvl === 0) return fail(ev, p, '{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik', { city: c.name });
         if (bLvl < needB) return fail(ev, p, '{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(needB) });
+        if (!bar) return fail(ev, p, '{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik', { city: c.name });
       }
       if (!trainableUnits(s, p, c).includes(o.unitType)) return fail(ev, p, 'Bu vahid açılmayıb');
       if (naval ? !canTrainShip(s, p.id) : !canTrainSoldier(s, p.id))
@@ -302,6 +321,12 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       pay(p.resources, cost);
       const b = t.building!;
       b.level = (b.level ?? 1) + 1;
+      // TENGRI_UPGRADE_HP_BUMP
+      if (b.hp != null) {
+        const _prevMax = buildingMaxHp({ ...b, level: Math.max(1, (b.level ?? 2) - 1) });
+        const _nextMax = buildingMaxHp(b);
+        b.hp = Math.min(_nextMax, b.hp + Math.max(0, _nextMax - _prevMax));
+      }
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
       // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;

@@ -470,7 +470,7 @@ static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
 static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> Array:
 	Data.ensure()
 	var b_lvl := city_barracks_level(s, city.id)
-	var list := ["militia"] if b_lvl == 0 else ["warrior"]
+	var list := ["militia"] if b_lvl == 0 else ["militia", "warrior"]
 	for id in p.techs:
 		var tech = Data.all_techs.get(id)
 		if tech == null:
@@ -487,10 +487,9 @@ static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> A
 			if free_port(s, city, int(Data.units.shipPortLevel.get(ut, 1))) != null:
 				out.append(ut)
 			continue
-		if b_lvl == 0:
-			if ut == "militia":
-				out.append(ut)
-		elif ut != "militia" and unit_barracks_level(ut) <= b_lvl:
+		if ut == "militia":
+			out.append(ut)
+		elif b_lvl > 0 and free_barracks(s, city, unit_barracks_level(ut)) != null:
 			out.append(ut)
 	return out
 
@@ -506,6 +505,14 @@ static func city_barracks_level(s: Dictionary, city_id: String) -> int:
 		if t.get("ownerCity") == city_id and b != null and b.type == "barracks":
 			lvl = maxi(lvl, clampi(int(b.get("level", 1)), 1, max_level()))
 	return lvl
+
+
+static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
+	for t in s.tiles:
+		var b = t.get("building")
+		if t.get("ownerCity") == city.id and b != null and b.type == "barracks" and clampi(int(b.get("level", 1)), 1, max_level()) >= min_level and unit_at(s, t.x, t.y) == null:
+			return t
+	return null
 
 
 static func unit_barracks_level(ut: String) -> int:
@@ -526,7 +533,12 @@ static func army_cap(s: Dictionary, pid: String) -> int:
 
 
 static func building_max_hp(b: Dictionary) -> int:
-	return 5 + 5 * mini(max_level(), maxi(1, b.get("level", 1)))
+	# TENGRI_SCALED_BUILDING_HP
+	var _base_hp: int = int(5 + 5 * mini(max_level(), maxi(1, b.get("level", 1))))
+	var _lvl: int = clampi(int(b.get("level", 1)) if b != null else 1, 1, max_level())
+	var _is_bar: bool = (b != null and str(b.get("type", "")) == "barracks")
+	var _bonus: int = (4 if _is_bar else 2) if _lvl == 1 else ((6 if _is_bar else 3) if _lvl == 2 else (10 if _is_bar else 5))
+	return _base_hp * _lvl + _bonus
 
 
 static func building_hp(b: Dictionary) -> int:
@@ -622,7 +634,7 @@ static func buildable_here(s: Dictionary, p: Dictionary, t: Dictionary) -> Array
 				break
 	if t.terrain == "field" and res == null and unlocked.has("market") and t.get("ownerCity") and not city_has_market(s, t.ownerCity):
 		out.append("market")
-	if t.terrain == "field" and res == null and t.get("ownerCity") and city_barracks_level(s, t.ownerCity) == 0:
+	if t.terrain == "field" and res == null and t.get("ownerCity"):
 		out.append("barracks")
 	return out
 

@@ -275,7 +275,19 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 		tag += I18n.t("divar") + " · "
 	if b_lvl > 0:
 		tag += I18n.t("Qışla {n}", {"n": b_lvl}) + " · "
-	var room := "%s %d/%d · %s %d/%d" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.army_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME)]
+	var ships := 0
+	for u in Rules.units_of(s, g.ME):
+		if Rules.is_naval(u.type):
+			ships += 1
+	var ports := 0
+	var scap := 0
+	for tt in s.tiles:
+		var bb = tt.get("building")
+		if tt.get("owner") == g.ME and bb != null and bb.type == "port":
+			ports += 1
+			scap += Rules.port_level(tt)
+	var ship_str := (" · %s %d/%d (%d %s)" % [I18n.t("Gəmi"), ships, scap, ports, I18n.t("liman")]) if (ports > 0 or ships > 0) else ""
+	var room := "%s %d/%d · %s %d/%d%s" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.army_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME), ship_str]
 	box.add_child(UiKit.label(tag + I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + " · " + room, 15, UiKit.DIM))
 
 	if b_lvl == 0:
@@ -288,14 +300,17 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	for ut in Rules.trainable_units(s, me, city):
 		var cost: Dictionary = Rules.unit_cost(me, ut)
 		var naval := Rules.is_naval(ut)
-		var ok: bool = Rules.can_afford(me.resources, cost) and (Rules.can_train_ship(s, g.ME) if naval else (Rules.can_train_soldier(s, g.ME) and free_tile))
+		var has_spot: bool = free_tile if String(ut) == "militia" else (Rules.free_barracks(s, city, Rules.unit_barracks_level(String(ut))) != null)
+		var ok: bool = Rules.can_afford(me.resources, cost) and (Rules.can_train_ship(s, g.ME) if naval else (Rules.can_train_soldier(s, g.ME) and has_spot))
 		flow.add_child(_action_btn(_unit_icon_name(String(ut)), I18n.unit_name(ut, me.civId), cost, func(): g.order({"kind": "train", "cityId": city.id, "unitType": ut}), "second", ok))
 	var t: Dictionary = Rules.tile_at(s, city.x, city.y)
 	for b in Rules.buildable_here(s, me, t):
 		var cost: Dictionary = Rules.building_cost(me, b)
 		flow.add_child(_action_btn(_building_icon_name(String(b)), I18n.building_name(b), cost, func(): g.order({"kind": "build", "x": city.x, "y": city.y, "building": b}), "second", Rules.can_afford(me.resources, cost)))
+	if b_lvl > 0 and Rules.free_barracks(s, city, 1) == null:
+		box.add_child(UiKit.label(I18n.t("Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik."), 15, UiKit.GOLD))
 	if not free_tile:
-		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 15, UiKit.GOLD))
+		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – mühafizəçi üçün oranı boşalt"), 15, UiKit.DIM))
 
 	_city_details(g, box, city, need)
 
@@ -452,7 +467,9 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 
 
 static func _portrait(p: Dictionary) -> Control:
-	var pic := MapArt.portrait(p.civId)
+	var ridx: int = int(p.get("ruler", 2))
+	var rpath := "res://art/portraits/%s_%d.webp" % [p.civId, ridx]
+	var pic: Texture2D = load(rpath) if ResourceLoader.exists(rpath) else MapArt.portrait(p.civId)
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(88, 88)
 	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

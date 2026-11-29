@@ -1263,8 +1263,27 @@ func _refresh_cards() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
-	v.add_child(_card_line("swords", army, cap))
-	v.add_child(_card_bar(army, cap))
+	var acap := Rules.army_cap(plan, ME)
+	v.add_child(_card_line("swords", army, acap))
+	v.add_child(_card_bar(army, acap))
+	var ships := 0
+	for u in Rules.units_of(plan, ME):
+		if Rules.is_naval(u.type):
+			ships += 1
+	var ports := 0
+	var scap := 0
+	for t in plan.tiles:
+		var b = t.get("building")
+		if t.get("owner") == ME and b != null and b.type == "port":
+			ports += 1
+			scap += Rules.port_level(t)
+	if ports > 0 or ships > 0:
+		var gap2 := Control.new()
+		gap2.custom_minimum_size.y = 4
+		v.add_child(gap2)
+		v.add_child(_card_line("ship", ships, scap))
+		v.add_child(_card_bar(ships, scap))
+		v.add_child(UiKit.label(I18n.t("{p} liman · gəmi limiti", {"p": ports}), 13, UiKit.DIM))
 	# ranking: everyone's place and score; rivals not met yet stay unnamed
 	var rows := []
 	for pl in plan.players:

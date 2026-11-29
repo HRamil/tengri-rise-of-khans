@@ -111,6 +111,8 @@ static func plan(state: Dictionary, pid: String) -> Array:
 	# 1b. one barracks per city
 	if Rules.can_afford(p.resources, Rules.building_cost(p, "barracks")):
 		for c in Rules.cities_of(s, pid):
+			if Rules.city_barracks_level(s, c.id) > 0:
+				continue
 			var spot = null
 			for t in s.tiles:
 				if t.get("ownerCity") == c.id and Rules.buildable_here(s, p, t).has("barracks"):
@@ -135,7 +137,7 @@ static func plan(state: Dictionary, pid: String) -> Array:
 		if t.get("owner") != pid:
 			continue
 		for b in Rules.buildable_here(s, p, t):
-			if b == "road" or b == "walls" or b == "port":
+			if b == "road" or b == "walls" or b == "port" or b == "barracks":
 				continue
 			if Rules.can_afford(p.resources, Rules.building_cost(p, b)):
 				try_order.call({"kind": "build", "x": t.x, "y": t.y, "building": b})

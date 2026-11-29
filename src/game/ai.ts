@@ -32,8 +32,7 @@ import {
   unitAt,
   unitStats,
   unitsOf,
-  visibleTiles,
-} from './rules';
+  visibleTiles, cityBarracksLevel } from './rules';
 import { applyOrder, clone } from './turn';
 import type { GameEvent, GameState, Order, Player, Unit, UnitType } from './types';
 
@@ -134,6 +133,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   // 1b. one barracks per city so AI can train an army
   if (canAfford(p.resources, buildingCost(p, 'barracks')))
     for (const c of citiesOf(s, pid)) {
+      if (cityBarracksLevel(s, c.id) > 0) continue;
       const spot = s.tiles.find((t) => t.ownerCity === c.id && buildableHere(s, p, t).includes('barracks'));
       if (spot && tryOrder({ kind: 'build', x: spot.x, y: spot.y, building: 'barracks' })) break;
     }
@@ -149,7 +149,7 @@ export function planAI(state: GameState, pid: string): Order[] {
   for (const t of s.tiles) {
     if (t.owner !== pid) continue;
     for (const b of buildableHere(s, p, t)) {
-      if (b === 'road' || b === 'walls' || b === 'port') continue;
+      if (b === 'road' || b === 'walls' || b === 'port' || b === 'barracks') continue;
       if (canAfford(p.resources, buildingCost(p, b))) tryOrder({ kind: 'build', x: t.x, y: t.y, building: b });
       break;
     }

@@ -154,15 +154,19 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				if need > 1:
 					return _fail(ev, p, "{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır", {"city": c.name, "n": str(need)})
 				return _fail(ev, p, "{city}: boş liman yoxdur — dəniz kənarında liman tik", {"city": c.name})
-			if not naval and Rules.unit_at(s, c.x, c.y) != null:
+			var is_militia: bool = o.unitType == "militia"
+			var bar = Rules.free_barracks(s, c, Rules.unit_barracks_level(o.unitType)) if (not naval and not is_militia) else null
+			if not naval and is_militia and Rules.unit_at(s, c.x, c.y) != null:
 				return _fail(ev, p, "{city}: şəhər xanası doludur", {"city": c.name})
-			if not naval and o.unitType != "militia":
+			if not naval and not is_militia:
 				var b_lvl := Rules.city_barracks_level(s, c.id)
 				var need_b := Rules.unit_barracks_level(o.unitType)
 				if b_lvl == 0:
 					return _fail(ev, p, "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik", {"city": c.name})
 				if b_lvl < need_b:
 					return _fail(ev, p, "{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır", {"city": c.name, "n": str(need_b)})
+				if bar == null:
+					return _fail(ev, p, "{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik", {"city": c.name})
 			if not Rules.trainable_units(s, p, c).has(o.unitType):
 				return _fail(ev, p, "Bu vahid açılmayıb")
 			var room: bool = Rules.can_train_ship(s, p.id) if naval else Rules.can_train_soldier(s, p.id)
@@ -172,7 +176,9 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			if not Rules.can_afford(p.resources, cost):
 				return _fail(ev, p, "Resurs çatmır")
 			Rules.pay(p.resources, cost)
-			var u: Dictionary = spawn_unit(s, p, o.unitType, port.x, port.y) if port != null else spawn_unit(s, p, o.unitType, c.x, c.y)
+			var sx: int = port.x if port != null else (bar.x if bar != null else c.x)
+			var sy: int = port.y if port != null else (bar.y if bar != null else c.y)
+			var u: Dictionary = spawn_unit(s, p, o.unitType, sx, sy)
 			if p.civId == "prussia" and Rules.FOOT.has(o.unitType):
 				u.fresh = false
 			ev.append({"kind": "train", "playerId": p.id, "unitId": u.id, "cityId": c.id})
@@ -820,3 +826,19 @@ static func _respawn_king(s: Dictionary, p: Dictionary, ev: Array) -> void:
 	var u := spawn_unit(s, p, "king", spot.x, spot.y, name)
 	u.fresh = false
 	ev.append({"kind": "kingReturns", "playerId": p.id, "cityId": cap.id})
+
+
+static func _next_fallback_city_name(s: Dictionary, civ_city_names: Array) -> String:
+	var used := {}
+	for cc in s.cities:
+		used[str(cc.get("name", ""))] = true
+	for nm in civ_city_names:
+		if not used.has(str(nm)):
+			return str(nm)
+	for pre in ["Yeni ", "Şərqi ", "Qərbi ", "Yuxarı ", "Aşağı ", "Böyük ", "Kiçik ", "Qala "]:
+		for nm in civ_city_names:
+			var cand: String = pre + str(nm)
+			if not used.has(cand):
+				return cand
+	var base: String = str(civ_city_names[0]) if civ_city_names.size() > 0 else "Şəhər"
+	return "%s %d" % [base, s.cities.size() + 1]
