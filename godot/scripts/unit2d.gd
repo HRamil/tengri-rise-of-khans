@@ -1,13 +1,16 @@
 class_name UnitView2D
 extends Node2D
-## One unit on the map, drawn as on the phone: the little figure of its kind (MapArt, baked from the
-## phone's art) in the owner's colour, with the ruler's face for nations that have one. A health bar
-## only when wounded, the ruler's portrait under the king, the number of soldiers a ship carries.
+## One unit on the map, drawn as on the phone: the little figure of its kind (MapArt) in the owner's
+## colour, with the ruler's face for nations that have one. A health bar only when wounded, the
+## ruler's portrait under the king, the number of soldiers a ship carries.
+## Kings can have their own painted picture: res://art/units/king_<civ>.png (or .webp), transparent
+## background. When it exists it replaces the little figure, the badge and the flag.
 ## Walks tile by tile with a small hop; back to rest on arrival.
 
 signal arrived(unit: UnitView2D)
 
 const STEP_TIME := 0.3 ## seconds per tile
+const KING_ART_H := 58.0 ## height of a painted king on the map (board pixels; a tile is 72 wide)
 
 var unit_id := ""
 var unit_type := ""
@@ -24,6 +27,23 @@ var _path: Array[Vector2] = []
 var _from := Vector2.ZERO
 var _t := 0.0
 var _font: Font
+
+static var _king_art := {}
+
+
+## The painted king of a nation, or null when there is none
+static func king_art(civ_id: String) -> Texture2D:
+	if civ_id == "":
+		return null
+	if not _king_art.has(civ_id):
+		var tex: Texture2D = null
+		for ext in ["png", "webp"]:
+			var p := "res://art/units/king_%s.%s" % [civ_id, ext]
+			if ResourceLoader.exists(p):
+				tex = load(p)
+				break
+		_king_art[civ_id] = tex
+	return _king_art[civ_id]
 
 
 func setup(id: String, type: String, owner: String, c: Color, at: Vector2i, m: GameMap2D, civ_id := "") -> void:
@@ -81,22 +101,42 @@ func _process(delta: float) -> void:
 	position = _from.lerp(to, _t) + Vector2(0, -sin(_t * PI) * 6.0)
 
 
+## A painted king: an owner-coloured ring under his feet, then the picture
+func _draw_king_art(tex: Texture2D) -> void:
+	var h := KING_ART_H
+	var w := h * float(tex.get_width()) / float(tex.get_height())
+	var ring := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		ring.append(Vector2(cos(a) * 17.0, 7.0 + sin(a) * 8.0))
+	draw_colored_polygon(ring, Color(color.r, color.g, color.b, 0.55))
+	var edge := ring.duplicate()
+	edge.append(ring[0])
+	draw_polyline(edge, Color(color.r, color.g, color.b, 0.95), 1.5, true)
+	draw_texture_rect(tex, Rect2(Vector2(-w * 0.5, 8.0 - h), Vector2(w, h)), false)
+
+
 func _draw() -> void:
-	MapArt.unit(self, unit_type, civ, Vector2.ZERO, color)
-	# the king's portrait badge under him
-	if unit_type == "king":
-		draw_circle(Vector2(0, 10), 10.0, color)
-		draw_circle(Vector2(0, 10), 8.5, Color("fdf6e3"))
-		var pic := MapArt.portrait(civ)
-		if pic != null:
-			MapArt.disc(self, pic, Vector2(0, 10), 8.5, Rect2(0.18, 0.06, 0.64, 0.64))
-	# health only on wounded units (the king's bar goes to the right of his badge)
+	var art: Texture2D = king_art(civ) if unit_type == "king" else null
+	if art != null:
+		_draw_king_art(art)
+	else:
+		MapArt.unit(self, unit_type, civ, Vector2.ZERO, color)
+		# the king's portrait badge under him (only when the nation has a portrait)
+		if unit_type == "king":
+			var pic := MapArt.portrait(civ)
+			if pic != null:
+				draw_circle(Vector2(0, 10), 10.0, color)
+				draw_circle(Vector2(0, 10), 8.5, Color("fdf6e3"))
+				MapArt.disc(self, pic, Vector2(0, 10), 8.5, Rect2(0.18, 0.06, 0.64, 0.64))
+	# health only on wounded units (the king's bar goes to the right of his badge, or under his picture)
 	if hp < max_hp:
 		var r := clampf(float(hp) / maxf(1.0, max_hp), 0.0, 1.0)
-		var bx := 11.0 if unit_type == "king" else -13.0
+		var bx := 11.0 if (unit_type == "king" and art == null) else -13.0
+		var by := 15.0 if art != null else 1.0
 		var col := Color("43a047") if r > 0.6 else (Color("fbc02d") if r > 0.3 else Color("e53935"))
-		_round_rect(Rect2(bx, 1, 26, 6), 3.0, Color(0, 0, 0, 0.55))
-		_round_rect(Rect2(bx + 1, 2, maxf(2.0, 24.0 * r), 4), 2.0, col)
+		_round_rect(Rect2(bx, by, 26, 6), 3.0, Color(0, 0, 0, 0.55))
+		_round_rect(Rect2(bx + 1, by + 1, maxf(2.0, 24.0 * r), 4), 2.0, col)
 	if cargo > 0:
 		var text := "⚔×%d" % cargo
 		var k := 3.0
@@ -106,7 +146,8 @@ func _draw() -> void:
 		draw_set_transform(at + Vector2(0, 8.5), 0.0, Vector2(1.0 / k, 1.0 / k))
 		draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color.WHITE)
 		draw_set_transform(Vector2.ZERO)
-	_draw_unit_flag(str(unit_type), str(civ), color)
+	if art == null:
+		_draw_unit_flag(str(unit_type), str(civ), color)
 
 func _round_rect(r: Rect2, radius: float, col: Color) -> void:
 	var b := StyleBoxFlat.new()

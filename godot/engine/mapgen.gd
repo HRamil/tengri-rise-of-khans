@@ -123,7 +123,9 @@ static func new_game(opts: Dictionary, pick = null) -> Dictionary:
 	var players: Array = opts.players
 	var land := _land_mask(s, size, s.mapType, players.size())
 	var capital_spots := _pick_spots(size, players.size(), func(i): return land[i])
-	var home_r := 1.5 if s.mapType == "waterWorld" or s.mapType == "archipelago" else 1.0
+	# 1.5 = the capital and all 8 neighbours (the whole 3x3 territory) are land on every map type,
+	# so a palace never stands half in the sea
+	var home_r := 1.5
 	for sp in capital_spots:
 		for y in size:
 			for x in size:

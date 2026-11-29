@@ -1,7 +1,11 @@
 class_name GameMap2D
 extends Node2D
-## The map as on the phone (src/components/IsoMap.tsx): diamond tiles seen from an angle, land as low
-## blocks, the phone's own pictures for forests, mountains, animals, buildings and towns (MapArt).
+## The map as on the phone (src/components/IsoMap.tsx): diamond tiles seen from an angle, land as
+## low blocks, the phone's own pictures for forests, mountains, animals, buildings and towns (MapArt).
+##
+## Painted tiles: res://art/map/tiles/<terrain>.png or <terrain>_0.png … <terrain>_5.png, where
+## terrain is field / forest / mountain / water / ocean. A picture 2:1 wide is just the top diamond
+## (the soil sides are still drawn); a taller one is a whole block with its sides.
 
 const TW := MapArt.TW
 const TH := MapArt.TH
@@ -25,6 +29,7 @@ const TOP := {
 
 const CITY_ART_LEVELS := 12
 const CITY_ART_SCALE := 0.46
+const TILE_VARIANTS := 6
 
 var grid: TileGrid
 var data: Dictionary
@@ -35,6 +40,29 @@ var linked := {}
 var labels: Node2D
 var _order: Array = []
 var _city_tex := {}
+
+static var _tile_tex := {}
+
+
+## The painted pictures of one terrain (empty when there are none)
+static func _tile_pictures(terrain: String) -> Array:
+	if not _tile_tex.has(terrain):
+		var list := []
+		var names := [terrain]
+		for i in TILE_VARIANTS:
+			names.append("%s_%d" % [terrain, i])
+		for fname in names:
+			var path := "res://art/map/tiles/%s.png" % fname
+			if ResourceLoader.exists(path):
+				list.append(load(path))
+		_tile_tex[terrain] = list
+	return _tile_tex[terrain]
+
+
+func _paint_tile(pic: Texture2D, p: Vector2) -> void:
+	var w := TW + 1.0
+	var h := w * float(pic.get_height()) / float(pic.get_width())
+	draw_texture_rect(pic, Rect2(p + Vector2(-w * 0.5, -TH * 0.5), Vector2(w, h)), false)
 
 
 func _ready() -> void:
@@ -209,9 +237,17 @@ func _bridge(c: Vector2i, p: Vector2) -> void:
 func _block(t: Dictionary, p: Vector2) -> void:
 	var land: bool = t.terrain != "water" and t.terrain != "ocean"
 	var top: Color = TOP.get(t.terrain, TOP.field)
+	# a painted picture for this tile, if the art folder has one (variant picked by position)
+	var list := _tile_pictures(String(t.terrain))
+	var pic: Texture2D = null
+	if not list.is_empty():
+		pic = list[posmod(int(t.x) * 7 + int(t.y) * 13, list.size())]
 	# Natural terrain colors (ownership shown by flags)
 	if not land:
 		var q := p + Vector2(0, 4)
+		if pic != null:
+			_paint_tile(pic, q)
+			return
 		draw_colored_polygon(diamond(q), top)
 		if t.terrain == "water":
 			_wave(q + Vector2(-14, 2), 8.0, -3.0, MapArt.tint(top, 0.35), 1.4)
@@ -223,10 +259,16 @@ func _block(t: Dictionary, p: Vector2) -> void:
 	var hw := TW * 0.5
 	var hh := TH * 0.5
 	var dp := MapArt.DEPTH
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-hw, 0), p + Vector2(0, hh), p + Vector2(0, hh + dp), p + Vector2(-hw, dp)]), MapArt.shade(soil, 0.05))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, hh), p + Vector2(hw, 0), p + Vector2(hw, dp), p + Vector2(0, hh + dp)]), MapArt.shade(soil, 0.25))
-	draw_colored_polygon(diamond(p), top)
-	draw_polyline(PackedVector2Array([p + Vector2(-hw, 0), p + Vector2(0, -hh), p + Vector2(hw, 0)]), MapArt.tint(top, 0.25), 1.0, true)
+	# a tall picture already holds the sides of the block
+	var full_block := pic != null and float(pic.get_height()) / float(pic.get_width()) > 0.6
+	if not full_block:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-hw, 0), p + Vector2(0, hh), p + Vector2(0, hh + dp), p + Vector2(-hw, dp)]), MapArt.shade(soil, 0.05))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, hh), p + Vector2(hw, 0), p + Vector2(hw, dp), p + Vector2(0, hh + dp)]), MapArt.shade(soil, 0.25))
+	if pic != null:
+		_paint_tile(pic, p)
+	else:
+		draw_colored_polygon(diamond(p), top)
+		draw_polyline(PackedVector2Array([p + Vector2(-hw, 0), p + Vector2(0, -hh), p + Vector2(hw, 0)]), MapArt.tint(top, 0.25), 1.0, true)
 
 
 func _wave(from: Vector2, w: float, lift: float, col: Color, width: float) -> void:

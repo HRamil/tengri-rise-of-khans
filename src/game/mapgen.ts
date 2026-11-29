@@ -154,7 +154,9 @@ export function newGame(opts: NewGameOptions): GameState {
   const land = landMask(s, size, s.mapType!, opts.players.length);
   // every ruler gets a home island: pick capital spots now and raise land around them
   const capitalSpots = pickSpots(size, opts.players.length, (i) => land[i]);
-  const homeR = s.mapType === 'waterWorld' || s.mapType === 'archipelago' ? 1.5 : 1;
+  // 1.5 = the capital and all 8 neighbours (the whole 3×3 territory) are land on every map type,
+  // so a palace never stands half in the sea
+  const homeR = 1.5;
   for (const [sx, sy] of capitalSpots)
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (hyp(x - sx, y - sy) <= homeR) land[y * size + x] = true;
   if (s.mapType === 'continents' || s.mapType === 'pangea') sprinkleIslets(s, size, land);
