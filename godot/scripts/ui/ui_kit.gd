@@ -143,6 +143,20 @@ static func input(placeholder: String, text := "", secret := false) -> LineEdit:
 	e.add_theme_color_override("caret_color", GOLD)
 	e.add_theme_stylebox_override("normal", box(PANEL, 12, LINE))
 	e.add_theme_stylebox_override("focus", box(PANEL2, 12, GOLD))
+	e.virtual_keyboard_enabled = true
+	e.focus_mode = Control.FOCUS_ALL
+	e.mouse_filter = Control.MOUSE_FILTER_STOP
+	e.focus_entered.connect(func():
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+			DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), e.virtual_keyboard_type)
+	)
+	e.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventScreenTouch and ev.pressed:
+			e.grab_focus()
+			e.caret_column = e.text.length()
+			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+				DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), e.virtual_keyboard_type)
+	)
 	return e
 
 
