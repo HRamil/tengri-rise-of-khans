@@ -148,14 +148,14 @@ static func input(placeholder: String, text := "", secret := false) -> LineEdit:
 	e.mouse_filter = Control.MOUSE_FILTER_STOP
 	e.focus_entered.connect(func():
 		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-			DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), e.virtual_keyboard_type)
+			DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), DisplayServer.KEYBOARD_TYPE_PASSWORD if e.secret else DisplayServer.KEYBOARD_TYPE_DEFAULT)
 	)
 	e.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventScreenTouch and ev.pressed:
 			e.grab_focus()
 			e.caret_column = e.text.length()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-				DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), e.virtual_keyboard_type)
+				DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), DisplayServer.KEYBOARD_TYPE_PASSWORD if e.secret else DisplayServer.KEYBOARD_TYPE_DEFAULT)
 	)
 	return e
 
