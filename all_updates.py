@@ -8,11 +8,16 @@ Tetbiq edilen butun yenilikler:
 3. Gemi limiti ve liman sayi hem sol HUD kartinda (game.gd), hem seher panelinde (tile_panel.gd) gosterilir
 4. Kendlinin avtomatik ise getmesi legv olunur (game.gd)
 5. Her hokmdar ucun ferdi portret yuklenmesi (res://art/portraits/<civ>_<0|1|2>.webp, yoxdursa <civ>.webp)
-6. Qislalarin her seviyyesine gore (Sv 1, Sv 2, Sv 3) ferqli izometrik gorunus (godot/scripts/map2d.gd)
-7. Butun binalarin (Tarla, Qisla, Meden, Liman, Bazar ve s.) cani her seviyyesinde artir (TS + GDScript)
-8. shared/rulers.json (+ godot/shared/rulers.json) 51 dovletin yeni 3 hokmdar siyahisi ile yenilenir
-9. Tutulan kendlerin "Kend 29" kimi adsiz qalmamasi ucun avtomatik seher adi generatoru (TS + GDScript)
-10. shared/ -> godot/shared/ sinxronizasiyasi ve conformance testlerinin (games.json) avtomatik yenilenmesi
+6. Reng temasi legv olunur (torpaqlar tebii rengde qalir), oz serhedlerin parlaq ag xetle (qonsular
+   ince krem qiriq xetle) gosterilir + butun binalarda ve seherlerde dovlet bayraqlari asilir (map2d.gd, game.gd)
+7. Qislalarin her seviyyesine gore (Sv 1, Sv 2, Sv 3) ferqli izometrik gorunus + zedelenmis binalarda mini can bari
+8. Seher merkezinden basqa seviyyelenen butun binalarin (Tarla, Bag, Oduncu, Qisla, Meden, Liman, Baliqci,
+   Ovcu, Bazar ve s.) cani her seviyyesinde artir (TS + GDScript)
+9. Yukseltme telebleri (Qisla ve butun binalar) deqiq texnologiya adi ve Arasdirma qolu ile aydin gosterilir;
+   shared/buildings.json -> barracksLevelTech movcud shared/techs.json ID-lerine avtomatik dogrulanir
+10. shared/rulers.json (+ godot/shared/rulers.json) 51 dovletin yeni 3 hokmdar siyahisi ile yenilenir
+11. Tutulan kendlerin "Kend 29" kimi adsiz qalmamasi ucun avtomatik seher adi generatoru (TS + GDScript)
+12. shared/ -> godot/shared/ sinxronizasiyasi ve conformance testlerinin (games.json) avtomatik yenilenmesi
 
 Layihənin kok qovlugunda ise sal:
     python all_updates.py
@@ -48,13 +53,69 @@ def sync_shared(filename):
 
 
 # ==============================================================================
+# 0. shared/buildings.json — barracksLevelTech ID-lerini shared/techs.json ile dogrula
+# ==============================================================================
+def verify_barracks_techs():
+    b_rel = "shared/buildings.json"
+    t_rel = "shared/techs.json"
+    if not (ROOT / b_rel).exists() or not (ROOT / t_rel).exists():
+        return
+    bdata = json.loads(read(b_rel))
+    tdata = json.loads(read(t_rel))
+
+    # Collect all valid tech IDs (supporting dict or list layouts)
+    valid_techs = {}
+    if isinstance(tdata, dict):
+        for k, v in tdata.items():
+            if isinstance(v, dict):
+                valid_techs[k] = v
+                if "id" in v:
+                    valid_techs[v["id"]] = v
+            elif isinstance(v, list):
+                for item in v:
+                    if isinstance(item, dict) and "id" in item:
+                        valid_techs[item["id"]] = item
+    elif isinstance(tdata, list):
+        for item in tdata:
+            if isinstance(item, dict) and "id" in item:
+                valid_techs[item["id"]] = item
+
+    cur = bdata.get("barracksLevelTech", ["smithing", "armor"])
+    fixed = list(cur)
+
+    # If a tech ID in barracksLevelTech is missing from techs.json, pick the real tier-2 / tier-3 war tech
+    war_techs = [
+        (tid, t) for tid, t in valid_techs.items()
+        if isinstance(t, dict) and not t.get("unique") and str(t.get("branch", "")).lower() in ("war", "military", "army", "combat", "herbi")
+    ]
+    war_techs.sort(key=lambda x: int(x[1].get("tier", 1)))
+
+    for idx, tid in enumerate(cur):
+        if tid not in valid_techs:
+            want_tier = idx + 2
+            cand = [x[0] for x in war_techs if int(x[1].get("tier", 1)) == want_tier and x[0] not in fixed]
+            if not cand:
+                cand = [x[0] for x in war_techs if x[0] not in fixed]
+            if cand:
+                print("[FIX] barracksLevelTech[{}]: '{}' techs.json-da tapilmadi -> '{}' ile evez edildi".format(idx, tid, cand[0]))
+                fixed[idx] = cand[0]
+
+    if fixed != cur:
+        bdata["barracksLevelTech"] = fixed
+        write(b_rel, json.dumps(bdata, ensure_ascii=False, indent=2) + "\n")
+        sync_shared("buildings.json")
+    else:
+        names = [valid_techs.get(tid, {}).get("name", tid) for tid in fixed]
+        print("[OK] barracksLevelTech dogrulandi: {} ({})".format(fixed, names))
+
+
+# ==============================================================================
 # 1. src/game/rules.ts — Limitsiz Qisla, bos qisla, bina cani (seviyyeye gore)
 # ==============================================================================
 def patch_rules_ts():
     rel = "src/game/rules.ts"
     text = read(rel)
 
-    # 1a. freeBarracks helper
     if "export function freeBarracks" not in text:
         m = re.search(r"export function cityBarracksLevel\([\s\S]*?\n\}", text)
         if not m:
@@ -72,7 +133,6 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
 }"""
         text = text[:m.end()] + helper + text[m.end():]
 
-    # 1b. Unlimited barracks per city
     text = re.sub(
         r"if \(t\.terrain === 'field' && (!t\.resource|!res) && t\.ownerCity && cityBarracksLevel\(s, t\.ownerCity\) === 0\) out\.push\('barracks'\);",
         r"if (t.terrain === 'field' && \1 && t.ownerCity) out.push('barracks');",
@@ -80,7 +140,6 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
         count=1,
     )
 
-    # 1c. trainableUnits: militia ALWAYS available; other land units need a FREE barracks
     m = re.search(r"export function trainableUnits\(s: GameState, p: Player, city: City\): UnitType\[\] \{[\s\S]*?\n\}", text)
     if not m:
         raise RuntimeError("trainableUnits tapilmadi (src/game/rules.ts)")
@@ -102,7 +161,7 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
 }"""
     text = text[:m.start()] + new_fn + text[m.end():]
 
-    # 1d. buildingMaxHp scales with building level (harder to burn/destroy at higher levels)
+    # buildingMaxHp scales with building level for ALL non-city-center buildings
     if "// TENGRI_SCALED_BUILDING_HP" not in text:
         m_hp = re.search(
             r"(export function buildingMaxHp\s*\(([^)]+)\)\s*(?::\s*number\s*)?\{)([\s\S]*?)(\n\})",
@@ -111,7 +170,6 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
         if m_hp:
             param_name = m_hp.group(2).split(":")[0].strip()
             body = m_hp.group(3)
-            # Replace the final return expression so we preserve any existing base HP logic
             ret_matches = list(re.finditer(r"return\s+([^;]+);", body))
             if ret_matches:
                 last_ret = ret_matches[-1]
@@ -127,10 +185,6 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
                 new_body = body[:last_ret.start()] + scaled_ret + body[last_ret.end():]
                 text = text[:m_hp.start(3)] + new_body + text[m_hp.end(3):]
                 print("[OK] src/game/rules.ts -> buildingMaxHp seviyyeye gore artirildi")
-            else:
-                print("[INFO] buildingMaxHp return ifadesi tapilmadi (src/game/rules.ts)")
-        else:
-            print("[INFO] buildingMaxHp funksiyasi tapilmadi (src/game/rules.ts)")
 
     write(rel, text)
 
@@ -177,7 +231,6 @@ def patch_turn_ts():
         1,
     )
 
-    # When upgrading a damaged building, increase its current hp by the max-hp gain too
     if "// TENGRI_UPGRADE_HP_BUMP" not in text:
         m_up = re.search(r"(\bb\.level\s*=\s*(?:\(b\.level\s*\?\?\s*1\)|b\.level)\s*\+\s*1\s*;)", text)
         if m_up:
@@ -192,7 +245,6 @@ def patch_turn_ts():
             text = text[:m_up.end()] + bump + text[m_up.end():]
             print("[OK] src/game/turn.ts -> bina yukseldilende movcud can da artir")
 
-    # Fallback city naming when capturing neutral villages (no "Kənd 29")
     if "function nextFallbackCityName" not in text:
         fallback_fn = """
 const _CITY_PREFIXES = ['Yeni ', 'Şərqi ', 'Qərbi ', 'Yuxarı ', 'Aşağı ', 'Böyük ', 'Kiçik ', 'Qala '];
@@ -210,14 +262,12 @@ function nextFallbackCityName(s: GameState, civCityNames: string[]): string {
   return (civCityNames[0] ?? 'Şəhər') + ' ' + String(s.cities.length + 1);
 }
 """
-        # Insert helper near top after imports
         imp_end = 0
         for m_imp in re.finditer(r"^import\s+.*?;\s*$", text, re.MULTILINE):
             imp_end = m_imp.end()
         if imp_end > 0:
             text = text[:imp_end] + "\n" + fallback_fn + text[imp_end:]
 
-        # Hook into neutral village capture name assignment if pattern matches
         pat = r"(civ\.cityNames\.find\(\(n\)\s*=>\s*!s\.cities\.some\(\([^)]+\)\s*=>\s*[^)]+\)\))"
         if re.search(pat, text):
             text = re.sub(pat, r"(\1 ?? nextFallbackCityName(s, civ.cityNames))", text, count=1)
@@ -227,7 +277,7 @@ function nextFallbackCityName(s: GameState, civCityNames: string[]): string {
 
 
 # ==============================================================================
-# 3. src/game/ai.ts — AI artiq limitsiz qisla tikmir (her sehere 1 qisla)
+# 3. src/game/ai.ts — AI artiq limitsiz qisla tikmir
 # ==============================================================================
 def patch_ai_ts():
     rel = "src/game/ai.ts"
@@ -259,7 +309,6 @@ def patch_rules_gd():
     rel = "godot/engine/rules.gd"
     text = read(rel)
 
-    # 4a. free_barracks helper
     if "static func free_barracks" not in text:
         m = re.search(r"static func city_barracks_level\([\s\S]*?\n\treturn lvl", text)
         if not m:
@@ -275,14 +324,12 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 \treturn null"""
         text = text[:m.end()] + helper + text[m.end():]
 
-    # 4b. Unlimited barracks per city
     text = text.replace(
         '\tif t.terrain == "field" and res == null and t.get("ownerCity") and city_barracks_level(s, t.ownerCity) == 0:\n\t\tout.append("barracks")',
         '\tif t.terrain == "field" and res == null and t.get("ownerCity"):\n\t\tout.append("barracks")',
         1,
     )
 
-    # 4c. trainable_units
     m = re.search(r"static func trainable_units\(s: Dictionary, p: Dictionary, city: Dictionary\) -> Array:[\s\S]*?\n\treturn out", text)
     if not m:
         raise RuntimeError("trainable_units tapilmadi (godot/engine/rules.gd)")
@@ -313,7 +360,6 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 \treturn out'''
     text = text[:m.start()] + new_gd_fn + text[m.end():]
 
-    # 4d. building_max_hp scales with building level (EXACT same integer math as TS)
     if "# TENGRI_SCALED_BUILDING_HP" not in text:
         m_hp = re.search(
             r"(static func building_max_hp\s*\(([^)]+)\)\s*(?:->\s*int\s*)?:)([\s\S]*?)(?=\nstatic func |\nfunc |\Z)",
@@ -337,10 +383,6 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
                 new_body = body[:last_ret.start()] + scaled_ret + body[last_ret.end():]
                 text = text[:m_hp.start(3)] + new_body + text[m_hp.end(3):]
                 print("[OK] godot/engine/rules.gd -> building_max_hp seviyyeye gore artirildi")
-            else:
-                print("[INFO] building_max_hp return ifadesi tapilmadi (godot/engine/rules.gd)")
-        else:
-            print("[INFO] building_max_hp funksiyasi tapilmadi (godot/engine/rules.gd)")
 
     write(rel, text)
 
@@ -385,7 +427,6 @@ def patch_turn_gd():
         1,
     )
 
-    # Bump damaged building HP on upgrade (matching TS)
     if "# TENGRI_UPGRADE_HP_BUMP" not in text:
         m_up = re.search(r"^(\t+)b\.level\s*=\s*(?:int\(b\.get\(\"level\",\s*1\)\)|b\.level)\s*\+\s*1\s*$", text, re.MULTILINE)
         if m_up:
@@ -402,7 +443,6 @@ def patch_turn_gd():
             text = text[:m_up.end()] + bump + text[m_up.end():]
             print("[OK] godot/engine/turn.gd -> bina yukseldilende movcud can da artir")
 
-    # Fallback city naming helper for neutral village capture
     if "static func _next_fallback_city_name" not in text:
         helper_gd = '''
 
@@ -498,12 +538,64 @@ def patch_game_gd():
     if "var scap := 0" not in text and old_hud in text:
         text = text.replace(old_hud, new_hud, 1)
 
+    if "map.viewer_id = ME" not in text:
+        text = text.replace(
+            "map.load_data(StateView.to_map(plan, ME))",
+            "map.viewer_id = ME\n\tmap.load_data(StateView.to_map(plan, ME))",
+        )
+        text = text.replace(
+            "map.load_data(StateView.to_map(fs, ME))",
+            "map.viewer_id = ME\n\t\t\tmap.load_data(StateView.to_map(fs, ME))",
+        )
+
     write(rel, text)
 
 
 # ==============================================================================
-# 8. godot/scripts/ui/tile_panel.gd — Gemi limiti, bos qisla, ferdi portretler
+# 8. godot/scripts/ui/tile_panel.gd — Gemi limiti, bos qisla, ferdi portretler,
+#    aydin arasdirma qolu + bina cani gosterici
 # ==============================================================================
+CLEAR_UPGRADE_HELPER = '''
+
+static func _branch_label(branch: String) -> String:
+\tmatch branch.to_lower():
+\t\t"war", "military", "army", "combat": return I18n.t("Hərbi qol")
+\t\t"economy", "econ", "farm", "food", "trade": return I18n.t("İqtisadiyyat qolu")
+\t\t"sea", "naval", "water": return I18n.t("Dənizçilik qolu")
+\t\t"craft", "industry", "build", "stone": return I18n.t("Sənətkarlıq qolu")
+\t\t"science", "knowledge", "civic", "state": return I18n.t("Dövlət və Elm qolu")
+\t\t_: return I18n.t("Araşdırma ağacı")
+
+
+static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary) -> String:
+\tvar next_lv := lvl + 1
+\tvar btype := str(b.get("type", ""))
+\tvar tech_id := ""
+\tif btype == "port":
+\t\tvar arr: Array = Data.buildings.get("portLevelTech", [])
+\t\tif lvl - 1 >= 0 and lvl - 1 < arr.size():
+\t\t\ttech_id = str(arr[lvl - 1])
+\telif btype == "barracks":
+\t\tvar arr2: Array = Data.buildings.get("barracksLevelTech", [])
+\t\tif lvl - 1 >= 0 and lvl - 1 < arr2.size():
+\t\t\ttech_id = str(arr2[lvl - 1])
+\telse:
+\t\tvar lt: Dictionary = Data.buildings.get("levelTech", {})
+\t\tvar arr3: Array = lt.get(btype, [])
+\t\tif lvl - 1 >= 0 and lvl - 1 < arr3.size():
+\t\t\ttech_id = str(arr3[lvl - 1])
+\tif tech_id != "" and Data.all_techs.has(tech_id):
+\t\tvar td: Dictionary = Data.all_techs[tech_id]
+\t\tvar tname := str(td.get("name", tech_id))
+\t\tvar bname := _branch_label(str(td.get("branch", "")))
+\t\tvar extra := ""
+\t\tif btype == "barracks":
+\t\t\textra = " · " + (I18n.t("Elit ordu və yüksək bina canı açılır") if next_lv == 2 else I18n.t("Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır"))
+\t\treturn I18n.t("Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}", {"n": next_lv, "t": tname, "b": bname, "e": extra})
+\treturn I18n.t(why.text, why.get("params", {}))
+'''
+
+
 def patch_tile_panel_gd():
     rel = "godot/scripts/ui/tile_panel.gd"
     text = read(rel)
@@ -538,6 +630,19 @@ def patch_tile_panel_gd():
     if old_warn in text:
         text = text.replace(old_warn, new_warn, 1)
 
+    # Show building max HP clearly on every upgradeable building header
+    old_line = '\t\tvar line := "%s · %s" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": lvl})]'
+    new_line = '\t\tvar max_hp: int = Rules.building_max_hp(b)\n\t\tvar cur_hp: int = int(b.get("hp", max_hp)) if b.get("hp") != null else max_hp\n\t\tvar line := "%s · %s · Can %d/%d" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": lvl}), cur_hp, max_hp]'
+    if "var max_hp: int" not in text and old_line in text:
+        text = text.replace(old_line, new_line, 1)
+
+    # Clear, exact research requirement message (tech name + branch)
+    old_why = '\t\t\telif lvl < Rules.max_level():\n\t\t\t\tbox.add_child(UiKit.label(I18n.t(why.text, why.get("params", {})), 15, UiKit.DIM))'
+    new_why = '\t\t\telif lvl < Rules.max_level():\n\t\t\t\tbox.add_child(UiKit.label(_clear_upgrade_hint(b, lvl, why), 15, UiKit.GOLD))'
+    if "_clear_upgrade_hint" not in text and old_why in text:
+        text = text.replace(old_why, new_why, 1)
+        text = text.rstrip() + "\n" + CLEAR_UPGRADE_HELPER
+
     # Per-ruler portrait loading
     old_port = "\tvar pic := MapArt.portrait(p.civId)"
     new_port = '\tvar ridx: int = int(p.get("ruler", 2))\n\tvar rpath := "res://art/portraits/%s_%d.webp" % [p.civId, ridx]\n\tvar pic: Texture2D = load(rpath) if ResourceLoader.exists(rpath) else MapArt.portrait(p.civId)'
@@ -548,12 +653,87 @@ def patch_tile_panel_gd():
 
 
 # ==============================================================================
-# 9. godot/scripts/map2d.gd — Qisla Sv 1 / Sv 2 / Sv 3 ferqli izometrik gorunus
+# 9. godot/scripts/map2d.gd — Reng temasi legvi, bayraq sistemi, Qisla Sv 1-3,
+#    zedelenmis bina can bari
 # ==============================================================================
-BARRACKS_GD_CODE = '''
+MAP2D_EXTRAS_GD = '''
+
+var viewer_id: String = ""
+var _flag_tex := {}
+
+
+func _civ_of_owner(owner: Variant) -> String:
+\tif owner == null or not players.has(owner):
+\t\treturn ""
+\treturn str(players[owner].get("civ", players[owner].get("civId", "")))
+
+
+func _flag_picture(civ_id: String) -> Texture2D:
+\tif civ_id == "":
+\t\treturn null
+\tif not _flag_tex.has(civ_id):
+\t\tvar p_png := "res://art/flags/%s.png" % civ_id
+\t\tvar p_webp := "res://art/flags/%s.webp" % civ_id
+\t\tif ResourceLoader.exists(p_png):
+\t\t\t_flag_tex[civ_id] = load(p_png)
+\t\telif ResourceLoader.exists(p_webp):
+\t\t\t_flag_tex[civ_id] = load(p_webp)
+\t\telse:
+\t\t\t_flag_tex[civ_id] = null
+\treturn _flag_tex[civ_id]
+
+
+## Draw a crisp civ flag on a wooden flagpole (falls back to clean banner if PNG not yet placed)
+func _draw_civ_flag(base_pos: Vector2, owner: Variant, pole_h := 22.0, flag_w := 14.0, flag_h := 9.0, triangular := false) -> void:
+\tif owner == null:
+\t\treturn
+\tvar civ_id := _civ_of_owner(owner)
+\tvar col := _owner_color(owner)
+\tif col.a < 0.1:
+\t\tcol = Color("c94a38")
+\tvar top_pos := base_pos + Vector2(0, -pole_h)
+\tdraw_line(base_pos, top_pos, Color("5a391e"), 1.8, true)
+\tdraw_circle(top_pos + Vector2(0, -1), 1.6, Color("d8b24c"))
+\tvar tex := _flag_picture(civ_id)
+\tif tex != null and not triangular:
+\t\tdraw_texture_rect(tex, Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), false)
+\t\tdraw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color(0.15, 0.12, 0.1, 0.45), false, 0.8)
+\telif triangular:
+\t\tdraw_colored_polygon(PackedVector2Array([
+\t\t\ttop_pos + Vector2(1, 0),
+\t\t\ttop_pos + Vector2(1 + flag_w, flag_h * 0.5),
+\t\t\ttop_pos + Vector2(1, flag_h),
+\t\t]), col)
+\telse:
+\t\tdraw_colored_polygon(PackedVector2Array([
+\t\t\ttop_pos + Vector2(1, 0),
+\t\t\ttop_pos + Vector2(1 + flag_w, 1),
+\t\t\ttop_pos + Vector2(1 + flag_w, flag_h + 1),
+\t\t\ttop_pos + Vector2(1, flag_h),
+\t\t]), col)
+\t\tdraw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color("e6c86e"), false, 0.8)
+
+
+## Mini HP bar under damaged buildings so higher-level durability is visible on the map
+func _draw_building_hp(p: Vector2, b: Dictionary) -> void:
+\tif b == null or b.get("hp") == null:
+\t\treturn
+\tvar mhp: int = maxi(1, Rules.building_max_hp(b))
+\tvar chp: int = clampi(int(b.hp), 0, mhp)
+\tif chp >= mhp:
+\t\treturn
+\tvar w := 24.0
+\tvar h := 3.5
+\tvar pos := p + Vector2(-w * 0.5, 11.0)
+\tdraw_rect(Rect2(pos - Vector2(1, 1), Vector2(w + 2, h + 2)), Color(0.08, 0.08, 0.08, 0.75))
+\tvar ratio := float(chp) / float(mhp)
+\tvar bar_col := Color("59c257") if ratio > 0.5 else (Color("e6b83c") if ratio > 0.25 else Color("d9453a"))
+\tdraw_rect(Rect2(pos, Vector2(w * ratio, h)), bar_col)
+
 
 ## Isometric 3D-style Barracks (Qışla) with distinct visuals for Level 1, 2, and 3
-func _barracks(p: Vector2, lv: int, col: Color) -> void:
+func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
+\tvar col := _owner_color(owner)
 \tvar flag_col := col if col.a > 0.1 else Color("c94a38")
 \tvar shadow := Color(0.06, 0.08, 0.06, 0.34)
 \tdraw_colored_polygon(PackedVector2Array([
@@ -561,38 +741,31 @@ func _barracks(p: Vector2, lv: int, col: Color) -> void:
 \t]), shadow)
 
 \tif lv <= 1:
-\t\t# Level 1: Wooden timber palisade barracks with pitched roof & small pennant
+\t\t# Level 1: Wooden timber palisade barracks with pitched roof
 \t\tvar wall_l := Color("a67442")
 \t\tvar wall_r := Color("7d542d")
 \t\tvar roof_l := Color("6e4422")
 \t\tvar roof_r := Color("4f2f16")
 \t\tvar door := Color("2e1d10")
-\t\t# Left & right timber walls
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-15, 1), p + Vector2(0, 8), p + Vector2(0, -4), p + Vector2(-15, -11)
 \t\t]), wall_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, 8), p + Vector2(15, 1), p + Vector2(15, -11), p + Vector2(0, -4)
 \t\t]), wall_r)
-\t\t# Pitched wooden roof
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-17, -10), p + Vector2(0, -3), p + Vector2(0, -19), p + Vector2(-11, -21)
 \t\t]), roof_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, -3), p + Vector2(17, -10), p + Vector2(11, -21), p + Vector2(0, -19)
 \t\t]), roof_r)
-\t\t# Doorway
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-8, 4), p + Vector2(-3, 6), p + Vector2(-3, -1), p + Vector2(-8, -3)
 \t\t]), door)
-\t\t# Small flagpole & pennant
-\t\tdraw_line(p + Vector2(12, -2), p + Vector2(12, -26), Color("5c3a1e"), 2.0, true)
-\t\tdraw_colored_polygon(PackedVector2Array([
-\t\t\tp + Vector2(12, -26), p + Vector2(22, -23), p + Vector2(12, -19)
-\t\t]), flag_col)
+\t\t_draw_civ_flag(p + Vector2(12, -2), owner, 22.0, 12.0, 8.0, false)
 
 \telif lv == 2:
-\t\t# Level 2: Fortified stone base + timber upper barracks + red tile roof + shields
+\t\t# Level 2: Fortified stone bastion + timber upper barracks + terracotta tiled roof
 \t\tvar stone_l := Color("a6a094")
 \t\tvar stone_r := Color("7d786e")
 \t\tvar upper_l := Color("9c6c3b")
@@ -600,39 +773,30 @@ func _barracks(p: Vector2, lv: int, col: Color) -> void:
 \t\tvar roof_l := Color("9e3d2d")
 \t\tvar roof_r := Color("73291d")
 \t\tvar gate := Color("2b2017")
-\t\t# Stone lower bastion
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-18, 2), p + Vector2(0, 10), p + Vector2(0, 0), p + Vector2(-18, -8)
 \t\t]), stone_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, 10), p + Vector2(18, 2), p + Vector2(18, -8), p + Vector2(0, 0)
 \t\t]), stone_r)
-\t\t# Upper timber hall
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-14, -6), p + Vector2(0, 0), p + Vector2(0, -10), p + Vector2(-14, -16)
 \t\t]), upper_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, 0), p + Vector2(14, -6), p + Vector2(14, -16), p + Vector2(0, -10)
 \t\t]), upper_r)
-\t\t# Red tiled roof
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-16, -15), p + Vector2(0, -9), p + Vector2(0, -24), p + Vector2(-11, -25)
 \t\t]), roof_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, -9), p + Vector2(16, -15), p + Vector2(11, -25), p + Vector2(0, -24)
 \t\t]), roof_r)
-\t\t# Iron-rimmed gate
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-10, 5), p + Vector2(-3, 8), p + Vector2(-3, 0), p + Vector2(-10, -3)
 \t\t]), gate)
-\t\t# Decorative team shields on right wall
-\t\tdraw_circle(p + Vector2(7, 2), 3.0, flag_col)
-\t\tdraw_circle(p + Vector2(13, -1), 3.0, flag_col)
-\t\t# Taller banner pole
-\t\tdraw_line(p + Vector2(15, -4), p + Vector2(15, -32), Color("4f3118"), 2.2, true)
-\t\tdraw_colored_polygon(PackedVector2Array([
-\t\t\tp + Vector2(15, -32), p + Vector2(27, -30), p + Vector2(27, -23), p + Vector2(15, -25)
-\t\t]), flag_col)
+\t\tdraw_circle(p + Vector2(7, 2), 2.8, Color("c49b3b"))
+\t\tdraw_circle(p + Vector2(13, -1), 2.8, Color("c49b3b"))
+\t\t_draw_civ_flag(p + Vector2(15, -4), owner, 26.0, 14.0, 9.0, false)
 
 \telse:
 \t\t# Level 3: Grand stone citadel-barracks with twin watchtowers, battlements & royal banner
@@ -640,33 +804,28 @@ func _barracks(p: Vector2, lv: int, col: Color) -> void:
 \t\tvar stone_r := Color("8c877c")
 \t\tvar roof_dark := Color("434852")
 \t\tvar gold := Color("e3b84c")
-\t\tvar keep_roof := flag_col.lerp(Color("7d241c"), 0.4)
-\t\t# Main fortress walls
+\t\tvar keep_roof := Color("7d2b22")
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-20, 2), p + Vector2(0, 11), p + Vector2(0, -3), p + Vector2(-20, -12)
 \t\t]), stone_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(0, 11), p + Vector2(20, 2), p + Vector2(20, -12), p + Vector2(0, -3)
 \t\t]), stone_r)
-\t\t# Crenellated battlements along top
 \t\tdraw_polyline(PackedVector2Array([
 \t\t\tp + Vector2(-20, -12), p + Vector2(0, -3), p + Vector2(20, -12)
 \t\t]), Color("d9d4c7"), 2.5, true)
-\t\t# Left watchtower
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-21, -8), p + Vector2(-13, -5), p + Vector2(-13, -22), p + Vector2(-21, -25)
 \t\t]), stone_l)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-23, -24), p + Vector2(-17, -33), p + Vector2(-11, -22)
 \t\t]), roof_dark)
-\t\t# Right watchtower
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(13, -5), p + Vector2(21, -8), p + Vector2(21, -25), p + Vector2(13, -22)
 \t\t]), stone_r)
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(11, -22), p + Vector2(17, -33), p + Vector2(23, -24)
 \t\t]), roof_dark)
-\t\t# Central elevated citadel keep
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-11, -8), p + Vector2(0, -3), p + Vector2(0, -18), p + Vector2(-11, -23)
 \t\t]), stone_l)
@@ -679,20 +838,12 @@ func _barracks(p: Vector2, lv: int, col: Color) -> void:
 \t\tdraw_polyline(PackedVector2Array([
 \t\t\tp + Vector2(-13, -22), p + Vector2(0, -32), p + Vector2(13, -22)
 \t\t]), gold, 1.8, true)
-\t\t# Iron portcullis gate + gold crest
 \t\tdraw_colored_polygon(PackedVector2Array([
 \t\t\tp + Vector2(-11, 6), p + Vector2(-3, 9), p + Vector2(-3, 0), p + Vector2(-11, -3)
 \t\t]), Color("252930"))
 \t\tdraw_line(p + Vector2(-7, 7), p + Vector2(-7, -1), Color("68707d"), 1.2, true)
 \t\tdraw_circle(p + Vector2(-7, -5), 2.2, gold)
-\t\t# Tall royal spear-tipped flagpole & gold-trimmed banner
-\t\tdraw_line(p + Vector2(0, -31), p + Vector2(0, -45), Color("4a2e16"), 2.2, true)
-\t\tdraw_colored_polygon(PackedVector2Array([
-\t\t\tp + Vector2(0, -45), p + Vector2(14, -43), p + Vector2(14, -35), p + Vector2(0, -37)
-\t\t]), flag_col)
-\t\tdraw_polyline(PackedVector2Array([
-\t\t\tp + Vector2(0, -45), p + Vector2(14, -43), p + Vector2(14, -35), p + Vector2(0, -37)
-\t\t]), gold, 1.3, true)
+\t\t_draw_civ_flag(p + Vector2(0, -31), owner, 18.0, 16.0, 10.0, false)
 '''
 
 
@@ -700,16 +851,79 @@ def patch_map2d_gd():
     rel = "godot/scripts/map2d.gd"
     text = read(rel)
 
-    hook = '\tvar key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]'
-    bar_call = '\tif bt == "barracks":\n\t\t_barracks(p, lv, _owner_color(t.get("owner")))\n\t\treturn\n'
-    if 'if bt == "barracks":' not in text:
-        if hook in text:
-            text = text.replace(hook, bar_call + hook, 1)
-        else:
-            print("[INFO] map2d.gd _decor hook tapilmadi")
+    # 1. Remove flat team-color tinting from terrain tiles (natural colors only)
+    old_tint = '''\tvar own := _owner_color(t.get("owner"))
+\tif own.a > 0.0 and land:
+\t\ttop = top.lerp(own, 0.16)'''
+    if old_tint in text:
+        text = text.replace(old_tint, "\t# Natural terrain colors (ownership shown by flags)", 1)
+
+    # 2. Own borders in crisp bright ivory-white (with thin dark shadow); neighbor borders in subtle pale-cream dashed line
+    new_borders_fn = """func _borders(t: Dictionary) -> void:
+\tvar own = t.get("owner")
+\tif own == null or t.terrain == "fog":
+\t\treturn
+\tvar c := Vector2i(int(t.x), int(t.y))
+\tvar p := to_px(c)
+\tvar is_me := (str(own) == viewer_id) if viewer_id != "" else (str(own) == str(data.get("viewer", data.get("me", "p0"))))
+\tvar hw := TW * 0.5
+\tvar hh := TH * 0.5
+\tvar sides := [
+\t\t[Vector2i(0, -1), p + Vector2(0, -hh), p + Vector2(hw, 0)],
+\t\t[Vector2i(1, 0), p + Vector2(hw, 0), p + Vector2(0, hh)],
+\t\t[Vector2i(0, 1), p + Vector2(0, hh), p + Vector2(-hw, 0)],
+\t\t[Vector2i(-1, 0), p + Vector2(-hw, 0), p + Vector2(0, -hh)],
+\t]
+\tfor s in sides:
+\t\tvar n := _tile(c + s[0])
+\t\tif not n.is_empty() and n.get("owner") == own:
+\t\t\tcontinue
+\t\tif is_me:
+\t\t\tvar sh := Color(0.06, 0.08, 0.10, 0.50)
+\t\t\tvar wcol := Color(0.99, 0.99, 0.96, 0.96)
+\t\t\tdraw_line(s[1], s[2], sh, 4.6, true)
+\t\t\tdraw_line(s[1], s[2], wcol, 2.6, true)
+\t\t\tdraw_circle(s[1], 1.4, wcol)
+\t\t\tdraw_circle(s[2], 1.4, wcol)
+\t\telse:
+\t\t\tvar ocol := Color(0.95, 0.90, 0.72, 0.62)
+\t\t\tdraw_dashed_line(s[1], s[2], ocol, 1.6, 5.0, true)
+"""
+    if "var is_me :=" not in text:
+        text = re.sub(
+            r"func _borders\(t: Dictionary\) -> void:[\s\S]*?(?=\n\nfunc _eye\()",
+            new_borders_fn.rstrip(),
+            text,
+            count=1,
+        )
+
+    # 3. Barracks Lv 1-3 visuals + civ flags on all owned buildings + building HP bar
+    hook = '\tvar key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]\n\tMapArt.piece(self, key, p)'
+    replacement = '''\tif bt == "barracks":
+\t\t_barracks(p, lv, t.get("owner"))
+\t\t_draw_building_hp(p, b)
+\t\treturn
+\tvar key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]
+\tMapArt.piece(self, key, p)
+\tif t.get("owner") != null:
+\t\t_draw_civ_flag(p + Vector2(12, -2), t.get("owner"), 18.0, 12.0, 8.0, false)
+\t_draw_building_hp(p, b)'''
+    if 'if bt == "barracks":' not in text and hook in text:
+        text = text.replace(hook, replacement, 1)
+
+    # 4. Fly civ flag on owned cities too
+    old_town_end = '\t\tdraw_texture_rect(pic, Rect2(p - sz * 0.5 - Vector2(0, sz.y * 0.12), sz), false)\n\t\treturn'
+    new_town_end = '\t\tdraw_texture_rect(pic, Rect2(p - sz * 0.5 - Vector2(0, sz.y * 0.12), sz), false)\n\t\t_draw_civ_flag(p + Vector2(14, -14), city.owner, 24.0, 16.0, 10.0, false)\n\t\treturn'
+    if "_draw_civ_flag(p + Vector2(14, -14)" not in text and old_town_end in text:
+        text = text.replace(old_town_end, new_town_end, 1)
+
+    old_town_fb = '\tMapArt.team(self, key, p, _owner_color(city.owner))'
+    new_town_fb = '\tMapArt.piece(self, key, p)\n\t_draw_civ_flag(p + Vector2(14, -12), city.owner, 24.0, 16.0, 10.0, false)'
+    if old_town_fb in text:
+        text = text.replace(old_town_fb, new_town_fb, 1)
 
     if "func _barracks(" not in text:
-        text = text.rstrip() + "\n" + BARRACKS_GD_CODE
+        text = text.rstrip() + "\n" + MAP2D_EXTRAS_GD
 
     write(rel, text)
 
@@ -846,6 +1060,7 @@ def regen_conformance():
 
 
 def main():
+    verify_barracks_techs()
     patch_rules_ts()
     patch_turn_ts()
     patch_ai_ts()

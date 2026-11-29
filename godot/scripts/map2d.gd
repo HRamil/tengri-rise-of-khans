@@ -230,9 +230,7 @@ func _barracks(p: Vector2, lv: int, col: Color) -> void:
 func _block(t: Dictionary, p: Vector2) -> void:
 	var land: bool = t.terrain != "water" and t.terrain != "ocean"
 	var top: Color = TOP.get(t.terrain, TOP.field)
-	var own := _owner_color(t.get("owner"))
-	if own.a > 0.0 and land:
-		top = top.lerp(own, 0.16)
+	# Natural terrain colors (ownership shown by flags)
 	if not land:
 		var q := p + Vector2(0, 4)
 		draw_colored_polygon(diamond(q), top)
@@ -318,10 +316,12 @@ func _town(city: Dictionary, p: Vector2) -> void:
 			draw_polyline(_closed(diamond(p, 8)), Color("cfcfcf"), 3.0, true)
 		var sz := Vector2(pic.get_width(), pic.get_height()) * CITY_ART_SCALE
 		draw_texture_rect(pic, Rect2(p - sz * 0.5 - Vector2(0, sz.y * 0.12), sz), false)
+		_draw_civ_flag(p + Vector2(14, -14), city.owner, 24.0, 16.0, 10.0, false)
 		return
 	var lvl := clampi(int(city.get("level", 1)), 1, 4)
 	var key := "town_%d%s%s" % [lvl, "_cap" if city.get("capital", false) else "", "_walls" if walls else ""]
-	MapArt.team(self, key, p, _owner_color(city.owner))
+	MapArt.piece(self, key, p)
+	_draw_civ_flag(p + Vector2(14, -12), city.owner, 24.0, 16.0, 10.0, false)
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
@@ -335,8 +335,7 @@ func _borders(t: Dictionary) -> void:
 		return
 	var c := Vector2i(int(t.x), int(t.y))
 	var p := to_px(c)
-	var col := MapArt.shade(_owner_color(own), 0.1)
-	col.a = 0.9
+	var is_me := (str(own) == viewer_id) if viewer_id != "" else (str(own) == str(data.get("viewer", data.get("me", "p0"))))
 	var hw := TW * 0.5
 	var hh := TH * 0.5
 	var sides := [
@@ -349,10 +348,16 @@ func _borders(t: Dictionary) -> void:
 		var n := _tile(c + s[0])
 		if not n.is_empty() and n.get("owner") == own:
 			continue
-		draw_line(s[1], s[2], col, 3.0, true)
-		draw_circle(s[1], 1.5, col)
-		draw_circle(s[2], 1.5, col)
-
+		if is_me:
+			var sh := Color(0.06, 0.08, 0.10, 0.50)
+			var wcol := Color(0.99, 0.99, 0.96, 0.96)
+			draw_line(s[1], s[2], sh, 4.6, true)
+			draw_line(s[1], s[2], wcol, 2.6, true)
+			draw_circle(s[1], 1.4, wcol)
+			draw_circle(s[2], 1.4, wcol)
+		else:
+			var ocol := Color(0.95, 0.90, 0.72, 0.62)
+			draw_dashed_line(s[1], s[2], ocol, 1.6, 5.0, true)
 
 func _eye(p: Vector2) -> void:
 	var pts := PackedVector2Array()

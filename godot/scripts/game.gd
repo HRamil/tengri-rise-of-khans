@@ -343,6 +343,7 @@ func _redraw() -> void:
 	_vis = Rules.visible_tiles(plan, ME)
 	_mapped = Rules.mapped_tiles(plan, ME)
 	_intel = Rules.intel_tiles(plan, ME)
+	map.viewer_id = ME
 	map.load_data(StateView.to_map(plan, ME))
 	_sync_units(plan)
 	_refresh()
@@ -683,6 +684,7 @@ func _replay_step() -> void:
 		_vis = vis
 		plan = fs
 		if Turn.TILE_EVENTS.has(e.kind):
+			map.viewer_id = ME
 			map.load_data(StateView.to_map(fs, ME))
 		_sync_units(fs, vis)
 		if e.kind == "move":

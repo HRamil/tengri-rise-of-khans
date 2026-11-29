@@ -418,7 +418,9 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 	var b = t.get("building")
 	if b != null:
 		var lvl := int(b.get("level", 1))
-		var line := "%s · %s" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": lvl})]
+		var max_hp: int = Rules.building_max_hp(b)
+		var cur_hp: int = int(b.get("hp", max_hp)) if b.get("hp") != null else max_hp
+		var line := "%s · %s · Can %d/%d" % [I18n.building_name(b.type), I18n.t("səviyyə {n}", {"n": lvl}), cur_hp, max_hp]
 		if Rules.is_workplace(b.type):
 			line += " · " + (I18n.t("kəndli işləyir") if b.worked else I18n.t("boşdur"))
 			if b.growIn > 0:
@@ -446,7 +448,7 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 				var cost: Dictionary = Rules.upgrade_cost(me, t)
 				flow.add_child(_action_btn("up", I18n.t("Yüksəlt"), cost, func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
 			elif lvl < Rules.max_level():
-				box.add_child(UiKit.label(I18n.t(why.text, why.get("params", {})), 15, UiKit.DIM))
+				box.add_child(UiKit.label(_clear_upgrade_hint(b, lvl, why), 15, UiKit.GOLD))
 		if t.get("owner") == g.ME:
 			flow.add_child(_action_btn("trash", I18n.t("Dağıt"), {}, func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
@@ -481,3 +483,41 @@ static func _portrait(p: Dictionary) -> Control:
 		if pic != null:
 			MapArt.disc(c, pic, mid, 40.5, Rect2(0.04, 0.0, 0.92, 0.92)))
 	return c
+
+
+static func _branch_label(branch: String) -> String:
+	match branch.to_lower():
+		"war", "military", "army", "combat": return I18n.t("Hərbi qol")
+		"economy", "econ", "farm", "food", "trade": return I18n.t("İqtisadiyyat qolu")
+		"sea", "naval", "water": return I18n.t("Dənizçilik qolu")
+		"craft", "industry", "build", "stone": return I18n.t("Sənətkarlıq qolu")
+		"science", "knowledge", "civic", "state": return I18n.t("Dövlət və Elm qolu")
+		_: return I18n.t("Araşdırma ağacı")
+
+
+static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary) -> String:
+	var next_lv := lvl + 1
+	var btype := str(b.get("type", ""))
+	var tech_id := ""
+	if btype == "port":
+		var arr: Array = Data.buildings.get("portLevelTech", [])
+		if lvl - 1 >= 0 and lvl - 1 < arr.size():
+			tech_id = str(arr[lvl - 1])
+	elif btype == "barracks":
+		var arr2: Array = Data.buildings.get("barracksLevelTech", [])
+		if lvl - 1 >= 0 and lvl - 1 < arr2.size():
+			tech_id = str(arr2[lvl - 1])
+	else:
+		var lt: Dictionary = Data.buildings.get("levelTech", {})
+		var arr3: Array = lt.get(btype, [])
+		if lvl - 1 >= 0 and lvl - 1 < arr3.size():
+			tech_id = str(arr3[lvl - 1])
+	if tech_id != "" and Data.all_techs.has(tech_id):
+		var td: Dictionary = Data.all_techs[tech_id]
+		var tname := str(td.get("name", tech_id))
+		var bname := _branch_label(str(td.get("branch", "")))
+		var extra := ""
+		if btype == "barracks":
+			extra = " · " + (I18n.t("Elit ordu və yüksək bina canı açılır") if next_lv == 2 else I18n.t("Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır"))
+		return I18n.t("Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}", {"n": next_lv, "t": tname, "b": bname, "e": extra})
+	return I18n.t(why.text, why.get("params", {}))
