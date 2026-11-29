@@ -57,7 +57,7 @@ import {COMMANDER_LEVEL,
   isNaval,
   unitStats,
   unitsOf,
-  updateExplored,, cityBarracksLevel, unitBarracksLevel } from './rules';
+  updateExplored, cityBarracksLevel, unitBarracksLevel } from './rules';
 import { dropFromOrder, ensureTurnOrder, isBot, turnOrder } from './order';
 import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Unit } from './types';
 
