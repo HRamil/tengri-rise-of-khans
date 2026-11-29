@@ -236,6 +236,13 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			Rules.pay(p.resources, cost)
 			var b: Dictionary = t.building
 			b.level = b.get("level", 1) + 1
+			# TENGRI_UPGRADE_HP_BUMP
+			if b.get("hp") != null:
+				var _prev_b: Dictionary = b.duplicate()
+				_prev_b["level"] = maxi(1, int(b.get("level", 2)) - 1)
+				var _prev_max: int = Rules.building_max_hp(_prev_b)
+				var _next_max: int = Rules.building_max_hp(b)
+				b["hp"] = mini(_next_max, int(b.hp) + maxi(0, _next_max - _prev_max))
 			ev.append({"kind": "upgrade", "playerId": p.id, "x": t.x, "y": t.y, "level": b.level})
 			var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
 			if c != null and c.get("owner") == p.id:
