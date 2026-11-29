@@ -226,6 +226,27 @@
       "defense": 3,
       "move": 1,
       "range": 1
+    },
+    "militia": {
+      "hp": 8,
+      "attack": 1,
+      "defense": 2,
+      "move": 1,
+      "range": 1
+    },
+    "spartan": {
+      "hp": 14,
+      "attack": 3,
+      "defense": 4,
+      "move": 1,
+      "range": 1
+    },
+    "berserker": {
+      "hp": 11,
+      "attack": 4,
+      "defense": 1,
+      "move": 2,
+      "range": 1
     }
   },
   "names": {
@@ -471,7 +492,7 @@
     "food": 2
   },
   "barracksUnitLevel": {
-    "militia": 0,
+    "militia": "Mühafizəçi",
     "warrior": 1,
     "spearman": 1,
     "archer": 1,
@@ -480,7 +501,7 @@
     "catapult": 3,
     "grenadier": 3,
     "elephant": 3,
-    "spartan": 2,
-    "berserker": 2
+    "spartan": "Spartalı Hoplit",
+    "berserker": "Bersekr"
   }
 }
