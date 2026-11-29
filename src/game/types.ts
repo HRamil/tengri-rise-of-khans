@@ -82,7 +82,9 @@ export type UnitType =
   | 'kipchak' // Qıpçaq atlısı (Qızıl Orda)
   | 'legionary' // Legioner (Roma)
   | 'guard' // İmperator qvardiyası (Fransa)
-  | 'phalanx' // Falanqa (Makedoniya)
+  | 'phalanx'
+  | 'spartan'
+  | 'berserker' // Falanqa (Makedoniya)
   | 'immortal' // Ölümsüzlər (Əhəmənilər)
   | 'sakaArcher' // Saka atlı oxçusu (Massagetlər)
   | 'cossack' // Kazak (Rusiya)
@@ -251,7 +253,9 @@ export type CivId =
   | 'zulu'
   | 'mali'
   | 'inca'
-  | 'aztec';
+  | 'aztec'
+  | 'sparta'
+  | 'vikings';
 
 export type Order =
   | { kind: 'move'; unitId: string; x: number; y: number }

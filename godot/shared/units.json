@@ -261,7 +261,9 @@
     "samurai": "Samuray",
     "king": "Hökmdar",
     "commander": "Sərkərdə",
-    "militia": "Mühafizəçi"
+    "militia": "Mühafizəçi",
+    "spartan": "Spartalı Hoplit",
+    "berserker": "Bersekr"
   },
   "cost": {
     "warrior": {
@@ -393,6 +395,14 @@
     "commander": {},
     "militia": {
       "food": 1
+    },
+    "spartan": {
+      "food": 3,
+      "gold": 2
+    },
+    "berserker": {
+      "food": 3,
+      "gold": 2
     }
   },
   "cavalry": [
@@ -469,6 +479,8 @@
     "horseArcher": 1,
     "catapult": 3,
     "grenadier": 3,
-    "elephant": 3
+    "elephant": 3,
+    "spartan": 2,
+    "berserker": 2
   }
 }

@@ -567,10 +567,6 @@ export function villagerCap(s: GameState, pid: string): number {
   return citiesOf(s, pid).reduce((sum, c) => sum + cityRoom(c), 0);
 }
 
-export function armyCap(s: GameState, pid: string): number {
-  return citiesOf(s, pid).reduce((sum, c) => sum + cityRoom(c), 0);
-}
-
 export function canTrainVillager(s: GameState, pid: string): boolean {
   return (s.players.find((p) => p.id === pid)?.villagers ?? 0) < villagerCap(s, pid);
 }

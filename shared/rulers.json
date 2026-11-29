@@ -1,1146 +1,1190 @@
 {
- "europeanHuns": {
-  "az": [
-   "Uldin",
-   "Rua",
-   "Atilla"
-  ],
-  "en": [
-   "Uldin",
-   "Rua",
-   "Attila"
-  ],
-  "ru": [
-   "Ульдин",
-   "Руа",
-   "Аттила"
-  ],
-  "tr": [
-   "Uldız",
-   "Rua",
-   "Attila"
-  ]
- },
- "greatHuns": {
-  "az": [
-   "Teoman",
-   "Kiyuk",
-   "Mete Xan"
-  ],
-  "en": [
-   "Touman",
-   "Jizhu",
-   "Modu Chanyu"
-  ],
-  "ru": [
-   "Тумань",
-   "Цзичжу",
-   "Модэ"
-  ],
-  "tr": [
-   "Teoman",
-   "Kiyuk",
-   "Mete Han"
-  ]
- },
- "ottoman": {
-  "az": [
-   "Yavuz Sultan Səlim",
-   "Fatih Sultan Mehmed",
-   "Qanuni Sultan Süleyman"
-  ],
-  "en": [
-   "Selim the Grim",
-   "Mehmed the Conqueror",
-   "Suleiman the Magnificent"
-  ],
-  "ru": [
-   "Селим I Явуз",
-   "Мехмед II Завоеватель",
-   "Сулейман Великолепный"
-  ],
-  "tr": [
-   "Yavuz Sultan Selim",
-   "Fatih Sultan Mehmed",
-   "Kanuni Sultan Süleyman"
-  ]
- },
- "safavid": {
-  "az": [
-   "Şah Təhmasib",
-   "Şah İsmayıl",
-   "Şah Abbas"
-  ],
-  "en": [
-   "Shah Tahmasp",
-   "Shah Ismail",
-   "Shah Abbas"
-  ],
-  "ru": [
-   "Шах Тахмасп",
-   "Шах Исмаил",
-   "Шах Аббас"
-  ],
-  "tr": [
-   "Şah Tahmasb",
-   "Şah İsmail",
-   "Şah Abbas"
-  ]
- },
- "gokturk": {
-  "az": [
-   "Bumın Xaqan",
-   "Bilgə Xaqan",
-   "Mugan Xaqan"
-  ],
-  "en": [
-   "Bumin Qaghan",
-   "Bilge Qaghan",
-   "Muqan Qaghan"
-  ],
-  "ru": [
-   "Бумын-каган",
-   "Бильге-каган",
-   "Мукан-каган"
-  ],
-  "tr": [
-   "Bumin Kağan",
-   "Bilge Kağan",
-   "Mukan Kağan"
-  ]
- },
- "seljuk": {
-  "az": [
-   "Toğrul bəy",
-   "Alp Arslan",
-   "Məlikşah"
-  ],
-  "en": [
-   "Tughril Beg",
-   "Alp Arslan",
-   "Malik-Shah"
-  ],
-  "ru": [
-   "Тогрул-бек",
-   "Алп-Арслан",
-   "Мелик-шах"
-  ],
-  "tr": [
-   "Tuğrul Bey",
-   "Alparslan",
-   "Melikşah"
-  ]
- },
- "timurid": {
-  "az": [
-   "Uluğ bəy",
-   "Şahrux",
-   "Əmir Teymur"
-  ],
-  "en": [
-   "Ulugh Beg",
-   "Shah Rukh",
-   "Timur"
-  ],
-  "ru": [
-   "Улугбек",
-   "Шахрух",
-   "Тимур"
-  ],
-  "tr": [
-   "Uluğ Bey",
-   "Şahruh",
-   "Emir Timur"
-  ]
- },
- "goldenHorde": {
-  "az": [
-   "Toxtamış",
-   "Özbək xan",
-   "Batu xan"
-  ],
-  "en": [
-   "Tokhtamysh",
-   "Uzbeg Khan",
-   "Batu Khan"
-  ],
-  "ru": [
-   "Тохтамыш",
-   "Узбек-хан",
-   "Батый"
-  ],
-  "tr": [
-   "Toktamış",
-   "Özbek Han",
-   "Batu Han"
-  ]
- },
- "massagetae": {
-  "az": [
-   "Tomris",
-   "Tomris",
-   "Tomris"
-  ],
-  "en": [
-   "Tomyris",
-   "Tomyris",
-   "Tomyris"
-  ],
-  "ru": [
-   "Томирис",
-   "Томирис",
-   "Томирис"
-  ],
-  "tr": [
-   "Tomris",
-   "Tomris",
-   "Tomris"
-  ],
-  "titles": {
-   "az": [
-    "Çöl başçısı",
-    "Sərkərdə",
-    "Qalib hökmdar"
-   ],
-   "en": [
-    "Steppe chieftain",
-    "War leader",
-    "Victorious queen"
-   ],
-   "ru": [
-    "Вождь степи",
-    "Полководица",
-    "Царица-победительница"
-   ],
-   "tr": [
-    "Bozkır başbuğu",
-    "Komutan",
-    "Muzaffer hükümdar"
-   ]
+  "europeanHuns": {
+    "az": [
+      "Uldin",
+      "Rua",
+      "Atilla"
+    ],
+    "en": [
+      "Uldin",
+      "Rua",
+      "Attila"
+    ],
+    "ru": [
+      "Ульдин",
+      "Руа",
+      "Аттила"
+    ],
+    "tr": [
+      "Uldız",
+      "Rua",
+      "Attila"
+    ]
+  },
+  "greatHuns": {
+    "az": [
+      "Teoman",
+      "Kiyuk",
+      "Mete Xan"
+    ],
+    "en": [
+      "Touman",
+      "Jizhu",
+      "Modu Chanyu"
+    ],
+    "ru": [
+      "Тумань",
+      "Цзичжу",
+      "Модэ"
+    ],
+    "tr": [
+      "Teoman",
+      "Kiyuk",
+      "Mete Han"
+    ]
+  },
+  "ottoman": {
+    "az": [
+      "Yavuz Sultan Səlim",
+      "Fatih Sultan Mehmed",
+      "Qanuni Sultan Süleyman"
+    ],
+    "en": [
+      "Selim the Grim",
+      "Mehmed the Conqueror",
+      "Suleiman the Magnificent"
+    ],
+    "ru": [
+      "Селим I Явуз",
+      "Мехмед II Завоеватель",
+      "Сулейман Великолепный"
+    ],
+    "tr": [
+      "Yavuz Sultan Selim",
+      "Fatih Sultan Mehmed",
+      "Kanuni Sultan Süleyman"
+    ]
+  },
+  "safavid": {
+    "az": [
+      "Şah Təhmasib",
+      "Şah İsmayıl",
+      "Şah Abbas"
+    ],
+    "en": [
+      "Shah Tahmasp",
+      "Shah Ismail",
+      "Shah Abbas"
+    ],
+    "ru": [
+      "Шах Тахмасп",
+      "Шах Исмаил",
+      "Шах Аббас"
+    ],
+    "tr": [
+      "Şah Tahmasb",
+      "Şah İsmail",
+      "Şah Abbas"
+    ]
+  },
+  "gokturk": {
+    "az": [
+      "Bumın Xaqan",
+      "Bilgə Xaqan",
+      "Mugan Xaqan"
+    ],
+    "en": [
+      "Bumin Qaghan",
+      "Bilge Qaghan",
+      "Muqan Qaghan"
+    ],
+    "ru": [
+      "Бумын-каган",
+      "Бильге-каган",
+      "Мукан-каган"
+    ],
+    "tr": [
+      "Bumin Kağan",
+      "Bilge Kağan",
+      "Mukan Kağan"
+    ]
+  },
+  "seljuk": {
+    "az": [
+      "Toğrul bəy",
+      "Alp Arslan",
+      "Məlikşah"
+    ],
+    "en": [
+      "Tughril Beg",
+      "Alp Arslan",
+      "Malik-Shah"
+    ],
+    "ru": [
+      "Тогрул-бек",
+      "Алп-Арслан",
+      "Мелик-шах"
+    ],
+    "tr": [
+      "Tuğrul Bey",
+      "Alparslan",
+      "Melikşah"
+    ]
+  },
+  "timurid": {
+    "az": [
+      "Uluğ bəy",
+      "Şahrux",
+      "Əmir Teymur"
+    ],
+    "en": [
+      "Ulugh Beg",
+      "Shah Rukh",
+      "Timur"
+    ],
+    "ru": [
+      "Улугбек",
+      "Шахрух",
+      "Тимур"
+    ],
+    "tr": [
+      "Uluğ Bey",
+      "Şahruh",
+      "Emir Timur"
+    ]
+  },
+  "goldenHorde": {
+    "az": [
+      "Toxtamış",
+      "Özbək xan",
+      "Batu xan"
+    ],
+    "en": [
+      "Tokhtamysh",
+      "Uzbeg Khan",
+      "Batu Khan"
+    ],
+    "ru": [
+      "Тохтамыш",
+      "Узбек-хан",
+      "Батый"
+    ],
+    "tr": [
+      "Toktamış",
+      "Özbek Han",
+      "Batu Han"
+    ]
+  },
+  "massagetae": {
+    "az": [
+      "Tomris",
+      "Tomris",
+      "Tomris"
+    ],
+    "en": [
+      "Tomyris",
+      "Tomyris",
+      "Tomyris"
+    ],
+    "ru": [
+      "Томирис",
+      "Томирис",
+      "Томирис"
+    ],
+    "tr": [
+      "Tomris",
+      "Tomris",
+      "Tomris"
+    ],
+    "titles": {
+      "az": [
+        "Çöl başçısı",
+        "Sərkərdə",
+        "Qalib hökmdar"
+      ],
+      "en": [
+        "Steppe chieftain",
+        "War leader",
+        "Victorious queen"
+      ],
+      "ru": [
+        "Вождь степи",
+        "Полководица",
+        "Царица-победительница"
+      ],
+      "tr": [
+        "Bozkır başbuğu",
+        "Komutan",
+        "Muzaffer hükümdar"
+      ]
+    }
+  },
+  "persia": {
+    "az": [
+      "Kserks",
+      "I Dara",
+      "II Kir"
+    ],
+    "en": [
+      "Xerxes",
+      "Darius I",
+      "Cyrus the Great"
+    ],
+    "ru": [
+      "Ксеркс",
+      "Дарий I",
+      "Кир Великий"
+    ],
+    "tr": [
+      "Serhas",
+      "I. Darius",
+      "Büyük Kiros"
+    ]
+  },
+  "macedon": {
+    "az": [
+      "II Antiqon Qonat",
+      "II Filipp",
+      "İsgəndər"
+    ],
+    "en": [
+      "Antigonus II Gonatas",
+      "Philip II",
+      "Alexander the Great"
+    ],
+    "ru": [
+      "Антигон II Гонат",
+      "Филипп II",
+      "Александр Македонский"
+    ],
+    "tr": [
+      "II. Antigonos Gonatas",
+      "II. Filip",
+      "Büyük İskender"
+    ]
+  },
+  "rome": {
+    "az": [
+      "Sezar",
+      "Trayan",
+      "Avqust"
+    ],
+    "en": [
+      "Julius Caesar",
+      "Trajan",
+      "Augustus"
+    ],
+    "ru": [
+      "Юлий Цезарь",
+      "Траян",
+      "Октавиан Август"
+    ],
+    "tr": [
+      "Jül Sezar",
+      "Traianus",
+      "Augustus"
+    ]
+  },
+  "mughal": {
+    "az": [
+      "Babur",
+      "Övrəngzib",
+      "Əkbər"
+    ],
+    "en": [
+      "Babur",
+      "Aurangzeb",
+      "Akbar"
+    ],
+    "ru": [
+      "Бабур",
+      "Аурангзеб",
+      "Акбар"
+    ],
+    "tr": [
+      "Babür",
+      "Evrengzib",
+      "Ekber Şah"
+    ]
+  },
+  "maratha": {
+    "az": [
+      "Sambhaji",
+      "Şivaji",
+      "I Baji Rao"
+    ],
+    "en": [
+      "Sambhaji",
+      "Shivaji",
+      "Baji Rao I"
+    ],
+    "ru": [
+      "Самбхаджи",
+      "Шиваджи",
+      "Баджи Рао I"
+    ],
+    "tr": [
+      "Sambhaji",
+      "Şivaji",
+      "I. Baji Rao"
+    ]
+  },
+  "france": {
+    "az": [
+      "XIV Lüdovik",
+      "Şarlman",
+      "Napoleon"
+    ],
+    "en": [
+      "Louis XIV",
+      "Charlemagne",
+      "Napoleon"
+    ],
+    "ru": [
+      "Людовик XIV",
+      "Карл Великий",
+      "Наполеон"
+    ],
+    "tr": [
+      "XIV. Louis",
+      "Şarlman",
+      "Napolyon"
+    ]
+  },
+  "prussia": {
+    "az": [
+      "Fridrix Vilhelm",
+      "I Vilhelm",
+      "Böyük Fridrix"
+    ],
+    "en": [
+      "Frederick William",
+      "William I",
+      "Frederick the Great"
+    ],
+    "ru": [
+      "Фридрих Вильгельм",
+      "Вильгельм I",
+      "Фридрих Великий"
+    ],
+    "tr": [
+      "Friedrich Wilhelm",
+      "I. Wilhelm",
+      "Büyük Friedrich"
+    ]
+  },
+  "russia": {
+    "az": [
+      "IV İvan",
+      "II Yekaterina",
+      "I Pyotr"
+    ],
+    "en": [
+      "Ivan IV",
+      "Catherine the Great",
+      "Peter the Great"
+    ],
+    "ru": [
+      "Иван IV",
+      "Екатерина II",
+      "Пётр I"
+    ],
+    "tr": [
+      "IV. İvan",
+      "II. Katerina",
+      "I. Petro"
+    ]
+  },
+  "china": {
+    "az": [
+      "Qin Şi Huanq",
+      "Han Vudi",
+      "Kansi"
+    ],
+    "en": [
+      "Qin Shi Huang",
+      "Emperor Wu of Han",
+      "Kangxi Emperor"
+    ],
+    "ru": [
+      "Цинь Шихуанди",
+      "У-ди",
+      "Канси"
+    ],
+    "tr": [
+      "Qin Shi Huang",
+      "Han Wudi",
+      "Kangxi"
+    ]
+  },
+  "japan": {
+    "az": [
+      "Nobunaqa",
+      "Hideyoşi",
+      "İeyasu"
+    ],
+    "en": [
+      "Nobunaga",
+      "Hideyoshi",
+      "Ieyasu"
+    ],
+    "ru": [
+      "Нобунага",
+      "Хидэёси",
+      "Иэясу"
+    ],
+    "tr": [
+      "Nobunaga",
+      "Hideyoşi",
+      "İeyasu"
+    ]
+  },
+  "mongols": {
+    "az": [
+      "Ögedey",
+      "Xubilay",
+      "Çingiz Xan"
+    ],
+    "en": [
+      "Ögedei",
+      "Kublai Khan",
+      "Genghis Khan"
+    ],
+    "ru": [
+      "Угэдэй",
+      "Хубилай",
+      "Чингисхан"
+    ],
+    "tr": [
+      "Ögeday",
+      "Kubilay Han",
+      "Cengiz Han"
+    ]
+  },
+  "spain": {
+    "az": [
+      "I İzabella",
+      "II Filipp",
+      "V Karl"
+    ],
+    "en": [
+      "Isabella I",
+      "Philip II",
+      "Charles V"
+    ],
+    "ru": [
+      "Изабелла I",
+      "Филипп II",
+      "Карл V"
+    ],
+    "tr": [
+      "I. Isabel",
+      "II. Felipe",
+      "V. Karl"
+    ]
+  },
+  "england": {
+    "az": [
+      "Böyük Alfred",
+      "I Elizabet",
+      "Viktoriya"
+    ],
+    "en": [
+      "Alfred the Great",
+      "Elizabeth I",
+      "Victoria"
+    ],
+    "ru": [
+      "Альфред Великий",
+      "Елизавета I",
+      "Виктория"
+    ],
+    "tr": [
+      "Büyük Alfred",
+      "I. Elizabeth",
+      "Victoria"
+    ]
+  },
+  "akkoyunlu": {
+    "az": [
+      "Sultan Yaqub",
+      "Qara Yuluq Osman",
+      "Uzun Həsən"
+    ],
+    "en": [
+      "Sultan Yaqub",
+      "Qara Yuluk Osman",
+      "Uzun Hasan"
+    ],
+    "ru": [
+      "Султан Якуб",
+      "Кара Юлук Осман",
+      "Узун-Хасан"
+    ],
+    "tr": [
+      "Sultan Yakub",
+      "Kara Yülük Osman",
+      "Uzun Hasan"
+    ]
+  },
+  "karakoyunlu": {
+    "az": [
+      "İsgəndər bəy",
+      "Qara Yusif",
+      "Cahan şah"
+    ],
+    "en": [
+      "Iskander Beg",
+      "Qara Yusuf",
+      "Jahan Shah"
+    ],
+    "ru": [
+      "Искандер-бек",
+      "Кара Юсуф",
+      "Джаханшах"
+    ],
+    "tr": [
+      "İskender Bey",
+      "Kara Yusuf",
+      "Cihan Şah"
+    ]
+  },
+  "afshar": {
+    "az": [
+      "Adil şah",
+      "Şahrux şah",
+      "Nadir şah"
+    ],
+    "en": [
+      "Adil Shah",
+      "Shahrokh Shah",
+      "Nader Shah"
+    ],
+    "ru": [
+      "Адиль-шах",
+      "Шахрух-шах",
+      "Надир-шах"
+    ],
+    "tr": [
+      "Adil Şah",
+      "Şahruh Şah",
+      "Nadir Şah"
+    ]
+  },
+  "ghaznavid": {
+    "az": [
+      "I Məsud",
+      "Səbüktəkin",
+      "Qəznəli Mahmud"
+    ],
+    "en": [
+      "Mas'ud I",
+      "Sabuktigin",
+      "Mahmud of Ghazni"
+    ],
+    "ru": [
+      "Масуд I",
+      "Себук-тегин",
+      "Махмуд Газневи"
+    ],
+    "tr": [
+      "I. Mesud",
+      "Sebüktegin",
+      "Gazneli Mahmud"
+    ]
+  },
+  "khazar": {
+    "az": [
+      "Yosef Xaqan",
+      "Xaqan Bulan",
+      "Barjik Xaqan"
+    ],
+    "en": [
+      "Khagan Joseph",
+      "Khagan Bulan",
+      "Barjik"
+    ],
+    "ru": [
+      "Каган Иосиф",
+      "Каган Булан",
+      "Барджиль"
+    ],
+    "tr": [
+      "Yusuf Kağan",
+      "Bulan Kağan",
+      "Barçik"
+    ]
+  },
+  "uyghur": {
+    "az": [
+      "Qutluq Bilgə Kül Xaqan",
+      "Moyun Çor",
+      "Bögü Xaqan"
+    ],
+    "en": [
+      "Qutlugh Bilge Kul Qaghan",
+      "Bayanchur",
+      "Bogu Qaghan"
+    ],
+    "ru": [
+      "Кутлуг Бильге Кюль-каган",
+      "Моюн-чур",
+      "Бёгю-каган"
+    ],
+    "tr": [
+      "Kutluk Bilge Kül Kağan",
+      "Moyun Çor",
+      "Bögü Kağan"
+    ]
+  },
+  "karakhanid": {
+    "az": [
+      "Satuq Buğra xan",
+      "Tamğac Buğra xan",
+      "Yusif Qədir xan"
+    ],
+    "en": [
+      "Satuq Bughra Khan",
+      "Tamghach Bughra Khan",
+      "Yusuf Qadir Khan"
+    ],
+    "ru": [
+      "Сатук Богра-хан",
+      "Тамгач Богра-хан",
+      "Юсуф Кадыр-хан"
+    ],
+    "tr": [
+      "Satuk Buğra Han",
+      "Tamgaç Buğra Han",
+      "Yusuf Kadir Han"
+    ]
+  },
+  "khwarazm": {
+    "az": [
+      "Atsız",
+      "Cəlaləddin Məngüberdi",
+      "Əlaəddin Təkiş"
+    ],
+    "en": [
+      "Atsiz",
+      "Jalal ad-Din Mingburnu",
+      "Ala ad-Din Tekish"
+    ],
+    "ru": [
+      "Атсыз",
+      "Джелал ад-Дин Манкбурны",
+      "Ала ад-Дин Текиш"
+    ],
+    "tr": [
+      "Atsız",
+      "Celaleddin Harezmşah",
+      "Alaeddin Tekiş"
+    ]
+  },
+  "mamluk": {
+    "az": [
+      "Qutuz",
+      "Qalavun",
+      "Sultan Baybars"
+    ],
+    "en": [
+      "Qutuz",
+      "Qalawun",
+      "Baibars"
+    ],
+    "ru": [
+      "Кутуз",
+      "Калаун",
+      "Бейбарс"
+    ],
+    "tr": [
+      "Kutuz",
+      "Kalavun",
+      "Baybars"
+    ]
+  },
+  "hephthalite": {
+    "az": [
+      "Mihirakula",
+      "Toramana",
+      "Axşunvar"
+    ],
+    "en": [
+      "Mihirakula",
+      "Toramana",
+      "Akhshunwar"
+    ],
+    "ru": [
+      "Михиракула",
+      "Торамана",
+      "Ахшунвар"
+    ],
+    "tr": [
+      "Mihirakula",
+      "Toramana",
+      "Ahşunvar"
+    ]
+  },
+  "eldiguzid": {
+    "az": [
+      "Qızıl Arslan",
+      "Şəmsəddin Eldəniz",
+      "Məhəmməd Cahan Pəhləvan"
+    ],
+    "en": [
+      "Qizil Arslan",
+      "Shams al-Din Eldiguz",
+      "Muhammad Jahan Pahlavan"
+    ],
+    "ru": [
+      "Кызыл-Арслан",
+      "Шамс ад-Дин Эльдегиз",
+      "Мухаммед Джахан Пехлеван"
+    ],
+    "tr": [
+      "Kızıl Arslan",
+      "Şemseddin İldeniz",
+      "Cihan Pehlivan"
+    ]
+  },
+  "egypt": {
+    "az": [
+      "Xufu",
+      "II Ramses",
+      "III Tutmos"
+    ],
+    "en": [
+      "Khufu",
+      "Ramesses II",
+      "Thutmose III"
+    ],
+    "ru": [
+      "Хуфу",
+      "Рамсес II",
+      "Тутмос III"
+    ],
+    "tr": [
+      "Keops",
+      "II. Ramses",
+      "III. Thutmose"
+    ]
+  },
+  "poland": {
+    "az": [
+      "I Boleslav",
+      "III Yan Sobieski",
+      "II Vladislav Yagello"
+    ],
+    "en": [
+      "Bolesław I",
+      "John III Sobieski",
+      "Władysław II Jagiełło"
+    ],
+    "ru": [
+      "Болеслав I",
+      "Ян III Собеский",
+      "Владислав II Ягайло"
+    ],
+    "tr": [
+      "I. Bolesław",
+      "III. Jan Sobieski",
+      "II. Vladislav Jagello"
+    ]
+  },
+  "hungary": {
+    "az": [
+      "I İştvan",
+      "Böyük Layoş",
+      "Matyaş Korvin"
+    ],
+    "en": [
+      "Stephen I",
+      "Louis the Great",
+      "Matthias Corvinus"
+    ],
+    "ru": [
+      "Иштван I",
+      "Людовик I Великий",
+      "Матьяш Корвин"
+    ],
+    "tr": [
+      "I. István",
+      "Büyük Lajos",
+      "Matyas Korvin"
+    ]
+  },
+  "ayyubid": {
+    "az": [
+      "əl-Kamil",
+      "əl-Adil",
+      "Səlahəddin"
+    ],
+    "en": [
+      "al-Kamil",
+      "al-Adil",
+      "Saladin"
+    ],
+    "ru": [
+      "аль-Камиль",
+      "аль-Адиль",
+      "Салах ад-Дин"
+    ],
+    "tr": [
+      "el-Kâmil",
+      "el-Adil",
+      "Selahaddin Eyyubi"
+    ]
+  },
+  "byzantium": {
+    "az": [
+      "I Herakli",
+      "II Vasili",
+      "I Yustinian"
+    ],
+    "en": [
+      "Heraclius",
+      "Basil II",
+      "Justinian I"
+    ],
+    "ru": [
+      "Ираклий I",
+      "Василий II",
+      "Юстиниан I"
+    ],
+    "tr": [
+      "Herakleios",
+      "II. Basileios",
+      "I. Justinianus"
+    ]
+  },
+  "sassanid": {
+    "az": [
+      "I Ərdəşir",
+      "I Şapur",
+      "I Xosrov Ənuşirəvan"
+    ],
+    "en": [
+      "Ardashir I",
+      "Shapur I",
+      "Khosrow I Anushirvan"
+    ],
+    "ru": [
+      "Ардашир I",
+      "Шапур I",
+      "Хосров I Ануширван"
+    ],
+    "tr": [
+      "I. Erdeşir",
+      "I. Şapur",
+      "I. Hüsrev Nuşirevan"
+    ]
+  },
+  "babylon": {
+    "az": [
+      "Nabopalassar",
+      "Hammurapi",
+      "II Navuxodonosor"
+    ],
+    "en": [
+      "Nabopolassar",
+      "Hammurabi",
+      "Nebuchadnezzar II"
+    ],
+    "ru": [
+      "Набопаласар",
+      "Хаммурапи",
+      "Навуходоносор II"
+    ],
+    "tr": [
+      "Nabopolassar",
+      "Hammurabi",
+      "II. Nebukadnezar"
+    ]
+  },
+  "assyria": {
+    "az": [
+      "II Sarqon",
+      "III Tiqlatpalasar",
+      "Aşşurbanipal"
+    ],
+    "en": [
+      "Sargon II",
+      "Tiglath-Pileser III",
+      "Ashurbanipal"
+    ],
+    "ru": [
+      "Саргон II",
+      "Тиглатпаласар III",
+      "Ашшурбанипал"
+    ],
+    "tr": [
+      "II. Sargon",
+      "III. Tiglat-Pileser",
+      "Asurbanipal"
+    ]
+  },
+  "hittite": {
+    "az": [
+      "I Murşili",
+      "II Muvatalli",
+      "I Şuppiluliuma"
+    ],
+    "en": [
+      "Mursili I",
+      "Muwatalli II",
+      "Suppiluliuma I"
+    ],
+    "ru": [
+      "Мурсили I",
+      "Муваталли II",
+      "Суппилулиума I"
+    ],
+    "tr": [
+      "I. Murşili",
+      "II. Muvatalli",
+      "I. Şuppiluliuma"
+    ]
+  },
+  "austria": {
+    "az": [
+      "I Maksimilian",
+      "I Leopold",
+      "Mariya Tereza"
+    ],
+    "en": [
+      "Maximilian I",
+      "Leopold I",
+      "Maria Theresa"
+    ],
+    "ru": [
+      "Максимилиан I",
+      "Леопольд I",
+      "Мария Терезия"
+    ],
+    "tr": [
+      "I. Maximilian",
+      "I. Leopold",
+      "Maria Theresia"
+    ]
+  },
+  "sweden": {
+    "az": [
+      "XII Karl",
+      "X Karl Qustav",
+      "Qustav Adolf"
+    ],
+    "en": [
+      "Charles XII",
+      "Charles X Gustav",
+      "Gustavus Adolphus"
+    ],
+    "ru": [
+      "Карл XII",
+      "Карл X Густав",
+      "Густав II Адольф"
+    ],
+    "tr": [
+      "XII. Karl (Demirbaş Şarl)",
+      "X. Karl Gustav",
+      "II. Gustav Adolf"
+    ]
+  },
+  "portugal": {
+    "az": [
+      "I Afonso",
+      "II Juan",
+      "I Manuel"
+    ],
+    "en": [
+      "Afonso I",
+      "John II",
+      "Manuel I"
+    ],
+    "ru": [
+      "Афонсу I",
+      "Жуан II",
+      "Мануэл I"
+    ],
+    "tr": [
+      "I. Afonso",
+      "II. João",
+      "I. Manuel"
+    ]
+  },
+  "netherlands": {
+    "az": [
+      "Susqun Vilhelm",
+      "Oranjlı Moris",
+      "III Vilhelm"
+    ],
+    "en": [
+      "William the Silent",
+      "Maurice of Orange",
+      "William III"
+    ],
+    "ru": [
+      "Вильгельм I Молчаливый",
+      "Мориц Оранский",
+      "Вильгельм III"
+    ],
+    "tr": [
+      "Sessiz Wilhelm",
+      "Oranjlı Maurits",
+      "III. Willem"
+    ]
+  },
+  "georgia": {
+    "az": [
+      "V Georgi",
+      "Kraliça Tamara",
+      "IV David Qurucu"
+    ],
+    "en": [
+      "George V",
+      "Queen Tamar",
+      "David IV the Builder"
+    ],
+    "ru": [
+      "Георгий V",
+      "Царица Тамара",
+      "Давид IV Строитель"
+    ],
+    "tr": [
+      "V. Giorgi",
+      "Kraliçe Tamar",
+      "Kurucu IV. David"
+    ]
+  },
+  "zulu": {
+    "az": [
+      "Dingane",
+      "Setşivayo",
+      "Şaka Zulu"
+    ],
+    "en": [
+      "Dingane",
+      "Cetshwayo",
+      "Shaka Zulu"
+    ],
+    "ru": [
+      "Дингане",
+      "Кечвайо",
+      "Чака"
+    ],
+    "tr": [
+      "Dingane",
+      "Cetshwayo",
+      "Şaka Zulu"
+    ]
+  },
+  "mali": {
+    "az": [
+      "Mansa Süleyman",
+      "Sundiata Keyta",
+      "Mansa Musa"
+    ],
+    "en": [
+      "Mansa Suleyman",
+      "Sundiata Keita",
+      "Mansa Musa"
+    ],
+    "ru": [
+      "Манса Сулейман",
+      "Сундиата Кейта",
+      "Манса Муса"
+    ],
+    "tr": [
+      "Mansa Süleyman",
+      "Sundiata Keita",
+      "Mansa Musa"
+    ]
+  },
+  "inca": {
+    "az": [
+      "Huayna Kapak",
+      "Paçakuti",
+      "Tupak İnka Yupanki"
+    ],
+    "en": [
+      "Huayna Capac",
+      "Pachacuti",
+      "Tupac Inca Yupanqui"
+    ],
+    "ru": [
+      "Уайна Капак",
+      "Пачакутек",
+      "Тупак Инка Юпанки"
+    ],
+    "tr": [
+      "Huayna Capac",
+      "Pachacuti",
+      "Tupac Inca Yupanqui"
+    ]
+  },
+  "aztec": {
+    "az": [
+      "İtskoatl",
+      "I Montesuma",
+      "Ahuitsotl"
+    ],
+    "en": [
+      "Itzcoatl",
+      "Moctezuma I",
+      "Ahuitzotl"
+    ],
+    "ru": [
+      "Ицкоатль",
+      "Монтесума I",
+      "Ауисотль"
+    ],
+    "tr": [
+      "Itzcoatl",
+      "I. Moctezuma",
+      "Ahuitzotl"
+    ]
+  },
+  "sparta": {
+    "az": [
+      "Likurq",
+      "Pavsani",
+      "I Leonid"
+    ],
+    "en": [
+      "Lycurgus",
+      "Pausanias",
+      "Leonidas I"
+    ],
+    "ru": [
+      "Ликург",
+      "Павсаний",
+      "Леонид I"
+    ],
+    "tr": [
+      "Likurgos",
+      "Pausanias",
+      "I. Leonidas"
+    ]
+  },
+  "vikings": {
+    "az": [
+      "Ragnar Lodbrok",
+      "Sümüksüz İvar",
+      "Harald Hardrada"
+    ],
+    "en": [
+      "Ragnar Lothbrok",
+      "Ivar the Boneless",
+      "Harald Hardrada"
+    ],
+    "ru": [
+      "Рагнар Лодброк",
+      "Ивар Бескостный",
+      "Харальд Суровый"
+    ],
+    "tr": [
+      "Ragnar Lodbrok",
+      "Kemiksiz Ivar",
+      "Harald Hardrada"
+    ]
   }
- },
- "persia": {
-  "az": [
-   "Kserks",
-   "I Dara",
-   "II Kir"
-  ],
-  "en": [
-   "Xerxes",
-   "Darius I",
-   "Cyrus the Great"
-  ],
-  "ru": [
-   "Ксеркс",
-   "Дарий I",
-   "Кир Великий"
-  ],
-  "tr": [
-   "Serhas",
-   "I. Darius",
-   "Büyük Kiros"
-  ]
- },
- "macedon": {
-  "az": [
-   "II Antiqon Qonat",
-   "II Filipp",
-   "İsgəndər"
-  ],
-  "en": [
-   "Antigonus II Gonatas",
-   "Philip II",
-   "Alexander the Great"
-  ],
-  "ru": [
-   "Антигон II Гонат",
-   "Филипп II",
-   "Александр Македонский"
-  ],
-  "tr": [
-   "II. Antigonos Gonatas",
-   "II. Filip",
-   "Büyük İskender"
-  ]
- },
- "rome": {
-  "az": [
-   "Sezar",
-   "Trayan",
-   "Avqust"
-  ],
-  "en": [
-   "Julius Caesar",
-   "Trajan",
-   "Augustus"
-  ],
-  "ru": [
-   "Юлий Цезарь",
-   "Траян",
-   "Октавиан Август"
-  ],
-  "tr": [
-   "Jül Sezar",
-   "Traianus",
-   "Augustus"
-  ]
- },
- "mughal": {
-  "az": [
-   "Babur",
-   "Övrəngzib",
-   "Əkbər"
-  ],
-  "en": [
-   "Babur",
-   "Aurangzeb",
-   "Akbar"
-  ],
-  "ru": [
-   "Бабур",
-   "Аурангзеб",
-   "Акбар"
-  ],
-  "tr": [
-   "Babür",
-   "Evrengzib",
-   "Ekber Şah"
-  ]
- },
- "maratha": {
-  "az": [
-   "Sambhaji",
-   "Şivaji",
-   "I Baji Rao"
-  ],
-  "en": [
-   "Sambhaji",
-   "Shivaji",
-   "Baji Rao I"
-  ],
-  "ru": [
-   "Самбхаджи",
-   "Шиваджи",
-   "Баджи Рао I"
-  ],
-  "tr": [
-   "Sambhaji",
-   "Şivaji",
-   "I. Baji Rao"
-  ]
- },
- "france": {
-  "az": [
-   "XIV Lüdovik",
-   "Şarlman",
-   "Napoleon"
-  ],
-  "en": [
-   "Louis XIV",
-   "Charlemagne",
-   "Napoleon"
-  ],
-  "ru": [
-   "Людовик XIV",
-   "Карл Великий",
-   "Наполеон"
-  ],
-  "tr": [
-   "XIV. Louis",
-   "Şarlman",
-   "Napolyon"
-  ]
- },
- "prussia": {
-  "az": [
-   "Fridrix Vilhelm",
-   "I Vilhelm",
-   "Böyük Fridrix"
-  ],
-  "en": [
-   "Frederick William",
-   "William I",
-   "Frederick the Great"
-  ],
-  "ru": [
-   "Фридрих Вильгельм",
-   "Вильгельм I",
-   "Фридрих Великий"
-  ],
-  "tr": [
-   "Friedrich Wilhelm",
-   "I. Wilhelm",
-   "Büyük Friedrich"
-  ]
- },
- "russia": {
-  "az": [
-   "IV İvan",
-   "II Yekaterina",
-   "I Pyotr"
-  ],
-  "en": [
-   "Ivan IV",
-   "Catherine the Great",
-   "Peter the Great"
-  ],
-  "ru": [
-   "Иван IV",
-   "Екатерина II",
-   "Пётр I"
-  ],
-  "tr": [
-   "IV. İvan",
-   "II. Katerina",
-   "I. Petro"
-  ]
- },
- "china": {
-  "az": [
-   "Qin Şi Huanq",
-   "Han Vudi",
-   "Kansi"
-  ],
-  "en": [
-   "Qin Shi Huang",
-   "Emperor Wu of Han",
-   "Kangxi Emperor"
-  ],
-  "ru": [
-   "Цинь Шихуанди",
-   "У-ди",
-   "Канси"
-  ],
-  "tr": [
-   "Qin Shi Huang",
-   "Han Wudi",
-   "Kangxi"
-  ]
- },
- "japan": {
-  "az": [
-   "Nobunaqa",
-   "Hideyoşi",
-   "İeyasu"
-  ],
-  "en": [
-   "Nobunaga",
-   "Hideyoshi",
-   "Ieyasu"
-  ],
-  "ru": [
-   "Нобунага",
-   "Хидэёси",
-   "Иэясу"
-  ],
-  "tr": [
-   "Nobunaga",
-   "Hideyoşi",
-   "İeyasu"
-  ]
- },
- "mongols": {
-  "az": [
-   "Ögedey",
-   "Xubilay",
-   "Çingiz Xan"
-  ],
-  "en": [
-   "Ögedei",
-   "Kublai Khan",
-   "Genghis Khan"
-  ],
-  "ru": [
-   "Угэдэй",
-   "Хубилай",
-   "Чингисхан"
-  ],
-  "tr": [
-   "Ögeday",
-   "Kubilay Han",
-   "Cengiz Han"
-  ]
- },
- "spain": {
-  "az": [
-   "I İzabella",
-   "II Filipp",
-   "V Karl"
-  ],
-  "en": [
-   "Isabella I",
-   "Philip II",
-   "Charles V"
-  ],
-  "ru": [
-   "Изабелла I",
-   "Филипп II",
-   "Карл V"
-  ],
-  "tr": [
-   "I. Isabel",
-   "II. Felipe",
-   "V. Karl"
-  ]
- },
- "england": {
-  "az": [
-   "Böyük Alfred",
-   "I Elizabet",
-   "Viktoriya"
-  ],
-  "en": [
-   "Alfred the Great",
-   "Elizabeth I",
-   "Victoria"
-  ],
-  "ru": [
-   "Альфред Великий",
-   "Елизавета I",
-   "Виктория"
-  ],
-  "tr": [
-   "Büyük Alfred",
-   "I. Elizabeth",
-   "Victoria"
-  ]
- },
- "akkoyunlu": {
-  "az": [
-   "Sultan Yaqub",
-   "Qara Yuluq Osman",
-   "Uzun Həsən"
-  ],
-  "en": [
-   "Sultan Yaqub",
-   "Qara Yuluk Osman",
-   "Uzun Hasan"
-  ],
-  "ru": [
-   "Султан Якуб",
-   "Кара Юлук Осман",
-   "Узун-Хасан"
-  ],
-  "tr": [
-   "Sultan Yakub",
-   "Kara Yülük Osman",
-   "Uzun Hasan"
-  ]
- },
- "karakoyunlu": {
-  "az": [
-   "İsgəndər bəy",
-   "Qara Yusif",
-   "Cahan şah"
-  ],
-  "en": [
-   "Iskander Beg",
-   "Qara Yusuf",
-   "Jahan Shah"
-  ],
-  "ru": [
-   "Искандер-бек",
-   "Кара Юсуф",
-   "Джаханшах"
-  ],
-  "tr": [
-   "İskender Bey",
-   "Kara Yusuf",
-   "Cihan Şah"
-  ]
- },
- "afshar": {
-  "az": [
-   "Adil şah",
-   "Şahrux şah",
-   "Nadir şah"
-  ],
-  "en": [
-   "Adil Shah",
-   "Shahrokh Shah",
-   "Nader Shah"
-  ],
-  "ru": [
-   "Адиль-шах",
-   "Шахрух-шах",
-   "Надир-шах"
-  ],
-  "tr": [
-   "Adil Şah",
-   "Şahruh Şah",
-   "Nadir Şah"
-  ]
- },
- "ghaznavid": {
-  "az": [
-   "I Məsud",
-   "Səbüktəkin",
-   "Qəznəli Mahmud"
-  ],
-  "en": [
-   "Mas'ud I",
-   "Sabuktigin",
-   "Mahmud of Ghazni"
-  ],
-  "ru": [
-   "Масуд I",
-   "Себук-тегин",
-   "Махмуд Газневи"
-  ],
-  "tr": [
-   "I. Mesud",
-   "Sebüktegin",
-   "Gazneli Mahmud"
-  ]
- },
- "khazar": {
-  "az": [
-   "Yosef Xaqan",
-   "Xaqan Bulan",
-   "Barjik Xaqan"
-  ],
-  "en": [
-   "Khagan Joseph",
-   "Khagan Bulan",
-   "Barjik"
-  ],
-  "ru": [
-   "Каган Иосиф",
-   "Каган Булан",
-   "Барджиль"
-  ],
-  "tr": [
-   "Yusuf Kağan",
-   "Bulan Kağan",
-   "Barçik"
-  ]
- },
- "uyghur": {
-  "az": [
-   "Qutluq Bilgə Kül Xaqan",
-   "Moyun Çor",
-   "Bögü Xaqan"
-  ],
-  "en": [
-   "Qutlugh Bilge Kul Qaghan",
-   "Bayanchur",
-   "Bogu Qaghan"
-  ],
-  "ru": [
-   "Кутлуг Бильге Кюль-каган",
-   "Моюн-чур",
-   "Бёгю-каган"
-  ],
-  "tr": [
-   "Kutluk Bilge Kül Kağan",
-   "Moyun Çor",
-   "Bögü Kağan"
-  ]
- },
- "karakhanid": {
-  "az": [
-   "Satuq Buğra xan",
-   "Tamğac Buğra xan",
-   "Yusif Qədir xan"
-  ],
-  "en": [
-   "Satuq Bughra Khan",
-   "Tamghach Bughra Khan",
-   "Yusuf Qadir Khan"
-  ],
-  "ru": [
-   "Сатук Богра-хан",
-   "Тамгач Богра-хан",
-   "Юсуф Кадыр-хан"
-  ],
-  "tr": [
-   "Satuk Buğra Han",
-   "Tamgaç Buğra Han",
-   "Yusuf Kadir Han"
-  ]
- },
- "khwarazm": {
-  "az": [
-   "Atsız",
-   "Cəlaləddin Məngüberdi",
-   "Əlaəddin Təkiş"
-  ],
-  "en": [
-   "Atsiz",
-   "Jalal ad-Din Mingburnu",
-   "Ala ad-Din Tekish"
-  ],
-  "ru": [
-   "Атсыз",
-   "Джелал ад-Дин Манкбурны",
-   "Ала ад-Дин Текиш"
-  ],
-  "tr": [
-   "Atsız",
-   "Celaleddin Harezmşah",
-   "Alaeddin Tekiş"
-  ]
- },
- "mamluk": {
-  "az": [
-   "Qutuz",
-   "Qalavun",
-   "Sultan Baybars"
-  ],
-  "en": [
-   "Qutuz",
-   "Qalawun",
-   "Baibars"
-  ],
-  "ru": [
-   "Кутуз",
-   "Калаун",
-   "Бейбарс"
-  ],
-  "tr": [
-   "Kutuz",
-   "Kalavun",
-   "Baybars"
-  ]
- },
- "hephthalite": {
-  "az": [
-   "Mihirakula",
-   "Toramana",
-   "Axşunvar"
-  ],
-  "en": [
-   "Mihirakula",
-   "Toramana",
-   "Akhshunwar"
-  ],
-  "ru": [
-   "Михиракула",
-   "Торамана",
-   "Ахшунвар"
-  ],
-  "tr": [
-   "Mihirakula",
-   "Toramana",
-   "Ahşunvar"
-  ]
- },
- "eldiguzid": {
-  "az": [
-   "Qızıl Arslan",
-   "Şəmsəddin Eldəniz",
-   "Məhəmməd Cahan Pəhləvan"
-  ],
-  "en": [
-   "Qizil Arslan",
-   "Shams al-Din Eldiguz",
-   "Muhammad Jahan Pahlavan"
-  ],
-  "ru": [
-   "Кызыл-Арслан",
-   "Шамс ад-Дин Эльдегиз",
-   "Мухаммед Джахан Пехлеван"
-  ],
-  "tr": [
-   "Kızıl Arslan",
-   "Şemseddin İldeniz",
-   "Cihan Pehlivan"
-  ]
- },
- "egypt": {
-  "az": [
-   "Xufu",
-   "II Ramses",
-   "III Tutmos"
-  ],
-  "en": [
-   "Khufu",
-   "Ramesses II",
-   "Thutmose III"
-  ],
-  "ru": [
-   "Хуфу",
-   "Рамсес II",
-   "Тутмос III"
-  ],
-  "tr": [
-   "Keops",
-   "II. Ramses",
-   "III. Thutmose"
-  ]
- },
- "poland": {
-  "az": [
-   "I Boleslav",
-   "III Yan Sobieski",
-   "II Vladislav Yagello"
-  ],
-  "en": [
-   "Bolesław I",
-   "John III Sobieski",
-   "Władysław II Jagiełło"
-  ],
-  "ru": [
-   "Болеслав I",
-   "Ян III Собеский",
-   "Владислав II Ягайло"
-  ],
-  "tr": [
-   "I. Bolesław",
-   "III. Jan Sobieski",
-   "II. Vladislav Jagello"
-  ]
- },
- "hungary": {
-  "az": [
-   "I İştvan",
-   "Böyük Layoş",
-   "Matyaş Korvin"
-  ],
-  "en": [
-   "Stephen I",
-   "Louis the Great",
-   "Matthias Corvinus"
-  ],
-  "ru": [
-   "Иштван I",
-   "Людовик I Великий",
-   "Матьяш Корвин"
-  ],
-  "tr": [
-   "I. István",
-   "Büyük Lajos",
-   "Matyas Korvin"
-  ]
- },
- "ayyubid": {
-  "az": [
-   "əl-Kamil",
-   "əl-Adil",
-   "Səlahəddin"
-  ],
-  "en": [
-   "al-Kamil",
-   "al-Adil",
-   "Saladin"
-  ],
-  "ru": [
-   "аль-Камиль",
-   "аль-Адиль",
-   "Салах ад-Дин"
-  ],
-  "tr": [
-   "el-Kâmil",
-   "el-Adil",
-   "Selahaddin Eyyubi"
-  ]
- },
- "byzantium": {
-  "az": [
-   "I Herakli",
-   "II Vasili",
-   "I Yustinian"
-  ],
-  "en": [
-   "Heraclius",
-   "Basil II",
-   "Justinian I"
-  ],
-  "ru": [
-   "Ираклий I",
-   "Василий II",
-   "Юстиниан I"
-  ],
-  "tr": [
-   "Herakleios",
-   "II. Basileios",
-   "I. Justinianus"
-  ]
- },
- "sassanid": {
-  "az": [
-   "I Ərdəşir",
-   "I Şapur",
-   "I Xosrov Ənuşirəvan"
-  ],
-  "en": [
-   "Ardashir I",
-   "Shapur I",
-   "Khosrow I Anushirvan"
-  ],
-  "ru": [
-   "Ардашир I",
-   "Шапур I",
-   "Хосров I Ануширван"
-  ],
-  "tr": [
-   "I. Erdeşir",
-   "I. Şapur",
-   "I. Hüsrev Nuşirevan"
-  ]
- },
- "babylon": {
-  "az": [
-   "Nabopalassar",
-   "Hammurapi",
-   "II Navuxodonosor"
-  ],
-  "en": [
-   "Nabopolassar",
-   "Hammurabi",
-   "Nebuchadnezzar II"
-  ],
-  "ru": [
-   "Набопаласар",
-   "Хаммурапи",
-   "Навуходоносор II"
-  ],
-  "tr": [
-   "Nabopolassar",
-   "Hammurabi",
-   "II. Nebukadnezar"
-  ]
- },
- "assyria": {
-  "az": [
-   "II Sarqon",
-   "III Tiqlatpalasar",
-   "Aşşurbanipal"
-  ],
-  "en": [
-   "Sargon II",
-   "Tiglath-Pileser III",
-   "Ashurbanipal"
-  ],
-  "ru": [
-   "Саргон II",
-   "Тиглатпаласар III",
-   "Ашшурбанипал"
-  ],
-  "tr": [
-   "II. Sargon",
-   "III. Tiglat-Pileser",
-   "Asurbanipal"
-  ]
- },
- "hittite": {
-  "az": [
-   "I Murşili",
-   "II Muvatalli",
-   "I Şuppiluliuma"
-  ],
-  "en": [
-   "Mursili I",
-   "Muwatalli II",
-   "Suppiluliuma I"
-  ],
-  "ru": [
-   "Мурсили I",
-   "Муваталли II",
-   "Суппилулиума I"
-  ],
-  "tr": [
-   "I. Murşili",
-   "II. Muvatalli",
-   "I. Şuppiluliuma"
-  ]
- },
- "austria": {
-  "az": [
-   "I Maksimilian",
-   "I Leopold",
-   "Mariya Tereza"
-  ],
-  "en": [
-   "Maximilian I",
-   "Leopold I",
-   "Maria Theresa"
-  ],
-  "ru": [
-   "Максимилиан I",
-   "Леопольд I",
-   "Мария Терезия"
-  ],
-  "tr": [
-   "I. Maximilian",
-   "I. Leopold",
-   "Maria Theresia"
-  ]
- },
- "sweden": {
-  "az": [
-   "XII Karl",
-   "X Karl Qustav",
-   "Qustav Adolf"
-  ],
-  "en": [
-   "Charles XII",
-   "Charles X Gustav",
-   "Gustavus Adolphus"
-  ],
-  "ru": [
-   "Карл XII",
-   "Карл X Густав",
-   "Густав II Адольф"
-  ],
-  "tr": [
-   "XII. Karl (Demirbaş Şarl)",
-   "X. Karl Gustav",
-   "II. Gustav Adolf"
-  ]
- },
- "portugal": {
-  "az": [
-   "I Afonso",
-   "II Juan",
-   "I Manuel"
-  ],
-  "en": [
-   "Afonso I",
-   "John II",
-   "Manuel I"
-  ],
-  "ru": [
-   "Афонсу I",
-   "Жуан II",
-   "Мануэл I"
-  ],
-  "tr": [
-   "I. Afonso",
-   "II. João",
-   "I. Manuel"
-  ]
- },
- "netherlands": {
-  "az": [
-   "Susqun Vilhelm",
-   "Oranjlı Moris",
-   "III Vilhelm"
-  ],
-  "en": [
-   "William the Silent",
-   "Maurice of Orange",
-   "William III"
-  ],
-  "ru": [
-   "Вильгельм I Молчаливый",
-   "Мориц Оранский",
-   "Вильгельм III"
-  ],
-  "tr": [
-   "Sessiz Wilhelm",
-   "Oranjlı Maurits",
-   "III. Willem"
-  ]
- },
- "georgia": {
-  "az": [
-   "V Georgi",
-   "Kraliça Tamara",
-   "IV David Qurucu"
-  ],
-  "en": [
-   "George V",
-   "Queen Tamar",
-   "David IV the Builder"
-  ],
-  "ru": [
-   "Георгий V",
-   "Царица Тамара",
-   "Давид IV Строитель"
-  ],
-  "tr": [
-   "V. Giorgi",
-   "Kraliçe Tamar",
-   "Kurucu IV. David"
-  ]
- },
- "zulu": {
-  "az": [
-   "Dingane",
-   "Setşivayo",
-   "Şaka Zulu"
-  ],
-  "en": [
-   "Dingane",
-   "Cetshwayo",
-   "Shaka Zulu"
-  ],
-  "ru": [
-   "Дингане",
-   "Кечвайо",
-   "Чака"
-  ],
-  "tr": [
-   "Dingane",
-   "Cetshwayo",
-   "Şaka Zulu"
-  ]
- },
- "mali": {
-  "az": [
-   "Mansa Süleyman",
-   "Sundiata Keyta",
-   "Mansa Musa"
-  ],
-  "en": [
-   "Mansa Suleyman",
-   "Sundiata Keita",
-   "Mansa Musa"
-  ],
-  "ru": [
-   "Манса Сулейман",
-   "Сундиата Кейта",
-   "Манса Муса"
-  ],
-  "tr": [
-   "Mansa Süleyman",
-   "Sundiata Keita",
-   "Mansa Musa"
-  ]
- },
- "inca": {
-  "az": [
-   "Huayna Kapak",
-   "Paçakuti",
-   "Tupak İnka Yupanki"
-  ],
-  "en": [
-   "Huayna Capac",
-   "Pachacuti",
-   "Tupac Inca Yupanqui"
-  ],
-  "ru": [
-   "Уайна Капак",
-   "Пачакутек",
-   "Тупак Инка Юпанки"
-  ],
-  "tr": [
-   "Huayna Capac",
-   "Pachacuti",
-   "Tupac Inca Yupanqui"
-  ]
- },
- "aztec": {
-  "az": [
-   "İtskoatl",
-   "I Montesuma",
-   "Ahuitsotl"
-  ],
-  "en": [
-   "Itzcoatl",
-   "Moctezuma I",
-   "Ahuitzotl"
-  ],
-  "ru": [
-   "Ицкоатль",
-   "Монтесума I",
-   "Ауисотль"
-  ],
-  "tr": [
-   "Itzcoatl",
-   "I. Moctezuma",
-   "Ahuitzotl"
-  ]
- }
 }
