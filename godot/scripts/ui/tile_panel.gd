@@ -297,19 +297,6 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	if not free_tile:
 		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – əsgər hazırlamaq üçün oranı boşalt"), 15, UiKit.GOLD))
 
-	if Rules.markets_of(s, g.ME).size():
-		var rate := Rules.exchange_rate(me)
-		var rich: String = "food"
-		for k in RES:
-			if me.resources[k] > me.resources[rich]:
-				rich = k
-		box.add_child(UiKit.label(I18n.t("Bazar: {n} ver, 1 al", {"n": rate}), 16, UiKit.TEXT, true))
-		var mf := _flow(box)
-		for k in RES:
-			if k == rich:
-				continue
-			mf.add_child(_action_btn(k, "1", {rich: rate}, func(): g.order({"kind": "exchange", "give": rich, "get": k}), "second", me.resources[rich] >= rate))
-
 	_city_details(g, box, city, need)
 
 
@@ -343,6 +330,72 @@ static func _city_details(g, box: VBoxContainer, city: Dictionary, need: int) ->
 		box.add_child(UiKit.label(I18n.t("Ordunda {n} {title} var. Ölən geri qayıtmır.", {"n": mine, "title": title}), 14, UiKit.DIM))
 
 
+## Count cities and other markets connected to this market tile via roads/cities/markets
+static func _market_links(s: Dictionary, start_tile: Dictionary) -> Dictionary:
+	var start := Vector2i(int(start_tile.x), int(start_tile.y))
+	var seen := {start: true}
+	var q: Array[Vector2i] = [start]
+	var qi := 0
+	var linked_cities := {}
+	var linked_markets := 0
+	while qi < q.size():
+		var cur := q[qi]
+		qi += 1
+		for n in Rules.neighbors(s, cur.x, cur.y):
+			var pos := Vector2i(int(n.x), int(n.y))
+			if seen.has(pos):
+				continue
+			var nb = n.get("building")
+			var is_mkt: bool = nb != null and nb.type == "market"
+			var is_city: bool = n.get("cityId") != null
+			var is_road: bool = n.get("road", false)
+			if not (is_road or is_city or is_mkt):
+				continue
+			seen[pos] = true
+			q.append(pos)
+			if is_city:
+				var c = s.cities.get(n.cityId)
+				if c != null and c.get("owner") != null:
+					linked_cities[n.cityId] = String(c.name)
+			if is_mkt and pos != start:
+				linked_markets += 1
+	return {"cities": linked_cities.size(), "city_names": linked_cities.values(), "markets": linked_markets}
+
+
+## Full any-to-any resource exchange inside the Market building panel
+static func _market_panel(g, box: VBoxContainer, me: Dictionary, t: Dictionary) -> void:
+	var s: Dictionary = g.plan
+	var links := _market_links(s, t)
+	var info := I18n.t("Bağlı şəhərlər: {c}  ·  Bağlı bazarlar: {m}", {"c": links.cities, "m": links.markets})
+	box.add_child(UiKit.label(info, 16, UiKit.GOLD, true))
+	if links.cities > 0 and links.city_names.size() <= 4:
+		box.add_child(UiKit.label(I18n.t("Şəhərlər: {list}", {"list": ", ".join(links.city_names)}), 14, UiKit.DIM))
+
+	var rate := Rules.exchange_rate(me)
+	box.add_child(UiKit.label(I18n.t("Takas ({n} ver → 1 al · hər şeyi hər şeylə dəyiş)", {"n": rate}), 16, UiKit.TEXT, true))
+	for give_k in RES:
+		var can_give: bool = int(me.resources.get(give_k, 0)) >= rate
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		box.add_child(row)
+		var lead := HBoxContainer.new()
+		lead.add_theme_constant_override("separation", 4)
+		lead.custom_minimum_size = Vector2(68, 0)
+		lead.add_child(_icon(give_k, 20))
+		var gl := UiKit.label("%d →" % rate, 15, UiKit.TEXT if can_give else UiKit.DIM, true)
+		gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lead.add_child(gl)
+		row.add_child(lead)
+		var rf := _flow(row)
+		rf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for get_k in RES:
+			if get_k == give_k:
+				continue
+			var gk: String = give_k
+			var tk: String = get_k
+			rf.add_child(_action_btn(tk, "+1", {}, func(): g.order({"kind": "exchange", "give": gk, "get": tk}), "second", can_give))
+
+
 static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 	var s: Dictionary = g.plan
 	var me: Dictionary = Rules.player(s, g.ME)
@@ -366,6 +419,8 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 			box.add_child(UiKit.label(line + " · " + desc, 17, UiKit.TURQ))
 		else:
 			box.add_child(UiKit.label(line, 17, UiKit.TURQ))
+		if b.type == "market":
+			_market_panel(g, box, me, t)
 		if b.get("hp") != null:
 			var rc: Dictionary = Rules.repair_cost(b)
 			box.add_child(UiKit.label(I18n.t("Zədələnib: {a}/{b}", {"a": b.hp, "b": Rules.building_max_hp(b)}), 16, UiKit.DANGER))

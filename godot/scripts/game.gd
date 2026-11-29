@@ -318,13 +318,7 @@ func undo() -> void:
 
 
 func train_villager(city_id: String) -> void:
-	if order({"kind": "trainVillager", "cityId": city_id}):
-		# put the new villager to work right away on an idle building
-		for t in plan.tiles:
-			var b = t.get("building")
-			if t.get("owner") == ME and b != null and not b.worked and Rules.is_workplace(b.type):
-				order({"kind": "assign", "x": t.x, "y": t.y, "on": true})
-				break
+	order({"kind": "trainVillager", "cityId": city_id})
 
 
 func sees(c: Vector2i) -> bool:
