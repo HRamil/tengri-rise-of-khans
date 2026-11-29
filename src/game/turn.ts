@@ -268,7 +268,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const cost = unitCost(p, o.unitType);
       if (!canAfford(p.resources, cost)) return fail(ev, p, 'Resurs çatmır');
       pay(p.resources, cost);
-      const u = port ? spawnUnit(s, p, o.unitType, port.x, port.y) : spawnUnit(s, p, o.unitType, c.x, c.y);
+      const u = port ? spawnUnit(s, p, o.unitType, (port ?? bar ?? c).x, (port ?? bar ?? c).y) : spawnUnit(s, p, o.unitType, c.x, c.y);
       // Prussiya drill: foot soldiers are ready to act the round they are trained
       if (p.civId === 'prussia' && FOOT_TYPES.includes(o.unitType)) u.fresh = false;
       ev.push({ kind: 'train', playerId: p.id, unitId: u.id, cityId: c.id });
