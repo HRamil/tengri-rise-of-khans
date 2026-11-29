@@ -307,6 +307,8 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		if t.get("owner") != null:
 			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 18.0, 12.0, 8.0, false)
 		_draw_building_hp(p, b)
+		if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
+			MapArt.piece(self, "idle", p)
 		return
 	if bt == "barracks":
 		_barracks(p, lv, t.get("owner"))
