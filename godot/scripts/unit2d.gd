@@ -106,7 +106,7 @@ func _draw() -> void:
 		draw_set_transform(at + Vector2(0, 8.5), 0.0, Vector2(1.0 / k, 1.0 / k))
 		draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color.WHITE)
 		draw_set_transform(Vector2.ZERO)
-
+	_draw_unit_flag(str(unit_type), str(civ), color)
 
 func _round_rect(r: Rect2, radius: float, col: Color) -> void:
 	var b := StyleBoxFlat.new()
@@ -114,3 +114,60 @@ func _round_rect(r: Rect2, radius: float, col: Color) -> void:
 	b.set_corner_radius_all(int(ceil(radius)))
 	b.anti_aliasing = true
 	draw_style_box(b, r)
+
+
+static var _unit_flag_cache := {}
+
+
+func _load_unit_flag(cid: String) -> Texture2D:
+	if cid == "":
+		return null
+	if not _unit_flag_cache.has(cid):
+		var p_png := "res://art/flags/%s.png" % cid
+		var p_webp := "res://art/flags/%s.webp" % cid
+		if ResourceLoader.exists(p_png):
+			_unit_flag_cache[cid] = load(p_png)
+		elif ResourceLoader.exists(p_webp):
+			_unit_flag_cache[cid] = load(p_webp)
+		else:
+			_unit_flag_cache[cid] = null
+	return _unit_flag_cache[cid]
+
+
+## Esgerlerde ucbucaq bayraq, Serkerde/Krallarda boyuk bayraq, Gemilerde dor bayragi
+func _draw_unit_flag(ut: String, cid: String, fallback_col: Color) -> void:
+	var tex := _load_unit_flag(cid)
+	var is_leader := (ut == "king" or ut == "commander")
+	var is_ship := Rules.is_naval(ut)
+	var base_pos := Vector2(10.0, -4.0) if not is_ship else Vector2(2.0, -14.0)
+	var pole_h := 32.0 if is_leader else (24.0 if is_ship else 22.0)
+	var flag_w := 20.0 if is_leader else (16.0 if is_ship else 13.0)
+	var flag_h := 13.0 if is_leader else (10.0 if is_ship else 8.0)
+	var top_pos := base_pos + Vector2(0.0, -pole_h)
+
+	# Wooden spear/flagpole with golden finial
+	draw_line(base_pos, top_pos, Color("5a391e"), 1.8 if is_leader else 1.4, true)
+	draw_circle(top_pos + Vector2(0.0, -1.2), 1.8 if is_leader else 1.3, Color("e6c15a"))
+
+	if is_leader or is_ship:
+		# Large rectangular royal banner (king/commander) or ship flag
+		var rect := Rect2(top_pos + Vector2(1.0, 0.0), Vector2(flag_w, flag_h))
+		if tex != null:
+			draw_texture_rect(tex, rect, false)
+		else:
+			draw_rect(rect, fallback_col)
+		var trim := Color("e6c15a") if is_leader else Color(0.15, 0.12, 0.08, 0.55)
+		draw_rect(rect, trim, false, 1.1 if is_leader else 0.8)
+	else:
+		# Triangular pennant for regular soldiers
+		var pts := PackedVector2Array([
+			top_pos + Vector2(1.0, 0.0),
+			top_pos + Vector2(1.0 + flag_w, flag_h * 0.5),
+			top_pos + Vector2(1.0, flag_h),
+		])
+		if tex != null:
+			var uvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.5), Vector2(0.0, 1.0)])
+			draw_polygon(pts, PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]), uvs, tex)
+		else:
+			draw_colored_polygon(pts, fallback_col)
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.15, 0.12, 0.08, 0.55), 0.8, true)
