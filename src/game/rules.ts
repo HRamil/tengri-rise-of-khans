@@ -120,7 +120,7 @@ export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?:
   if (!b || !(isWorkplace(b.type) || b.type === 'port' || b.type === 'barracks') || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
-  const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
+  const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : b.type === 'barracks' ? ['smithing', 'armor'][lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
   if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${tech}` } };
   return undefined;
 }
