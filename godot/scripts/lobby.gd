@@ -10,8 +10,7 @@ var g := {}
 var error := ""
 var _poll := 0.0
 var _gone := false
-var _busy := false
-var _again := false
+var _req := 0
 
 
 func _ready() -> void:
@@ -33,14 +32,11 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	if _gone:
 		return
-	if _busy:
-		_again = true
-		return
-	_busy = true
 	_poll = 5.0
+	_req += 1
+	var my_req := _req
 	var r: Dictionary = await Net.call_api("GET", "/api/games/" + game_id)
-	_busy = false
-	if not is_inside_tree() or _gone:
+	if not is_inside_tree() or _gone or my_req != _req:
 		return
 	if not r.ok:
 		error = r.error
@@ -52,10 +48,6 @@ func refresh() -> void:
 			App.open_online(game_id)
 			return
 	_build()
-	if _again and not _gone:
-		_again = false
-		refresh()
-
 
 func _size() -> Dictionary:
 	for m in Data.game.mapSizes:
