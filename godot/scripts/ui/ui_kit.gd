@@ -144,19 +144,26 @@ static func input(placeholder: String, text := "", secret := false) -> LineEdit:
 	e.add_theme_stylebox_override("normal", box(PANEL, 12, LINE))
 	e.add_theme_stylebox_override("focus", box(PANEL2, 12, GOLD))
 	e.virtual_keyboard_enabled = true
+	e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD if secret else LineEdit.KEYBOARD_TYPE_DEFAULT
+	e.set("virtual_keyboard_show_on_focus", true)
 	e.focus_mode = Control.FOCUS_ALL
 	e.mouse_filter = Control.MOUSE_FILTER_STOP
-	e.focus_entered.connect(func():
-		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-			DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), DisplayServer.KEYBOARD_TYPE_PASSWORD if e.secret else DisplayServer.KEYBOARD_TYPE_DEFAULT)
-	)
-	e.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventScreenTouch and ev.pressed:
-			e.grab_focus()
-			e.caret_column = e.text.length()
-			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-				DisplayServer.virtual_keyboard_show(e.text, e.get_global_rect(), DisplayServer.KEYBOARD_TYPE_PASSWORD if e.secret else DisplayServer.KEYBOARD_TYPE_DEFAULT)
-	)
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		e.set_meta("_last_prompt", 0)
+		e.gui_input.connect(func(ev: InputEvent):
+			var tapped := (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT)
+			if not tapped:
+				return
+			var now := Time.get_ticks_msec()
+			if now - int(e.get_meta("_last_prompt", 0)) < 450:
+				return
+			e.set_meta("_last_prompt", now)
+			var js := "window.prompt(%s, %s)" % [JSON.stringify(placeholder), JSON.stringify("" if secret else e.text)]
+			var res = JavaScriptBridge.eval(js)
+			if res != null:
+				e.text = str(res)
+				e.text_changed.emit(e.text)
+		)
 	return e
 
 
