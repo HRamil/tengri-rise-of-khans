@@ -702,7 +702,7 @@ app.use(
 );
 
 // Playable Godot Web (HTML5) game at /tengriwarofkhans
-app.get('/tengriwarofkhans', (_req, res) => res.sendFile(path.join(DATA_DIR, 'desktop', 'web', 'index.html')));
+app.get('/tengriwarofkhans', (_req, res) => res.sendFile(path.join(DATA_DIR, 'desktop', 'godot', 'web', 'index.html')));
 app.use(
   '/tengriwarofkhans',
   (_req, res, next) => {
@@ -710,7 +710,7 @@ app.use(
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
     next();
   },
-  express.static(path.join(DATA_DIR, 'desktop', 'web'), {
+  express.static(path.join(DATA_DIR, 'desktop', 'godot', 'web'), {
     redirect: false,
     setHeaders: (res, file) => {
       if (file.endsWith('.html') || file.endsWith('.js')) res.setHeader('Cache-Control', 'no-store');
