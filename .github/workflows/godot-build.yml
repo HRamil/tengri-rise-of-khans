@@ -241,6 +241,10 @@ jobs:
         with:
           name: Tengri-Setup
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: tengri-web
+          path: dist/web
       - name: Publish on godot-dist
         run: |
           N=${{ github.run_number }}

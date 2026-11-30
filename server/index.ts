@@ -701,6 +701,22 @@ app.use(
   }),
 );
 
+// Playable Godot Web (HTML5) game at /tengriwarofkhans
+app.get('/tengriwarofkhans', (_req, res) => res.redirect(301, '/tengriwarofkhans/'));
+app.use(
+  '/tengriwarofkhans',
+  (_req, res, next) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+    next();
+  },
+  express.static(path.join(DATA_DIR, 'desktop', 'web'), {
+    setHeaders: (res, file) => {
+      if (file.endsWith('.html') || file.endsWith('.js')) res.setHeader('Cache-Control', 'no-store');
+    },
+  }),
+);
+
 // a short link to the Windows installer: …/windows
 app.get('/windows', (_req, res) => res.redirect(302, 'desktop/godot/Tengri-Setup.exe'));
 
