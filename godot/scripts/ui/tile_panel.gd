@@ -121,7 +121,11 @@ static func build(g, c: Vector2i) -> Control:
 		if city.get("owner") != null:
 			head += "  ·  " + I18n.t("səviyyə {n}", {"n": city.level})
 	else:
-		head = I18n.terrain(t.terrain)
+		var b_head = t.get("building")
+		if b_head != null and String(b_head.get("type", "")) != "":
+			head = I18n.building_name(b_head.type)
+		else:
+			head = I18n.terrain(t.terrain)
 		var res = t.get("resource")
 		if res != null:
 			head += "  ·  " + I18n.t({"fruit": "meyvə", "animal": "heyvan", "fish": "balıq", "gold": "qızıl", "pearl": "mirvari"}.get(res, res))

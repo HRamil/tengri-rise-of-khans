@@ -1445,12 +1445,15 @@ func _refresh_sheet() -> void:
 	var sc: ScrollContainer = _sheet.get_child(0)
 	var vp := get_viewport().get_visible_rect().size
 	var wide := vp.x > vp.y
-	var most := minf(vp.y * 0.22, 190.0) if wide else vp.y * 0.4
+	var most := minf(vp.y * 0.22, 190.0) if wide else vp.y * 0.36
 	sc.scroll_vertical = 0
-	sc.custom_minimum_size.y = most
+	sc.custom_minimum_size.y = 0.0
 	await get_tree().process_frame
 	if is_instance_valid(content) and content.get_parent() == _sheet_body:
-		sc.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + 8, most)
+		sc.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + 12.0, most)
+		await get_tree().process_frame
+		if is_instance_valid(content) and content.get_parent() == _sheet_body:
+			sc.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + 12.0, most)
 
 
 func say(text: String) -> void:

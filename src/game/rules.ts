@@ -429,7 +429,7 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
     if (banned.includes(ut)) return false;
     if (isNaval(ut)) return !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1);
     if (ut === 'militia') return true;
-    return bLvl > 0 && !!freeBarracks(s, city, startTechUnlocksUnit(p.civId, ut) ? 1 : unitBarracksLevel(ut));
+    return bLvl > 0 && !!freeBarracks(s, city, unitBarracksLevel(ut));
   });
 }
 
@@ -459,8 +459,14 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
 }
 
 export function unitBarracksLevel(ut: UnitType): number {
+  /* strict-lv2 */
+  if (ut === 'militia') return 0;
+  if (ut === 'warrior') return 1;
+  const base = (() => {
   const map = { militia: 0, warrior: 1, spearman: 1, archer: 1, rider: 1, horseArcher: 1, catapult: 3, grenadier: 3, elephant: 3 };
   return ut in map ? map[ut] : 2;
+  })();
+  return Math.max(2, base);
 }
 
 export function armyCap(s: GameState, pid: string): number {

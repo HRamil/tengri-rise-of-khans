@@ -500,7 +500,7 @@ static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> A
 			continue
 		if ut == "militia":
 			out.append(ut)
-		elif b_lvl > 0 and free_barracks(s, city, 1 if _start_tech_unlocks_unit(p.civId, ut) else unit_barracks_level(ut)) != null:
+		elif b_lvl > 0 and free_barracks(s, city, unit_barracks_level(ut)) != null:
 			out.append(ut)
 	return out
 
@@ -527,11 +527,16 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 
 
 static func unit_barracks_level(ut: String) -> int:
+	# strict-lv2
+	if ut == "militia":
+		return 0
+	if ut == "warrior":
+		return 1
 	Data.ensure()
 	var m: Dictionary = Data.units.get("barracksUnitLevel", {})
 	if m.has(ut):
-		return int(m[ut])
-	return 2
+		return maxi(2, int(m[ut]))
+	return maxi(2, 2)
 
 
 static func army_cap(s: Dictionary, pid: String) -> int:

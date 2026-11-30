@@ -28,7 +28,7 @@ const TOP := {
 }
 
 const CITY_ART_LEVELS := 12
-const CITY_TILE_FIT := 0.94 ## saray eni / xana eni (TW)
+const CITY_TILE_FIT := 1.00 ## saray eni / xana eni (TW)
 const CITY_Y_ANCHOR := 0.42 ## sarayin alt oturusu (TH nisbeti)
 const TILE_VARIANTS := 6
 
@@ -303,8 +303,9 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 	var lv := clampi(int(b.get("level", 1)), 1, 3)
 	var _btex := _building_3d(bt, lv)
 	if _btex != null:
-		var _bsz := Vector2(84.0, 84.0) if bt != "barracks" else Vector2(82.0 + lv * 5.0, 82.0 + lv * 5.0)
-		draw_texture_rect(_btex, Rect2(p - Vector2(_bsz.x * 0.5, _bsz.y * 0.68), _bsz), false)
+		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
+		var _bsz := Vector2(_bw, _bw)
+		draw_texture_rect(_btex, Rect2(Vector2(p.x - _bw * 0.5, p.y + TH * 0.34 - _bw), _bsz), false)
 		if t.get("owner") != null:
 			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 18.0, 12.0, 8.0, false)
 		_draw_building_hp(p, b)

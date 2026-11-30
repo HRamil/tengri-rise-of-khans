@@ -194,6 +194,8 @@ func _keep() -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			_zoom_at(clampf(_zoom * 1.12, _min_zoom(), MAX_ZOOM), e.position)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
@@ -202,6 +204,8 @@ func _gui_input(e: InputEvent) -> void:
 			_pointer(-1 - e.button_index, e.position, e.pressed)
 		accept_event()
 	elif e is InputEventMouseMotion:
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		for k in _ptr.keys():
 			if k < 0:
 				_drag(k, e.position)
@@ -259,7 +263,9 @@ func _drag(idx: int, p: Vector2) -> void:
 		var d1: float = (_ptr[k[0]] as Vector2).distance_to(_ptr[k[1]])
 		var m0: Vector2 = (s[k[0]] + s[k[1]]) / 2
 		var m1: Vector2 = (_ptr[k[0]] + _ptr[k[1]]) / 2
-		var z := clampf(_start.zoom * d1 / maxf(d0, 1.0), _min_zoom(), MAX_ZOOM)
+		if d0 < 12.0:
+			return
+		var z := clampf(_start.zoom * d1 / d0, _min_zoom(), MAX_ZOOM)
 		var w: Vector2 = (m0 - _start.cam) / _start.zoom
 		_zoom = z
 		_cam = m1 - w * z
