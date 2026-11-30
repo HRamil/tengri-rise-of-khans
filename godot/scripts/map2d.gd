@@ -313,7 +313,7 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		var _bsz := Vector2(_bw, _bw)
 		draw_texture_rect(_btex, Rect2(Vector2(p.x - _bw * 0.5, p.y + TH * 0.34 - _bw), _bsz), false)
 		if t.get("owner") != null:
-			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 18.0, 12.0, 8.0, false)
+			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 16.0, 12.0, 7.5, true)
 		_draw_building_hp(p, b)
 		if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 			MapArt.piece(self, "idle", p)
@@ -329,7 +329,7 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 	var key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]
 	MapArt.piece(self, key, p)
 	if t.get("owner") != null and not bt in ["port", "market"]:
-		_draw_civ_flag(p + Vector2(12, -2), t.get("owner"), 18.0, 12.0, 8.0, false)
+		_draw_civ_flag(p + Vector2(12, -2), t.get("owner"), 16.0, 12.0, 7.5, true)
 	_draw_building_hp(p, b)
 	if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 		MapArt.piece(self, "idle", p)
@@ -361,12 +361,12 @@ func _town(city: Dictionary, p: Vector2) -> void:
 		var h := w * (float(pic.get_height()) / maxf(1.0, float(pic.get_width())))
 		var pos := Vector2(p.x - w * 0.5, p.y + TH * CITY_Y_ANCHOR - h)
 		draw_texture_rect(pic, Rect2(pos, Vector2(w, h)), false)
-		_draw_civ_flag(p + Vector2(14, -14), city.owner, 24.0, 16.0, 10.0, false)
+		_draw_civ_flag(p + Vector2(14, -14), city.owner, 20.0, 14.0, 8.5, true)
 		return
 	var lvl := clampi(int(city.get("level", 1)), 1, 4)
 	var key := "town_%d%s%s" % [lvl, "_cap" if city.get("capital", false) else "", "_walls" if walls else ""]
 	MapArt.piece(self, key, p)
-	_draw_civ_flag(p + Vector2(14, -12), city.owner, 24.0, 16.0, 10.0, false)
+	_draw_civ_flag(p + Vector2(14, -12), city.owner, 20.0, 14.0, 8.5, true)
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
@@ -452,7 +452,7 @@ func _flag_picture(civ_id: String) -> Texture2D:
 
 
 ## Draw a crisp civ flag on a wooden flagpole (falls back to clean banner if PNG not yet placed)
-func _draw_civ_flag(base_pos: Vector2, owner: Variant, pole_h := 22.0, flag_w := 14.0, flag_h := 9.0, triangular := false) -> void:
+func _draw_civ_flag(base_pos: Vector2, owner: Variant, pole_h := 22.0, flag_w := 14.0, flag_h := 9.0, triangular := true) -> void:
 	if owner == null:
 		return
 	var civ_id := _civ_of_owner(owner)
@@ -530,7 +530,7 @@ func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
 		draw_colored_polygon(PackedVector2Array([
 			p + Vector2(-8, 4), p + Vector2(-3, 6), p + Vector2(-3, -1), p + Vector2(-8, -3)
 		]), door)
-		_draw_civ_flag(p + Vector2(12, -2), owner, 22.0, 12.0, 8.0, false)
+		_draw_civ_flag(p + Vector2(12, -2), owner, 20.0, 12.0, 7.5, true)
 
 	elif lv == 2:
 		# Level 2: Fortified stone bastion + timber upper barracks + terracotta tiled roof
@@ -564,7 +564,7 @@ func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
 		]), gate)
 		draw_circle(p + Vector2(7, 2), 2.8, Color("c49b3b"))
 		draw_circle(p + Vector2(13, -1), 2.8, Color("c49b3b"))
-		_draw_civ_flag(p + Vector2(15, -4), owner, 26.0, 14.0, 9.0, false)
+		_draw_civ_flag(p + Vector2(15, -4), owner, 20.0, 14.0, 8.5, true)
 
 	else:
 		# Level 3: Grand stone citadel-barracks with twin watchtowers, battlements & royal banner
@@ -611,7 +611,7 @@ func _barracks(p: Vector2, lv: int, owner: Variant) -> void:
 		]), Color("252930"))
 		draw_line(p + Vector2(-7, 7), p + Vector2(-7, -1), Color("68707d"), 1.2, true)
 		draw_circle(p + Vector2(-7, -5), 2.2, gold)
-		_draw_civ_flag(p + Vector2(0, -31), owner, 18.0, 16.0, 10.0, false)
+		_draw_civ_flag(p + Vector2(0, -31), owner, 16.0, 14.0, 8.5, true)
 
 var _b3d_tex := {}
 
