@@ -702,7 +702,7 @@ app.use(
 );
 
 // Playable Godot Web (HTML5) game at /tengriwarofkhans
-app.get('/tengriwarofkhans', (_req, res) => res.redirect(301, '/tengriwarofkhans/'));
+app.get('/tengriwarofkhans', (_req, res) => res.sendFile(path.join(DATA_DIR, 'desktop', 'web', 'index.html')));
 app.use(
   '/tengriwarofkhans',
   (_req, res, next) => {
