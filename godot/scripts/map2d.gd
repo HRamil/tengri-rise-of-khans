@@ -457,15 +457,21 @@ func _draw_civ_flag(base_pos: Vector2, owner: Variant, pole_h := 22.0, flag_w :=
 	draw_line(base_pos, top_pos, Color("5a391e"), 1.8, true)
 	draw_circle(top_pos + Vector2(0, -1), 1.6, Color("d8b24c"))
 	var tex := _flag_picture(civ_id)
-	if tex != null and not triangular:
-		draw_texture_rect(tex, Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), false)
-		draw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color(0.15, 0.12, 0.1, 0.45), false, 0.8)
-	elif triangular:
-		draw_colored_polygon(PackedVector2Array([
+	if triangular:
+		var pts := PackedVector2Array([
 			top_pos + Vector2(1, 0),
 			top_pos + Vector2(1 + flag_w, flag_h * 0.5),
 			top_pos + Vector2(1, flag_h),
-		]), col)
+		])
+		if tex != null:
+			var uvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.5), Vector2(0.0, 1.0)])
+			draw_polygon(pts, PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]), uvs, tex)
+		else:
+			draw_colored_polygon(pts, col)
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.15, 0.12, 0.1, 0.55), 0.8, true)
+	elif tex != null:
+		draw_texture_rect(tex, Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), false)
+		draw_rect(Rect2(top_pos + Vector2(1, 0), Vector2(flag_w, flag_h)), Color(0.15, 0.12, 0.1, 0.45), false, 0.8)
 	else:
 		draw_colored_polygon(PackedVector2Array([
 			top_pos + Vector2(1, 0),
