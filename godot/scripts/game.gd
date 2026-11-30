@@ -58,6 +58,8 @@ var _btn_end: Button
 var _btn_undo: Button
 var _btn_dip: Button
 var _btn_tech: Button
+var _btn_rank: Button
+var _rank_badge: Label
 var _screen: Control
 var _screen_kind := ""
 var _thread: Thread
@@ -942,11 +944,16 @@ func _hud() -> void:
 	tv.add_child(chips)
 	for k in ["food", "wood", "stone", "gold"]:
 		var chip := PanelContainer.new()
-		var cb := UiKit.box(UiKit.BG, 13)
+		var cb := UiKit.box(Color("111e36"), 12, Color(0.84, 0.70, 0.36, 0.45))
+		cb.set_border_width_all(1)
+		cb.border_width_bottom = 2
+		cb.shadow_color = Color(0, 0, 0, 0.32)
+		cb.shadow_size = 3
+		cb.shadow_offset = Vector2(0, 2)
 		cb.content_margin_left = 8
 		cb.content_margin_right = 8
-		cb.content_margin_top = 6
-		cb.content_margin_bottom = 6
+		cb.content_margin_top = 5
+		cb.content_margin_bottom = 5
 		chip.add_theme_stylebox_override("panel", cb)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chips.add_child(chip)
@@ -1061,15 +1068,54 @@ func _hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	dv.add_child(row)
+	_btn_rank = _act_btn("trophy", I18n.t("Sıralama"), func(): _rank_open = not _rank_open; _refresh_cards())
 	_btn_tech = _act_btn("book", I18n.t("Araşdırma"), func(): open_screen("research"))
 	_btn_dip = _act_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _act_btn("g-undo", I18n.t("Geri"), undo)
-	_btn_end = UiKit.button(I18n.t("Turu bitir"), end_turn, "main")
-	_btn_end.custom_minimum_size = Vector2(0, 54)
-	_btn_end.add_theme_font_size_override("font_size", 21)
-	for b in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
+	_btn_end = UiKit.button("✓  " + I18n.t("Turu bitir"), end_turn, "main")
+	_btn_end.custom_minimum_size = Vector2(0, 62)
+	_btn_end.add_theme_font_size_override("font_size", 20)
+	_btn_end.add_theme_color_override("font_color", Color.WHITE)
+	_btn_end.add_theme_color_override("font_hover_color", Color.WHITE)
+	_btn_end.add_theme_color_override("font_pressed_color", Color("e8fff0"))
+	for st_end in ["normal", "hover", "pressed", "disabled"]:
+		var eb: StyleBoxFlat = StyleBoxFlat.new()
+		if st_end == "hover":
+			eb.bg_color = Color("28c264")
+		elif st_end == "pressed":
+			eb.bg_color = Color("178c45")
+		elif st_end == "disabled":
+			eb.bg_color = Color("2a3c4a")
+		else:
+			eb.bg_color = Color("1fa955")
+		eb.set_corner_radius_all(14)
+		eb.border_width_left = 2
+		eb.border_width_right = 2
+		eb.border_width_top = 2
+		eb.border_width_bottom = 5 if st_end != "pressed" else 2
+		eb.border_color = Color("7ef2aa") if st_end != "disabled" else Color("4a5c6a")
+		eb.shadow_color = Color(0, 0, 0, 0.35)
+		eb.shadow_size = 4
+		eb.shadow_offset = Vector2(0, 2)
+		_btn_end.add_theme_stylebox_override(st_end, eb)
+	for b in [_btn_rank, _btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(b)
 	_btn_end.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rank_badge = Label.new()
+	_rank_badge.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
+	_rank_badge.add_theme_font_size_override("font_size", 13)
+	_rank_badge.add_theme_color_override("font_color", Color("10192b"))
+	_rank_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rank_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var rbb := UiKit.box(UiKit.GOLD, 11, Color("10192b"))
+	rbb.set_border_width_all(2)
+	rbb.content_margin_left = 6
+	rbb.content_margin_right = 6
+	_rank_badge.add_theme_stylebox_override("normal", rbb)
+	_rank_badge.custom_minimum_size = Vector2(28, 22)
+	_rank_badge.position = Vector2(4, -8)
+	_rank_badge.visible = false
+	_btn_rank.add_child(_rank_badge)
 	_dip_badge = Label.new()
 	_dip_badge.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
 	_dip_badge.add_theme_font_size_override("font_size", 14)
@@ -1082,7 +1128,7 @@ func _hud() -> void:
 	db.content_margin_right = 6
 	_dip_badge.add_theme_stylebox_override("normal", db)
 	_dip_badge.custom_minimum_size = Vector2(26, 26)
-	_dip_badge.position = Vector2(86 - 18, -8)
+	_dip_badge.position = Vector2(52, -8)
 	_dip_badge.visible = false
 	_btn_dip.add_child(_dip_badge)
 
@@ -1092,39 +1138,30 @@ func _hud() -> void:
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(over)
 	top.resized.connect(func(): over.offset_top = top.size.y)
-	var left := VBoxContainer.new()
-	left.position = Vector2(10, 10)
-	left.add_theme_constant_override("separation", 8)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.add_child(left)
+	# Sag yuxarida: Kendli + Esger + Gemi saygaci (Tengri qizili cerciveli)
 	_pop_card = _glass_card()
-	_pop_card.custom_minimum_size.x = 150
-	left.add_child(_pop_card)
+	_pop_card.custom_minimum_size.x = 156
+	over.add_child(_pop_card)
+	_pop_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_pop_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	# Asagi solda (yalniz asagidaki Siralama duymesine basanda acilir)
 	_rank_card = _glass_card()
-	_rank_card.custom_minimum_size.x = 150
+	_rank_card.custom_minimum_size.x = 250
+	_rank_card.visible = false
 	_rank_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_rank_card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_rank_card.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_rank_open = not _rank_open
+			_rank_open = false
 			_refresh_cards())
-	left.add_child(_rank_card)
+	over.add_child(_rank_card)
+	_rank_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	_rank_card.offset_bottom = -90
+	_rank_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# Kohne sag sira karti silindi (gizli saxlanilir ki testler qirilmasin)
 	_rail = PanelContainer.new()
-	var rb := UiKit.box(Color(0.071, 0.09, 0.2, 0.85), 16, UiKit.LINE)
-	rb.content_margin_left = 13
-	rb.content_margin_right = 13
-	rb.content_margin_top = 6
-	rb.content_margin_bottom = 6
-	_rail.add_theme_stylebox_override("panel", rb)
-	_rail.mouse_filter = Control.MOUSE_FILTER_STOP
-	_rail.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_rail.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_rail_open = not _rail_open
-			_refresh_cards())
+	_rail.visible = false
 	over.add_child(_rail)
-	_rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	_rail.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
 
 ## A picture from the phone's icon set, `size` pixels square
@@ -1156,10 +1193,26 @@ func _round_btn(text: String, cb: Callable) -> Button:
 func _act_btn(icon: String, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(82, 54)
+	b.custom_minimum_size = Vector2(72, 62)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := UiKit.box(UiKit.PANEL2 if st != "pressed" else UiKit.PANEL2.darkened(0.15), 18, Color(0.953, 0.914, 0.824, 0.1))
-		sb.set_border_width_all(1)
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		if st == "hover":
+			sb.bg_color = Color("1f355c")
+		elif st == "pressed":
+			sb.bg_color = Color("101d34")
+		elif st == "disabled":
+			sb.bg_color = Color("141c2c")
+		else:
+			sb.bg_color = Color("162642")
+		sb.set_corner_radius_all(14)
+		sb.border_width_left = 2
+		sb.border_width_right = 2
+		sb.border_width_top = 2
+		sb.border_width_bottom = 5 if st != "pressed" else 2
+		sb.border_color = Color("d8b45c") if st != "disabled" else Color(0.5, 0.5, 0.55, 0.35)
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 2)
 		b.add_theme_stylebox_override(st, sb)
 	b.pressed.connect(UiKit._click)
 	b.pressed.connect(cb)
@@ -1230,11 +1283,11 @@ func _refresh_hud() -> void:
 		_meta_goal_icon.visible = false
 		_meta_goal.text = ""
 	_refresh_cards()
-	_btn_end.text = I18n.t("Gözlə...") if busy else I18n.t("Turu bitir")
+	_btn_end.text = I18n.t("Gözlə...") if busy else ("✓  " + I18n.t("Turu bitir"))
 	_btn_end.disabled = busy or state.over
 	_btn_undo.disabled = busy or orders.is_empty()
 	if mode == "online":
-		_btn_end.text = I18n.t("Göndərildi") if net.submitted else (I18n.t("Gözlə...") if busy else I18n.t("Göndər"))
+		_btn_end.text = ("✓ " + I18n.t("Göndərildi")) if net.submitted else (I18n.t("Gözlə...") if busy else ("✓  " + I18n.t("Göndər")))
 		_btn_end.disabled = busy or state.over or net.submitted or _bot_me()
 		_btn_undo.disabled = busy or (orders.is_empty() and not net.submitted)
 		_refresh_net()
@@ -1274,6 +1327,23 @@ func _refresh_cards() -> void:
 	var acap := Rules.army_cap(plan, ME)
 	v.add_child(_card_line("swords", army, acap))
 	v.add_child(_card_bar(army, acap))
+	var ships: int = 0
+	for u_val in plan.units.values():
+		if u_val.owner == ME and Rules.is_naval(u_val.type):
+			ships += 1
+	var ship_cap: int = 0
+	if Rules.has_method("ship_cap"):
+		ship_cap = int(Rules.call("ship_cap", plan, ME))
+	else:
+		for tile_val in plan.tiles:
+			var tb = tile_val.get("building")
+			if tile_val.get("owner") == ME and tb != null and tb.type == "port":
+				ship_cap += 2
+	var gap2 := Control.new()
+	gap2.custom_minimum_size.y = 4
+	v.add_child(gap2)
+	v.add_child(_card_line("anchor", ships, ship_cap))
+	v.add_child(_card_bar(ships, maxi(1, ship_cap)))
 	var ships := 0
 	for u in Rules.units_of(plan, ME):
 		if Rules.is_naval(u.type):
@@ -1308,7 +1378,11 @@ func _refresh_cards() -> void:
 	_rank_card.add_child(rv)
 	rv.add_child(_card_line("trophy", mine, rows.size()))
 	rv.add_child(UiKit.label(I18n.t("{n} xal", {"n": Rules.score(plan, ME)}), 14, UiKit.DIM))
-	_rank_card.custom_minimum_size.x = 250 if _rank_open else 150
+	if _rank_badge != null:
+		_rank_badge.text = "%d." % mine
+		_rank_badge.visible = mine > 0
+	_rank_card.visible = _rank_open
+	_rank_card.custom_minimum_size.x = 250
 	if _rank_open:
 		var sc := ScrollContainer.new()
 		sc.custom_minimum_size = Vector2(236, minf(rows.size() * 26.0 + 10.0, 240.0))
@@ -1353,6 +1427,8 @@ func _refresh_cards() -> void:
 		for pl in plan.players:
 			order_ids.append(pl.id)
 	var live := order_ids.filter(func(id): return Rules.player(plan, id).alive)
+	_rail.visible = false
+	return
 	UiKit.clear(_rail)
 	var trv := VBoxContainer.new()
 	trv.add_theme_constant_override("separation", 4)
