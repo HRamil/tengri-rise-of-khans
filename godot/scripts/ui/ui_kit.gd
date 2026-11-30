@@ -151,14 +151,14 @@ static func input(placeholder: String, text := "", secret := false) -> LineEdit:
 	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
 		e.set_meta("_last_prompt", 0)
 		e.gui_input.connect(func(ev: InputEvent):
-			var tapped := (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT)
+			var tapped: bool = (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT)
 			if not tapped:
 				return
-			var now := Time.get_ticks_msec()
+			var now: int = Time.get_ticks_msec()
 			if now - int(e.get_meta("_last_prompt", 0)) < 450:
 				return
 			e.set_meta("_last_prompt", now)
-			var js := "window.prompt(%s, %s)" % [JSON.stringify(placeholder), JSON.stringify("" if secret else e.text)]
+			var js: String = "window.prompt(%s, %s)" % [JSON.stringify(placeholder), JSON.stringify("" if secret else e.text)]
 			var res = JavaScriptBridge.eval(js)
 			if res != null:
 				e.text = str(res)
