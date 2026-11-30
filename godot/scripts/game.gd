@@ -1047,6 +1047,7 @@ func _hud() -> void:
 	_sheet = PanelContainer.new()
 	_sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_sheet.visible = false
+	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	dv.add_child(_sheet)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1451,7 +1452,6 @@ func _refresh_sheet() -> void:
 	var wide := vp.x > vp.y
 	var most := minf(vp.y * 0.22, 190.0) if wide else vp.y * 0.36
 	sc.scroll_vertical = 0
-	sc.custom_minimum_size.y = 0.0
 	await get_tree().process_frame
 	if is_instance_valid(content) and content.get_parent() == _sheet_body:
 		sc.custom_minimum_size.y = minf(content.get_combined_minimum_size().y + 12.0, most)
@@ -1583,8 +1583,12 @@ func load_online() -> void:
 	var keep := orders.duplicate()
 	if keep.is_empty() and not net.submitted and d.get("draftOrders") is Array and (d.get("draftOrders") as Array).size() > 0:
 		keep = (d.get("draftOrders") as Array).duplicate(true)
+	var _keep_tile := selected_tile
+	var _keep_id := selected_id
 	state = view
 	_new_round()
+	selected_tile = _keep_tile
+	selected_id = _keep_id
 	for o in keep:
 		var ev := []
 		Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
