@@ -132,16 +132,46 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     }
   }
 
-  for (const p of turnOrder(s)) {
+  const baseOrder = turnOrder(s);
+  const rot = baseOrder.length > 0 ? (((s.round - 1) % baseOrder.length) + baseOrder.length) % baseOrder.length : 0;
+  const ordered = [...baseOrder.slice(rot), ...baseOrder.slice(0, rot)];
+  const ACTION_KINDS = new Set(['move', 'attack', 'raid', 'embark', 'disembark']);
+  const deferred: Record<string, Order[]> = {};
+
+  for (const p of ordered) {
     if (!p.alive) continue;
     if (p.rebellion > 0) {
       ev.push({ kind: 'rebellion', playerId: p.id, roundsLeft: p.rebellion });
       snap();
-      continue;
     }
-    ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
+  }
+
+  // Faza 1: Tikinti, arasdirma, diplomatiya ve ordu cixarma (hami ucun birinci isleyir)
+  for (const p of ordered) {
+    if (!p.alive || p.rebellion > 0) continue;
     for (const o of orders[p.id] ?? []) {
-      if (p.rebellion > 0) break; // king died mid-turn: the rest of the orders are lost
+      if (p.rebellion > 0) break;
+      if (ACTION_KINDS.has(o.kind)) continue;
+      const before = ev.length;
+      applyOrder(s, p, o, ev);
+      if (ev.length > before && ev[ev.length - 1].kind === 'fail' && o.kind === 'train') {
+        ev.length = before;
+        (deferred[p.id] ??= []).push(o);
+      } else if (ev.length > before && ev[ev.length - 1].kind !== 'fail') {
+        snap();
+      }
+    }
+  }
+
+  // Faza 2: Hereket, hucum ve seher tutma (her tur novbe ile deyisen sirada)
+  for (const p of ordered) {
+    if (!p.alive || p.rebellion > 0) continue;
+    const acts = (orders[p.id] ?? []).filter((o) => ACTION_KINDS.has(o.kind));
+    const retry = deferred[p.id] ?? [];
+    if (acts.length === 0 && retry.length === 0) continue;
+    ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
+    for (const o of [...acts, ...retry]) {
+      if (p.rebellion > 0) break;
       const before = ev.length;
       applyOrder(s, p, o, ev);
       if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();

@@ -29,18 +29,59 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			x.startY = u.y
 			x.moved = false
 			x.attacked = false
-	for p in TurnOrder.turn_order(s):
+	var base_order: Array = TurnOrder.turn_order(s)
+	var n: int = base_order.size()
+	var rot: int = (((int(s.round) - 1) % n) + n) % n if n > 0 else 0
+	var ordered: Array = []
+	for i in n:
+		ordered.append(base_order[(rot + i) % n])
+	var action_kinds: Array = ["move", "attack", "raid", "embark", "disembark"]
+	var deferred: Dictionary = {}
+
+	for p in ordered:
 		if not p.alive:
 			continue
 		if p.rebellion > 0:
 			ev.append({"kind": "rebellion", "playerId": p.id, "roundsLeft": p.rebellion})
 			snap.call()
+
+	# Faza 1: Tikinti, arasdirma, diplomatiya ve ordu cixarma (hami ucun birinci isleyir)
+	for p in ordered:
+		if not p.alive or p.rebellion > 0:
 			continue
-		ev.append({"kind": "phase", "playerId": p.id, "text": "%s hərəkət edir" % p.name})
 		for o in orders.get(p.id, []):
 			if p.rebellion > 0:
 				break
-			var before := ev.size()
+			if action_kinds.has(o.kind):
+				continue
+			var before: int = ev.size()
+			apply_order(s, p, o, ev)
+			if ev.size() > before and ev[ev.size() - 1].kind == "fail" and o.kind == "train":
+				ev.resize(before)
+				if not deferred.has(p.id):
+					deferred[p.id] = []
+				deferred[p.id].append(o)
+			elif ev.size() > before and ev[ev.size() - 1].kind != "fail":
+				snap.call()
+
+	# Faza 2: Hereket, hucum ve seher tutma (her tur novbe ile deyisen sirada)
+	for p in ordered:
+		if not p.alive or p.rebellion > 0:
+			continue
+		var acts: Array = []
+		for o in orders.get(p.id, []):
+			if action_kinds.has(o.kind):
+				acts.append(o)
+		var retry: Array = deferred.get(p.id, [])
+		if acts.is_empty() and retry.is_empty():
+			continue
+		ev.append({"kind": "phase", "playerId": p.id, "text": "%s hərəkət edir" % p.name})
+		var step_orders: Array = acts.duplicate()
+		step_orders.append_array(retry)
+		for o in step_orders:
+			if p.rebellion > 0:
+				break
+			var before: int = ev.size()
 			apply_order(s, p, o, ev)
 			if ev.size() > before and ev[ev.size() - 1].kind != "fail":
 				snap.call()
