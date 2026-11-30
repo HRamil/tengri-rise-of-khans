@@ -219,6 +219,9 @@ func _draw_unit_flag(ut: String, cid: String, fallback_col: Color) -> void:
 		else:
 			draw_colored_polygon(pts, fallback_col)
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.15, 0.12, 0.08, 0.55), 0.8, true)
+static var _king_3d_cache := {}
+
+
 func _load_3d_king(cid: String, ridx: int) -> Texture2D:
 	var key := "%s_%d" % [cid, ridx]
 	if not _king_3d_cache.has(key):
