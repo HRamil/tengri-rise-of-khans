@@ -131,6 +131,7 @@ interface Game {
   state?: GameState;
   /** orders submitted for the current round, by player id */
   orders: Record<string, Order[]>;
+  drafts?: Record<string, Order[]>;
   deadline?: number;
   /** frames of the last resolved round, for replays */
   lastFrames?: Frame[];
@@ -278,6 +279,7 @@ function startGame(g: Game) {
   });
   g.status = 'playing';
   g.orders = {};
+  g.drafts = {};
   rememberAll(g);
   armDeadline(g);
 }
@@ -324,6 +326,7 @@ function closeAbandoned(g: Game): boolean {
   g.state!.over = true;
   g.deadline = undefined;
   g.orders = {};
+  g.drafts = {};
   saveGame(g);
   ping(g);
   return true;
@@ -347,6 +350,13 @@ function armDeadline(g: Game) {
 }
 
 function resolve(g: Game) {
+  if (g.drafts) {
+    for (const [dpid, dord] of Object.entries(g.drafts)) {
+      if (!(dpid in g.orders) && Array.isArray(dord) && dord.length > 0) {
+        g.orders[dpid] = dord;
+      }
+    }
+  }
   const s = g.state!;
   const all: Record<string, Order[]> = {};
   for (const p of s.players) {
@@ -368,6 +378,7 @@ function resolve(g: Game) {
   for (const p of s.players) for (const f of frames) remember(f.state, p.id, (g.memory[p.id] ??= { tiles: {}, cities: {} }));
   g.lastRound = s.round;
   g.orders = {};
+  g.drafts = {};
   if (g.state.over) {
     g.status = 'over';
     g.deadline = undefined;
@@ -958,6 +969,7 @@ app.get('/api/games/:id/state', auth, (req, res) => {
     view: viewFor(g.state, pid, g.memory?.[pid]),
     status: g.status,
     submitted: pid in g.orders,
+    draftOrders: (pid in g.orders) ? [] : (g.drafts?.[pid] ?? []),
     waitingFor: waitingFor(g).map((id) => g.state!.players.find((p) => p.id === id)?.name ?? id),
     deadline: g.deadline,
     // people who seem to have left (their seat can be handed to the computer)
@@ -981,6 +993,7 @@ app.post('/api/games/:id/orders', auth, (req, res) => {
   if (isBot(g.state.players.find((p) => p.id === pid)!)) return bad(res, 'Xalqını indi kompüter idarə edir. Əvvəlcə idarəni geri al', 409);
   const orders = Array.isArray(req.body?.orders) ? (req.body.orders as Order[]).slice(0, 300) : [];
   g.orders[pid] = orders;
+  if (g.drafts) delete g.drafts[pid];
   g.seats[Number(pid.slice(1))].missed = 0;
   saveGame(g);
   maybeResolve(g);
@@ -1000,9 +1013,28 @@ app.post('/api/games/:id/orders/withdraw', auth, (req, res) => {
   const orders = g.orders[pid];
   if (!orders) return void res.json({ ok: true, orders: [] });
   delete g.orders[pid];
+  g.drafts ??= {};
+  g.drafts[pid] = orders;
   saveGame(g);
   ping(g);
   res.json({ ok: true, orders });
+});
+
+// Auto-save draft orders as the player builds/moves (does NOT submit the turn)
+app.post('/api/games/:id/orders/draft', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  const pid = g ? pidOf(g, u.id) : undefined;
+  if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'playing') return bad(res, 'Oyun bitib');
+  if (Number(req.body?.round) !== g.state.round) return bad(res, 'Bu tur artıq bitib', 409);
+  if (pid in g.orders) return void res.json({ ok: true, round: g.state.round });
+  if (isBot(g.state.players.find((p) => p.id === pid)!)) return void res.json({ ok: true, round: g.state.round });
+  const orders = Array.isArray(req.body?.orders) ? (req.body.orders as Order[]).slice(0, 300) : [];
+  g.drafts ??= {};
+  g.drafts[pid] = orders;
+  saveGame(g);
+  res.json({ ok: true, round: g.state.round });
 });
 
 // A player left: the computer plays their empire (units, cities, resources, treaties and team stay as they are).

@@ -180,32 +180,34 @@ func _load_unit_flag(cid: String) -> Texture2D:
 	return _unit_flag_cache[cid]
 
 
-## Esgerlerde ucbucaq bayraq, Serkerde/Krallarda boyuk bayraq, Gemilerde dor bayragi
+## Esgerler ve gemilerde ucbucaq bayraq, Serkerdelerde kral kimi kvadrat/duzbucaqli bayraq
 func _draw_unit_flag(ut: String, cid: String, fallback_col: Color) -> void:
+	# 3D kral spayti onsuz da oz bayragini tutur, ikinci bayraq cekme
+	if ut == "king":
+		return
 	var tex := _load_unit_flag(cid)
-	var is_leader := (ut == "king" or ut == "commander")
+	var is_commander := (ut == "commander")
 	var is_ship := Rules.is_naval(ut)
 	var base_pos := Vector2(10.0, -4.0) if not is_ship else Vector2(2.0, -14.0)
-	var pole_h := 32.0 if is_leader else (24.0 if is_ship else 22.0)
-	var flag_w := 20.0 if is_leader else (16.0 if is_ship else 13.0)
-	var flag_h := 13.0 if is_leader else (10.0 if is_ship else 8.0)
+	var pole_h := 28.0 if is_commander else (20.0 if is_ship else 19.0)
+	var flag_w := 16.0 if is_commander else (14.0 if is_ship else 13.0)
+	var flag_h := 12.0 if is_commander else (8.5 if is_ship else 8.0)
 	var top_pos := base_pos + Vector2(0.0, -pole_h)
 
 	# Wooden spear/flagpole with golden finial
-	draw_line(base_pos, top_pos, Color("5a391e"), 1.8 if is_leader else 1.4, true)
-	draw_circle(top_pos + Vector2(0.0, -1.2), 1.8 if is_leader else 1.3, Color("e6c15a"))
+	draw_line(base_pos, top_pos, Color("5a391e"), 1.7 if is_commander else 1.3, true)
+	draw_circle(top_pos + Vector2(0.0, -1.2), 1.6 if is_commander else 1.2, Color("e6c15a"))
 
-	if is_leader or is_ship:
-		# Large rectangular royal banner (king/commander) or ship flag
+	if is_commander:
+		# Serkerde: kralin tutdugu kimi kvadrat/duzbucaqli qizili cerciveli bayraq
 		var rect := Rect2(top_pos + Vector2(1.0, 0.0), Vector2(flag_w, flag_h))
 		if tex != null:
 			draw_texture_rect(tex, rect, false)
 		else:
 			draw_rect(rect, fallback_col)
-		var trim := Color("e6c15a") if is_leader else Color(0.15, 0.12, 0.08, 0.55)
-		draw_rect(rect, trim, false, 1.1 if is_leader else 0.8)
+		draw_rect(rect, Color("e6c15a"), false, 1.1)
 	else:
-		# Triangular pennant for regular soldiers
+		# Butun diger esgerler ve gemiler: ucbucaq bayraq (pennant)
 		var pts := PackedVector2Array([
 			top_pos + Vector2(1.0, 0.0),
 			top_pos + Vector2(1.0 + flag_w, flag_h * 0.5),
@@ -217,10 +219,6 @@ func _draw_unit_flag(ut: String, cid: String, fallback_col: Color) -> void:
 		else:
 			draw_colored_polygon(pts, fallback_col)
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.15, 0.12, 0.08, 0.55), 0.8, true)
-
-static var _king_3d_cache := {}
-
-
 func _load_3d_king(cid: String, ridx: int) -> Texture2D:
 	var key := "%s_%d" % [cid, ridx]
 	if not _king_3d_cache.has(key):

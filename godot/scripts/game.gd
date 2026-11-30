@@ -220,6 +220,8 @@ func order(o: Dictionary) -> bool:
 			return false
 	orders.append(o)
 	_save()
+	if mode == "online":
+		_sync_draft()
 	for e in ev:
 		Sfx.event(e, plan)
 		say(_event_line(ev))
@@ -315,6 +317,8 @@ func undo() -> void:
 	selected_id = ""
 	say(I18n.t("Geri alındı"))
 	_redraw()
+	if mode == "online":
+		_sync_draft()
 
 
 func train_villager(city_id: String) -> void:
@@ -1563,6 +1567,12 @@ func load_online() -> void:
 		_seen_round = int(view.round) - 1
 		state = view
 		_new_round()
+		if not net.submitted and d.get("draftOrders") is Array and (d.get("draftOrders") as Array).size() > 0:
+			for o in d.get("draftOrders"):
+				var ev := []
+				Turn.apply_order(plan, Rules.player(plan, ME), o, ev)
+				orders.append(o)
+			_redraw()
 		say(_round_summary())
 		if state.over and not _shown_over:
 			_shown_over = true
@@ -1571,6 +1581,8 @@ func load_online() -> void:
 	# the same round: something changed for me (an offer, the computer took a seat...).
 	# My planned orders are tried again on top of the new view.
 	var keep := orders.duplicate()
+	if keep.is_empty() and not net.submitted and d.get("draftOrders") is Array and (d.get("draftOrders") as Array).size() > 0:
+		keep = (d.get("draftOrders") as Array).duplicate(true)
 	state = view
 	_new_round()
 	for o in keep:
@@ -1595,6 +1607,15 @@ func _play_online_replay(rp: Dictionary, view: Dictionary) -> void:
 	orders = []
 	_redraw()
 	_start_replay(view, frames)
+
+
+func _sync_draft() -> void:
+	if mode != "online" or game_id == "" or net.submitted or _bot_me() or state.is_empty():
+		return
+	var me := Rules.player(state, ME)
+	if int(me.get("rebellion", 0)) > 0:
+		return
+	Net.call_api("POST", "/api/games/%s/orders/draft" % game_id, {"round": state.round, "orders": orders.duplicate(true)})
 
 
 func _send_orders() -> void:
