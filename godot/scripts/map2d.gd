@@ -309,6 +309,7 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
 		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
 		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
+		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
 		var _bsz := Vector2(_bw, _bw)
 		draw_texture_rect(_btex, Rect2(Vector2(p.x - _bw * 0.5, p.y + TH * 0.34 - _bw), _bsz), false)
 		if t.get("owner") != null:
