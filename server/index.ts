@@ -711,6 +711,7 @@ app.use(
     next();
   },
   express.static(path.join(DATA_DIR, 'desktop', 'web'), {
+    redirect: false,
     setHeaders: (res, file) => {
       if (file.endsWith('.html') || file.endsWith('.js')) res.setHeader('Cache-Control', 'no-store');
     },
