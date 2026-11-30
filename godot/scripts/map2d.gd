@@ -28,7 +28,8 @@ const TOP := {
 }
 
 const CITY_ART_LEVELS := 12
-const CITY_ART_SCALE := 0.46
+const CITY_TILE_FIT := 0.94 ## saray eni / xana eni (TW)
+const CITY_Y_ANCHOR := 0.42 ## sarayin alt oturusu (TH nisbeti)
 const TILE_VARIANTS := 6
 
 var grid: TileGrid
@@ -349,8 +350,10 @@ func _town(city: Dictionary, p: Vector2) -> void:
 		if walls:
 			draw_polyline(_closed(diamond(p + Vector2(0, 2), 8)), Color("9e9e9e"), 5.0, true)
 			draw_polyline(_closed(diamond(p, 8)), Color("cfcfcf"), 3.0, true)
-		var sz := Vector2(pic.get_width(), pic.get_height()) * CITY_ART_SCALE
-		draw_texture_rect(pic, Rect2(p - sz * 0.5 - Vector2(0, sz.y * 0.12), sz), false)
+		var w := TW * CITY_TILE_FIT
+		var h := w * (float(pic.get_height()) / maxf(1.0, float(pic.get_width())))
+		var pos := Vector2(p.x - w * 0.5, p.y + TH * CITY_Y_ANCHOR - h)
+		draw_texture_rect(pic, Rect2(pos, Vector2(w, h)), false)
 		_draw_civ_flag(p + Vector2(14, -14), city.owner, 24.0, 16.0, 10.0, false)
 		return
 	var lvl := clampi(int(city.get("level", 1)), 1, 4)
