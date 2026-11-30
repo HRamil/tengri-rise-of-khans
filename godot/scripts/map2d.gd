@@ -332,12 +332,12 @@ func _city_picture(city: Dictionary) -> Texture2D:
 	if owner == null or not players.has(owner):
 		return null
 	var lvl := clampi(int(city.get("level", 1)), 1, CITY_ART_LEVELS)
-	var key := "%s_%s_%02d" % [players[owner].get("civ", ""), "capital" if city.get("capital", false) else "city", lvl]
+	var kind := "capital" if city.get("capital", false) else "city"
+	var key := "%s_%02d" % [kind, lvl]
 	if not _city_tex.has(key):
-		var path := "res://art/map/city/%s.png" % key
+		var path := "res://art/map/city_3d/%s.png" % key
 		_city_tex[key] = load(path) if ResourceLoader.exists(path) else null
 	return _city_tex[key]
-
 
 func _town(city: Dictionary, p: Vector2) -> void:
 	if city.get("owner") == null:
