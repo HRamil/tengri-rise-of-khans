@@ -1068,7 +1068,9 @@ func _hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	dv.add_child(row)
-	_btn_rank = _act_btn("trophy", I18n.t("Sıralama"), func(): _rank_open = not _rank_open; _refresh_cards())
+	_btn_rank = _act_btn("trophy", I18n.t("Sıralama"), func():
+		_rank_open = not _rank_open
+		_refresh_cards())
 	_btn_tech = _act_btn("book", I18n.t("Araşdırma"), func(): open_screen("research"))
 	_btn_dip = _act_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _act_btn("g-undo", I18n.t("Geri"), undo)
