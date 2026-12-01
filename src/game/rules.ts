@@ -922,7 +922,16 @@ export function situationalAttack(s: GameState, a: Unit, d: Unit): number {
   if (FOOT.includes(a.type) && p.techs.includes('steel') && t?.cityId) b += 1;
   // Yaponiya: a samurai below 3 health fights on with +2
   if (a.type === 'samurai' && p.civId === 'japan' && a.hp < 3) b += 2;
+  // Dəvə qorxusu: a rider standing next to an enemy Zənburək hits 1 less (horses shy at camels)
+  if (CAVALRY.includes(a.type) && a.type !== 'elephant' && camelNear(s, a)) b -= 1;
   return b;
+}
+
+function camelNear(s: GameState, a: Unit): boolean {
+  return neighbors(s, a.x, a.y).some((t) => {
+    const o = unitAt(s, t.x, t.y);
+    return !!o && o.type === 'zamburak' && o.owner !== a.owner && hostile(s, a.owner, o.owner);
+  });
 }
 
 function decimalBonus(s: GameState, u: Unit): number {

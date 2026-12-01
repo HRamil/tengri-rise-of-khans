@@ -1098,6 +1098,18 @@
         "berserker"
       ],
       "text": "Bersekr və uzun döyüş gəmiləri açılır"
+    },
+    {
+      "id": "zamburakCorps",
+      "name": "Zənburəkçilər",
+      "branch": "forest",
+      "tier": 3,
+      "unique": true,
+      "unlocksUnits": [
+        "catapult",
+        "zamburak"
+      ],
+      "text": "Mancanaq və Zənburək (dəvə topu: uzaqdan vurur, atəşdən sonra yerini dəyişə bilir, yanındakı düşmən atlısı −1 hücum)"
     }
   ]
 }

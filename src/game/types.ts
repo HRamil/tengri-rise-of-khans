@@ -91,6 +91,7 @@ export type UnitType =
   | 'conquistador' // Konkistador (İspaniya)
   | 'lancer' // Nizəli atlı (Üzəngi ilə, hamıda)
   | 'teppo' // Teppo tüfəngçisi (Yaponiya, Tanegaşima)
+  | 'zamburak' // Zənburək — dəvə topu (Əfşarlar)
   | 'grenadier' // Qrenadir (Prussiya)
   | 'bargir' // Bargir atlısı (Maratha)
   | 'longbowman' // Uzun yaylı oxçu (İngiltərə)

@@ -1023,7 +1023,18 @@ static func situational_attack(s: Dictionary, a: Dictionary, d: Dictionary) -> i
 		b += 1
 	if a.type == "samurai" and p.civId == "japan" and a.hp < 3:
 		b += 2
+	# Dəvə qorxusu: a rider standing next to an enemy Zənburək hits 1 less (horses shy at camels)
+	if cavalry().has(a.type) and a.type != "elephant" and _camel_near(s, a):
+		b -= 1
 	return b
+
+
+static func _camel_near(s: Dictionary, a: Dictionary) -> bool:
+	for t in neighbors(s, a.x, a.y):
+		var o = unit_at(s, t.x, t.y)
+		if o != null and o.type == "zamburak" and o.owner != a.owner and Diplomacy.hostile(s, a.owner, o.owner):
+			return true
+	return false
 
 
 static func decimal_bonus(s: Dictionary, u: Dictionary) -> int:

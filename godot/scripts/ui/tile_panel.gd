@@ -24,7 +24,7 @@ static func _unit_icon_name(ut: String) -> String:
 		return "bow"
 	if ut in ["rider", "horseArcher", "keshik", "cossack", "conquistador", "kipchak", "elephant", "qizilbash", "bargir"]:
 		return "horse"
-	if ut in ["catapult", "grenadier"]:
+	if ut in ["catapult", "grenadier", "zamburak"]:
 		return "fire"
 	if ut in ["militia", "spearman", "phalanx", "spartan", "guard", "legionary", "immortal"]:
 		return "shield"

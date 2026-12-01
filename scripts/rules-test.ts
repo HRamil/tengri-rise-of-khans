@@ -1,7 +1,7 @@
 // Checks for the rules added in this version: diplomacy, ships that carry soldiers,
 // city growth from upgrades, commanders on every level from 4, win conditions.
 // npx tsx scripts/rules-test.ts
-import { relation } from '../src/game/diplomacy';
+import { relation, setRelation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, lockedBy, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
@@ -1067,6 +1067,27 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   // gift: only to an ally, arrives at once
   applyOrder(g, a, { kind: 'gift', to: b.id, give: { gold: 2 } }, (ev = []));
   check(ev.some((e) => e.kind === 'fail'), 'Hədiyyə: not to an enemy');
+}
+
+
+// --- Zənburək (Əfşar): its own unit from Zənburəkçilər; hits from range 2, may move after firing; riders next to it −1 ---
+{
+  const g = newGame({ seed: 61, size: 14, mapType: 'drylands', players: [{ civId: 'afshar', isAI: false }, { civId: 'mongols', isAI: false }] });
+  for (const id of Object.keys(g.units)) if (g.units[id].type !== 'king') delete g.units[id];
+  for (const t of g.tiles) { t.terrain = 'field'; t.cityId = undefined; t.building = undefined; }
+  const [a, m] = g.players;
+  setRelation(g, a.id, m.id, 'war');
+  check(techTreeFor('afshar').some((t) => t.id === 'zamburakCorps' && (t.unlocksUnits ?? []).includes('zamburak')), 'Zənburəkçilər stands in for Mühasirə and opens the Zənburək');
+  const z = { id: 'z1', type: 'zamburak', owner: a.id, x: 5, y: 5, hp: 8, moved: false, attacked: false } as any;
+  const r = { id: 'r1', type: 'rider', owner: m.id, x: 7, y: 5, hp: 10, moved: false, attacked: false } as any;
+  g.units.z1 = z; g.units.r1 = r;
+  const far = previewCombat(g, r, z);
+  const ev: GameEvent[] = [];
+  applyOrder(g, a, { kind: 'attack', unitId: 'z1', targetId: 'r1' }, ev);
+  check(!ev.some((e) => e.kind === 'fail') && z.attacked && !z.moved, 'Zənburək: fires from 2 tiles and may still move (vur-qaç)');
+  r.x = 6; r.hp = 10;
+  const near = previewCombat(g, r, z);
+  check(near.damage < far.damage && unitStats(g, z).range === 2, 'Dəvə qorxusu: a rider next to the Zənburək hits softer');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

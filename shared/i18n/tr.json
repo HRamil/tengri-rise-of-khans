@@ -1214,7 +1214,7 @@
     "Hazar gemisi",
     "Güçlü atlılar (saldırı 3, can 11)",
     "Alınan her şehir +4 altın (Delhi hazinesi)",
-    "Zenbûrek: deve üstünde seyyar top (hareket 2)",
+    "Zenbûrek: deve üstünde seyyar top (hareket 2, vur-kaç)",
     "Zayıf donanma",
     "Şahruh Şah",
     "Adil Şah",
@@ -2223,6 +2223,10 @@
    "drakkar": [
     "Drakkar akını",
     "Berserkerler ve uzun savaş gemileri"
+   ],
+   "zamburakCorps": [
+    "Zenbûrekçiler",
+    "Mancınık ve Zenbûrek (deve topu: uzaktan vurur, ateşten sonra yer değiştirebilir, yanındaki düşman atlısı −1 saldırı)"
    ]
   },
   "units": {
@@ -2261,7 +2265,8 @@
    "villager": "Köylü",
    "spartan": "Spartalı hoplit",
    "berserker": "Berserker",
-   "militia": "Muhafız"
+   "militia": "Muhafız",
+   "zamburak": "Zenbûrek (deve topu)"
   },
   "buildings": {
    "hunter": "Avcı kulübesi",

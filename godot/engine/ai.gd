@@ -11,7 +11,7 @@ const FORK_PICK := {
 	"naval": ["trade", "stirrup", "armor", "cannonShips", "divan"],
 }
 const PREF_EXPAND := ["bargir", "kipchak", "keshik", "cossack", "sakaArcher", "rider", "horseArcher", "warrior", "archer", "spearman", "militia"]
-const PREF_LATE := ["samurai", "teppo", "grenadier", "conquistador", "keshik", "cossack", "longbowman", "chukonu", "legionary", "guard", "phalanx", "spartan", "berserker", "immortal", "sakaArcher", "boru", "ghulam", "elephant", "kipchak", "qizilbash", "janissary", "lancer", "horseArcher", "rider", "archer", "catapult", "spearman", "warrior"]
+const PREF_LATE := ["samurai", "teppo", "grenadier", "conquistador", "keshik", "cossack", "longbowman", "chukonu", "legionary", "guard", "phalanx", "spartan", "berserker", "immortal", "sakaArcher", "boru", "ghulam", "elephant", "kipchak", "qizilbash", "janissary", "lancer", "horseArcher", "rider", "archer", "zamburak", "catapult", "spearman", "warrior"]
 const RES := ["food", "wood", "stone", "gold"]
 
 

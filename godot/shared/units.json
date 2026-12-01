@@ -247,6 +247,13 @@
       "defense": 1,
       "move": 2,
       "range": 1
+    },
+    "zamburak": {
+      "hp": 8,
+      "attack": 3,
+      "defense": 0,
+      "move": 2,
+      "range": 2
     }
   },
   "names": {
@@ -284,7 +291,8 @@
     "commander": "Sərkərdə",
     "militia": "Mühafizəçi",
     "spartan": "Spartalı Hoplit",
-    "berserker": "Bersekr"
+    "berserker": "Bersekr",
+    "zamburak": "Zənburək (dəvə topu)"
   },
   "cost": {
     "warrior": {
@@ -424,6 +432,11 @@
     "berserker": {
       "food": 3,
       "gold": 2
+    },
+    "zamburak": {
+      "food": 3,
+      "wood": 1,
+      "gold": 2
     }
   },
   "cavalry": [
@@ -502,6 +515,7 @@
     "berserker": 2,
     "catapult": 3,
     "grenadier": 3,
-    "elephant": 3
+    "elephant": 3,
+    "zamburak": 2
   }
 }

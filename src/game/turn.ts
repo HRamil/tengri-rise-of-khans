@@ -653,8 +653,8 @@ function doAttack(s: GameState, p: Player, u: Unit, target: Unit, ev: GameEvent[
   // Teppo: the musket needs a standing shot — no firing in a turn it moved
   if (u.type === 'teppo' && u.moved) return fail(ev, p, 'Teppo hərəkət etdiyi tur atəş aça bilmir');
   const { damage, retaliation } = previewCombat(s, u, target);
-  // Böyük Hun: a horse archer that has not moved yet may still ride after shooting
-  const skirmish = u.type === 'horseArcher' && p.civId === 'greatHuns' && !u.moved;
+  // Böyük Hun horse archer and Əfşar Zənburək (vur-qaç): not moved yet → may still move after shooting
+  const skirmish = ((u.type === 'horseArcher' && p.civId === 'greatHuns') || u.type === 'zamburak') && !u.moved;
   target.hp -= damage;
   // Fit verən ox: the hit unit moves one tile less next round
   if (WHISTLING.includes(u.type) && p.techs.includes('whistlingArrow')) target.slowedRound = s.round + 1;

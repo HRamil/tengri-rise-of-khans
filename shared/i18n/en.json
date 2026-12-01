@@ -1214,7 +1214,7 @@
     "Caspian ship",
     "Strong riders (attack 3, health 11)",
     "+4 gold for each city taken (Delhi treasure)",
-    "Zamburak: camel-mounted mobile gun (move 2)",
+    "Zamburak: camel-mounted mobile gun (move 2, hit and run)",
     "Weak navy",
     "Shahrokh Shah",
     "Adil Shah",
@@ -2223,6 +2223,10 @@
    "drakkar": [
     "Longship raid",
     "Berserkers and long warships"
+   ],
+   "zamburakCorps": [
+    "Zamburak corps",
+    "Catapult and Zamburak (camel gun: fires from range, can still move after firing, adjacent enemy riders −1 attack)"
    ]
   },
   "units": {
@@ -2261,7 +2265,8 @@
    "villager": "Villager",
    "spartan": "Spartan hoplite",
    "berserker": "Berserker",
-   "militia": "Militia"
+   "militia": "Militia",
+   "zamburak": "Zamburak (camel gun)"
   },
   "buildings": {
    "hunter": "Hunting lodge",

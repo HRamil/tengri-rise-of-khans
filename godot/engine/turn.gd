@@ -651,7 +651,8 @@ static func _do_attack(s: Dictionary, p: Dictionary, u: Dictionary, target: Dict
 	var c := Rules.preview_combat(s, u, target)
 	var damage: int = c.damage
 	var retaliation: int = c.retaliation
-	var skirmish: bool = u.type == "horseArcher" and p.civId == "greatHuns" and not u.moved
+	# Böyük Hun horse archer and Əfşar Zənburək (vur-qaç): not moved yet → may still move after shooting
+	var skirmish: bool = ((u.type == "horseArcher" and p.civId == "greatHuns") or u.type == "zamburak") and not u.moved
 	target.hp -= damage
 	if Rules.WHISTLING.has(u.type) and p.techs.has("whistlingArrow"):
 		target.slowedRound = s.round + 1
