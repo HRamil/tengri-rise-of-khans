@@ -722,7 +722,16 @@
   "Bu hökmdar səndə yoxdur — mağazadan al": "Bu hükümdar sende yok — mağazadan al",
   "Məhsul tapılmadı": "Ürün bulunamadı",
   "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Ödeme doğrulanamadı, biraz sonra tekrar dene",
-  "Ödəniş təsdiqlənmədi": "Ödeme onaylanmadı"
+  "Ödəniş təsdiqlənmədi": "Ödeme onaylanmadı",
+  "Yadda saxla": "Kaydet",
+  "Dövlətimi / hökmdarımı dəyiş": "Devletimi / hükümdarımı değiştir",
+  "Otaq ayarlarını dəyiş": "Oda ayarlarını değiştir",
+  "Otaqdan çıx": "Odadan çık",
+  "İstək göndərilib": "İstek gönderildi",
+  "Dostluğu qəbul et": "Arkadaşlığı kabul et",
+  "Bu otaqda deyilsən": "Bu odada değilsin",
+  "Ayarları yalnız otağı quran dəyişə bilər": "Ayarları yalnızca odayı kuran değiştirebilir",
+  "Otaqda artıq çox oyunçu var": "Odada zaten çok oyuncu var"
  },
  "data": {
   "civs": {

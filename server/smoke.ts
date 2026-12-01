@@ -69,6 +69,20 @@ try {
   const au = (await call('GET', '/api/admin/users', a.token)).find((x: { id: string }) => x.id === meB.id);
   if (au.sessions !== 1 || au.seconds !== 60 || au.offlineGames !== 1 || !au.premium) throw new Error('usage not counted ' + JSON.stringify(au));
   console.log('ok: gift, premium, usage counters');
+  // waiting room: change my state and ruler, the host changes the settings, add a friend, leave
+  const room = await call('POST', '/api/games', a.token, { civId: 'uyghur', sizeId: 'small', aiCount: 0, maxHumans: 3, turnSeconds: 0 });
+  await call('POST', '/api/games/join', b.token, { code: room.code, civId: 'hittite' });
+  await expectFail('seat: state taken', () => call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'uyghur' }), 'artıq seçilib');
+  const moved = await call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'georgia', ruler: 2 });
+  if (!moved.seats.some((x: any) => x.isYou && x.civId === 'georgia' && x.ruler === 2)) throw new Error('seat change failed');
+  await expectFail('settings: only the host', () => call('POST', `/api/games/${room.id}/settings`, b.token, { maxHumans: 4 }), 'yalnız');
+  const set = await call('POST', `/api/games/${room.id}/settings`, a.token, { maxHumans: 4, mapType: 'archipelago' });
+  if (set.settings.maxHumans !== 4 || set.settings.mapType !== 'archipelago' || set.settings.sizeId !== 'small') throw new Error('settings change failed');
+  const seen = await call('GET', `/api/games/${room.id}`, a.token);
+  if (!seen.seats.some((x: any) => x.isYou && x.host)) throw new Error('host state missing ' + JSON.stringify(seen.seats));
+  await call('POST', `/api/games/${room.id}/leave`, b.token);
+  if ((await call('GET', `/api/games/${room.id}`, a.token)).seats.length !== 1) throw new Error('leave failed');
+  console.log('ok: room seat / settings / leave');
   const g = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
   // private by default: not in the open lobby
   if ((await call('GET', '/api/lobby', b.token)).some((x: { id: string }) => x.id === g.id)) throw new Error('private game listed in the lobby');

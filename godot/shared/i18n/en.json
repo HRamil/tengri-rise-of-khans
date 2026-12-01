@@ -722,7 +722,16 @@
   "Bu hökmdar səndə yoxdur — mağazadan al": "You don't own this ruler — buy it in the shop",
   "Məhsul tapılmadı": "Product not found",
   "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Could not check the payment, try again a little later",
-  "Ödəniş təsdiqlənmədi": "The payment was not confirmed"
+  "Ödəniş təsdiqlənmədi": "The payment was not confirmed",
+  "Yadda saxla": "Save",
+  "Dövlətimi / hökmdarımı dəyiş": "Change my state / ruler",
+  "Otaq ayarlarını dəyiş": "Change room settings",
+  "Otaqdan çıx": "Leave the room",
+  "İstək göndərilib": "Request sent",
+  "Dostluğu qəbul et": "Accept friend",
+  "Bu otaqda deyilsən": "You are not in this room",
+  "Ayarları yalnız otağı quran dəyişə bilər": "Only the room's host can change the settings",
+  "Otaqda artıq çox oyunçu var": "There are already too many players in the room"
  },
  "data": {
   "civs": {

@@ -722,7 +722,16 @@
   "Bu hökmdar səndə yoxdur — mağazadan al": "У тебя нет этого правителя — купи в магазине",
   "Məhsul tapılmadı": "Товар не найден",
   "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Не удалось проверить оплату, попробуй чуть позже",
-  "Ödəniş təsdiqlənmədi": "Оплата не подтверждена"
+  "Ödəniş təsdiqlənmədi": "Оплата не подтверждена",
+  "Yadda saxla": "Сохранить",
+  "Dövlətimi / hökmdarımı dəyiş": "Сменить державу / правителя",
+  "Otaq ayarlarını dəyiş": "Изменить настройки комнаты",
+  "Otaqdan çıx": "Выйти из комнаты",
+  "İstək göndərilib": "Запрос отправлен",
+  "Dostluğu qəbul et": "Принять в друзья",
+  "Bu otaqda deyilsən": "Тебя нет в этой комнате",
+  "Ayarları yalnız otağı quran dəyişə bilər": "Настройки меняет только создатель комнаты",
+  "Otaqda artıq çox oyunçu var": "В комнате уже слишком много игроков"
  },
  "data": {
   "civs": {

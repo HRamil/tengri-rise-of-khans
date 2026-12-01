@@ -413,6 +413,16 @@ setInterval(() => {
 // lobbies nobody started
 setInterval(dropStaleLobbies, 10 * 60_000);
 
+/** How the viewer stands with another player: friends, a request sent, a request waiting for the viewer */
+function friendState(viewer: string | undefined, other: string): 'yes' | 'sent' | 'in' | undefined {
+  const v = viewer ? users.get(viewer) : undefined;
+  if (!v || viewer === other) return undefined;
+  if (v.friends?.includes(other)) return 'yes';
+  if (v.friendOut?.includes(other)) return 'sent';
+  if (v.friendIn?.includes(other)) return 'in';
+  return undefined;
+}
+
 function summary(g: Game, userId?: string) {
   return {
     id: g.id,
@@ -420,7 +430,7 @@ function summary(g: Game, userId?: string) {
     status: g.status,
     hostId: g.hostId,
     settings: g.settings,
-    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, ruler: s.ruler, isYou: s.userId === userId, team: s.team })),
+    seats: g.seats.map((s) => ({ name: s.name, civId: s.civId, ruler: s.ruler, isYou: s.userId === userId, team: s.team, host: s.userId === g.hostId, friend: friendState(userId, s.userId) })),
     teams: teamCount(g),
     round: g.state?.round,
     maxRounds: g.state?.maxRounds,
@@ -966,35 +976,44 @@ function pickRuler(u: User, civId: string, asked: unknown): number | undefined {
   return bestOwnedRuler(u, civId);
 }
 
+/** Game settings from a request body (create, or the host changing them in the lobby); a string = what is wrong */
+function settingsFrom(body: any, minHumans = 2): Game['settings'] | string {
+  const { sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize, visibility } = body ?? {};
+  const size = MAP_SIZES.find((m) => m.id === sizeId);
+  if (!size) return 'Xəritə ölçüsü səhvdir';
+  const humans = Math.max(2, minHumans, Math.min(8, Number(maxHumans) || 2));
+  if (humans > 8) return 'Otaqda artıq çox oyunçu var';
+  const ai = Math.max(0, Math.min(size.maxRivals + 1 - humans, Number(aiCount) || 0));
+  return {
+    sizeId: size.id,
+    aiCount: ai,
+    maxHumans: humans,
+    turnSeconds: Math.max(0, Number(turnSeconds) || 0),
+    mapType: MAP_TYPES.some((m) => m.id === mapType) ? mapType : 'pangea',
+    winMode: WIN_MODES.some((m) => m.id === winMode) ? winMode : 'score',
+    scoreLimit: SCORE_LIMITS.includes(Number(scoreLimit)) ? Number(scoreLimit) : 5000,
+    difficulty: DIFFICULTIES.some((d) => d.id === difficulty) ? difficulty : 'normal',
+    // alliances of 2-4; a single alliance only makes sense against the computer
+    teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
+    visibility: visibility === 'public' ? 'public' : 'private',
+  };
+}
+
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize, visibility } = req.body ?? {};
+  const { civId } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const ruler = pickRuler(u, civId, req.body?.ruler);
   if (ruler === undefined) return bad(res, 'Bu hökmdar səndə yoxdur — mağazadan al');
-  const size = MAP_SIZES.find((m) => m.id === sizeId);
-  if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
-  const humans = Math.max(2, Math.min(8, Number(maxHumans) || 2));
-  const ai = Math.max(0, Math.min(size.maxRivals + 1 - humans, Number(aiCount) || 0));
+  const settings = settingsFrom(req.body);
+  if (typeof settings === 'string') return bad(res, settings);
   const g: Game = {
     id: newId(),
     code: newCode(),
     hostId: u.id,
     status: 'lobby',
     createdAt: Date.now(),
-    settings: {
-      sizeId: size.id,
-      aiCount: ai,
-      maxHumans: humans,
-      turnSeconds: Math.max(0, Number(turnSeconds) || 0),
-      mapType: MAP_TYPES.some((m) => m.id === mapType) ? mapType : 'pangea',
-      winMode: WIN_MODES.some((m) => m.id === winMode) ? winMode : 'score',
-      scoreLimit: SCORE_LIMITS.includes(Number(scoreLimit)) ? Number(scoreLimit) : 5000,
-      difficulty: DIFFICULTIES.some((d) => d.id === difficulty) ? difficulty : 'normal',
-      // alliances of 2-4; a single alliance only makes sense against the computer
-      teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
-      visibility: visibility === 'public' ? 'public' : 'private',
-    },
+    settings,
     seats: [{ userId: u.id, name: u.name, civId, ruler }],
     orders: {},
   };
@@ -1020,6 +1039,63 @@ app.post('/api/games/join', auth, (req, res) => {
   saveGame(g);
   ping(g);
   res.json(summary(g, u.id));
+});
+
+// lobby: change my state and ruler without leaving the room
+app.post('/api/games/:id/seat', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  if (!g) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'lobby') return bad(res, 'Oyun artıq başlayıb');
+  const seat = g.seats.find((x) => x.userId === u.id);
+  if (!seat) return bad(res, 'Bu otaqda deyilsən');
+  const civId = req.body?.civId as CivId;
+  if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
+  if (g.seats.some((x) => x !== seat && x.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);
+  const ruler = pickRuler(u, civId, req.body?.ruler);
+  if (ruler === undefined) return bad(res, 'Bu hökmdar səndə yoxdur — mağazadan al');
+  seat.civId = civId;
+  seat.ruler = ruler;
+  saveGame(g);
+  ping(g);
+  res.json(summary(g, u.id));
+});
+
+// lobby: the host changes the room's settings
+app.post('/api/games/:id/settings', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  if (!g) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'lobby') return bad(res, 'Oyun artıq başlayıb');
+  if (g.hostId !== u.id) return bad(res, 'Ayarları yalnız otağı quran dəyişə bilər', 403);
+  const settings = settingsFrom({ ...g.settings, ...(req.body ?? {}) }, g.seats.length);
+  if (typeof settings === 'string') return bad(res, settings);
+  // a new alliance size deals everyone in again
+  if (settings.teamSize !== g.settings.teamSize) for (const x of g.seats) delete x.team;
+  g.settings = settings;
+  saveGame(g);
+  ping(g);
+  res.json(summary(g, u.id));
+});
+
+// lobby: leave the room (a host leaving hands the room to the next player, or closes it)
+app.post('/api/games/:id/leave', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  if (!g) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'lobby') return bad(res, 'Oyun artıq başlayıb');
+  const i = g.seats.findIndex((x) => x.userId === u.id);
+  if (i < 0) return void res.json({ ok: true });
+  g.seats.splice(i, 1);
+  if (!g.seats.length) {
+    games.delete(g.id);
+    try { fs.rmSync(path.join(DATA_DIR, 'games', `${g.id}.json`), { force: true }); } catch { /* already gone */ }
+    return void res.json({ ok: true, closed: true });
+  }
+  if (g.hostId === u.id) g.hostId = g.seats[0].userId;
+  saveGame(g);
+  ping(g);
+  res.json({ ok: true });
 });
 
 // team mode lobby: join an alliance, or step back to "deal me in at random" (team: null)

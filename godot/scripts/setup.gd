@@ -6,8 +6,9 @@ extends Control
 ## Online: "create" adds the number of people, alliances and the turn time and makes a game on the
 ## server; "join" (a friend's code) only picks the state and ruler – the host made the settings.
 
-static var mode := "ai" ## ai, hotseat, create, join
+static var mode := "ai" ## ai, hotseat, create, join; in a waiting room: seat (my state/ruler), room (host: settings)
 static var join_code := ""
+static var room := {} ## the waiting room (Lobby's game summary) for the seat / room modes
 
 const SHOWN_UNITS := ["warrior", "spearman", "archer", "rider", "horseArcher", "catapult", "boat", "ship", "bigShip"]
 const BRANCH_LIST := ["economy", "riding", "forest", "mining", "navy", "state"]
@@ -43,6 +44,8 @@ func _ready() -> void:
 		rivals = 0
 	if mode == "join":
 		step = 1
+	if mode == "seat" or mode == "room":
+		_load_room()
 	# a purchase (or the account's gifts) arriving redraws the rulers; store messages show under them
 	Store.changed.connect(_on_store_changed)
 	Store.message.connect(_on_store_message)
@@ -83,7 +86,28 @@ func _size() -> Dictionary:
 func _seats() -> int:
 	if mode == "hotseat":
 		return picked.size()
-	return humans if mode == "create" else 1
+	return humans if (mode == "create" or mode == "room") else 1
+
+
+## seat / room: start from what the waiting room has now
+func _load_room() -> void:
+	var st: Dictionary = room.get("settings", {})
+	size_id = String(st.get("sizeId", size_id))
+	map_type = String(st.get("mapType", map_type))
+	win_mode = String(st.get("winMode", win_mode))
+	score_limit = int(st.get("scoreLimit", score_limit))
+	difficulty = String(st.get("difficulty", difficulty))
+	rivals = int(st.get("aiCount", 0))
+	humans = int(st.get("maxHumans", humans))
+	team_size = int(st.get("teamSize", 0)) if st.get("teamSize") != null else 0
+	turn_seconds = int(st.get("turnSeconds", turn_seconds))
+	visibility = String(st.get("visibility", visibility))
+	for x in room.get("seats", []):
+		if x.get("isYou", false):
+			sel = String(x.civId)
+			if x.get("ruler") != null:
+				ruler_pick[sel] = int(x.ruler)
+	step = 1 if mode == "seat" else 0
 
 
 func _max_ai() -> int:
@@ -131,7 +155,7 @@ func _build() -> void:
 	var back := UiKit.button("‹", _back)
 	back.custom_minimum_size = Vector2(64, 64)
 	head.add_child(back)
-	var titles := {"ai": "Oyunu qur", "hotseat": Layout.one_device(), "create": "Oyun yarat", "join": "Oyuna qoşul"}
+	var titles := {"ai": "Oyunu qur", "hotseat": Layout.one_device(), "create": "Oyun yarat", "join": "Oyuna qoşul", "seat": "Dövlətimi / hökmdarımı dəyiş", "room": "Otaq ayarlarını dəyiş"}
 	var tl := UiKit.title(I18n.t(titles[mode]), 36)
 	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -157,7 +181,9 @@ func _build() -> void:
 
 
 func _back() -> void:
-	if step == 1 and mode != "join":
+	if mode == "seat" or mode == "room":
+		App.go("lobby")
+	elif step == 1 and mode != "join":
 		step = 0
 		_build()
 	else:
@@ -204,7 +230,7 @@ func _settings() -> void:
 	for wm in Data.game.winModes:
 		if wm.id == win_mode:
 			_note(I18n.t(wm.text) + ". " + I18n.t("Müttəfiqlər birlikdə qalib gəlir."))
-	if mode == "create":
+	if mode == "create" or mode == "room":
 		_online_settings()
 	_section(I18n.t("Rəqiblər") if mode == "ai" else I18n.t("Kompüter rəqiblər"))
 	var lo := 1 if mode == "ai" else 0
@@ -219,7 +245,12 @@ func _settings() -> void:
 		for d in Data.game.difficulties:
 			if d.id == difficulty:
 				_note(I18n.t(d.text))
-	_bottom.add_child(UiKit.button(I18n.t("Davam et"), func(): step = 1; _build(), "main"))
+	if mode == "room":
+		if error != "":
+			_bottom.add_child(UiKit.label(error, 20, Color("ff8a80"), true))
+		_bottom.add_child(UiKit.button(I18n.t("Yadda saxla"), _save_room, "main", not busy))
+	else:
+		_bottom.add_child(UiKit.button(I18n.t("Davam et"), func(): step = 1; _build(), "main"))
 
 
 func _states() -> void:
@@ -306,6 +337,8 @@ func _states() -> void:
 	var text := I18n.t("{n} oyunçu ilə başla", {"n": picked.size()}) if mode == "hotseat" else I18n.t("{king} ilə başla", {"king": names[_ruler(sel)]})
 	if mode == "create":
 		text = I18n.t("Oyun yarat")
+	elif mode == "seat":
+		text = I18n.t("Yadda saxla")
 	elif mode == "join":
 		text = I18n.t("Qoşul") + " #" + join_code
 	if busy:
@@ -665,7 +698,45 @@ func _start_online() -> void:
 	App.go("lobby")
 
 
+## room: the host saves the waiting room's new settings
+func _save_room() -> void:
+	busy = true
+	error = ""
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/settings" % Lobby.game_id, {
+		"sizeId": size_id, "aiCount": rivals, "maxHumans": humans, "turnSeconds": turn_seconds, "mapType": map_type,
+		"winMode": win_mode, "scoreLimit": score_limit, "difficulty": difficulty,
+		"teamSize": team_size if _team_ok(team_size) else null, "visibility": visibility,
+	})
+	busy = false
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		error = r.error
+		_build()
+		return
+	App.go("lobby")
+
+
+## seat: my new state and ruler in the waiting room
+func _save_seat() -> void:
+	busy = true
+	error = ""
+	_build()
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/seat" % Lobby.game_id, {"civId": sel, "ruler": _ruler(sel)})
+	busy = false
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		error = r.error
+		_build()
+		return
+	App.go("lobby")
+
+
 func _start() -> void:
+	if mode == "seat":
+		_save_seat()
+		return
 	if mode == "create" or mode == "join":
 		_start_online()
 		return

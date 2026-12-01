@@ -82,6 +82,19 @@ func _build() -> void:
 	body.add_child(code)
 	var copy := UiKit.button("📋 " + I18n.t("Kodu kopyala"), func(): DisplayServer.clipboard_set(str(g.code)))
 	body.add_child(copy)
+	# in the room: change my state / ruler; the host also changes the settings; anyone can leave
+	var acts := HFlowContainer.new()
+	acts.add_theme_constant_override("h_separation", 8)
+	acts.add_theme_constant_override("v_separation", 8)
+	body.add_child(acts)
+	acts.add_child(UiKit.button("🏳 " + I18n.t("Dövlətimi / hökmdarımı dəyiş"), func(): _open_setup("seat"), "main"))
+	var i_host := false
+	for s0 in g.seats:
+		if s0.get("isYou", false) and s0.get("host", false):
+			i_host = true
+	if i_host:
+		acts.add_child(UiKit.button("⚙ " + I18n.t("Otaq ayarlarını dəyiş"), func(): _open_setup("room")))
+	acts.add_child(UiKit.button("🚪 " + I18n.t("Otaqdan çıx"), _leave, "danger"))
 	var sz := _size()
 	var lines := [
 		I18n.t("{size} xəritə ({n}×{n}) · tur vaxtı: {time} · {ai} kompüter rəqib", {"size": I18n.t(sz.name), "n": sz.size, "time": Net.turn_time_label(int(st.turnSeconds)), "ai": st.aiCount}),
@@ -156,6 +169,36 @@ func _build() -> void:
 		bottom.add_child(w)
 
 
+func _open_setup(m: String) -> void:
+	Setup.mode = m
+	Setup.room = g
+	_gone = true
+	App.go("setup")
+
+
+func _leave() -> void:
+	if _gone:
+		return
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/leave" % game_id)
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		error = r.error
+		_build()
+		return
+	_gone = true
+	App.go("online")
+
+
+## add another player in the room as a friend (a request; if they asked first, you are friends at once)
+func _befriend(s: Dictionary) -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/friends/request", {"name": String(s.name)})
+	if not is_inside_tree():
+		return
+	error = "" if r.ok else r.error
+	refresh()
+
+
 func _seat(s: Dictionary, host: bool) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 14))
@@ -171,6 +214,17 @@ func _seat(s: Dictionary, host: bool) -> Control:
 	var ruler := int(s.get("ruler", Setup.default_ruler(s.civId)))
 	var rt := I18n.ruler_title(s.civId, clampi(ruler, 0, 2))
 	v.add_child(UiKit.label("%s%s · %s" % [names[clampi(ruler, 0, 2)], " (" + rt + ")" if rt != "" else "", I18n.civ_short(s.civId)], 18, Color(Data.civs[s.civId].color).lightened(0.35)))
+	if not s.get("isYou", false):
+		var fr = s.get("friend")
+		if fr == "yes":
+			h.add_child(UiKit.label("🤝 " + I18n.t("Dost"), 18, UiKit.OK))
+		elif fr == "sent":
+			h.add_child(UiKit.label(I18n.t("İstək göndərilib"), 16, UiKit.DIM))
+		else:
+			var fb := UiKit.button(("✔ " + I18n.t("Dostluğu qəbul et")) if fr == "in" else ("➕ " + I18n.t("Dost əlavə et")), func(): _befriend(s), "main" if fr == "in" else "second")
+			fb.custom_minimum_size = Vector2(0, 48)
+			fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(fb)
 	return p
 
 
