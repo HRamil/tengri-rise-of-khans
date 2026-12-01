@@ -66,6 +66,11 @@ func owns(civ: String, level: int) -> bool:
 	return premium or is_free(civ, level) or owned.has("%s:%d" % [civ, level])
 
 
+## Online play opens once any ruler is bought or gifted (the free level-1 rulers don't count), or with premium
+func can_play_online() -> bool:
+	return premium or not owned.is_empty()
+
+
 ## The ruler index (0..2) a state starts with: the highest owned one, or -1 when none is owned
 func best_ruler(civ: String) -> int:
 	for lvl in [3, 2, 1]:

@@ -969,6 +969,10 @@ app.post('/api/invites/dismiss', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+/** Online play needs at least one ruler bought (or gifted, or a premium account); the free level-1 rulers don't count */
+const canPlayOnline = (u: User) => !!u.premium || (u.owned?.length ?? 0) > 0;
+const ONLINE_LOCKED = 'Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən';
+
 /** The ruler this player may sit with: the one asked for if owned, else their best owned one; undefined = none owned */
 function pickRuler(u: User, civId: string, asked: unknown): number | undefined {
   const r = validRuler(asked);
@@ -1002,6 +1006,7 @@ function settingsFrom(body: any, minHumans = 2): Game['settings'] | string {
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
   const { civId } = req.body ?? {};
+  if (!canPlayOnline(u)) return bad(res, ONLINE_LOCKED, 402);
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   const ruler = pickRuler(u, civId, req.body?.ruler);
   if (ruler === undefined) return bad(res, 'Bu hökmdar səndə yoxdur — mağazadan al');
@@ -1029,6 +1034,7 @@ app.post('/api/games/join', auth, (req, res) => {
   const g = [...games.values()].find((x) => x.code === code && x.status === 'lobby');
   if (!g) return bad(res, 'Bu kodla gözləyən oyun tapılmadı', 404);
   if (g.seats.some((s) => s.userId === u.id)) return void res.json(summary(g, u.id));
+  if (!canPlayOnline(u)) return bad(res, ONLINE_LOCKED, 402);
   if (g.seats.length >= g.settings.maxHumans) return bad(res, 'Oyun doludur');
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   if (g.seats.some((s) => s.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);

@@ -75,7 +75,18 @@ func _build() -> void:
 	pr.custom_minimum_size = Vector2(60, 52)
 	row.add_child(pr)
 	body.add_child(row)
-	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main"))
+	# online play opens after one ruler is bought (or gifted); the free level-1 rulers don't count
+	if not Store.can_play_online():
+		var lock := PanelContainer.new()
+		lock.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 14, UiKit.GOLD))
+		var lv := VBoxContainer.new()
+		lv.add_theme_constant_override("separation", 8)
+		lock.add_child(lv)
+		lv.add_child(UiKit.label("🔒 " + I18n.t("Onlayn oynamaq üçün ən azı bir hökmdar al"), 22, UiKit.GOLD, true))
+		lv.add_child(UiKit.label(I18n.t("Bir dəfə istənilən hökmdarı alandan sonra onlayn rejim həmişəlik açılır — istədiyin qədər oynaya bilərsən."), 18, UiKit.TEXT))
+		lv.add_child(UiKit.button("🛒 " + I18n.t("Hökmdarlara bax"), func(): Setup.mode = "ai"; App.go("setup"), "main"))
+		body.add_child(lock)
+	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main", Store.can_play_online()))
 
 	body.add_child(UiKit.title("🌍 " + I18n.t("Açıq oyunlar"), 26, UiKit.TEXT))
 	if open_games.is_empty() and not loading:
@@ -207,6 +218,10 @@ func _join() -> void:
 
 
 func _join_code(c: String) -> void:
+	if not Store.can_play_online():
+		error = I18n.t("Onlayn oynamaq üçün ən azı bir hökmdar al")
+		_build()
+		return
 	Setup.mode = "join"
 	Setup.join_code = c
 	App.go("setup")

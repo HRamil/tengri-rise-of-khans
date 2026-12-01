@@ -1,8 +1,10 @@
 class_name Tutorial
 extends PanelContainer
-## The first game, step by step: a card at the top tells what to do; the step moves on by itself
-## when the player does it (the game emits ordered / selected / screen_opened / round_done).
-## A gold ring pulses on the tile to tap, and the button to press glows. "Keç" skips a step,
+## The first game, step by step: a card at the top says what to do; the step moves on BY ITSELF
+## when the player does it (the game emits ordered / selected / screen_opened / screen_closed / round_done).
+## A step that can't be done yet (no wood for a building, no gold for research, no room for a villager)
+## says why and moves on by itself after a few seconds — nobody has to press anything to go on.
+## A gold ring pulses on the tile to tap, and the button to press glows. "Ötür" skips a step,
 ## "✕" ends the lesson. Shown on the first game against the computer and from "Təlim" on the home screen.
 
 const STEPS := [
@@ -25,6 +27,8 @@ var _next: Button
 var _ring: TileRing
 var _glow: Tween
 var _glowing: Control
+var _auto: SceneTreeTimer ## a step that can't be done moves on by itself
+var _research_empty := false
 
 
 static func make(game) -> Tutorial:
@@ -69,6 +73,7 @@ func _ready() -> void:
 	g.ordered.connect(_on_order)
 	g.selected.connect(_on_select)
 	g.screen_opened.connect(_on_screen)
+	g.screen_closed.connect(_on_screen_closed)
 	g.round_done.connect(_on_round)
 	_show()
 
@@ -116,50 +121,99 @@ func _build_spot():
 	return best
 
 
+## "👉 what to do" on the first line, then one short line why
+func _say(todo: String, why := "") -> void:
+	_text.text = "👉 " + todo + ("\n" + why if why != "" else "")
+
+
+## The step can't be done now: say why and go on by itself
+func _skip_soon(why: String) -> void:
+	_text.text = "⏳ " + why + "\n" + I18n.t("Bu addımı sonra edəcəksən — təlim özü davam edir…")
+	var at := step
+	_auto = get_tree().create_timer(4.0)
+	_auto.timeout.connect(func(): if is_inside_tree() and step == at: next_step())
+
+
+func _can_build() -> bool:
+	var spot = _build_spot()
+	if spot == null:
+		return false
+	for b in Rules.buildable_here(g.plan, _me(), spot):
+		if b != "road" and Rules.can_afford(_me().resources, Rules.building_cost(_me(), b)):
+			return true
+	return false
+
+
+func _can_villager() -> bool:
+	return Rules.can_train_villager(g.plan, g.ME) and Rules.can_afford(_me().resources, Data.units.villagerCost)
+
+
+func _can_research() -> bool:
+	var me := _me()
+	var n := Rules.cities_of(g.plan, g.ME).size()
+	for id in Rules.available_techs(me):
+		if Data.all_techs.has(id) and me.resources.gold >= Data.tech_cost(Data.all_techs[id], n, me.civId, me.techs):
+			return true
+	return false
+
+
 func _show() -> void:
 	_count.text = "%d/%d" % [step + 1, STEPS.size()]
-	_next.text = I18n.t("Davam") if STEPS[step].get("manual", false) else I18n.t("Keç")
+	var manual: bool = STEPS[step].get("manual", false)
+	_next.text = I18n.t("Davam") if manual else I18n.t("Ötür")
+	_next.visible = true
 	if _id() == "outro":
 		_next.text = I18n.t("Başlayaq!")
 	_ring.visible = false
+	_research_empty = false
 	_stop_glow()
 	var ruler := I18n.ruler_name(_me())
 	match _id():
 		"intro":
 			var cap = _capital()
-			_text.text = I18n.t("Xoş gəldin, {ruler}! Bu, sənin paytaxtındır. Məqsədin: şəhərləri böyütmək, torpaq tutmaq və qalib gəlmək. Gəl, ilk addımları birlikdə ataq.", {"ruler": ruler})
+			_text.text = I18n.t("Xoş gəldin, {ruler}! Bu, sənin paytaxtındır. Məqsəd: şəhərləri böyütmək, torpaq tutmaq və qalib gəlmək.", {"ruler": ruler}) + "\n" + I18n.t("Hər addımda nə etməli olduğun yazılacaq. Onu edəndə təlim özü növbəti addıma keçir.")
 			if cap != null:
 				_point(Vector2i(cap.x, cap.y))
 		"king":
 			var k = _king()
-			_text.text = I18n.t("Bu, sənin hökmdarındır. Ona toxun.")
+			_say(I18n.t("Qızıl halqadakı hökmdarına toxun."), I18n.t("Əsgərləri və hökmdarı toxunaraq seçirsən."))
 			if k != null:
 				_point(Vector2i(k.x, k.y))
 		"move":
-			_text.text = I18n.t("İşıqlanan xanalar onun gedə biləcəyi yerlərdir. Birinə toxun — hökmdar ora gedəcək. Hər əmri \"↶\" ilə geri ala bilərsən.")
+			_say(I18n.t("İşıqlanan xanalardan birinə toxun — hökmdar ora gedəcək."), I18n.t("Səhv etsən, \"↶\" ilə geri ala bilərsən."))
 		"city":
 			var cap = _capital()
-			_text.text = I18n.t("İndi paytaxtına toxun. Şəhər əsgər və kəndli hazırlayır.")
+			_say(I18n.t("Qızıl halqadakı paytaxtına toxun."), I18n.t("Şəhər kəndli və əsgər hazırlayır, yanında bina tikilir."))
 			if cap != null:
 				_point(Vector2i(cap.x, cap.y))
 		"build":
+			if not _can_build():
+				_skip_soon(I18n.t("Bina tikmək üçün indi resurs çatmır."))
+				return
 			var spot = _build_spot()
-			_text.text = I18n.t("Şəhərin yanındakı xanaya toxun və bina tik. Tarla və meyvə bağı ət, odunçu taxta, daş ocağı daş verir. Hər yeni bina şəhəri böyüdür.")
+			_say(I18n.t("Qızıl halqadakı xanaya toxun və aşağıda bir bina seç."), I18n.t("Tarla və meyvə bağı ət, odunçu taxta, daş ocağı daş verir. Hər bina şəhəri böyüdür."))
 			if spot != null:
 				_point(Vector2i(spot.x, spot.y))
 		"villager":
+			if not _can_villager():
+				_skip_soon(I18n.t("Kəndli üçün indi yer və ya ət çatmır."))
+				return
 			var cap = _capital()
-			_text.text = I18n.t("Bina kəndlisiz işləmir. Paytaxta toxun və \"Kəndli\" hazırla — o, boş binaya özü gedəcək.")
+			_say(I18n.t("Paytaxtına toxun və \"Kəndli\" düyməsinə bas."), I18n.t("Bina kəndlisiz işləmir; kəndli boş binaya özü gedir."))
 			if cap != null:
 				_point(Vector2i(cap.x, cap.y))
 		"research":
-			_text.text = I18n.t("\"Araşdırma\" düyməsinə bas. Araşdırmalar qızılla açılır və yeni binalar, əsgərlər, güclər verir. Qızıl çatırsa birini seç.")
+			if not _can_research():
+				_skip_soon(I18n.t("Araşdırma üçün hələ qızıl çatmır. \"Araşdırma\" düyməsi aşağıdadır — qızıl yığılanda ora bax."))
+				_glow_button(g._btn_tech)
+				return
+			_say(I18n.t("Parlayan \"Araşdırma\" düyməsinə bas və bir araşdırma seç."), I18n.t("Araşdırmalar qızılla açılır: yeni binalar, əsgərlər, güclər verir."))
 			_glow_button(g._btn_tech)
 		"end":
-			_text.text = I18n.t("Əmrlərini verdin. İndi \"Turu bitir\" düyməsinə bas. Bütün hökmdarlar eyni anda oynayır, sonra turun nəticəsini görəcəksən.")
+			_say(I18n.t("Parlayan \"Turu bitir\" düyməsinə bas."), I18n.t("Hamı eyni anda oynayır; tur bitəndə nəticəni görəcəksən."))
 			_glow_button(g._btn_end)
 		"outro":
-			_text.text = I18n.t("Afərin! Hər tur resurs gəlir (yuxarıda). Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir, 4-cü səviyyədən sonra sərkərdə gəlir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!")
+			_text.text = I18n.t("Afərin! Hər tur resurs gəlir (yuxarıda). Ordu üçün Qışla lazımdır: onu tikmək üçün Atçılıq, Ox atma və ya Dəmirçilik araşdır. Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!")
 
 
 func _point(c: Vector2i) -> void:
@@ -208,15 +262,15 @@ func _on_order(o: Dictionary) -> void:
 			if o.kind == "move":
 				next_step()
 		"build":
-			if o.kind == "build" and o.get("building") != "road":
+			if o.kind == "build":
 				next_step()
 		"villager":
-			if o.kind == "trainVillager":
+			if o.kind == "trainVillager" or o.kind == "train":
 				next_step()
 		"research":
 			if o.kind == "research":
-				g.close_screen()
 				next_step()
+				g.close_screen()
 
 
 func _on_select(c: Vector2i) -> void:
@@ -242,7 +296,14 @@ func _on_screen(kind: String) -> void:
 			if Data.all_techs.has(id) and me.resources.gold >= Data.tech_cost(Data.all_techs[id], n, me.civId, me.techs):
 				any = true
 		if not any:
-			_text.text = I18n.t("Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Bağla və \"Keç\" bas.")
+			_research_empty = true
+			_text.text = "⏳ " + I18n.t("Hələ qızıl çatmır — bir neçə turdan sonra qayıt. Pəncərəni bağla, təlim özü davam edəcək.")
+
+
+func _on_screen_closed(kind: String) -> void:
+	# looked at the research tree: good enough to go on, bought something or not
+	if _id() == "research" and kind == "research":
+		next_step()
 
 
 func _on_round() -> void:

@@ -12,6 +12,7 @@ extends Node2D
 signal ordered(o: Dictionary) ## an order of mine was kept (the tutorial follows these)
 signal selected(c: Vector2i)
 signal screen_opened(kind: String)
+signal screen_closed(kind: String)
 signal round_done
 
 ## the player whose eyes and orders the screen uses (on one phone it changes hands)
@@ -836,10 +837,13 @@ func open_screen(kind: String) -> void:
 
 
 func close_screen() -> void:
+	var was := _screen_kind
 	if _screen != null:
 		_screen.queue_free()
 	_screen = null
 	_screen_kind = ""
+	if was != "":
+		screen_closed.emit(was)
 
 
 ## Popup modal showing the full turn order when clicking the right-side "Sıran X/Y" panel

@@ -82,8 +82,7 @@ func _run() -> void:
 			bought = true
 			break
 	if not bought:
-		g.close_screen()
-		t.next_step()
+		g.close_screen() # closing the research tree moves the lesson on by itself
 	await _frames(3)
 	check(t._id() == "end", "research step done (bought: %s)" % bought)
 	await _shot("7_end")
