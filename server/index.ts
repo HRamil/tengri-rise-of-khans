@@ -21,7 +21,7 @@ import { CIV_LIST, CIVS } from '../src/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, distinctColors, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
 import { RULERS, validRuler } from '../src/game/rulers';
-import { FREE_LEVEL1, bestOwnedRuler, grant, ownsLevel, parseProduct } from '../src/game/store';
+import { FREE_LEVEL1, bestOwnedRuler, buyBlocker, grant, ownsLevel, parseProduct } from '../src/game/store';
 import { ensureTurnOrder, isBot } from '../src/game/order';
 import { refloatShips, resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
@@ -97,7 +97,7 @@ interface User {
   /** premium account (set by an admin): every ruler is open */
   premium?: boolean;
   /** Google Play purchases (token → product); verified = checked with Google */
-  purchases?: { productId: string; token: string; at: number; verified: boolean }[];
+  purchases?: { productId: string; token: string; at: number; verified: boolean; store?: 'play' | 'itch' }[];
   /** gifts from an admin */
   gifts?: { civId: string; levels: number[]; at: number; by: string }[];
   /** usage: logins, app opens, seconds in the app, offline games started */
@@ -862,6 +862,71 @@ app.post('/api/store/purchase', auth, async (req, res) => {
   grant(u, p.levels, p.civId);
   saveUsers();
   res.json({ owned: u.owned ?? [], premium: !!u.premium });
+});
+
+// ---------- itch.io (Windows / web): sub-products sold with itch's own payment ----------
+// itch dashboard → the game → Sub-products & DLC: one sub-product per Play product id, with the
+// product id as its "external ID"; redeem URL = <server>/api/store/itch-redeem. The secret shown there
+// goes to ITCH_SECRET, the game page to ITCH_GAME_URL (e.g. https://ramilhasanov00.itch.io/tengri).
+const ITCH_SECRET = process.env.ITCH_SECRET ?? '';
+const ITCH_GAME_URL = (process.env.ITCH_GAME_URL ?? '').replace(/\/+$/, '');
+const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
+function signJwt(payload: object, secret: string): string {
+  const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = b64url(JSON.stringify({ ...payload, iat: Math.floor(Date.now() / 1000) }));
+  return `${head}.${body}.${b64url(crypto.createHmac('sha256', secret).update(`${head}.${body}`).digest())}`;
+}
+function verifyJwt(token: string, secret: string): Record<string, any> | undefined {
+  const [head, body, sig] = String(token).split('.');
+  if (!head || !body || !sig || !secret) return undefined;
+  try {
+    if (JSON.parse(Buffer.from(head, 'base64url').toString()).alg !== 'HS256') return undefined;
+    const want = crypto.createHmac('sha256', secret).update(`${head}.${body}`).digest();
+    const got = Buffer.from(sig, 'base64url');
+    if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return undefined;
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString());
+    if (typeof p.exp === 'number' && p.exp < Date.now() / 1000) return undefined;
+    return p;
+  } catch {
+    return undefined;
+  }
+}
+
+// The game asks for a purchase link; the account id travels inside signed metadata
+app.post('/api/store/itch-url', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  if (!ITCH_SECRET || !ITCH_GAME_URL) return bad(res, 'itch.io satışı hələ qurulmayıb', 503);
+  const p = parseProduct(String(req.body?.productId ?? ''));
+  if (!p) return bad(res, 'Məhsul tapılmadı');
+  const why = buyBlocker(u, p);
+  if (why) return bad(res, why);
+  const metadata = signJwt({ uid: u.id }, ITCH_SECRET);
+  res.json({ url: `${ITCH_GAME_URL}/purchase?external_product_id=${encodeURIComponent(p.id)}&metadata=${encodeURIComponent(metadata)}` });
+});
+
+const itchPage = (title: string, text: string) =>
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>` +
+  `<body style="font-family:system-ui;background:#1b1410;color:#f0e8dc;text-align:center;padding:48px 16px">` +
+  `<h1 style="color:#e8b64c">${title}</h1><p>${text}</p></body>`;
+
+// itch sends the buyer here after paying (GET ?jwt=...)
+app.get('/api/store/itch-redeem', (req, res) => {
+  const p = verifyJwt(String(req.query.jwt ?? ''), ITCH_SECRET);
+  if (!p || !p.purchase_id) return void res.status(400).send(itchPage('Xəta', 'Alış təsdiqlənmədi.'));
+  let meta = p.metadata;
+  if (typeof meta === 'string') meta = verifyJwt(meta, ITCH_SECRET);
+  const u = meta?.uid ? users.get(String(meta.uid)) : undefined;
+  const prod = parseProduct(String(p.external_id ?? ''));
+  if (!u || !prod) return void res.status(400).send(itchPage('Xəta', 'Hesab və ya məhsul tapılmadı. Bizə yaz: ramilhasanov2000@gmail.com'));
+  const token = `itch:${p.purchase_id}`;
+  // each itch payment is claimed once
+  if ([...users.values()].some((o) => (o.purchases ?? []).some((x) => x.token === token))) {
+    return void res.send(itchPage('Artıq alınıb', 'Bu alış hesabına əlavə olunub. Oyuna qayıt.'));
+  }
+  (u.purchases ??= []).push({ productId: prod.id, token, at: Date.now(), verified: true, store: 'itch' });
+  grant(u, prod.levels, prod.civId);
+  saveUsers();
+  res.send(itchPage('Təşəkkürlər!', 'Hökmdar hesabına əlavə olundu. Oyuna qayıt.'));
 });
 
 // ---------- friends ----------

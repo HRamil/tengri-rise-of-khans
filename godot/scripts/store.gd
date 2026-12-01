@@ -281,8 +281,37 @@ func buy(p: Dictionary) -> void:
 		message.emit(I18n.t(why))
 		return
 	if _billing == null:
-		message.emit(I18n.t("Hökmdarları Google Play-dən Android telefonda almaq olar"))
+		_buy_itch(p)
 		return
 	var r: Dictionary = _billing.purchase(String(p.id))
 	if int(r.get("response_code", -1)) != RC_OK:
 		message.emit(I18n.t("Ödəniş açılmadı ({n})", {"n": int(r.get("response_code", -1))}))
+
+
+# ---------- itch.io (Windows / web): the server gives a purchase link, itch pays, the server grants ----------
+
+
+func _buy_itch(p: Dictionary) -> void:
+	if OS.get_name() == "Android":
+		message.emit(I18n.t("Hökmdarları Google Play-dən Android telefonda almaq olar"))
+		return
+	if not Net.logged_in():
+		message.emit(I18n.t("Almaq üçün hesaba daxil ol"))
+		return
+	var r: Dictionary = await Net.call_api("POST", "/api/store/itch-url", {"productId": String(p.id)})
+	if not r.ok:
+		message.emit(I18n.t(str(r.get("error", "Ödəniş açılmadı"))))
+		return
+	OS.shell_open(str(r.data.url))
+	message.emit(I18n.t("itch.io-da ödə, sonra oyuna qayıt — hökmdar özü açılacaq"))
+	_itch_waiting = true
+
+
+var _itch_waiting := false
+
+
+## Back from the browser: fetch what the account now holds
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _itch_waiting:
+		_itch_waiting = false
+		sync_account()

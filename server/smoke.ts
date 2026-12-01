@@ -7,7 +7,7 @@ import path from 'node:path';
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tengri-'));
-const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1', ADMIN_EMAILS: 'ramil@example.com' }, stdio: 'inherit' });
+const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1', ADMIN_EMAILS: 'ramil@example.com', ITCH_SECRET: 'itch-test-secret', ITCH_GAME_URL: 'https://example.itch.io/tengri' }, stdio: 'inherit' });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function call(method: string, p: string, token?: string, body?: unknown) {
@@ -60,6 +60,27 @@ try {
   const bought = await call('POST', '/api/store/purchase', b.token, { productId: 'pack_ottoman_23', purchaseToken: 'tok-2' });
   if (!bought.owned.includes('ottoman:3')) throw new Error('pack 2+3 not granted');
   console.log('ok: purchases grant levels');
+  // itch.io: the game gets a purchase link, itch calls back with a signed JWT, the level is granted once
+  {
+    const crypto = await import('node:crypto');
+    const sign = (o: object) => {
+      const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+      const b = Buffer.from(JSON.stringify(o)).toString('base64url');
+      return `${h}.${b}.${crypto.createHmac('sha256', 'itch-test-secret').update(`${h}.${b}`).digest('base64url')}`;
+    };
+    const link = await call('POST', '/api/store/itch-url', b.token, { productId: 'king_byzantium_1' });
+    const meta = decodeURIComponent(new URL(link.url).searchParams.get('metadata')!);
+    if (!link.url.includes('external_product_id=king_byzantium_1')) throw new Error('itch link without product');
+    const metaPayload = JSON.parse(Buffer.from(meta.split('.')[1], 'base64url').toString());
+    const jwt = sign({ purchase_id: 77, external_id: 'king_byzantium_1', metadata: metaPayload, exp: Math.floor(Date.now() / 1000) + 600 });
+    const r1 = await fetch(base + '/api/store/itch-redeem?jwt=' + encodeURIComponent(jwt));
+    if (!r1.ok || !(await call('GET', '/api/me', b.token)).owned.includes('byzantium:1')) throw new Error('itch purchase not granted');
+    const r2 = await (await fetch(base + '/api/store/itch-redeem?jwt=' + encodeURIComponent(jwt))).text();
+    if (!r2.includes('Artıq alınıb')) throw new Error('itch purchase claimed twice');
+    const forged = jwt.slice(0, -4) + 'AAAA';
+    if ((await fetch(base + '/api/store/itch-redeem?jwt=' + encodeURIComponent(forged))).status !== 400) throw new Error('forged itch JWT accepted');
+    console.log('ok: itch.io purchase link, redeem once, forged rejected');
+  }
   const meB = await call('GET', '/api/me', b.token);
   await call('POST', `/api/admin/users/${meB.id}/gift`, a.token, { civId: 'mongols', level: 'all' });
   await expectFail('non-admin cannot gift', () => call('POST', `/api/admin/users/${meB.id}/gift`, b.token, { civId: 'rome', level: 1 }), 'Admin');
