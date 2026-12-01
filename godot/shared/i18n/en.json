@@ -760,7 +760,12 @@
   "Onlayn oynamaq üçün ən azı bir hökmdar al": "Buy at least one ruler to play online",
   "Bir dəfə istənilən hökmdarı alandan sonra onlayn rejim həmişəlik açılır — istədiyin qədər oynaya bilərsən.": "Once you buy any ruler, online mode opens for good — play as much as you like.",
   "Hökmdarlara bax": "See the rulers",
-  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "To play online you need to buy at least one ruler — after one purchase you can play as much as you like"
+  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "To play online you need to buy at least one ruler — after one purchase you can play as much as you like",
+  "Google Play-ə qoşulur — bir neçə saniyədən sonra yenidən bas": "Connecting to Google Play — tap again in a few seconds",
+  "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "This ruler is not on sale on Google Play yet",
+  "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "This version has no payments — update the game from the Play Store",
+  "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "The browser blocked the new window — tap the button again",
+  "Hökmdar açıldı!": "Ruler unlocked!"
  },
  "data": {
   "civs": {

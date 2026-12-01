@@ -144,6 +144,9 @@ func offers_for(civ: String) -> Array:
 ## Price market from the phone's country: AZ 50%, high-wage developed countries +50%, the rest
 ## (Turkic states included) standard. Google Play shows the real price anyway once it has loaded.
 func market() -> String:
+	# itch.io (Windows / web) sells every sub-product at one USD price: the standard one
+	if OS.get_name() != "Android":
+		return "world"
 	var loc := OS.get_locale()
 	var country := loc.get_slice("_", 1).to_upper() if loc.contains("_") else ""
 	if country == "" and OS.get_locale_language() == "az":
@@ -228,7 +231,16 @@ func _start_billing() -> void:
 	_billing.query_product_details_response.connect(_on_product_details)
 	_billing.query_purchases_response.connect(_on_purchases)
 	_billing.on_purchase_updated.connect(_on_purchases)
+	_billing.disconnected.connect(_reconnect_later)
+	_billing.connect_error.connect(func(_code, _msg): _reconnect_later())
 	_billing.start_connection()
+
+
+## Google Play drops the connection now and then (Play Store updating, no network): try again
+func _reconnect_later() -> void:
+	await get_tree().create_timer(5.0).timeout
+	if _billing != null and not _billing.is_ready():
+		_billing.start_connection()
 
 
 func _on_connected() -> void:
@@ -283,35 +295,69 @@ func buy(p: Dictionary) -> void:
 	if _billing == null:
 		_buy_itch(p)
 		return
+	if not _billing.is_ready():
+		_billing.start_connection()
+		message.emit(I18n.t("Google Play-ə qoşulur — bir neçə saniyədən sonra yenidən bas"))
+		return
 	var r: Dictionary = _billing.purchase(String(p.id))
-	if int(r.get("response_code", -1)) != RC_OK:
-		message.emit(I18n.t("Ödəniş açılmadı ({n})", {"n": int(r.get("response_code", -1))}))
+	var code := int(r.get("response_code", -1))
+	if code == 4: # ITEM_UNAVAILABLE: the product is not (yet) active in Play Console
+		message.emit(I18n.t("Bu hökmdar hələ Google Play-də satışa çıxmayıb"))
+	elif code != RC_OK:
+		message.emit(I18n.t("Ödəniş açılmadı ({n})", {"n": code}))
 
 
 # ---------- itch.io (Windows / web): the server gives a purchase link, itch pays, the server grants ----------
 
 
+var _itch_urls: Dictionary = {} ## product id -> purchase link (a second tap opens it at once)
+var _itch_wait_until := 0.0
+
+
 func _buy_itch(p: Dictionary) -> void:
 	if OS.get_name() == "Android":
-		message.emit(I18n.t("Hökmdarları Google Play-dən Android telefonda almaq olar"))
+		# an Android build without Google Play Billing (debug APK, or an old Play build)
+		message.emit(I18n.t("Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə"))
 		return
 	if not Net.logged_in():
 		message.emit(I18n.t("Almaq üçün hesaba daxil ol"))
 		return
-	var r: Dictionary = await Net.call_api("POST", "/api/store/itch-url", {"productId": String(p.id)})
-	if not r.ok:
-		message.emit(I18n.t(str(r.get("error", "Ödəniş açılmadı"))))
+	var url: String = _itch_urls.get(p.id, "")
+	if url == "":
+		var r: Dictionary = await Net.call_api("POST", "/api/store/itch-url", {"productId": String(p.id)})
+		if not r.ok:
+			message.emit(I18n.t(str(r.get("error", "Ödəniş açılmadı"))))
+			return
+		url = str(r.data.url)
+		_itch_urls[p.id] = url
+	if not _open_url(url):
+		message.emit(I18n.t("Brauzer yeni pəncərəni blokladı — düyməni bir də bas"))
 		return
-	OS.shell_open(str(r.data.url))
 	message.emit(I18n.t("itch.io-da ödə, sonra oyuna qayıt — hökmdar özü açılacaq"))
-	_itch_waiting = true
+	_itch_wait_until = Time.get_ticks_msec() + 15 * 60 * 1000.0
+	_poll_itch()
 
 
-var _itch_waiting := false
+## The web build runs inside itch's page: window.open can be blocked, so say when it was
+func _open_url(url: String) -> bool:
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval("!!window.open(%s, '_blank')" % JSON.stringify(url)) == true
+	OS.shell_open(url)
+	return true
+
+
+## While a purchase is open, look at the account every 10 s (focus events don't always come on the web)
+func _poll_itch() -> void:
+	while Time.get_ticks_msec() < _itch_wait_until:
+		await get_tree().create_timer(10.0).timeout
+		var before := owned.size()
+		await sync_account()
+		if owned.size() > before:
+			_itch_wait_until = 0.0
+			message.emit(I18n.t("Hökmdar açıldı!"))
 
 
 ## Back from the browser: fetch what the account now holds
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _itch_waiting:
-		_itch_waiting = false
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and Time.get_ticks_msec() < _itch_wait_until:
 		sync_account()

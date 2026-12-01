@@ -760,7 +760,12 @@
   "Onlayn oynamaq üçün ən azı bir hökmdar al": "Купи хотя бы одного правителя, чтобы играть онлайн",
   "Bir dəfə istənilən hökmdarı alandan sonra onlayn rejim həmişəlik açılır — istədiyin qədər oynaya bilərsən.": "Купив любого правителя один раз, ты навсегда открываешь онлайн — играй сколько хочешь.",
   "Hökmdarlara bax": "Посмотреть правителей",
-  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "Чтобы играть онлайн, нужно купить хотя бы одного правителя — после одной покупки играй сколько хочешь"
+  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "Чтобы играть онлайн, нужно купить хотя бы одного правителя — после одной покупки играй сколько хочешь",
+  "Google Play-ə qoşulur — bir neçə saniyədən sonra yenidən bas": "Подключение к Google Play — нажми ещё раз через несколько секунд",
+  "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "Этот правитель ещё не продаётся в Google Play",
+  "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "В этой версии нет оплаты — обнови игру из Play Store",
+  "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "Браузер заблокировал новое окно — нажми кнопку ещё раз",
+  "Hökmdar açıldı!": "Правитель открыт!"
  },
  "data": {
   "civs": {

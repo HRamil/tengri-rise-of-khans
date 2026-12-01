@@ -760,7 +760,12 @@
   "Onlayn oynamaq üçün ən azı bir hökmdar al": "Çevrim içi oynamak için en az bir hükümdar al",
   "Bir dəfə istənilən hökmdarı alandan sonra onlayn rejim həmişəlik açılır — istədiyin qədər oynaya bilərsən.": "Herhangi bir hükümdarı bir kez alınca çevrim içi mod kalıcı olarak açılır — istediğin kadar oyna.",
   "Hökmdarlara bax": "Hükümdarlara bak",
-  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "Çevrim içi oynamak için en az bir hükümdar almalısın — bir kez alınca istediğin kadar oynayabilirsin"
+  "Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən": "Çevrim içi oynamak için en az bir hükümdar almalısın — bir kez alınca istediğin kadar oynayabilirsin",
+  "Google Play-ə qoşulur — bir neçə saniyədən sonra yenidən bas": "Google Play'e bağlanıyor — birkaç saniye sonra tekrar dokun",
+  "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "Bu hükümdar henüz Google Play'de satışta değil",
+  "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "Bu sürümde ödeme yok — oyunu Play Store'dan güncelle",
+  "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "Tarayıcı yeni pencereyi engelledi — düğmeye tekrar dokun",
+  "Hökmdar açıldı!": "Hükümdar açıldı!"
  },
  "data": {
   "civs": {
