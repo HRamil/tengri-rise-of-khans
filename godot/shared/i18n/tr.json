@@ -705,7 +705,24 @@
   "Hədiyyə yalnız müttəfiqə göndərilir": "Hediye yalnızca müttefike gönderilir",
   "Hədiyyə boşdur": "Hediye boş",
   "tələbini": "talebini",
-  "{a} {b} xalqına hədiyyə göndərdi": "{a}, {b} halkına hediye gönderdi"
+  "{a} {b} xalqına hədiyyə göndərdi": "{a}, {b} halkına hediye gönderdi",
+  "Bütün hökmdarlar (−25%)": "Tüm hükümdarlar (−25%)",
+  "2-ci və 3-cü hökmdar (−25%)": "2. ve 3. hükümdar (−25%)",
+  "{n}-ci hökmdar": "{n}. hükümdar",
+  "{c}: bu hökmdar alınmayıb — mağazadan al və ya başqasını seç": "{c}: bu hükümdar alınmadı — satın al veya başkasını seç",
+  "Əvvəl {n}-ci səviyyəni al": "Önce {n}. seviyeyi al",
+  "Bu artıq səndədir": "Bu zaten sende",
+  "Paketi almaq üçün heç bir səviyyə alınmamalıdır": "Paket için hiçbir seviye alınmamış olmalı",
+  "Əvvəl 1-ci səviyyəni al": "Önce 1. seviyeyi al",
+  "Qalan səviyyəni ayrıca al": "Kalan seviyeyi ayrıca al",
+  "Ödəniş alınmadı ({n})": "Ödeme başarısız ({n})",
+  "Ödəniş gözləmədədir — təsdiqlənəndə hökmdar açılacaq": "Ödeme beklemede — onaylanınca hükümdar açılacak",
+  "Hökmdarları Google Play-dən Android telefonda almaq olar": "Hükümdarlar Android telefonda Google Play'den alınabilir",
+  "Ödəniş açılmadı ({n})": "Ödeme açılamadı ({n})",
+  "Bu hökmdar səndə yoxdur — mağazadan al": "Bu hükümdar sende yok — mağazadan al",
+  "Məhsul tapılmadı": "Ürün bulunamadı",
+  "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Ödeme doğrulanamadı, biraz sonra tekrar dene",
+  "Ödəniş təsdiqlənmədi": "Ödeme onaylanmadı"
  },
  "data": {
   "civs": {

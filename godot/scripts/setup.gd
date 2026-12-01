@@ -19,7 +19,7 @@ var win_mode := "score"
 var score_limit := 5000
 var difficulty := "normal"
 var rivals := 3
-var sel := "europeanHuns"
+var sel := "uyghur"
 var picked: Array = ["europeanHuns"]
 var ruler_pick := {} ## civ -> 0..2
 var humans := 2 ## online: people in the game
@@ -37,12 +37,16 @@ func _ready() -> void:
 	theme = UiKit.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	if mode == "hotseat":
-		picked = ["europeanHuns", "ottoman"]
+		picked = ["uyghur", "hittite"]
 		rivals = 1
 	if mode == "create":
 		rivals = 0
 	if mode == "join":
 		step = 1
+	# a purchase (or the account's gifts) arriving redraws the rulers; store messages show under them
+	Store.changed.connect(_on_store_changed)
+	Store.message.connect(_on_store_message)
+	Store.sync_account()
 	_build()
 
 
@@ -86,13 +90,24 @@ func _max_ai() -> int:
 	return maxi(0, int(_size().maxRivals) + 1 - _seats())
 
 
-## A state starts with its strongest ruler, the third one
-static func default_ruler(_id: String) -> int:
-	return 2
+## A state starts with its strongest ruler that this player owns (Store), else the first one
+static func default_ruler(id: String) -> int:
+	return maxi(0, Store.best_ruler(id))
 
 
 func _ruler(id: String) -> int:
 	return ruler_pick.get(id, default_ruler(id))
+
+
+func _on_store_changed() -> void:
+	if is_inside_tree() and not busy:
+		_build()
+
+
+func _on_store_message(t: String) -> void:
+	error = t
+	if is_inside_tree():
+		_build()
 
 
 func _build() -> void:
@@ -257,13 +272,37 @@ func _states() -> void:
 	var names: Array = Data.rulers[sel].get(I18n.lang, Data.rulers[sel].az)
 	for i in 3:
 		var title := I18n.ruler_title(sel, i)
-		var b := UiKit.button(names[i] + ("\n" + title if title != "" else ""), func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
+		var mine: bool = Store.owns(sel, i + 1)
+		var lbl: String = names[i] + ("\n" + title if title != "" else "")
+		if not mine:
+			lbl = "🔒 " + names[i] + "\n" + Store.price_text(Store.parse(Store.product_id("king", sel, str(i + 1))))
+		var b := UiKit.button(lbl, func(): ruler_pick[sel] = i; _build(), "main" if i == _ruler(sel) else "second")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		row.add_child(b)
 	bv.add_child(row)
+	# the shop for this state: single levels in order, or the pack (25% off)
+	var offers: Array = Store.offers_for(sel)
+	if not offers.is_empty():
+		var shop := HFlowContainer.new()
+		shop.add_theme_constant_override("h_separation", 6)
+		shop.add_theme_constant_override("v_separation", 6)
+		bv.add_child(shop)
+		for p in offers:
+			var pp: Dictionary = p
+			var why: String = Store.buy_blocker(pp)
+			var what: String = I18n.t("Bütün hökmdarlar (−25%)") if pp.levels.size() == 3 else (I18n.t("2-ci və 3-cü hökmdar (−25%)") if pp.levels.size() == 2 else I18n.t("{n}-ci hökmdar", {"n": pp.levels[0]}))
+			shop.add_child(UiKit.button("🛒 %s · %s" % [what, Store.price_text(pp)], func(): Store.buy(pp), "main" if pp.levels.size() > 1 else "second", why == ""))
 	_bottom.add_child(box)
 	var ok := (mode != "hotseat" or picked.size() >= 2) and not busy
+	# every human player must sit with a ruler they own
+	var locked := ""
+	for cid in (picked if mode == "hotseat" else [sel]):
+		if not Store.owns(cid, _ruler(cid) + 1):
+			locked = cid
+	if locked != "":
+		ok = false
+		_bottom.add_child(UiKit.label("🔒 " + I18n.t("{c}: bu hökmdar alınmayıb — mağazadan al və ya başqasını seç", {"c": I18n.civ_short(locked)}), 18, UiKit.GOLD))
 	var text := I18n.t("{n} oyunçu ilə başla", {"n": picked.size()}) if mode == "hotseat" else I18n.t("{king} ilə başla", {"king": names[_ruler(sel)]})
 	if mode == "create":
 		text = I18n.t("Oyun yarat")
@@ -631,6 +670,7 @@ func _start() -> void:
 		_start_online()
 		return
 	var people: Array = picked if mode == "hotseat" else [sel]
+	Store.count_offline_game()
 	var players := []
 	for i in people.size():
 		players.append({"civId": people[i], "isAI": false, "ruler": _ruler(people[i]), "name": "Oyunçu %d" % (i + 1) if people.size() > 1 else "Sən"})

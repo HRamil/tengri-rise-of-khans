@@ -86,7 +86,7 @@
     <section id="users" hidden>
       <input class="search" id="usearch" placeholder="Ad və ya e-poçt ilə axtar…">
       <div class="card scroll"><table><thead><tr>
-        <th>İstifadəçi</th><th class="hide-sm">E-poçt</th><th>Oyunlar</th><th class="hide-sm">Qeydiyyat</th><th>Son giriş</th><th>Status</th>
+        <th>İstifadəçi</th><th class="hide-sm">E-poçt</th><th>Onlayn oyun</th><th>Oflayn oyun</th><th>Girişlər</th><th>Tətbiqdə vaxt</th><th class="hide-sm">Qeydiyyat</th><th>Son giriş</th><th>Status</th>
       </tr></thead><tbody id="ubody"></tbody></table></div>
     </section>
     <section id="games" hidden>
@@ -198,18 +198,24 @@ function renderOverview(st) {
     </div>`;
 }
 
+let civs = null;
+async function civList() { return civs ??= await api('/api/admin/civs'); }
+
 function renderUsers() {
   const q = $('usearch').value.trim().toLowerCase();
   const list = users.filter((u) => !q || (u.name + ' ' + (u.email || '')).toLowerCase().includes(q));
   $('ubody').innerHTML = list.length ? list.map((u) => `
     <tr class="click" data-user="${esc(u.id)}">
-      <td><span class="dot ${u.online ? 'on' : ''}"></span><b>${esc(u.name)}</b> ${u.admin ? '<span class="pill gold">admin</span>' : ''}</td>
+      <td><span class="dot ${u.online ? 'on' : ''}"></span><b>${esc(u.name)}</b> ${u.admin ? '<span class="pill gold">admin</span>' : ''} ${u.premium ? '<span class="pill gold">premium</span>' : ''}</td>
       <td class="hide-sm dim">${esc(u.email)}</td>
-      <td>${u.games}${u.playing ? ` <span class="dim">(${u.playing} aktiv)</span>` : ''}</td>
+      <td>${u.onlinePlayed}${u.playing ? ` <span class="dim">(${u.playing} aktiv)</span>` : ''}</td>
+      <td>${u.offlineGames}</td>
+      <td>${u.sessions} <span class="dim">(${u.logins} login)</span></td>
+      <td>${dur(u.seconds || 0)}</td>
       <td class="hide-sm dim">${date(u.createdAt)}</td>
       <td class="dim">${u.online ? '<span style="color:var(--ok)">onlayn</span>' : ago(u.lastSeen)}</td>
       <td>${u.banned ? '<span class="pill bad">Bloklanıb</span>' : '<span class="pill ok">Aktiv</span>'}</td>
-    </tr>`).join('') : '<tr><td colspan="6" class="dim">Heç kim tapılmadı</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="9" class="dim">Heç kim tapılmadı</td></tr>';
 }
 
 function renderGames() {
@@ -248,6 +254,15 @@ async function openUser(id) {
       <button class="act ${u.banned ? '' : 'danger'}" id="ban">${u.banned ? 'Bloku aç' : 'Blokla'}</button>
       <button class="act" id="kick">Bütün cihazlardan çıxart</button>
     </p>`}
+    <h2>İstifadə</h2>
+    <p>Girişlər (login): <b>${u.usage.logins || 0}</b> · Tətbiqi açıb: <b>${u.usage.sessions || 0}</b> · Tətbiqdə vaxt: <b>${dur(u.usage.seconds || 0)}</b><br>
+       Onlayn oyun: <b>${u.onlinePlayed}</b> · Oflayn oyun: <b>${u.usage.offlineGames || 0}</b></p>
+    <h2>Hökmdarlar ${u.premium ? '<span class="pill gold">premium — hamısı açıq</span>' : ''}</h2>
+    <p><button class="act ${u.premium ? 'danger' : ''}" id="prem">${u.premium ? 'Premiumu götür' : 'Premium et (bütün hökmdarlar pulsuz)'}</button></p>
+    <p>Hədiyyə: <select id="gciv"></select> <select id="glvl"><option value="all">Bütün krallıq (3 hökmdar)</option><option value="1">1-ci hökmdar</option><option value="2">2-ci hökmdar</option><option value="3">3-cü hökmdar</option></select>
+       <button class="act" id="gift">🎁 Hədiyyə et</button> <button class="act danger" id="ungift">Geri al</button></p>
+    <p class="dim">Səndə olanlar: ${u.owned.length ? u.owned.map(esc).join(', ') : '—'}</p>
+    ${u.purchases.length ? `<p class="dim">Alışlar: ${u.purchases.map((x) => esc(x.productId) + (x.verified ? '' : ' (yoxlanmayıb)') + ' · ' + date(x.at)).join('<br>')}</p>` : ''}
     <h2>Oyunları (${u.games.length})</h2>
     <div class="card scroll"><table><thead><tr><th>Kod</th><th>Oyunçular</th><th>Status</th><th>Tur</th></tr></thead><tbody>
       ${u.games.map((g) => `<tr class="click" data-game="${esc(g.id)}"><td>#${esc(g.code)}</td><td>${g.seats.map((s) => esc(s.name)).join(', ')}</td><td>${statusPill(g)}</td><td>${g.round ?? '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="dim">Oyun yoxdur</td></tr>'}
@@ -258,6 +273,20 @@ async function openUser(id) {
     await api(`/api/admin/users/${encodeURIComponent(id)}/ban`, { method: 'POST', body: { banned: !u.banned } });
     await refresh(); openUser(id);
   };
+  const cl = await civList();
+  $('gciv').innerHTML = cl.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} — ${c.rulers.map(esc).join(' / ')}</option>`).join('');
+  $('prem').onclick = async () => {
+    await api(`/api/admin/users/${encodeURIComponent(id)}/premium`, { method: 'POST', body: { premium: !u.premium } });
+    await refresh(); openUser(id);
+  };
+  const giftCall = async (revoke) => {
+    const civId = $('gciv').value, level = $('glvl').value;
+    if (revoke && !confirm('Geri alınsın?')) return;
+    await api(`/api/admin/users/${encodeURIComponent(id)}/gift`, { method: 'POST', body: { civId, level, revoke } });
+    openUser(id);
+  };
+  $('gift').onclick = () => giftCall(false);
+  $('ungift').onclick = () => giftCall(true);
   const kick = $('kick');
   if (kick) kick.onclick = async () => {
     if (!confirm(u.name + ' bütün cihazlardan çıxarılsın? Yenidən daxil olmalı olacaq.')) return;

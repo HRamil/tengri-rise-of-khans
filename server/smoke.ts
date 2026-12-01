@@ -7,7 +7,7 @@ import path from 'node:path';
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tengri-'));
-const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1' }, stdio: 'inherit' });
+const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1', ADMIN_EMAILS: 'ramil@example.com' }, stdio: 'inherit' });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function call(method: string, p: string, token?: string, body?: unknown) {
@@ -49,6 +49,26 @@ try {
   await expectFail('old token dead after reset', () => call('GET', '/api/games', a.token), 'Qeydiyyat');
   await expectFail('old password dead after reset', () => call('POST', '/api/auth/login', undefined, { login: 'ramil', password: 'gizli123' }), 'səhvdir');
   a.token = reset.token;
+  // store: a paid ruler is closed until bought or gifted; free level 1 is open; premium opens all
+  await expectFail('paid ruler closed', () => call('POST', '/api/games', b.token, { civId: 'ottoman', ruler: 0, sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'səndə yoxdur');
+  const free = await call('POST', '/api/games', b.token, { civId: 'uyghur', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
+  if (free.seats?.[0] && free.seats[0].ruler !== undefined && free.seats[0].ruler !== 0) throw new Error('free civ should sit with ruler 1');
+  console.log('ok: free level 1 opens');
+  await call('POST', '/api/store/purchase', b.token, { productId: 'king_ottoman_1', purchaseToken: 'tok-1' });
+  await expectFail('level 3 not owned after buying level 1', () => call('POST', '/api/games', b.token, { civId: 'ottoman', ruler: 2, sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'səndə yoxdur');
+  const bought = await call('POST', '/api/store/purchase', b.token, { productId: 'pack_ottoman_23', purchaseToken: 'tok-2' });
+  if (!bought.owned.includes('ottoman:3')) throw new Error('pack 2+3 not granted');
+  console.log('ok: purchases grant levels');
+  const meB = await call('GET', '/api/me', b.token);
+  await call('POST', `/api/admin/users/${meB.id}/gift`, a.token, { civId: 'mongols', level: 'all' });
+  await expectFail('non-admin cannot gift', () => call('POST', `/api/admin/users/${meB.id}/gift`, b.token, { civId: 'rome', level: 1 }), 'Admin');
+  const meA = await call('GET', '/api/me', a.token);
+  for (const id of [meA.id, meB.id]) await call('POST', `/api/admin/users/${id}/premium`, a.token, { premium: true });
+  if (!(await call('GET', '/api/me', b.token)).premium) throw new Error('premium not set');
+  await call('POST', '/api/me/session', b.token); await call('POST', '/api/me/ping', b.token, { seconds: 60 }); await call('POST', '/api/me/offline-game', b.token);
+  const au = (await call('GET', '/api/admin/users', a.token)).find((x: { id: string }) => x.id === meB.id);
+  if (au.sessions !== 1 || au.seconds !== 60 || au.offlineGames !== 1 || !au.premium) throw new Error('usage not counted ' + JSON.stringify(au));
+  console.log('ok: gift, premium, usage counters');
   const g = await call('POST', '/api/games', a.token, { civId: 'ottoman', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
   // private by default: not in the open lobby
   if ((await call('GET', '/api/lobby', b.token)).some((x: { id: string }) => x.id === g.id)) throw new Error('private game listed in the lobby');

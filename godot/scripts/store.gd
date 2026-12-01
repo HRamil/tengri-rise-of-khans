@@ -1,0 +1,274 @@
+extends Node
+## Autoload "Store": which ruler levels this player owns, Google Play purchases and usage counters.
+## The same rules as src/game/store.ts (the server):
+##   king_<civ>_<1|2|3>, pack_<civ>_all (all three, 25% off), pack_<civ>_23 (levels 2+3, 25% off)
+##   a level can be bought only after the one below it; 6 states have level 1 free (shared/store.json)
+## Owned levels come from three places, kept together in user://store.cfg:
+##   Google Play purchases on this phone · the account on the server (purchases, admin gifts) · premium.
+## Google Play needs the "GodotGooglePlayBilling" plugin (Godot AssetLib) on Android; elsewhere buying is off.
+
+signal changed
+signal message(text: String)
+
+const CFG := "user://store.cfg"
+const BILLING_SCRIPT := "res://addons/GodotGooglePlayBilling/BillingClient.gd"
+const PURCHASED := 1 # BillingClient.PurchaseState.PURCHASED
+const PENDING := 2
+const RC_OK := 0
+const INAPP := 0
+
+var data: Dictionary = {}
+var owned: Array = [] ## "civId:level"
+var premium := false
+var prices: Dictionary = {} ## product id -> price text from Google Play
+
+var _billing: Node = null
+var _usage_left := 60.0
+
+
+func _ready() -> void:
+	Data.ensure()
+	data = JS.load_json("res://shared/store.json")
+	var cfg := ConfigFile.new()
+	if cfg.load(CFG) == OK:
+		owned = cfg.get_value("store", "owned", [])
+		premium = cfg.get_value("store", "premium", false)
+	_start_billing()
+	# usage: one app open, then the seconds while the app is open
+	if Net.logged_in():
+		Net.call_api("POST", "/api/me/session")
+		sync_account()
+
+
+func _process(delta: float) -> void:
+	_usage_left -= delta
+	if _usage_left <= 0.0:
+		_usage_left = 60.0
+		if Net.logged_in():
+			Net.call_api("POST", "/api/me/ping", {"seconds": 60})
+
+
+func _save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("store", "owned", owned)
+	cfg.set_value("store", "premium", premium)
+	cfg.save(CFG)
+
+
+# ---------- rules ----------
+
+
+func is_free(civ: String, level: int) -> bool:
+	return level == 1 and data.get("freeLevel1", []).has(civ)
+
+
+func owns(civ: String, level: int) -> bool:
+	return premium or is_free(civ, level) or owned.has("%s:%d" % [civ, level])
+
+
+## The ruler index (0..2) a state starts with: the highest owned one, or -1 when none is owned
+func best_ruler(civ: String) -> int:
+	for lvl in [3, 2, 1]:
+		if owns(civ, lvl):
+			return lvl - 1
+	return -1
+
+
+func product_id(kind: String, civ: String, part: String) -> String:
+	return "%s_%s_%s" % [kind, civ.to_lower(), part]
+
+
+## {id, civ, levels} or {} for an unknown id
+func parse(id: String) -> Dictionary:
+	Data.ensure()
+	var parts := id.split("_")
+	if parts.size() != 3:
+		return {}
+	var civ := ""
+	for c in Data.civs:
+		if String(c).to_lower() == parts[1]:
+			civ = c
+	if civ == "":
+		return {}
+	if parts[0] == "king" and parts[2] in ["1", "2", "3"]:
+		return {"id": id, "civ": civ, "levels": [int(parts[2])]}
+	if parts[0] == "pack" and parts[2] == "all" and not data.get("freeLevel1", []).has(civ):
+		return {"id": id, "civ": civ, "levels": [1, 2, 3]}
+	if parts[0] == "pack" and parts[2] == "23":
+		return {"id": id, "civ": civ, "levels": [2, 3]}
+	return {}
+
+
+## Why it can't be bought now ("" = it can)
+func buy_blocker(p: Dictionary) -> String:
+	var civ: String = p.civ
+	var levels: Array = p.levels
+	var all_owned := true
+	for l in levels:
+		if not owns(civ, l):
+			all_owned = false
+	if all_owned:
+		return "Bu artıq səndədir"
+	if levels.size() == 1:
+		var l: int = levels[0]
+		if l > 1 and not owns(civ, l - 1):
+			return I18n.t("Əvvəl {n}-ci səviyyəni al", {"n": l - 1})
+		return ""
+	if levels.has(1):
+		return "Paketi almaq üçün heç bir səviyyə alınmamalıdır" if (owns(civ, 1) or owns(civ, 2) or owns(civ, 3)) else ""
+	if not owns(civ, 1):
+		return "Əvvəl 1-ci səviyyəni al"
+	if owns(civ, 2) or owns(civ, 3):
+		return "Qalan səviyyəni ayrıca al"
+	return ""
+
+
+## The products worth showing for a state: single levels and the pack that fits what is owned
+func offers_for(civ: String) -> Array:
+	var out := []
+	for l in [1, 2, 3]:
+		if not owns(civ, l):
+			out.append(parse(product_id("king", civ, str(l))))
+	for part in ["all", "23"]:
+		var p := parse(product_id("pack", civ, part))
+		if not p.is_empty() and buy_blocker(p) == "":
+			out.append(p)
+	return out
+
+
+## "Azərbaycan" prices when the phone is set to Azerbaijan; Google Play shows the real price anyway
+func market() -> String:
+	return "az" if OS.get_locale().to_upper().ends_with("_AZ") or OS.get_locale_language() == "az" else "world"
+
+
+func price_text(p: Dictionary) -> String:
+	if prices.has(p.id):
+		return prices[p.id]
+	var table: Array = data.prices.get(market(), data.prices.world)
+	var sum := 0.0
+	for l in p.levels:
+		sum += float(table[l - 1])
+	if p.levels.size() > 1:
+		sum = round(sum * (1.0 - float(data.bundleDiscount)) * 100.0) / 100.0
+	return "$%.2f" % sum
+
+
+func all_product_ids() -> Array:
+	var out := []
+	for c in Data.civs:
+		for part in ["1", "2", "3"]:
+			if not is_free(c, int(part)):
+				out.append(product_id("king", c, part))
+		if not data.get("freeLevel1", []).has(c):
+			out.append(product_id("pack", c, "all"))
+		out.append(product_id("pack", c, "23"))
+	return out
+
+
+func _grant(p: Dictionary) -> void:
+	for l in p.levels:
+		var key := "%s:%d" % [p.civ, l]
+		if not owned.has(key):
+			owned.append(key)
+	_save()
+	changed.emit()
+
+
+# ---------- account ----------
+
+
+## Bring in what the account holds on the server (purchases on other phones, admin gifts, premium)
+func sync_account() -> void:
+	if not Net.logged_in():
+		return
+	var r: Dictionary = await Net.call_api("GET", "/api/me")
+	if not r.ok:
+		return
+	premium = bool(r.data.get("premium", false))
+	for k in r.data.get("owned", []):
+		if not owned.has(k):
+			owned.append(k)
+	_save()
+	changed.emit()
+
+
+## An offline game started (counted on the account for the admin panel)
+func count_offline_game() -> void:
+	if Net.logged_in():
+		Net.call_api("POST", "/api/me/offline-game")
+
+
+# ---------- Google Play ----------
+
+
+func can_buy_here() -> bool:
+	return _billing != null
+
+
+func _start_billing() -> void:
+	if not Engine.has_singleton("GodotGooglePlayBilling") or not ResourceLoader.exists(BILLING_SCRIPT):
+		return
+	_billing = load(BILLING_SCRIPT).new()
+	add_child(_billing)
+	_billing.connected.connect(_on_connected)
+	_billing.query_product_details_response.connect(_on_product_details)
+	_billing.query_purchases_response.connect(_on_purchases)
+	_billing.on_purchase_updated.connect(_on_purchases)
+	_billing.start_connection()
+
+
+func _on_connected() -> void:
+	_billing.query_product_details(all_product_ids(), INAPP)
+	_billing.query_purchases(INAPP)
+
+
+func _on_product_details(res: Dictionary) -> void:
+	if int(res.get("response_code", -1)) != RC_OK:
+		return
+	for d in res.get("product_details", []):
+		var offer = d.get("one_time_purchase_offer_details")
+		if offer is Dictionary and offer.has("formatted_price"):
+			prices[String(d.get("product_id", ""))] = String(offer.formatted_price)
+	changed.emit()
+
+
+## Both new purchases and the ones restored at start come here
+func _on_purchases(res: Dictionary) -> void:
+	var code := int(res.get("response_code", -1))
+	if code == 1: # USER_CANCELED
+		return
+	if code != RC_OK:
+		message.emit(I18n.t("Ödəniş alınmadı ({n})", {"n": code}))
+		return
+	for pur in res.get("purchases", []):
+		var state := int(pur.get("purchase_state", 0))
+		if state == PENDING:
+			message.emit(I18n.t("Ödəniş gözləmədədir — təsdiqlənəndə hökmdar açılacaq"))
+			continue
+		if state != PURCHASED:
+			continue
+		var token := String(pur.get("purchase_token", ""))
+		for pid in pur.get("product_ids", []):
+			var p := parse(String(pid))
+			if p.is_empty():
+				continue
+			_grant(p)
+			if Net.logged_in():
+				Net.call_api("POST", "/api/store/purchase", {"productId": String(pid), "purchaseToken": token})
+		# a one-time product must be acknowledged within 3 days or Google refunds it
+		if not bool(pur.get("is_acknowledged", false)):
+			_billing.acknowledge_purchase(token)
+
+
+## Start the Google Play purchase screen
+func buy(p: Dictionary) -> void:
+	var why := buy_blocker(p)
+	if why != "":
+		message.emit(I18n.t(why))
+		return
+	if _billing == null:
+		message.emit(I18n.t("Hökmdarları Google Play-dən Android telefonda almaq olar"))
+		return
+	var r: Dictionary = _billing.purchase(String(p.id))
+	if int(r.get("response_code", -1)) != RC_OK:
+		message.emit(I18n.t("Ödəniş açılmadı ({n})", {"n": int(r.get("response_code", -1))}))

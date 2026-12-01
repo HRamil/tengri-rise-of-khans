@@ -1,0 +1,24 @@
+{
+  "_doc": "Mağaza: hökmdar səviyyələri. Məhsul ID: king_<civ>_<1|2|3>, pack_<civ>_all (1+2+3), pack_<civ>_23 (2+3). civ = dövlət id-si kiçik hərflə. Qiymətləri Google Play Console təyin edir (ölkəyə görə); burada yalnız göstərmək üçün (USD).",
+  "freeLevel1": [
+    "uyghur",
+    "hittite",
+    "ayyubid",
+    "georgia",
+    "greatHuns",
+    "mamluk"
+  ],
+  "prices": {
+    "world": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "az": [
+      0.5,
+      0.75,
+      1.0
+    ]
+  },
+  "bundleDiscount": 0.25
+}

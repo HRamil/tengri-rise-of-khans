@@ -705,7 +705,24 @@
   "Hədiyyə yalnız müttəfiqə göndərilir": "Подарки — только союзникам",
   "Hədiyyə boşdur": "Подарок пуст",
   "tələbini": "требование",
-  "{a} {b} xalqına hədiyyə göndərdi": "{a} отправил подарок {b}"
+  "{a} {b} xalqına hədiyyə göndərdi": "{a} отправил подарок {b}",
+  "Bütün hökmdarlar (−25%)": "Все правители (−25%)",
+  "2-ci və 3-cü hökmdar (−25%)": "2-й и 3-й правители (−25%)",
+  "{n}-ci hökmdar": "{n}-й правитель",
+  "{c}: bu hökmdar alınmayıb — mağazadan al və ya başqasını seç": "{c}: этот правитель не куплен — купи его или выбери другого",
+  "Əvvəl {n}-ci səviyyəni al": "Сначала купи {n}-й уровень",
+  "Bu artıq səndədir": "Это у тебя уже есть",
+  "Paketi almaq üçün heç bir səviyyə alınmamalıdır": "Пакет — только если ни один уровень ещё не куплен",
+  "Əvvəl 1-ci səviyyəni al": "Сначала купи 1-й уровень",
+  "Qalan səviyyəni ayrıca al": "Купи оставшийся уровень отдельно",
+  "Ödəniş alınmadı ({n})": "Оплата не прошла ({n})",
+  "Ödəniş gözləmədədir — təsdiqlənəndə hökmdar açılacaq": "Оплата в ожидании — правитель откроется после подтверждения",
+  "Hökmdarları Google Play-dən Android telefonda almaq olar": "Правителей можно купить в Google Play на Android-телефоне",
+  "Ödəniş açılmadı ({n})": "Не удалось открыть оплату ({n})",
+  "Bu hökmdar səndə yoxdur — mağazadan al": "У тебя нет этого правителя — купи в магазине",
+  "Məhsul tapılmadı": "Товар не найден",
+  "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Не удалось проверить оплату, попробуй чуть позже",
+  "Ödəniş təsdiqlənmədi": "Оплата не подтверждена"
  },
  "data": {
   "civs": {

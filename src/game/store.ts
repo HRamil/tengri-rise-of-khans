@@ -1,0 +1,95 @@
+// Mağaza: which ruler levels a player owns and what can be bought.
+// Products (Google Play one-time, never consumed):
+//   king_<civ>_<1|2|3>   one ruler level
+//   pack_<civ>_all       all three levels (25% off)        — only while none of the three is owned
+//   pack_<civ>_23        levels 2 and 3 (25% off)          — once level 1 is owned (or free)
+// <civ> is the state id in lower case (Play product ids allow no capitals).
+// A level can be bought only after the one below it: level 3 needs level 2, level 2 needs level 1.
+// The same rules live in godot/scripts/store.gd.
+import { CIV_LIST } from './civs';
+import store from '../../shared/store.json';
+
+export const FREE_LEVEL1: string[] = store.freeLevel1;
+export const BUNDLE_DISCOUNT: number = store.bundleDiscount;
+export const PRICES = store.prices as { world: number[]; az: number[] };
+
+/** What an account holds: bought or gifted levels as "civId:level" (level 1..3), and the premium flag */
+export interface Entitlements {
+  owned?: string[];
+  premium?: boolean;
+}
+
+const civByLower = new Map(CIV_LIST.map((c) => [c.id.toLowerCase(), c.id as string]));
+
+export function ownsLevel(e: Entitlements, civId: string, level: number): boolean {
+  if (e.premium) return true;
+  if (level === 1 && FREE_LEVEL1.includes(civId)) return true;
+  return (e.owned ?? []).includes(`${civId}:${level}`);
+}
+
+/** The ruler index (0..2) to use when none was picked: the highest owned, or undefined if none */
+export function bestOwnedRuler(e: Entitlements, civId: string): number | undefined {
+  for (let lvl = 3; lvl >= 1; lvl--) if (ownsLevel(e, civId, lvl)) return lvl - 1;
+  return undefined;
+}
+
+export interface Product {
+  id: string;
+  civId: string;
+  /** levels it gives */
+  levels: number[];
+}
+
+export function parseProduct(id: string): Product | undefined {
+  const m = /^(king|pack)_([a-z]+)_(1|2|3|all|23)$/.exec(String(id));
+  if (!m) return undefined;
+  const civId = civByLower.get(m[2]);
+  if (!civId) return undefined;
+  if (m[1] === 'king' && ['1', '2', '3'].includes(m[3])) return { id, civId, levels: [Number(m[3])] };
+  if (m[1] === 'pack' && m[3] === 'all') return FREE_LEVEL1.includes(civId) ? undefined : { id, civId, levels: [1, 2, 3] };
+  if (m[1] === 'pack' && m[3] === '23') return { id, civId, levels: [2, 3] };
+  return undefined;
+}
+
+export const productId = (kind: 'king' | 'pack', civId: string, part: string) => `${kind}_${civId.toLowerCase()}_${part}`;
+
+/** Why this product can't be bought now (undefined = it can) */
+export function buyBlocker(e: Entitlements, p: Product): string | undefined {
+  const own = (l: number) => ownsLevel(e, p.civId, l);
+  if (p.levels.every(own)) return 'Bu artıq səndədir';
+  if (p.levels.length === 1) {
+    const l = p.levels[0];
+    if (l > 1 && !own(l - 1)) return 'Əvvəl {n}-ci səviyyəni al';
+    return undefined;
+  }
+  if (p.levels.includes(1)) return own(1) || own(2) || own(3) ? 'Paketi almaq üçün heç bir səviyyə alınmamalıdır' : undefined;
+  // pack 2+3
+  if (!own(1)) return 'Əvvəl 1-ci səviyyəni al';
+  if (own(2) || own(3)) return 'Qalan səviyyəni ayrıca al';
+  return undefined;
+}
+
+/** Give the levels of a product (a purchase or an admin gift) */
+export function grant(e: Entitlements, levels: number[], civId: string): void {
+  const set = new Set(e.owned ?? []);
+  for (const l of levels) set.add(`${civId}:${l}`);
+  e.owned = [...set].sort();
+}
+
+/** Display price in USD for a market ("world" or "az") — the real one comes from Google Play */
+export function listPrice(p: Product, market: 'world' | 'az' = 'world'): number {
+  const sum = p.levels.reduce((a, l) => a + PRICES[market][l - 1], 0);
+  return p.levels.length > 1 ? Math.round(sum * (1 - BUNDLE_DISCOUNT) * 100) / 100 : sum;
+}
+
+/** Every product to create in Google Play Console */
+export function allProducts(): Product[] {
+  const out: Product[] = [];
+  for (const c of CIV_LIST) {
+    for (const part of ['1', '2', '3', 'all', '23']) {
+      const p = parseProduct(productId(part.length === 1 ? 'king' : 'pack', c.id, part));
+      if (p && !(p.levels.length === 1 && p.levels[0] === 1 && FREE_LEVEL1.includes(c.id))) out.push(p);
+    }
+  }
+  return out;
+}

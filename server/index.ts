@@ -20,7 +20,8 @@ import { planAI } from '../src/game/ai';
 import { CIV_LIST, CIVS } from '../src/game/civs';
 import { DIFFICULTIES, MAP_SIZES, MAP_TYPES, SCORE_LIMITS, WIN_MODES, distinctColors, newGame } from '../src/game/mapgen';
 import { score } from '../src/game/rules';
-import { validRuler } from '../src/game/rulers';
+import { RULERS, validRuler } from '../src/game/rulers';
+import { FREE_LEVEL1, bestOwnedRuler, grant, ownsLevel, parseProduct } from '../src/game/store';
 import { ensureTurnOrder, isBot } from '../src/game/order';
 import { refloatShips, resolveRound, type Frame } from '../src/game/turn';
 import type { CivId, Difficulty, GameState, MapType, Order, WinMode } from '../src/game/types';
@@ -91,6 +92,16 @@ interface User {
   friendOut?: string[];
   /** invitations to online games waiting in the lobby */
   invites?: { gameId: string; from: string; at: number }[];
+  /** bought or gifted ruler levels, "civId:level" (src/game/store.ts) */
+  owned?: string[];
+  /** premium account (set by an admin): every ruler is open */
+  premium?: boolean;
+  /** Google Play purchases (token → product); verified = checked with Google */
+  purchases?: { productId: string; token: string; at: number; verified: boolean }[];
+  /** gifts from an admin */
+  gifts?: { civId: string; levels: number[]; at: number; by: string }[];
+  /** usage: logins, app opens, seconds in the app, offline games started */
+  usage?: { logins?: number; sessions?: number; seconds?: number; offlineGames?: number; lastSession?: number };
 }
 
 interface Seat {
@@ -583,6 +594,7 @@ app.post('/api/auth/login', (req, res) => {
   loginFails.delete(login);
   if (u.banned) return bad(res, 'Hesabın bloklanıb', 403);
   touch(u);
+  (u.usage ??= {}).logins = (u.usage.logins ?? 0) + 1;
   res.json(session(u));
 });
 
@@ -725,14 +737,15 @@ app.get('/privacy', (_req, res) => {
   res.type('html').send(
     PAGE(
       'Məxfilik siyasəti — Tengri: War of Khans',
-      `<h1>Məxfilik siyasəti</h1><p>Son yenilənmə: 18 noyabr 2026</p>
-<h2>Hansı məlumatları toplayırıq</h2><p>Kompüterə qarşı və bir telefonda oynamaq üçün heç bir məlumat toplanmır, oyun cihazında qalır. Online oyun üçün hesab yaradanda istifadəçi adı, e-poçt ünvanı və şifrə (yalnız şifrələnmiş heş kimi) saxlanılır. Online oyunların vəziyyəti və göndərdiyin əmrlər serverdə saxlanılır.</p>
+      `<h1>Məxfilik siyasəti</h1><p>Son yenilənmə: 1 dekabr 2026</p>
+<h2>Hansı məlumatları toplayırıq</h2><p>Kompüterə qarşı və bir telefonda oynanan oyunun özü cihazında qalır. Hesaba daxil olmusansa, oyunu yaxşılaşdırmaq üçün yalnız saylar saxlanılır: tətbiqi neçə dəfə açdığın, tətbiqdə keçirdiyin vaxt və neçə oflayn oyuna başladığın. Online oyun üçün hesab yaradanda istifadəçi adı, e-poçt ünvanı və şifrə (yalnız şifrələnmiş heş kimi) saxlanılır. Online oyunların vəziyyəti və göndərdiyin əmrlər serverdə saxlanılır.</p>
+<h2>Ödənişlər</h2><p>Hökmdarlar Google Play vasitəsilə alınır. Kart məlumatlarını biz görmürük; serverdə yalnız alınan məhsul, Google Play-in alış kodu (token) və tarix saxlanılır ki, aldığın hökmdarlar başqa cihazda da açılsın.</p>
 <h2>Nə üçün istifadə edirik</h2><p>E-poçt yalnız hesabı təsdiqləmək və şifrəni bərpa etmək üçün kod göndərməyə istifadə olunur. Məlumatlar satılmır, reklam üçün istifadə olunmur və üçüncü tərəflərə verilmir.</p>
 <h2>Saxlama və silmə</h2><p>Məlumatlar hesab silinənə qədər saxlanılır. Hesabı tətbiqdə (Əsas ekran → Hesabı sil) və ya <a href="delete-account">bu səhifədə</a> silə bilərsən. Silinəndə istifadəçi adı, e-poçt və şifrə dərhal silinir.</p>
 <h2>Təhlükəsizlik</h2><p>Bütün əlaqə HTTPS ilə şifrələnir, şifrələr scrypt ilə heşlənir.</p>
 <h2>Uşaqlar</h2><p>Oyun 13 yaşdan kiçik uşaqlardan bilərəkdən məlumat toplamır.</p>
 <h2>Əlaqə</h2><p>Suallar üçün: ${CONTACT_EMAIL}</p>
-<hr><h2>Privacy policy (English)</h2><p>Offline modes collect no data. For online play we store your username, e-mail and a hashed password, plus the state of your online games. E-mail is used only to send confirmation and password-reset codes. Data is never sold, used for ads or shared. You can delete your account in the app or on <a href="delete-account">this page</a>; your login data is erased immediately. All traffic uses HTTPS.</p>`,
+<hr><h2>Privacy policy (English)</h2><p>Offline games stay on your device; if you are signed in we keep only counts (app opens, time in the app, offline games started). Purchases go through Google Play: we never see card details and store only the product, Google's purchase token and the date, so your rulers open on other devices. For online play we store your username, e-mail and a hashed password, plus the state of your online games. E-mail is used only to send confirmation and password-reset codes. Data is never sold, used for ads or shared. You can delete your account in the app or on <a href="delete-account">this page</a>; your login data is erased immediately. All traffic uses HTTPS.</p>`,
     ),
   );
 });
@@ -752,7 +765,93 @@ app.get('/api/me', auth, (req, res) => {
     const pid = `p${i}`;
     if (g.state.winner === pid || g.state.winners?.includes(pid)) won++;
   }
-  res.json({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, stats: { played, won, playing, friends: u.friends?.length ?? 0 } });
+  res.json({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, stats: { played, won, playing, friends: u.friends?.length ?? 0 }, owned: u.owned ?? [], premium: !!u.premium });
+});
+
+// ---------- usage (app opens, time in the app, offline games) ----------
+
+app.post('/api/me/session', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = (u.usage ??= {});
+  g.sessions = (g.sessions ?? 0) + 1;
+  g.lastSession = Date.now();
+  usersDirty = true;
+  res.json({ ok: true });
+});
+
+// the app sends this about once a minute while it is open
+app.post('/api/me/ping', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const sec = Math.max(0, Math.min(120, Math.floor(Number(req.body?.seconds) || 0)));
+  (u.usage ??= {}).seconds = (u.usage.seconds ?? 0) + sec;
+  usersDirty = true;
+  res.json({ ok: true });
+});
+
+app.post('/api/me/offline-game', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  (u.usage ??= {}).offlineGames = (u.usage.offlineGames ?? 0) + 1;
+  usersDirty = true;
+  res.json({ ok: true });
+});
+
+// ---------- store: Google Play purchases ----------
+// With GOOGLE_PLAY_PACKAGE and GOOGLE_SERVICE_ACCOUNT_FILE (a service-account JSON with access to the
+// Play Console) every purchase token is checked with Google. Without them a purchase is accepted and
+// marked verified: false (the admin panel shows it).
+const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE ?? '';
+const PLAY_SA_FILE = process.env.GOOGLE_SERVICE_ACCOUNT_FILE ?? '';
+let playToken: { value: string; until: number } | undefined;
+
+async function playAccessToken(): Promise<string> {
+  if (playToken && playToken.until > Date.now() + 60_000) return playToken.value;
+  const sa = JSON.parse(fs.readFileSync(PLAY_SA_FILE, 'utf8')) as { client_email: string; private_key: string; token_uri?: string };
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const head = b64({ alg: 'RS256', typ: 'JWT' });
+  const claim = b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: sa.token_uri ?? 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const sig = crypto.createSign('RSA-SHA256').update(`${head}.${claim}`).sign(sa.private_key).toString('base64url');
+  const r = await fetch(sa.token_uri ?? 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claim}.${sig}` }),
+  });
+  const j = (await r.json()) as { access_token?: string; expires_in?: number };
+  if (!j.access_token) throw new Error('Google token');
+  playToken = { value: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return playToken.value;
+}
+
+/** true = paid, false = not a real purchase, undefined = cannot check (not configured) */
+async function verifyPlayPurchase(productId: string, token: string): Promise<boolean | undefined> {
+  if (!PLAY_PACKAGE || !PLAY_SA_FILE) return undefined;
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(PLAY_PACKAGE)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}`;
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${await playAccessToken()}` } });
+  if (!r.ok) return false;
+  const j = (await r.json()) as { purchaseState?: number };
+  return j.purchaseState === 0;
+}
+
+app.post('/api/store/purchase', auth, async (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const productId = String(req.body?.productId ?? '');
+  const token = String(req.body?.purchaseToken ?? '');
+  const p = parseProduct(productId);
+  if (!p || !token) return bad(res, 'Məhsul tapılmadı');
+  // the same purchase sent again (e.g. restored on a new phone) just answers with what is owned
+  if ((u.purchases ?? []).some((x) => x.token === token)) return void res.json({ owned: u.owned ?? [], premium: !!u.premium });
+  let verified: boolean | undefined;
+  try {
+    verified = await verifyPlayPurchase(productId, token);
+  } catch (e) {
+    console.error('Play verification failed', e);
+    return bad(res, 'Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et', 503);
+  }
+  if (verified === false) return bad(res, 'Ödəniş təsdiqlənmədi', 402);
+  (u.purchases ??= []).push({ productId, token, at: Date.now(), verified: verified === true });
+  grant(u, p.levels, p.civId);
+  saveUsers();
+  res.json({ owned: u.owned ?? [], premium: !!u.premium });
 });
 
 // ---------- friends ----------
@@ -860,10 +959,19 @@ app.post('/api/invites/dismiss', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+/** The ruler this player may sit with: the one asked for if owned, else their best owned one; undefined = none owned */
+function pickRuler(u: User, civId: string, asked: unknown): number | undefined {
+  const r = validRuler(asked);
+  if (r !== undefined) return ownsLevel(u, civId, r + 1) ? r : undefined;
+  return bestOwnedRuler(u, civId);
+}
+
 app.post('/api/games', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
   const { civId, sizeId, aiCount, maxHumans, turnSeconds, mapType, winMode, scoreLimit, difficulty, teamSize, visibility } = req.body ?? {};
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
+  const ruler = pickRuler(u, civId, req.body?.ruler);
+  if (ruler === undefined) return bad(res, 'Bu hökmdar səndə yoxdur — mağazadan al');
   const size = MAP_SIZES.find((m) => m.id === sizeId);
   if (!size) return bad(res, 'Xəritə ölçüsü səhvdir');
   const humans = Math.max(2, Math.min(8, Number(maxHumans) || 2));
@@ -887,7 +995,7 @@ app.post('/api/games', auth, (req, res) => {
       teamSize: [2, 3, 4].includes(Number(teamSize)) && Number(teamSize) <= humans && (Math.ceil(humans / Number(teamSize)) > 1 || ai > 0) ? Number(teamSize) : undefined,
       visibility: visibility === 'public' ? 'public' : 'private',
     },
-    seats: [{ userId: u.id, name: u.name, civId, ruler: validRuler(req.body?.ruler) }],
+    seats: [{ userId: u.id, name: u.name, civId, ruler }],
     orders: {},
   };
   games.set(g.id, g);
@@ -905,7 +1013,9 @@ app.post('/api/games/join', auth, (req, res) => {
   if (g.seats.length >= g.settings.maxHumans) return bad(res, 'Oyun doludur');
   if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
   if (g.seats.some((s) => s.civId === civId)) return bad(res, `${CIVS[civId].short} artıq seçilib, başqa xalq seç`);
-  g.seats.push({ userId: u.id, name: u.name, civId, ruler: validRuler(req.body?.ruler) });
+  const ruler = pickRuler(u, civId, req.body?.ruler);
+  if (ruler === undefined) return bad(res, 'Bu hökmdar səndə yoxdur — mağazadan al');
+  g.seats.push({ userId: u.id, name: u.name, civId, ruler });
   u.invites = u.invites?.filter((x) => x.gameId !== g.id);
   saveGame(g);
   ping(g);
@@ -1186,7 +1296,15 @@ app.get('/api/admin/users', adminAuth, (_req, res) => {
           admin: isAdmin(u),
           games: gs.length,
           playing: gs.filter((g) => g.status === 'playing').length,
+          onlinePlayed: gs.filter((g) => g.status !== 'lobby').length,
           hasPassword: !!u.passHash,
+          premium: !!u.premium,
+          owned: (u.owned ?? []).length,
+          purchases: (u.purchases ?? []).length,
+          logins: u.usage?.logins ?? 0,
+          sessions: u.usage?.sessions ?? 0,
+          seconds: u.usage?.seconds ?? 0,
+          offlineGames: u.usage?.offlineGames ?? 0,
         };
       }),
   );
@@ -1204,7 +1322,46 @@ app.get('/api/admin/users/:id', adminAuth, (req, res) => {
     online: online(u.id),
     banned: !!u.banned,
     games: gamesOf(u.id).map((g) => summary(g, u.id)),
+    premium: !!u.premium,
+    owned: u.owned ?? [],
+    purchases: u.purchases ?? [],
+    gifts: u.gifts ?? [],
+    usage: u.usage ?? {},
+    onlinePlayed: gamesOf(u.id).filter((g) => g.status !== 'lobby').length,
   });
+});
+
+// states and their three rulers, for the gift picker
+app.get('/api/admin/civs', adminAuth, (_req, res) => {
+  res.json(CIV_LIST.map((c) => ({ id: c.id, name: c.short, rulers: RULERS[c.id as CivId]?.az ?? [], free1: FREE_LEVEL1.includes(c.id) })));
+});
+
+// premium: every ruler open for this account
+app.post('/api/admin/users/:id/premium', adminAuth, (req, res) => {
+  const u = users.get(String(req.params.id));
+  if (!u) return bad(res, 'Tapılmadı', 404);
+  u.premium = !!req.body?.premium;
+  saveUsers();
+  res.json({ ok: true, premium: u.premium });
+});
+
+// gift: one ruler level (1..3) or the whole state ("all"); with "revoke": take it back
+app.post('/api/admin/users/:id/gift', adminAuth, (req, res) => {
+  const u = users.get(String(req.params.id));
+  if (!u) return bad(res, 'Tapılmadı', 404);
+  const civId = String(req.body?.civId ?? '');
+  if (!(civId in CIVS)) return bad(res, 'Xalq tapılmadı');
+  const lv = req.body?.level;
+  const levels = lv === 'all' ? [1, 2, 3] : [1, 2, 3].includes(Number(lv)) ? [Number(lv)] : [];
+  if (!levels.length) return bad(res, 'Səviyyə səhvdir');
+  if (req.body?.revoke) {
+    u.owned = (u.owned ?? []).filter((x) => !levels.some((l) => x === `${civId}:${l}`));
+  } else {
+    grant(u, levels, civId);
+    (u.gifts ??= []).push({ civId, levels, at: Date.now(), by: (req as AuthedRequest).user.email ?? '' });
+  }
+  saveUsers();
+  res.json({ ok: true, owned: u.owned ?? [] });
 });
 
 app.post('/api/admin/users/:id/ban', adminAuth, (req, res) => {

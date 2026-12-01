@@ -705,7 +705,24 @@
   "Hədiyyə yalnız müttəfiqə göndərilir": "Gifts go only to allies",
   "Hədiyyə boşdur": "The gift is empty",
   "tələbini": "demand",
-  "{a} {b} xalqına hədiyyə göndərdi": "{a} sent a gift to {b}"
+  "{a} {b} xalqına hədiyyə göndərdi": "{a} sent a gift to {b}",
+  "Bütün hökmdarlar (−25%)": "All rulers (−25%)",
+  "2-ci və 3-cü hökmdar (−25%)": "Rulers 2 and 3 (−25%)",
+  "{n}-ci hökmdar": "Ruler {n}",
+  "{c}: bu hökmdar alınmayıb — mağazadan al və ya başqasını seç": "{c}: this ruler is not unlocked — buy it or pick another",
+  "Əvvəl {n}-ci səviyyəni al": "Buy level {n} first",
+  "Bu artıq səndədir": "You already own this",
+  "Paketi almaq üçün heç bir səviyyə alınmamalıdır": "The pack is only for those who own none of its levels",
+  "Əvvəl 1-ci səviyyəni al": "Buy level 1 first",
+  "Qalan səviyyəni ayrıca al": "Buy the remaining level on its own",
+  "Ödəniş alınmadı ({n})": "Payment failed ({n})",
+  "Ödəniş gözləmədədir — təsdiqlənəndə hökmdar açılacaq": "Payment pending — the ruler unlocks once it is confirmed",
+  "Hökmdarları Google Play-dən Android telefonda almaq olar": "Rulers can be bought from Google Play on an Android phone",
+  "Ödəniş açılmadı ({n})": "Could not open the payment ({n})",
+  "Bu hökmdar səndə yoxdur — mağazadan al": "You don't own this ruler — buy it in the shop",
+  "Məhsul tapılmadı": "Product not found",
+  "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Could not check the payment, try again a little later",
+  "Ödəniş təsdiqlənmədi": "The payment was not confirmed"
  },
  "data": {
   "civs": {

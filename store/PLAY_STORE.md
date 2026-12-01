@@ -62,7 +62,20 @@ Tengri: War of Khans is a turn-based strategy game about the Turkic khaganates a
   - Tətbiq fəaliyyəti → *Digər istifadəçi məzmunu* (online oyun əmrləri): toplanır, paylaşılmır, məqsəd: *Tətbiqin funksionallığı*
 - Məlumat ötürülərkən şifrələnir? **Bəli** (HTTPS)
 - İstifadəçi məlumatın silinməsini istəyə bilər? **Bəli** — link: https://api.ocaq.net/ramilisaugur/delete-account
-- Reklam: **yoxdur** · Tətbiqdaxili ödəniş: **yoxdur**
+  - Tətbiq fəaliyyəti → *Tətbiqdaxili qarşılıqlı əlaqə* (tətbiqi açma sayı, tətbiqdə vaxt, oflayn oyun sayı — yalnız hesaba daxil olanda): toplanır, paylaşılmır, məqsəd: *Analitika*
+  - Maliyyə → *Alış tarixçəsi*: toplanır, paylaşılmır, məqsəd: *Tətbiqin funksionallığı* (alınan hökmdarlar başqa cihazda da açılsın)
+- Reklam: **yoxdur** · Tətbiqdaxili ödəniş: **bəli** (hökmdarlar, bir dəfəlik)
+
+## Tətbiqdaxili ödəniş (hökmdarlar) — quraşdırma
+1. **Plagin:** Godot redaktorunda AssetLib → "Godot Google Play Billing" → Download → Install ("Ignore asset root" işarəsiz). Project Settings → Plugins → **GodotGooglePlayBilling** aktiv et. Kod onu özü tapır (`scripts/store.gd`); plagin olmasa, oyun işləyir, sadəcə alış düyməsi "Google Play-dən Android-də" yazır.
+2. **Export:** "Android AAB" presetində `gradle_build/use_gradle_build` artıq açıqdır (köhnə "Android" presetində bağlıdır — Play üçün AAB presetindən istifadə et).
+3. **Play Console → Monetize → Products → One-time products:** `store/play-products.csv` faylındakı 253 məhsulu yarat (`npx tsx scripts/store-products.ts` yenidən yaradır). Defolt qiymət `price_usd_world`, Azərbaycan üçün ölkə qiyməti `price_usd_az` (50% endirim). Paketlər 25% endirimlidir.
+   - Pulsuz 1-ci səviyyə: Uyğur, Hititlər, Əyyubilər, Gürcüstan, Böyük Hun, Məmlüklər (`shared/store.json`).
+   - Ardıcıllıq: 2-ci səviyyə 1-ci olmadan, 3-cü 2-ci olmadan alınmır; `pack_*_all` heç bir səviyyəsi olmayana, `pack_*_23` 1-ci səviyyəsi olana.
+4. **Server yoxlaması:** Play Console → Setup → API access → service account yarat, "View financial data / Manage orders" icazəsi ver, JSON açarını serverə qoy və `server/.env`-ə yaz:
+   `GOOGLE_PLAY_PACKAGE=net.ocaq.tengri` · `GOOGLE_SERVICE_ACCOUNT_FILE=/data/play-service-account.json`
+   Bunlar olmasa alış qəbul olunur, amma admin paneldə "(yoxlanmayıb)" yazılır.
+5. **Test:** Play Console → License testing-ə öz Gmail-ini əlavə et, internal testing trekinə yüklə — test alışları pulsuzdur.
 
 ## Digər formalar
 - **Content rating (IARC):** Zorakılıq → "fantastik/cizgi zorakılığı" (fiqurlar döyüşür, qan yoxdur). İstifadəçilər bir-biri ilə ünsiyyət qurur? → online oyunda yalnız adlar görünür, söhbət yoxdur.

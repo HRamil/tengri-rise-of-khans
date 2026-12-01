@@ -167,3 +167,8 @@ Oyunlar və hesablar `server/data/` qovluğunda saxlanılır — onu silmə.
 Panel: istifadəçilər (onlayn, son giriş, oyunları, bloklama, bütün cihazlardan çıxartma),
 oyunlar (oyunçular, xal, şəhər, qoşun, ehtiyat, kim gözlənilir, silmə), statistika və serverin vəziyyəti.
 Şifrələr panel də daxil olmaqla heç yerdə görünmür.
+
+## Mağaza (Google Play alışları) və admin
+- `GOOGLE_PLAY_PACKAGE=net.ocaq.tengri` və `GOOGLE_SERVICE_ACCOUNT_FILE=/data/play-service-account.json` — alış kodlarını Google ilə yoxlamaq üçün (ətraflı: `store/PLAY_STORE.md`). Olmasa alışlar "yoxlanmayıb" kimi qəbul olunur.
+- Admin paneldə istifadəçiyə klikləyəndə: **Premium et** (bütün hökmdarlar pulsuz), **Hədiyyə et** (bir hökmdar və ya bütün krallıq), **Geri al**; həmçinin girişlər, tətbiqi açma sayı, tətbiqdə vaxt, onlayn və oflayn oyun sayı.
+
