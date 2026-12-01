@@ -376,6 +376,14 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			if treaty == null and Diplomacy.deal_empty(give) and Diplomacy.deal_empty(want):
 				return _fail(ev, p, "Təklif boşdur")
 			var rel := Diplomacy.relation(s, p.id, to.id)
+			var demand: bool = o.get("demand", false)
+			if demand:
+				if treaty != null or not Diplomacy.deal_empty(give) or Diplomacy.deal_empty(want):
+					return _fail(ev, p, "Tələbdə yalnız istədiyini yaz")
+				if rel == "alliance":
+					return _fail(ev, p, "Müttəfiqdən tələb etmək olmaz")
+				if Diplomacy.power(s, p.id) < Diplomacy.power(s, to.id) * Diplomacy.DEMAND_RATIO:
+					return _fail(ev, p, "Tələb etmək üçün ordun ondan ən azı 1,5 qat güclü olmalıdır")
 			if treaty == "peace" and rel != "war":
 				return _fail(ev, p, "Bu xalqla onsuz da sülh var")
 			if treaty == "alliance" and rel == "alliance":
@@ -393,9 +401,14 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Bu oyunçuya artıq təklif göndərmisən — cavab gözlə")
 			var offer_id := Rules.new_id(s, "o")
 			var d := Diplomacy.dip(s)
-			var offer := {"id": offer_id, "from": p.id, "to": to.id, "give": give, "want": want, "round": s.round}
+			# what is offered is set aside now, so the other side can always accept (returned if it fails)
+			for k in ["food", "wood", "stone", "gold"]:
+				p.resources[k] -= int(give.get(k, 0))
+			var offer := {"id": offer_id, "from": p.id, "to": to.id, "give": give, "want": want, "round": s.round, "paid": true}
 			if treaty != null:
 				offer.treaty = treaty
+			if demand:
+				offer.demand = true
 			d.offers.append(offer)
 			if d.get("lastOffer") == null:
 				d.lastOffer = {}
@@ -413,6 +426,21 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Bu təklif artıq yoxdur")
 			Diplomacy.remove_offer(s, offer.id)
 			_answer_offer(s, offer, o.accept, ev)
+		"gift":
+			var to = Rules.find_player(s, o.to)
+			if to == null or not to.alive or to.id == p.id:
+				return _fail(ev, p, "Bu oyunçuya hədiyyə göndərmək olmaz")
+			var team: bool = p.get("team") != null and p.get("team") == to.get("team")
+			if Diplomacy.relation(s, p.id, to.id) != "alliance" and not team:
+				return _fail(ev, p, "Hədiyyə yalnız müttəfiqə göndərilir")
+			var give := _clean_deal(o.get("give"))
+			if Diplomacy.deal_empty(give):
+				return _fail(ev, p, "Hədiyyə boşdur")
+			var why = Diplomacy.deal_blocker(s, p.id, give)
+			if why != null:
+				return _fail(ev, p, why.text, why.get("params"))
+			Diplomacy._hand(s, p, to, give)
+			ev.append({"kind": "gift", "playerId": p.id, "to": to.id, "text": Diplomacy.deal_text(s, give)})
 		"declareWar":
 			var t = Rules.find_player(s, o.target)
 			if t == null or not t.alive or t.id == p.id:
@@ -431,7 +459,11 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				s.diplomacy["warGrace"][Diplomacy.key(p.id, t.id)] = int(s.round) + 1
 				ev.append({"kind": "notice", "playerId": t.id, "text": "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.", "params": {"who": p.name}})
 			var d := Diplomacy.dip(s)
-			d.offers = d.offers.filter(func(x): return not ((x.from == p.id and x.to == t.id) or (x.from == t.id and x.to == p.id)))
+			var between := func(x): return (x.from == p.id and x.to == t.id) or (x.from == t.id and x.to == p.id)
+			for x in d.offers:
+				if between.call(x):
+					Diplomacy.refund_offer(s, x)
+			d.offers = d.offers.filter(func(x): return not between.call(x))
 			ev.append({"kind": "war", "playerId": p.id, "target": t.id})
 		"raid":
 			var u = s.units.get(o.unitId)
@@ -560,13 +592,21 @@ static func _clean_deal(d) -> Dictionary:
 static func _answer_offer(s: Dictionary, offer: Dictionary, accept: bool, ev: Array) -> void:
 	var text := "%s ⇄ %s" % [Diplomacy.deal_text(s, offer.give), Diplomacy.deal_text(s, offer.want)]
 	if not accept:
+		Diplomacy.refund_offer(s, offer)
 		var e := {"kind": "deal", "playerId": offer.to, "from": offer.from, "accepted": false, "text": text}
 		if offer.get("treaty") != null:
 			e.treaty = offer.treaty
+		if offer.get("demand", false):
+			e.demand = true
 		ev.append(e)
+		# a refused ultimatum is war
+		if offer.get("demand", false) and Diplomacy.relation(s, offer.from, offer.to) != "war":
+			Diplomacy.set_relation(s, offer.from, offer.to, "war")
+			ev.append({"kind": "war", "playerId": offer.from, "target": offer.to})
 		return
 	var why = Diplomacy.execute_offer(s, offer)
 	if why != null:
+		Diplomacy.refund_offer(s, offer)
 		var params: Dictionary = why.get("params", {}).duplicate()
 		params.why = "@t:" + why.text
 		ev.append({"kind": "fail", "playerId": offer.to, "text": "Razılaşma baş tutmadı: {why}", "params": params})

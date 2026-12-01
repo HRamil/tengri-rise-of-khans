@@ -1578,7 +1578,7 @@
     "strengths": [
       "Güclü atlılar (hücum 3, can 11)",
       "Şəhər alanda +4 qızıl (Dehli xəzinəsi)",
-      "Səyyar top (hərəkət 2)"
+      "Zənburək: dəvə üstündə səyyar top (hərəkət 2)"
     ],
     "weakness": "Zəif donanma",
     "conquestLoot": 4,
@@ -1611,7 +1611,15 @@
         "hero": "Nadir şah",
         "text": "Hindistan yürüşü, Dehli xəzinəsi"
       }
-    ]
+    ],
+    "unitNames": {
+      "catapult": {
+        "az": "Zənburək (dəvə topu)",
+        "en": "Zamburak (camel gun)",
+        "ru": "Замбурак (верблюжья пушка)",
+        "tr": "Zenbûrek (deve topu)"
+      }
+    }
   },
   "ghaznavid": {
     "id": "ghaznavid",

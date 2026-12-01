@@ -74,14 +74,15 @@ static func deal_text(s: Dictionary, d: Dictionary) -> String:
 
 
 ## Why this player can't hand over this deal right now: {text, params} or null
-static func deal_blocker(s: Dictionary, pid: String, d: Dictionary):
+static func deal_blocker(s: Dictionary, pid: String, d: Dictionary, resources_paid := false):
 	var p = Rules.find_player(s, pid)
 	if p == null or not p.alive:
 		return {"text": "Oyunçu artıq yoxdur"}
-	for k in RES:
-		var n: int = d.get(k, 0)
-		if n < 0 or n > p.resources[k]:
-			return {"text": "{player}: {res} çatmır", "params": {"player": "@player:" + pid, "res": RES_ICON[k]}}
+	if not resources_paid:
+		for k in RES:
+			var n: int = d.get(k, 0)
+			if n < 0 or n > p.resources[k]:
+				return {"text": "{player}: {res} çatmır", "params": {"player": "@player:" + pid, "res": RES_ICON[k]}}
 	for id in d.get("cities", []):
 		var c = s.cities.get(id)
 		if c == null or c.get("owner") != pid:
@@ -91,10 +92,11 @@ static func deal_blocker(s: Dictionary, pid: String, d: Dictionary):
 	return null
 
 
-static func _hand(s: Dictionary, from: Dictionary, to: Dictionary, d: Dictionary) -> void:
+static func _hand(s: Dictionary, from: Dictionary, to: Dictionary, d: Dictionary, resources_paid := false) -> void:
 	for k in RES:
 		var n: int = d.get(k, 0)
-		from.resources[k] -= n
+		if not resources_paid:
+			from.resources[k] -= n
 		to.resources[k] += n
 	for id in d.get("cities", []):
 		Rules.set_city_owner(s, s.cities[id], to.id)
@@ -105,12 +107,13 @@ static func execute_offer(s: Dictionary, o: Dictionary):
 	var to = Rules.find_player(s, o.to)
 	if from == null or not from.alive or to == null or not to.alive:
 		return {"text": "Oyunçu artıq yoxdur"}
-	var why = deal_blocker(s, o.from, o.give)
+	var paid: bool = o.get("paid", false)
+	var why = deal_blocker(s, o.from, o.give, paid)
 	if why == null:
 		why = deal_blocker(s, o.to, o.want)
 	if why != null:
 		return why
-	_hand(s, from, to, o.give)
+	_hand(s, from, to, o.give, paid)
 	_hand(s, to, from, o.want)
 	var treaty = o.get("treaty")
 	if treaty == "peace":
@@ -135,6 +138,22 @@ static func has_offer_room(s: Dictionary, from: String, to: String) -> bool:
 	return true
 
 
+## Give the sender back what was set aside for an offer that will not happen
+static func refund_offer(s: Dictionary, o: Dictionary) -> void:
+	if not o.get("paid", false):
+		return
+	var from = Rules.find_player(s, o.from)
+	if from == null or not from.alive:
+		return
+	for k in RES:
+		from.resources[k] += int(o.give.get(k, 0))
+	o.paid = false
+
+
+## Tələb: the sender's army must be at least this many times stronger
+const DEMAND_RATIO := 1.5
+
+
 static func remove_offer(s: Dictionary, id: String) -> void:
 	var d := dip(s)
 	d.offers = d.offers.filter(func(o): return o.id != id)
@@ -149,7 +168,11 @@ static func expire_offers(s: Dictionary) -> void:
 		if p.alive:
 			alive[p.id] = true
 	var limit := Data.num("offerRounds")
-	d.offers = d.offers.filter(func(o): return alive.has(o.from) and alive.has(o.to) and s.round - o.round < limit)
+	var keep := func(o): return alive.has(o.from) and alive.has(o.to) and s.round - o.round < limit
+	for o in d.offers:
+		if not keep.call(o):
+			refund_offer(s, o)
+	d.offers = d.offers.filter(keep)
 
 
 static func power(s: Dictionary, pid: String) -> int:
@@ -197,6 +220,14 @@ static func ai_accepts(s: Dictionary, o: Dictionary) -> bool:
 	var rel := relation(s, me.id, o.from)
 	var diff: String = s.get("difficulty", "normal")
 	var treaty = o.get("treaty")
+	if o.get("demand", false):
+		# yield to a much stronger army, but towns only to an overwhelming one
+		var ratio: float = float(theirs) / float(maxi(1, mine))
+		if ratio < DEMAND_RATIO:
+			return false
+		if o.want.get("cities", []).size() > 0 and ratio < 2.5:
+			return false
+		return give_v <= (60 if ratio >= 2.5 else 30)
 	if treaty == "peace" and rel == "war":
 		var strong := 2.0 if diff == "easy" else (1.1 if diff == "khagan" else (1.25 if diff == "hard" else 1.4))
 		var extra := 6 if diff == "khagan" else (3 if diff == "hard" else 0)
@@ -282,4 +313,7 @@ static func ai_diplomacy(s: Dictionary, pid: String, rnd: Callable) -> Array:
 					break
 			if rich != null and poor != null and rnd.call() < 0.3:
 				out.append({"kind": "offer", "to": other.id, "give": {rich: 6}, "want": {poor: 4}})
+			elif rel == "peace" and mine >= theirs * 2.5 and other.resources.gold >= 8 and rnd.call() < 0.08:
+				# a far stronger ruler asks a weak neighbour for tribute
+				out.append({"kind": "offer", "to": other.id, "give": {}, "want": {"gold": mini(10, other.resources.gold)}, "demand": true})
 	return out

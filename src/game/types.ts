@@ -184,6 +184,10 @@ export interface Offer {
   /** A treaty that comes with the deal */
   treaty?: 'peace' | 'alliance';
   round: number;
+  /** the resources in `give` were taken from the sender when the offer went out (returned if it fails) */
+  paid?: boolean;
+  /** Tələb (ultimatum): the sender wants `want` for nothing; a refusal means war */
+  demand?: boolean;
 }
 
 export interface Diplomacy {
@@ -276,7 +280,9 @@ export type Order =
   /** A soldier steps off a ship onto a land tile next to it */
   | { kind: 'disembark'; shipId: string; unitId: string; x: number; y: number }
   /** Diplomacy: send an offer (trade and/or treaty) */
-  | { kind: 'offer'; to: string; give: Deal; want: Deal; treaty?: 'peace' | 'alliance' }
+  | { kind: 'offer'; to: string; give: Deal; want: Deal; treaty?: 'peace' | 'alliance'; demand?: boolean }
+  /** Hədiyyə: hand resources or a town to an ally at once, nothing back */
+  | { kind: 'gift'; to: string; give: Deal }
   /** Answer an offer someone sent you */
   | { kind: 'respond'; offerId: string; accept: boolean }
   /** End peace or an alliance */
@@ -322,7 +328,8 @@ export type GameEvent =
   | { kind: 'embark'; playerId: string; unitId: string; shipId: string }
   | { kind: 'disembark'; playerId: string; unitId: string; shipId: string; x: number; y: number }
   | { kind: 'offer'; playerId: string; to: string; offerId: string }
-  | { kind: 'deal'; playerId: string; from: string; accepted: boolean; treaty?: 'peace' | 'alliance'; text: string }
+  | { kind: 'deal'; playerId: string; from: string; accepted: boolean; treaty?: 'peace' | 'alliance'; text: string; demand?: boolean }
+  | { kind: 'gift'; playerId: string; to: string; text: string }
   | { kind: 'war'; playerId: string; target: string }
   | {
       kind: 'raid';

@@ -145,14 +145,21 @@ static func diplomacy(g) -> Control:
 			box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 14, UiKit.GOLD))
 			var v := VBoxContainer.new()
 			box.add_child(v)
-			var what: String = {"peace": I18n.t("Sülh"), "alliance": I18n.t("İttifaq")}.get(o.get("treaty"), I18n.t("Ticarət"))
-			v.add_child(UiKit.label("%s: %s" % [I18n.player_name(from), what], 22, UiKit.TEXT, true))
+			var is_demand: bool = o.get("demand", false)
+			var what: String = I18n.t("Tələb (ultimatum)") if is_demand else {"peace": I18n.t("Sülh"), "alliance": I18n.t("İttifaq")}.get(o.get("treaty"), I18n.t("Ticarət"))
+			v.add_child(UiKit.label("%s: %s" % [I18n.player_name(from), what], 22, UiKit.DANGER if is_demand else UiKit.TEXT, true))
 			v.add_child(UiKit.label("%s ⇄ %s" % [Diplomacy.deal_text(s, o.give), Diplomacy.deal_text(s, o.want)], 20, UiKit.TURQ))
+			if is_demand:
+				v.add_child(UiKit.label(I18n.t("Rədd etsən, müharibə başlayır."), 17, UiKit.GOLD))
+			# what they ask of me: can I hand it over now?
+			var why = Diplomacy.deal_blocker(s, g.ME, o.want)
+			if why != null:
+				v.add_child(UiKit.label("🔒 " + I18n.t(why.text, why.get("params", {})), 17, UiKit.DIM))
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			v.add_child(row)
-			row.add_child(UiKit.button(I18n.t("Qəbul et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": true}), "main"))
-			row.add_child(UiKit.button(I18n.t("Rədd et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": false})))
+			row.add_child(UiKit.button(I18n.t("Qəbul et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": true}); g.open_screen("diplomacy"), "main", why == null))
+			row.add_child(UiKit.button(I18n.t("Rədd et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": false}); g.open_screen("diplomacy")))
 			body.add_child(box)
 	var met: Array = me.get("met", [])
 	if met.is_empty():
@@ -184,17 +191,111 @@ static func diplomacy(g) -> Control:
 				if rel == "peace":
 					row.add_child(UiKit.button("🤝 " + I18n.t("İttifaq təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "alliance"}), "second", can_ally and room and not s.get("teamMode", false)))
 				if rel == "alliance":
-					var can_at: bool = me.techs.has("allianceTrade")
-					if can_at:
-						row.add_child(UiKit.button("🪙5 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 5}, "want": {}}), "main", room and me.resources.gold >= 5))
-						row.add_child(UiKit.button("🪙15 " + I18n.t("göndər"), func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 15}, "want": {}}), "second", room and me.resources.gold >= 15))
-						for my_c in Rules.cities_of(s, g.ME):
-							if not my_c.get("capital", false):
-								var cid_str: String = my_c.id
-								row.add_child(UiKit.button("🏰 " + my_c.name + " " + I18n.t("ver"), func(): g.order({"kind": "offer", "to": p.id, "give": {"cities": [cid_str]}, "want": {}}), "second", room))
-								break
-					else:
-						v.add_child(UiKit.label(I18n.t("Qızıl/şəhər göndərmək üçün Araşdırma → «İttifaq Ticarəti» aç"), 15, UiKit.GOLD))
+					row.add_child(UiKit.button("🎁 " + I18n.t("Hədiyyə göndər"), func(): composer(g, p, "gift"), "main"))
 				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger"))
+			# trade / ultimatum: pick resources and towns on both sides
+			row.add_child(UiKit.button("📜 " + I18n.t("Təklif hazırla"), func(): composer(g, p, "trade"), "second", can_talk and room))
+			if rel != "alliance":
+				var strong: bool = Diplomacy.power(s, g.ME) >= Diplomacy.power(s, p.id) * Diplomacy.DEMAND_RATIO
+				row.add_child(UiKit.button("✊ " + I18n.t("Tələb et"), func(): composer(g, p, "demand"), "danger", can_talk and room and strong))
+				if not strong:
+					v.add_child(UiKit.label(I18n.t("Tələb etmək üçün ordun ondan ən azı 1,5 qat güclü olmalıdır"), 15, UiKit.DIM))
 		body.add_child(box)
 	return parts[0]
+
+
+## Offer builder: "trade" (give ⇄ want), "demand" (want only — a refusal is war), "gift" (to an ally, at once)
+static func composer(g, p: Dictionary, mode: String) -> void:
+	var s: Dictionary = g.plan
+	var me := Rules.player(s, g.ME)
+	var st := {"give": {}, "want": {}, "giveCities": [], "wantCities": []}
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.6)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.GOLD))
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(620, 0)
+	overlay.add_child(panel)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(600, 640)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(sc)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	sc.add_child(body)
+	var title: String = {"trade": I18n.t("Təklif"), "demand": I18n.t("Tələb (ultimatum)"), "gift": I18n.t("Hədiyyə")}[mode]
+	var rebuild: Callable
+	rebuild = func():
+		UiKit.clear(body)
+		body.add_child(UiKit.title("%s → %s" % [title, I18n.player_name(p)], 26))
+		if mode == "demand":
+			body.add_child(UiKit.label(I18n.t("Rədd etsə, müharibə başlayır."), 16, UiKit.GOLD))
+		if mode == "gift":
+			body.add_child(UiKit.label(I18n.t("Hədiyyə dərhal çatır, əvəzində heç nə istənmir."), 16, UiKit.DIM))
+		for side in ["give", "want"]:
+			if (side == "give" and mode == "demand") or (side == "want" and mode == "gift"):
+				continue
+			var owner_res: Dictionary = me.resources if side == "give" else p.resources
+			body.add_child(UiKit.label(I18n.t("Verirəm") if side == "give" else I18n.t("İstəyirəm"), 20, UiKit.TURQ, true))
+			for k in Diplomacy.RES:
+				var h := HBoxContainer.new()
+				h.add_theme_constant_override("separation", 6)
+				body.add_child(h)
+				var n: int = int(st[side].get(k, 0))
+				var cap: int = int(owner_res[k])
+				var lbl := UiKit.label("%s %d / %d" % [Diplomacy.RES_ICON[k], n, cap], 20)
+				lbl.custom_minimum_size.x = 200
+				h.add_child(lbl)
+				for step in [-5, -1, 1, 5]:
+					var kk: String = k
+					var sd: String = side
+					var stp: int = step
+					var ok: bool = (n + step >= 0) and (n + step <= cap)
+					h.add_child(UiKit.button(("%+d" % step), func():
+						st[sd][kk] = clampi(int(st[sd].get(kk, 0)) + stp, 0, cap)
+						rebuild.call(), "second", ok))
+			# towns (never a capital)
+			var towns := []
+			for c in Rules.cities_of(s, g.ME if side == "give" else p.id):
+				if not c.get("isCapital", false):
+					towns.append(c)
+			if not towns.is_empty():
+				var flow := HFlowContainer.new()
+				flow.add_theme_constant_override("h_separation", 6)
+				body.add_child(flow)
+				var key: String = "giveCities" if side == "give" else "wantCities"
+				for c in towns:
+					var cid: String = c.id
+					var on: bool = st[key].has(cid)
+					flow.add_child(UiKit.button(("✔ " if on else "") + "🏠 " + String(c.name), func():
+						if st[key].has(cid):
+							st[key].erase(cid)
+						else:
+							st[key].append(cid)
+						rebuild.call(), "main" if on else "second"))
+		var btns := HBoxContainer.new()
+		btns.add_theme_constant_override("separation", 10)
+		body.add_child(btns)
+		btns.add_child(UiKit.button(I18n.t("Bağla"), func(): overlay.queue_free(), "second"))
+		btns.add_child(UiKit.button(I18n.t("Göndər"), func():
+			var give: Dictionary = st.give.duplicate()
+			var want: Dictionary = st.want.duplicate()
+			if not st.giveCities.is_empty():
+				give.cities = st.giveCities.duplicate()
+			if not st.wantCities.is_empty():
+				want.cities = st.wantCities.duplicate()
+			var o := {}
+			if mode == "gift":
+				o = {"kind": "gift", "to": p.id, "give": give}
+			elif mode == "demand":
+				o = {"kind": "offer", "to": p.id, "give": {}, "want": want, "demand": true}
+			else:
+				o = {"kind": "offer", "to": p.id, "give": give, "want": want}
+			if g.order(o):
+				overlay.queue_free()
+				g.open_screen("diplomacy"), "main"))
+	rebuild.call()
+	g._ui.add_child(overlay)

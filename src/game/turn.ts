@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
-import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation } from './diplomacy';
+import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -432,6 +432,11 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const want = cleanDeal(o.want);
       if (!o.treaty && dealEmpty(give) && dealEmpty(want)) return fail(ev, p, 'Təklif boşdur');
       const rel = relation(s, p.id, to.id);
+      if (o.demand) {
+        if (o.treaty || !dealEmpty(give) || dealEmpty(want)) return fail(ev, p, 'Tələbdə yalnız istədiyini yaz');
+        if (rel === 'alliance') return fail(ev, p, 'Müttəfiqdən tələb etmək olmaz');
+        if (power(s, p.id) < power(s, to.id) * DEMAND_RATIO) return fail(ev, p, 'Tələb etmək üçün ordun ondan ən azı 1,5 qat güclü olmalıdır');
+      }
       if (o.treaty === 'peace' && rel !== 'war') return fail(ev, p, 'Bu xalqla onsuz da sülh var');
       if (o.treaty === 'alliance' && rel === 'alliance') return fail(ev, p, 'Onsuz da müttəfiqsiniz');
       if (o.treaty === 'alliance' && rel === 'war') return fail(ev, p, 'İttifaqdan əvvəl sülh bağlamaq lazımdır');
@@ -440,7 +445,9 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
       if (!hasOfferRoom(s, p.id, to.id)) return fail(ev, p, 'Bu oyunçuya artıq təklif göndərmisən — cavab gözlə');
       const offerId = newId(s, 'o');
-      dip(s).offers.push({ id: offerId, from: p.id, to: to.id, give, want, treaty: o.treaty, round: s.round });
+      // what is offered is set aside now, so the other side can always accept (returned if it fails)
+      for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] -= give[k] ?? 0;
+      dip(s).offers.push({ id: offerId, from: p.id, to: to.id, give, want, treaty: o.treaty, round: s.round, paid: true, ...(o.demand ? { demand: true } : {}) });
       (dip(s).lastOffer ??= {})[`${p.id}>${to.id}`] = s.round;
       ev.push({ kind: 'offer', playerId: p.id, to: to.id, offerId });
       return;
@@ -450,6 +457,19 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!offer) return fail(ev, p, 'Bu təklif artıq yoxdur');
       removeOffer(s, offer.id);
       answerOffer(s, offer, o.accept, ev);
+      return;
+    }
+    case 'gift': {
+      const to = s.players.find((pp) => pp.id === o.to);
+      if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya hədiyyə göndərmək olmaz');
+      const team = p.team !== undefined && p.team === to.team;
+      if (relation(s, p.id, to.id) !== 'alliance' && !team) return fail(ev, p, 'Hədiyyə yalnız müttəfiqə göndərilir');
+      const give = cleanDeal(o.give);
+      if (dealEmpty(give)) return fail(ev, p, 'Hədiyyə boşdur');
+      const why = dealBlocker(s, p.id, give);
+      if (why) return fail(ev, p, why.text, why.params);
+      hand(s, p, to, give, (id, owner) => setCityOwner(s, s.cities[id], owner));
+      ev.push({ kind: 'gift', playerId: p.id, to: to.id, text: dealText(s, give) });
       return;
     }
     case 'declareWar': {
@@ -467,7 +487,9 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
         ev.push({ kind: 'notice', playerId: t.id, text: '{who} sülhü pozdu! 1 tur sonra hücum edə bilər.', params: { who: p.name } } as any);
       }
       const d = dip(s);
-      d.offers = d.offers.filter((x) => !((x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id)));
+      const between = (x: import('./types').Offer) => (x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id);
+      for (const x of d.offers) if (between(x)) refundOffer(s, x);
+      d.offers = d.offers.filter((x) => !between(x));
       ev.push({ kind: 'war', playerId: p.id, target: t.id });
       return;
     }
@@ -582,11 +604,18 @@ function cleanDeal(d: import('./types').Deal | undefined): import('./types').Dea
 function answerOffer(s: GameState, offer: import('./types').Offer, accept: boolean, ev: GameEvent[]) {
   const text = `${dealText(s, offer.give)} ⇄ ${dealText(s, offer.want)}`;
   if (!accept) {
-    ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: false, treaty: offer.treaty, text });
+    refundOffer(s, offer);
+    ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: false, treaty: offer.treaty, text, ...(offer.demand ? { demand: true } : {}) });
+    // a refused ultimatum is war
+    if (offer.demand && relation(s, offer.from, offer.to) !== 'war') {
+      setRelation(s, offer.from, offer.to, 'war');
+      ev.push({ kind: 'war', playerId: offer.from, target: offer.to });
+    }
     return;
   }
   const why = executeOffer(s, offer, (id, owner) => setCityOwner(s, s.cities[id], owner));
   if (why) {
+    refundOffer(s, offer);
     ev.push({ kind: 'fail', playerId: offer.to, text: 'Razılaşma baş tutmadı: {why}', params: { ...why.params, why: `@t:${why.text}` } });
     return;
   }

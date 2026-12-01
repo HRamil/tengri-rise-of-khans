@@ -721,7 +721,7 @@ func _event_seen(fs: Dictionary, e: Dictionary, vis: Dictionary) -> bool:
 		return vis.has(int(c.y) * w + int(c.x))
 	if e.kind == "attack":
 		return e.targetOwner == ME
-	return e.kind in ["kingDied", "eliminated", "deal", "war", "offer"]
+	return e.kind in ["kingDied", "eliminated", "deal", "war", "offer", "gift"]
 
 
 func skip_replay() -> void:
@@ -805,7 +805,11 @@ func _event_line(ev: Array, s := {}) -> String:
 			"offer":
 				return I18n.t("{p}: təklif göndərildi", {"p": who})
 			"deal":
+				if e.get("demand", false):
+					return I18n.t("Tələb qəbul edildi: {t}", {"t": e.text}) if e.accepted else I18n.t("Tələb rədd edildi — müharibə!")
 				return I18n.t("Razılaşma: {t}", {"t": e.text}) if e.accepted else I18n.t("Təklif rədd edildi")
+			"gift":
+				return I18n.t("🎁 {p}: hədiyyə — {t}", {"p": who, "t": e.text})
 			"commander":
 				return I18n.t("Yeni sərkərdə: {n}", {"n": I18n.unit_name("commander", pl.civId if pl != null else "")})
 	return ""

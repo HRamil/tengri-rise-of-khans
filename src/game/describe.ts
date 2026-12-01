@@ -77,11 +77,13 @@ export function describeEvent(e: GameEvent, before: GameState, after: GameState)
     case 'offer':
       return `📨 ${t('{a} → {b}: təklif göndərildi', { a: p, b: pname(e.to) })}`;
     case 'deal': {
-      const what = e.treaty === 'peace' ? t('sülh təklifini') : e.treaty === 'alliance' ? t('ittifaq təklifini') : t('ticarət təklifini');
+      const what = e.demand ? t('tələbini') : e.treaty === 'peace' ? t('sülh təklifini') : e.treaty === 'alliance' ? t('ittifaq təklifini') : t('ticarət təklifini');
       return e.accepted
         ? `🤝 ${t('{a} {b} tərəfindən gələn {what} qəbul etdi', { a: p, b: pname(e.from), what })} (${e.text})`
         : `✋ ${t('{a} {b} tərəfindən gələn {what} rədd etdi', { a: p, b: pname(e.from), what })}`;
     }
+    case 'gift':
+      return `🎁 ${t('{a} {b} xalqına hədiyyə göndərdi', { a: p, b: pname(e.to) })} (${e.text})`;
     case 'war':
       return `⚔️ ${t('{a} → {b}: müharibə elan olundu', { a: p, b: pname(e.target) })}`;
     case 'raid': {

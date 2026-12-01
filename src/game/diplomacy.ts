@@ -60,10 +60,11 @@ export function dealText(s: GameState, d: Deal): string {
 export type Why = { text: string; params?: Record<string, string> };
 
 /** Why this player can't hand over this deal right now (undefined = can). Texts are templates. */
-export function dealBlocker(s: GameState, pid: string, d: Deal): Why | undefined {
+export function dealBlocker(s: GameState, pid: string, d: Deal, resourcesPaid = false): Why | undefined {
   const p = s.players.find((pp) => pp.id === pid);
   if (!p || !p.alive) return { text: 'Oyunçu artıq yoxdur' };
-  for (const k of RES) if ((d[k] ?? 0) < 0 || (d[k] ?? 0) > p.resources[k]) return { text: '{player}: {res} çatmır', params: { player: `@player:${pid}`, res: RES_ICON[k] } };
+  if (!resourcesPaid)
+    for (const k of RES) if ((d[k] ?? 0) < 0 || (d[k] ?? 0) > p.resources[k]) return { text: '{player}: {res} çatmır', params: { player: `@player:${pid}`, res: RES_ICON[k] } };
   for (const id of d.cities ?? []) {
     const c = s.cities[id];
     if (!c || c.owner !== pid) return { text: '{city} artıq bu oyunçunun deyil', params: { city: c?.name ?? '?' } };
@@ -72,10 +73,10 @@ export function dealBlocker(s: GameState, pid: string, d: Deal): Why | undefined
   return undefined;
 }
 
-function hand(s: GameState, from: Player, to: Player, d: Deal, setOwner: (cityId: string, owner: string) => void) {
+export function hand(s: GameState, from: Player, to: Player, d: Deal, setOwner: (cityId: string, owner: string) => void, resourcesPaid = false) {
   for (const k of RES) {
     const n = d[k] ?? 0;
-    from.resources[k] -= n;
+    if (!resourcesPaid) from.resources[k] -= n;
     to.resources[k] += n;
   }
   for (const id of d.cities ?? []) setOwner(id, to.id);
@@ -86,9 +87,9 @@ export function executeOffer(s: GameState, o: Offer, setOwner: (cityId: string, 
   const from = s.players.find((p) => p.id === o.from);
   const to = s.players.find((p) => p.id === o.to);
   if (!from?.alive || !to?.alive) return { text: 'Oyunçu artıq yoxdur' };
-  const why = dealBlocker(s, o.from, o.give) ?? dealBlocker(s, o.to, o.want);
+  const why = dealBlocker(s, o.from, o.give, !!o.paid) ?? dealBlocker(s, o.to, o.want);
   if (why) return why;
-  hand(s, from, to, o.give, setOwner);
+  hand(s, from, to, o.give, setOwner, !!o.paid);
   hand(s, to, from, o.want, setOwner);
   // Qızıl Orda: tribute (gold handed over in a peace) +50%
   if (o.treaty === 'peace') {
@@ -105,6 +106,18 @@ export function hasOfferRoom(s: GameState, from: string, to: string): boolean {
   return !(s.diplomacy?.offers ?? []).some((o) => o.from === from && o.to === to);
 }
 
+/** Give the sender back what was set aside for an offer that will not happen */
+export function refundOffer(s: GameState, o: Offer) {
+  if (!o.paid) return;
+  const from = s.players.find((p) => p.id === o.from);
+  if (!from?.alive) return;
+  for (const k of RES) from.resources[k] += o.give[k] ?? 0;
+  o.paid = false;
+}
+
+/** Tələb: the sender's army must be at least this many times stronger */
+export const DEMAND_RATIO = 1.5;
+
 export function removeOffer(s: GameState, id: string) {
   const d = dip(s);
   d.offers = d.offers.filter((o) => o.id !== id);
@@ -114,7 +127,9 @@ export function removeOffer(s: GameState, id: string) {
 export function expireOffers(s: GameState) {
   if (!s.diplomacy) return;
   const alive = new Set(s.players.filter((p) => p.alive).map((p) => p.id));
-  s.diplomacy.offers = s.diplomacy.offers.filter((o) => alive.has(o.from) && alive.has(o.to) && s.round - o.round < OFFER_ROUNDS);
+  const keep = (o: Offer) => alive.has(o.from) && alive.has(o.to) && s.round - o.round < OFFER_ROUNDS;
+  for (const o of s.diplomacy.offers) if (!keep(o)) refundOffer(s, o);
+  s.diplomacy.offers = s.diplomacy.offers.filter(keep);
 }
 
 // ---------- the computer's judgement ----------
@@ -157,6 +172,13 @@ export function aiAccepts(s: GameState, o: Offer): boolean {
   const theirs = power(s, o.from);
   const rel = relation(s, me.id, o.from);
   const diff = s.difficulty ?? 'normal';
+  if (o.demand) {
+    // yield to a much stronger army, but towns only to an overwhelming one
+    const ratio = theirs / Math.max(1, mine);
+    if (ratio < DEMAND_RATIO) return false;
+    if ((o.want.cities?.length ?? 0) > 0 && ratio < 2.5) return false;
+    return give <= (ratio >= 2.5 ? 60 : 30);
+  }
   if (o.treaty === 'peace' && rel === 'war') {
     // a weaker or equal side is happy to stop; a much stronger one wants a payment
     // (easy rivals make peace gladly, a Khagan-level rival only for a real price)
@@ -235,6 +257,9 @@ export function aiDiplomacy(s: GameState, pid: string, rnd: () => number): impor
       const poor = (['food', 'wood', 'stone', 'gold'] as const).find((k) => me.resources[k] <= 2 && k !== rich);
       if (rich && poor && rnd() < 0.3) {
         out.push({ kind: 'offer', to: other.id, give: { [rich]: 6 }, want: { [poor]: 4 } });
+      } else if (rel === 'peace' && mine >= theirs * 2.5 && other.resources.gold >= 8 && rnd() < 0.08) {
+        // a far stronger ruler asks a weak neighbour for tribute
+        out.push({ kind: 'offer', to: other.id, give: {}, want: { gold: Math.min(10, other.resources.gold) }, demand: true });
       }
     }
   }

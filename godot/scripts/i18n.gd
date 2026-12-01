@@ -57,6 +57,11 @@ static func unit_name(type: String, civ := "") -> String:
 	if type == "commander" and civ != "" and Data.commanders.has(civ):
 		var c: Dictionary = Data.commanders[civ]
 		return c.get(lang, c.az)
+	# a state's own name for a common unit (Əfşar topu = Zənburək)
+	if civ != "" and Data.civs.has(civ):
+		var un = Data.civs[civ].get("unitNames", {}).get(type)
+		if un != null:
+			return String(un.get(lang, un.az))
 	if type == "ship" and civ != "":
 		var row = _data("civs", civ)
 		return row[4] if row != null else String(Data.civs[civ].shipName)

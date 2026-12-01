@@ -1035,5 +1035,39 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(unitStats(r, { type: 'lancer', owner: r.players[1].id }).attack === 3, 'Roma: the -1 for riders does not hit the lancer');
 }
 
+
+// --- diplomacy: offered resources are set aside; ultimatum (Tələb); gift to an ally ---
+{
+  const g = newGame({ seed: 51, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [a, b] = g.players;
+  a.met = [b.id]; b.met = [a.id];
+  a.techs.push('tore', 'embassy');
+  a.resources.gold = 20; b.resources.gold = 0;
+  let ev: GameEvent[] = [];
+  applyOrder(g, a, { kind: 'offer', to: b.id, give: { gold: 10 }, want: {} }, ev);
+  check(a.resources.gold === 10, 'offer: the 10 gold offered are set aside at once');
+  const off = g.diplomacy!.offers[0];
+  a.resources.gold = 0; // spent everything else meanwhile
+  ev = [];
+  applyOrder(g, b, { kind: 'respond', offerId: off.id, accept: true }, ev);
+  check(b.resources.gold === 10 && !ev.some((e) => e.kind === 'fail'), 'offer: accepting works even after the sender spent the rest');
+  a.resources.gold = 10;
+  applyOrder(g, a, { kind: 'offer', to: b.id, give: { gold: 6 }, want: {} }, (ev = []));
+  applyOrder(g, b, { kind: 'respond', offerId: g.diplomacy!.offers[0].id, accept: false }, (ev = []));
+  check(a.resources.gold === 10, 'offer: a refused offer gives the set-aside gold back');
+  // ultimatum: needs a 1.5× stronger army; a refusal is war
+  for (const id of Object.keys(g.units)) if (g.units[id].owner === b.id && g.units[id].type !== 'king') delete g.units[id];
+  b.resources.gold = 9;
+  for (let i = 0; i < 6; i++) g.units[`xa${i}`] = { id: `xa${i}`, type: 'warrior', owner: a.id, x: 0, y: i, hp: 10, moved: false, attacked: false } as any;
+  applyOrder(g, a, { kind: 'offer', to: b.id, give: {}, want: { gold: 5 }, demand: true }, (ev = []));
+  const dem = g.diplomacy!.offers.find((o) => o.demand);
+  check(!!dem, 'Tələb: a much stronger ruler can make a demand');
+  if (dem) applyOrder(g, b, { kind: 'respond', offerId: dem.id, accept: false }, (ev = []));
+  check(relation(g, a.id, b.id) === 'war', 'Tələb: refusing the ultimatum means war');
+  // gift: only to an ally, arrives at once
+  applyOrder(g, a, { kind: 'gift', to: b.id, give: { gold: 2 } }, (ev = []));
+  check(ev.some((e) => e.kind === 'fail'), 'Hədiyyə: not to an enemy');
+}
+
 console.log(failed ? `${failed} FAILED` : 'all rules ok');
 process.exit(failed ? 1 : 0);
