@@ -262,5 +262,16 @@
       "stone": 3,
       "gold": 2
     }
-  ]
+  ],
+  "barracksTechs": [
+    "horsemanship",
+    "archery",
+    "smithing"
+  ],
+  "barracksTechNeed": [
+    1,
+    2,
+    3
+  ],
+  "barracksLevel3Tech": "siege"
 }

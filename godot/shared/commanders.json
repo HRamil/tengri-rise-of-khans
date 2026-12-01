@@ -304,5 +304,17 @@
   "en": "Tlacateccatl",
   "ru": "Тлакатеккатль",
   "tr": "Tlakatekatl"
+ },
+ "sparta": {
+  "az": "Polemarx",
+  "en": "Polemarch",
+  "ru": "Полемарх",
+  "tr": "Polemarkos"
+ },
+ "vikings": {
+  "az": "Yarl",
+  "en": "Jarl",
+  "ru": "Ярл",
+  "tr": "Jarl"
  }
 }

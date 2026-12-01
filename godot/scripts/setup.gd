@@ -432,6 +432,14 @@ func _show_civ_details(id: String) -> void:
 	var unit_overrides: Dictionary = civ.get("units", {})
 	var base_units: Dictionary = Data.units.get("base", Data.units)
 	bv.add_child(UiKit.title(I18n.t("Ordu (normal ilə müqayisə)"), 22, UiKit.GOLD))
+	bv.add_child(UiKit.label(I18n.t("Rəqəmlər bu dövlətin öz araşdırmaları ilə birlikdə göstərilir"), 14, UiKit.DIM))
+	# a pretend player who knows all of this state's own techs: the card shows the real numbers
+	# (e.g. Monqol topu 4 + Mühasirə mühəndisləri 2 = 6), not only the base table
+	var own_ids := []
+	for x in tree:
+		if x.get("unique", false):
+			own_ids.append(x.id)
+	var card_s := {"players": [{"id": "_card", "civId": id, "techs": own_ids}]}
 	var ugrid := GridContainer.new()
 	ugrid.columns = 2 if wide else 1
 	ugrid.add_theme_constant_override("h_separation", 8)
@@ -469,7 +477,8 @@ func _show_civ_details(id: String) -> void:
 		for stat_pair in [["hp", "heart", "Can"], ["attack", "swords", "Hücum"], ["defense", "shield", "Müdafiə"], ["move", "move", "Hərəkət"], ["range", "bow", "Məsafə"]]:
 			var k: String = stat_pair[0]
 			var bv_val := int(base_st.get(k, 0))
-			var v_val := int(over.get(k, bv_val))
+			var full_st: Dictionary = Rules.unit_stats(card_s, {"type": ut, "owner": "_card"}) if Data.units.base.has(ut) else over
+			var v_val := int(full_st.get(k, over.get(k, bv_val)))
 			var scol := Color("7ddc7d") if v_val > bv_val else (Color("ff8a80") if v_val < bv_val else UiKit.DIM)
 			var cell := HBoxContainer.new()
 			cell.add_theme_constant_override("separation", 3)

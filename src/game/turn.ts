@@ -64,7 +64,7 @@ import type { City, GameEvent, GameState, Order, Player, ResourceKind, Tile, Uni
 
 const _CITY_PREFIXES = ['Yeni ', 'Şərqi ', 'Qərbi ', 'Yuxarı ', 'Aşağı ', 'Böyük ', 'Kiçik ', 'Qala '];
 function nextFallbackCityName(s: GameState, civCityNames: string[]): string {
-  const used = new Set(s.cities.map((cc) => cc.name));
+  const used = new Set(Object.values(s.cities).map((cc) => cc.name));
   for (const nm of civCityNames) {
     if (!used.has(nm)) return nm;
   }
@@ -74,7 +74,7 @@ function nextFallbackCityName(s: GameState, civCityNames: string[]): string {
       if (!used.has(cand)) return cand;
     }
   }
-  return (civCityNames[0] ?? 'Şəhər') + ' ' + String(s.cities.length + 1);
+  return (civCityNames[0] ?? 'Şəhər') + ' ' + String(Object.keys(s.cities).length + 1);
 }
 
 export { turnOrder } from './order';
@@ -283,11 +283,11 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
           ? fail(ev, p, '{city}: bu gəmi üçün liman {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(SHIP_PORT_LEVEL[o.unitType]) })
           : fail(ev, p, '{city}: boş liman yoxdur — dəniz kənarında liman tik', { city: c.name });
       const isMilitia = o.unitType === 'militia';
-      const bar = !naval && !isMilitia ? freeBarracks(s, c, unitBarracksLevel(o.unitType)) : undefined;
+      const bar = !naval && !isMilitia ? freeBarracks(s, c, unitBarracksLevel(o.unitType, p.civId)) : undefined;
       if (!naval && isMilitia && unitAt(s, c.x, c.y)) return fail(ev, p, '{city}: şəhər xanası doludur', { city: c.name });
       if (!naval && !isMilitia) {
         const bLvl = cityBarracksLevel(s, c.id);
-        const needB = unitBarracksLevel(o.unitType);
+        const needB = unitBarracksLevel(o.unitType, p.civId);
         if (bLvl === 0) return fail(ev, p, '{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik', { city: c.name });
         if (bLvl < needB) return fail(ev, p, '{city}: bu vahid üçün Qışla {n}-ci səviyyədə olmalıdır', { city: c.name, n: String(needB) });
         if (!bar) return fail(ev, p, '{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik', { city: c.name });

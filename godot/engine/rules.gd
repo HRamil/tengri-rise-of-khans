@@ -131,7 +131,9 @@ static func upgrade_blocker_info(p: Dictionary, t: Dictionary):
 	var lvl: int = b.get("level", 1)
 	if lvl >= max_level():
 		return {"text": "Bina ən yüksək səviyyədədir"}
-	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else (Data.buildings.barracksLevelTech[lvl - 1] if b.type == "barracks" else Data.buildings.levelTech[b.type][lvl - 1])
+	if b.type == "barracks":
+		return barracks_level_blocker(p, lvl + 1)
+	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else Data.buildings.levelTech[b.type][lvl - 1]
 	if not Data.has_tech(p.techs, p.civId, tech):
 		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + tech}}
 	return null
@@ -500,7 +502,7 @@ static func trainable_units(s: Dictionary, p: Dictionary, city: Dictionary) -> A
 			continue
 		if ut == "militia":
 			out.append(ut)
-		elif b_lvl > 0 and free_barracks(s, city, unit_barracks_level(ut)) != null:
+		elif b_lvl > 0 and free_barracks(s, city, unit_barracks_level(ut, p.civId)) != null:
 			out.append(ut)
 	return out
 
@@ -526,11 +528,37 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 	return null
 
 
-static func unit_barracks_level(ut: String) -> int:
+## Qışla: Atçılıq, Ox atma, Dəmirçilik — 1-ci səviyyə üçün biri, 2-ci üçün ikisi, 3-cü üçün üçü + Mühasirə
+static func barracks_tech_count(p: Dictionary) -> int:
+	Data.ensure()
+	var n := 0
+	for t in Data.buildings.barracksTechs:
+		if Data.has_tech(p.techs, p.civId, t):
+			n += 1
+	return n
+
+
+## Why a barracks of this level can't be built / reached yet (null = allowed)
+static func barracks_level_blocker(p: Dictionary, level: int):
+	Data.ensure()
+	var needs: Array = Data.buildings.barracksTechNeed
+	var need: int = int(needs[level - 1]) if level - 1 < needs.size() else 1
+	if barracks_tech_count(p) < need:
+		return {"text": "Qışla {n}-ci səviyyə üçün Atçılıq, Ox atma və Dəmirçilik araşdırmalarından {k} dənəsi lazımdır", "params": {"n": str(level), "k": str(need)}}
+	var t3: String = Data.buildings.barracksLevel3Tech
+	if level >= 3 and not Data.has_tech(p.techs, p.civId, t3):
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + t3}}
+	return null
+
+
+static func unit_barracks_level(ut: String, civ_id := "") -> int:
 	# strict-lv2
 	if ut == "militia":
 		return 0
 	if ut == "warrior":
+		return 1
+	# the state's own starting unit (Babur's elephant, Monqol keşiki...) comes from a level-1 barracks
+	if civ_id != "" and _start_tech_unlocks_unit(civ_id, ut):
 		return 1
 	Data.ensure()
 	var m: Dictionary = Data.units.get("barracksUnitLevel", {})
@@ -650,7 +678,7 @@ static func buildable_here(s: Dictionary, p: Dictionary, t: Dictionary) -> Array
 				break
 	if t.terrain == "field" and res == null and unlocked.has("market") and t.get("ownerCity") and not city_has_market(s, t.ownerCity):
 		out.append("market")
-	if t.terrain == "field" and res == null and t.get("ownerCity"):
+	if t.terrain == "field" and res == null and t.get("ownerCity") and barracks_level_blocker(p, 1) == null:
 		out.append("barracks")
 	return out
 

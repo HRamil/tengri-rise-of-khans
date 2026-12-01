@@ -96,12 +96,16 @@ static func plan(state: Dictionary, pid: String) -> Array:
 	for id in Rules.available_techs(p):
 		if not fork_skip(p, id):
 			techs.append(Data.all_techs[id])
+	# the barracks techs (Atçılıq, Ox atma, Dəmirçilik, Mühasirə) count one tier cheaper
+	var barracks_ids := []
+	for bid in Data.buildings.barracksTechs + [Data.buildings.barracksLevel3Tech]:
+		barracks_ids.append(Data.civ_tech_id(p.civId, bid))
 	JS.stable_sort(techs, func(a, b):
 		if at_war and a.id == "embassy":
 			return -1
 		if at_war and b.id == "embassy":
 			return 1
-		return a.tier - b.tier)
+		return (int(a.tier) - (1 if barracks_ids.has(a.id) else 0)) - (int(b.tier) - (1 if barracks_ids.has(b.id) else 0)))
 	for t in techs:
 		if p.resources.gold - 2 >= Data.tech_cost(t, Rules.cities_of(s, pid).size(), p.civId, p.techs):
 			if not lazy.call():

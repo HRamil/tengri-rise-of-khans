@@ -296,6 +296,9 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 
 	if b_lvl == 0:
 		box.add_child(UiKit.label(I18n.t("Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik."), 15, UiKit.GOLD))
+		var bar_why = Rules.barracks_level_blocker(me, 1)
+		if bar_why != null:
+			box.add_child(UiKit.label(I18n.t(bar_why.text, bar_why.get("params", {})), 15, UiKit.GOLD))
 
 	var flow := _flow(box)
 	var vc: Dictionary = Data.units.villagerCost
@@ -304,7 +307,7 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	for ut in Rules.trainable_units(s, me, city):
 		var cost: Dictionary = Rules.unit_cost(me, ut)
 		var naval := Rules.is_naval(ut)
-		var has_spot: bool = free_tile if String(ut) == "militia" else (Rules.free_barracks(s, city, Rules.unit_barracks_level(String(ut))) != null)
+		var has_spot: bool = free_tile if String(ut) == "militia" else (Rules.free_barracks(s, city, Rules.unit_barracks_level(String(ut), String(me.civId))) != null)
 		var ok: bool = Rules.can_afford(me.resources, cost) and (Rules.can_train_ship(s, g.ME) if naval else (Rules.can_train_soldier(s, g.ME) and has_spot))
 		flow.add_child(_action_btn(_unit_icon_name(String(ut)), I18n.unit_name(ut, me.civId), cost, func(): g.order({"kind": "train", "cityId": city.id, "unitType": ut}), "second", ok))
 	var t: Dictionary = Rules.tile_at(s, city.x, city.y)
@@ -508,9 +511,8 @@ static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary) -> Str
 		if lvl - 1 >= 0 and lvl - 1 < arr.size():
 			tech_id = str(arr[lvl - 1])
 	elif btype == "barracks":
-		var arr2: Array = Data.buildings.get("barracksLevelTech", [])
-		if lvl - 1 >= 0 and lvl - 1 < arr2.size():
-			tech_id = str(arr2[lvl - 1])
+		var extra_b := " · " + (I18n.t("Elit ordu və yüksək bina canı açılır") if next_lv == 2 else I18n.t("Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır"))
+		return I18n.t(why.text, why.get("params", {})) + extra_b
 	else:
 		var lt: Dictionary = Data.buildings.get("levelTech", {})
 		var arr3: Array = lt.get(btype, [])

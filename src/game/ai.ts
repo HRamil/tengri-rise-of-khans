@@ -32,7 +32,7 @@ import {
   unitAt,
   unitStats,
   unitsOf,
-  visibleTiles, cityBarracksLevel } from './rules';
+  visibleTiles, cityBarracksLevel, BARRACKS_TECHS, BARRACKS_LEVEL3_TECH } from './rules';
 import { applyOrder, clone } from './turn';
 import type { GameEvent, GameState, Order, Player, Unit, UnitType } from './types';
 
@@ -116,13 +116,15 @@ export function planAI(state: GameState, pid: string): Order[] {
   // easy rivals are slower and more careful; hard ones take more risks
   const lazy = () => diff === 'easy' && rnd() < 0.5;
 
-  // 1. research the cheapest useful tech
+  // 1. research the cheapest useful tech; the barracks techs (Atçılıq, Ox atma, Dəmirçilik, Mühasirə) count one tier cheaper
+  const barracksIds = [...BARRACKS_TECHS, BARRACKS_LEVEL3_TECH].map((id) => civTechId(p.civId, id));
+  const aiTier = (t: { id: string; tier: number }) => t.tier - (barracksIds.includes(t.id) ? 1 : 0);
   // at war and losing: learn diplomacy first, so peace can be offered
   const atWar = s.players.some((o) => o.alive && o.id !== pid && (p.met ?? []).includes(o.id) && relation(s, pid, o.id) === 'war');
   const techs = availableTechs(p)
     .filter((id) => !forkSkip(p, id))
     .map((id) => ALL_TECHS[id])
-    .sort((a, b) => (atWar && a.id === 'embassy' ? -1 : atWar && b.id === 'embassy' ? 1 : a.tier - b.tier));
+    .sort((a, b) => (atWar && a.id === 'embassy' ? -1 : atWar && b.id === 'embassy' ? 1 : aiTier(a) - aiTier(b)));
   for (const t of techs) {
     if (p.resources.gold - 2 >= techCost(t, citiesOf(s, pid).length, p.civId, p.techs)) {
       if (!lazy()) tryOrder({ kind: 'research', techId: t.id });

@@ -5,7 +5,7 @@ import { relation } from '../src/game/diplomacy';
 import { CIVS } from '../src/game/civs';
 import { ALL_TECHS, lockedBy, techCost, techTreeFor } from '../src/game/techs';
 import { newGame } from '../src/game/mapgen';
-import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt, buildingCost, rebellionRounds, exchangeRate, raidDamage } from '../src/game/rules';
+import { armyCount, availableTechs, reachable, buildableHere, buildingYield, mountainDefense, visibleTiles, previewCombat, navyCap, freePort, trainableUnits, upgradeCost, shipUpgradeInfo, raidTargets, unitCost, playerIncome, unitMaxHp, chargeBonus, intelTiles, mappedTiles, cannonBonus, unitStats, situationalAttack, caravanGold, CARAVAN_GOLD, citiesOf, isCoast, pearlGold, PEARL_GOLD, score, tileAt, unitAt, buildingCost, rebellionRounds, exchangeRate, raidDamage, upgradeBlocker, unitBarracksLevel } from '../src/game/rules';
 import { framesFor } from '../src/game/replay';
 import { viewFor, type FogMemory } from '../src/game/view';
 import { applyOrder, refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
@@ -963,6 +963,32 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const ev2: GameEvent[] = [];
   applyOrder(g, p, { kind: 'demolish', x: theirs.x, y: theirs.y }, ev2);
   check(!!theirs.building && ev2.some((x) => x.kind === 'fail'), 'demolish: a rival building cannot be torn down');
+}
+
+
+// --- barracks: built with 1 of Atçılıq / Ox atma / Dəmirçilik, level 2 needs 2, level 3 all 3 + Mühasirə ---
+{
+  const g = newGame({ seed: 31, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'mughal', isAI: true }] });
+  const p = g.players[0];
+  const cap = citiesOf(g, p.id)[0];
+  const t = g.tiles.find((x) => x.owner === p.id && x.ownerCity === cap.id && !x.cityId && x.terrain === 'field' && !x.resource && !x.building);
+  if (t) {
+    p.techs = ['fishing'];
+    check(!buildableHere(g, p, t).includes('barracks'), 'barracks: no Atçılıq / Ox atma / Dəmirçilik → cannot be built');
+    p.techs = ['fishing', 'horsemanship'];
+    check(buildableHere(g, p, t).includes('barracks'), 'barracks: one of the three → can be built');
+    t.building = { type: 'barracks', growIn: 0, worked: false, level: 1 };
+    check(!!upgradeBlocker(p, t), 'barracks: level 2 blocked with 1 of the three');
+    p.techs.push('mountaineering', 'mining', 'janissaryCorps'); // Osmanlı: Yeniçəri ocağı stands in for Dəmirçilik
+    check(!upgradeBlocker(p, t), 'barracks: level 2 with 2 of the three (own tech counts)');
+    t.building.level = 2;
+    p.techs.push('forestry', 'archery');
+    check(!!upgradeBlocker(p, t), 'barracks: level 3 blocked without Mühasirə');
+    p.techs.push('siege');
+    check(!upgradeBlocker(p, t), 'barracks: level 3 with all three + Mühasirə');
+  } else check(false, 'barracks test: no free field');
+  // Babur starts with elephants: a level-1 barracks trains them
+  check(unitBarracksLevel('elephant', 'mughal') === 1 && unitBarracksLevel('elephant', 'timurid') === 3, 'barracks: own starting unit from level 1 (Babur fil), others keep their level');
 }
 
 console.log(failed ? `${failed} FAILED` : 'all rules ok');

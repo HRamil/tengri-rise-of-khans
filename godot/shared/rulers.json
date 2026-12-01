@@ -1145,46 +1145,46 @@
   },
   "sparta": {
     "az": [
-      "Likurq",
-      "Pavsani",
-      "I Leonid"
+      "I Kleomen",
+      "I Leonid",
+      "II Agesilay"
     ],
     "en": [
-      "Lycurgus",
-      "Pausanias",
-      "Leonidas I"
+      "Cleomenes I",
+      "Leonidas I",
+      "Agesilaus II"
     ],
     "ru": [
-      "Ликург",
-      "Павсаний",
-      "Леонид I"
+      "Клеомен I",
+      "Леонид I",
+      "Агесилай II"
     ],
     "tr": [
-      "Likurgos",
-      "Pausanias",
-      "I. Leonidas"
+      "I. Kleomenes",
+      "I. Leonidas",
+      "II. Agesilaos"
     ]
   },
   "vikings": {
     "az": [
-      "Ragnar Lodbrok",
       "Sümüksüz İvar",
-      "Harald Hardrada"
+      "Harald Hardrada",
+      "Böyük Knud"
     ],
     "en": [
-      "Ragnar Lothbrok",
       "Ivar the Boneless",
-      "Harald Hardrada"
+      "Harald Hardrada",
+      "Cnut the Great"
     ],
     "ru": [
-      "Рагнар Лодброк",
       "Ивар Бескостный",
-      "Харальд Суровый"
+      "Харальд Суровый",
+      "Кнуд Великий"
     ],
     "tr": [
-      "Ragnar Lodbrok",
       "Kemiksiz Ivar",
-      "Harald Hardrada"
+      "Harald Hardrada",
+      "Büyük Knut"
     ]
   }
 }

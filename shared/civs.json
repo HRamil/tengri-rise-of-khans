@@ -34,7 +34,7 @@
     },
     "shipName": "Çay qayığı",
     "strengths": [
-      "Ən sürətli atlılar (hərəkət 3)",
+      "Sürətli atlılar (hərəkət 3)",
       "Atlı oxçu ən uzağa vurur (məsafə 3)",
       "Kəndlərdən +3 qızıl"
     ],
@@ -55,15 +55,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Ruqila dövrü",
-        "hero": "Ruqila",
-        "text": "Müdafiə qəhrəmanı, şəhərləri qoruyur"
+        "title": "Avropaya gəliş",
+        "hero": "Uldin",
+        "text": "Hunları Dunay sərhədinə gətirdi"
       },
       {
         "level": 2,
-        "title": "Tanrının qamçısı",
-        "hero": "Atilla",
-        "text": "Qorxu, Talan və Ordu ruhu bacarıqları"
+        "title": "Rua dövrü",
+        "hero": "Rua",
+        "text": "Roma və Bizansdan xərac aldı"
       },
       {
         "level": 3,
@@ -123,15 +123,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Tümən Yabqu dövrü",
-        "hero": "Tümən",
-        "text": "İqtisadiyyat, kəndlər tez tutulur"
+        "title": "Teoman dövrü",
+        "hero": "Teoman",
+        "text": "Hun tayfalarını ilk dəfə birləşdirdi"
       },
       {
         "level": 2,
-        "title": "Fit verən ox",
-        "hero": "Mete Xan",
-        "text": "Metenin hədəfinə bütün yaxın ordu hücum edir"
+        "title": "Kiyuk dövrü",
+        "hero": "Kiyuk (Laoşan)",
+        "text": "Yüeçiləri məğlub etdi, İpək yolu açıldı"
       },
       {
         "level": 3,
@@ -192,20 +192,20 @@
     "levels": [
       {
         "level": 1,
-        "title": "Osman Qazi",
-        "hero": "Osman Qazi",
-        "text": "Akıncı atlısı, kənd tutanda qızıl"
+        "title": "Yavuz",
+        "hero": "Yavuz Sultan Səlim",
+        "text": "Çaldıran və Misir: xilafət Osmanlıya keçdi"
       },
       {
         "level": 2,
         "title": "Fatih dövrü",
-        "hero": "Fatih Sultan Mehmet",
+        "hero": "Fatih Sultan Mehmed",
         "text": "Yeniçəri, Şahi top, qala dağıdan"
       },
       {
         "level": 3,
         "title": "Qanuni dövrü",
-        "hero": "Qanuni / Barbaros",
+        "hero": "Qanuni Sultan Süleyman",
         "text": "Süleymaniyə və ya Barbaros donanması"
       }
     ]
@@ -242,8 +242,8 @@
     },
     "shipName": "Xəzər gəmisi",
     "strengths": [
-      "Ən güclü atlı hücumu (hücum 3, can 11)",
-      "İpək yolu: yollu şəhərlər 2 qat qızıl",
+      "Güclü atlılar (hücum 3, can 11)",
+      "İpək yolu: yolla bağlı şəhərlər +2 qızıl",
       "Səyyar top (hərəkət 2)"
     ],
     "weakness": "Divar gec açılır",
@@ -262,15 +262,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Şah İsmayıl Xətai",
-        "hero": "Şah İsmayıl",
-        "text": "Qızılbaş ordusu, şeirlə ruhlandırma"
-      },
-      {
-        "level": 2,
         "title": "Şah Təhmasib",
         "hero": "Şah Təhmasib",
         "text": "Yandırılmış torpaq taktikası"
+      },
+      {
+        "level": 2,
+        "title": "Şah İsmayıl Xətai",
+        "hero": "Şah İsmayıl",
+        "text": "Qızılbaş ordusu, şeirlə ruhlandırma"
       },
       {
         "level": 3,
@@ -288,7 +288,7 @@
     "color": "#2980b9",
     "king": "Bilgə Xaqan",
     "title": "Xaqan",
-    "startTech": "mining",
+    "startTech": "ironForge",
     "style": "maneuver",
     "uniqueTechs": {
       "smithing": "ironForge",
@@ -309,7 +309,7 @@
     },
     "shipName": "Çay gəmisi",
     "strengths": [
-      "Dəmirçi xalq: güclü nizəçi (hücum 2, can 12)",
+      "Dəmirçi xalq: Dəmir ocağı dərhal açıq, güclü nizəçi (hücum 2, can 12)",
       "Börü atlısı: ən zirehli atlı",
       "Orxon andı: qəhrəmanlar +5 can"
     ],
@@ -340,9 +340,9 @@
       },
       {
         "level": 3,
-        "title": "Orxon abidələri",
-        "hero": "Kültigin",
-        "text": "Abidə: əsgərlərə ruh yüksəkliyi"
+        "title": "Muğan Xaqan",
+        "hero": "Mugan Xaqan",
+        "text": "Xaqanlığın ən geniş sərhədləri, Eftalitlərin sonu"
       }
     ]
   },
@@ -374,7 +374,7 @@
     },
     "shipName": "Səlcuqlu gəmisi",
     "strengths": [
-      "Ən güclü atlı oxçu (hücum 3)",
+      "Güclü atlı oxçu (hücum 3)",
       "Malazgird: düşmən torpağında +1 hücum",
       "Qulam elit mühafizəsi"
     ],
@@ -457,9 +457,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "Əmir Teymur",
-        "hero": "Əmir Teymur",
-        "text": "Ankara döyüşü, mühasirə və fəth"
+        "title": "Uluğ bəy",
+        "hero": "Uluğ bəy",
+        "text": "Rəsədxana: elm və araşdırma"
       },
       {
         "level": 2,
@@ -469,9 +469,9 @@
       },
       {
         "level": 3,
-        "title": "Uluğ bəy",
-        "hero": "Uluğ bəy",
-        "text": "Rəsədxana: elm və araşdırma"
+        "title": "Əmir Teymur",
+        "hero": "Əmir Teymur",
+        "text": "Ankara döyüşü, mühasirə və fəth"
       }
     ]
   },
@@ -526,21 +526,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Batu Xan",
-        "hero": "Batu Xan",
-        "text": "Böyük yürüş, sürətli ordu"
+        "title": "Toxtamış",
+        "hero": "Toxtamış",
+        "text": "Ordanın birləşməsi, xərac toplama"
       },
       {
         "level": 2,
         "title": "Özbək Xan",
-        "hero": "Özbək Xan",
+        "hero": "Özbək xan",
         "text": "Ticarət və Yam poçt sistemi"
       },
       {
         "level": 3,
-        "title": "Toxtamış",
-        "hero": "Toxtamış",
-        "text": "Ordanın birləşməsi, xərac toplama"
+        "title": "Batu Xan",
+        "hero": "Batu xan",
+        "text": "Böyük yürüş, sürətli ordu"
       }
     ]
   },
@@ -608,9 +608,9 @@
       },
       {
         "level": 3,
-        "title": "Şirakın hiyləsi",
-        "hero": "Şirak",
-        "text": "Düşməni səhraya çəkmək: düşmən hərəkəti azalır"
+        "title": "Qalib hökmdar",
+        "hero": "Tomris",
+        "text": "Kirin ordusuna qarşı qələbə, dövlətin zirvəsi"
       }
     ]
   },
@@ -665,21 +665,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Kir II",
-        "hero": "Kir II",
-        "text": "İmperiyanın qurucusu, kəndlər tez tutulur"
+        "title": "Kserks",
+        "hero": "Kserks",
+        "text": "Böyük ordu və donanma"
       },
       {
         "level": 2,
-        "title": "Dara I",
-        "hero": "Dara I",
+        "title": "I Dara",
+        "hero": "I Dara",
         "text": "Satraplıqlar və Şah yolu"
       },
       {
         "level": 3,
-        "title": "Kserks",
-        "hero": "Kserks",
-        "text": "Böyük ordu və donanma"
+        "title": "II Kir",
+        "hero": "II Kir",
+        "text": "İmperiyanın qurucusu, kəndlər tez tutulur"
       }
     ]
   },
@@ -728,21 +728,21 @@
     "levels": [
       {
         "level": 1,
+        "title": "Antiqon",
+        "hero": "II Antiqon Qonat",
+        "text": "Makedoniyanı Qalatlardan qorudu, sülaləni qurdu"
+      },
+      {
+        "level": 2,
         "title": "II Filipp",
         "hero": "II Filipp",
         "text": "Falanqa ordusunun qurucusu"
       },
       {
-        "level": 2,
-        "title": "İsgəndər",
-        "hero": "Makedoniyalı İsgəndər",
-        "text": "Hetayr atlıları ilə sürətli fəth"
-      },
-      {
         "level": 3,
-        "title": "Ellinizm",
-        "hero": "Ptolemey",
-        "text": "İsgəndəriyyə kitabxanası: elm"
+        "title": "İsgəndər",
+        "hero": "Böyük İsgəndər",
+        "text": "Hetayr atlıları ilə sürətli fəth"
       }
     ]
   },
@@ -780,7 +780,7 @@
     },
     "shipName": "Trirem",
     "strengths": [
-      "Legioner: ən dözümlü piyada",
+      "Legioner: dözümlü piyada (can 12, müdafiə 3)",
       "Roma yolları: yollu şəhərlər +1 qızıl",
       "Güclü donanma (can 12)"
     ],
@@ -798,21 +798,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Respublika",
-        "hero": "Skipion",
-        "text": "Legion ordusu, yollar"
-      },
-      {
-        "level": 2,
         "title": "Yuli Sezar",
-        "hero": "Yuli Sezar",
+        "hero": "Sezar",
         "text": "Qalliya yürüşü, sürətli fəth"
       },
       {
-        "level": 3,
+        "level": 2,
         "title": "Avqust",
         "hero": "Avqust",
         "text": "Pax Romana: iqtisadiyyat"
+      },
+      {
+        "level": 3,
+        "title": "Trayan",
+        "hero": "Trayan",
+        "text": "İmperiyanın ən geniş sərhədləri, Dakiya fəthi"
       }
     ]
   },
@@ -850,7 +850,7 @@
     },
     "shipName": "Linkor",
     "strengths": [
-      "Ən güclü top (hücum 5, məsafə 4)",
+      "Güclü top (hücum 5, məsafə 4)",
       "İmperator qvardiyası: tüfəngli elit",
       "Kirasir atlıları (can 11)"
     ],
@@ -868,15 +868,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Konsulluq",
-        "hero": "Napoleon",
-        "text": "İnqilab orduları, top"
+        "title": "Günəş kral",
+        "hero": "XIV Lüdovik",
+        "text": "Versal sarayı, güclü mərkəzi dövlət"
       },
       {
         "level": 2,
-        "title": "İmperator",
-        "hero": "Napoleon Bonapart",
-        "text": "Austerlis: Böyük Ordu"
+        "title": "Şarlman",
+        "hero": "Şarlman",
+        "text": "Frank imperiyası, Qərbin imperatoru"
       },
       {
         "level": 3,
@@ -934,15 +934,15 @@
       },
       {
         "level": 2,
-        "title": "Əkbər",
-        "hero": "Böyük Əkbər",
-        "text": "Mənsəbdarlıq sistemi, güclü iqtisadiyyat"
+        "title": "Övrəngzib",
+        "hero": "Övrəngzib",
+        "text": "İmperiyanın ən geniş sərhədləri, Dekan yürüşləri"
       },
       {
         "level": 3,
-        "title": "Şah Cahan",
-        "hero": "Şah Cahan",
-        "text": "Tac Mahal: mədəniyyət"
+        "title": "Əkbər",
+        "hero": "Əkbər",
+        "text": "Mənsəbdarlıq sistemi, güclü iqtisadiyyat"
       }
     ]
   },
@@ -989,21 +989,21 @@
     "levels": [
       {
         "level": 1,
+        "title": "Sambhaji",
+        "hero": "Sambhaji",
+        "text": "Dağ qalalarının müdafiəsi, Babura qarşı"
+      },
+      {
+        "level": 2,
         "title": "Şivaji",
         "hero": "Şivaji",
         "text": "Dağ qalaları və partizan müharibəsi"
       },
       {
-        "level": 2,
-        "title": "I Baci Rao",
-        "hero": "I Baci Rao",
-        "text": "Sürətli atlı yürüşləri"
-      },
-      {
         "level": 3,
-        "title": "Mahadci Şinde",
-        "hero": "Mahadci Şinde",
-        "text": "Topçu və nizami ordu"
+        "title": "I Baci Rao",
+        "hero": "I Baji Rao",
+        "text": "Sürətli atlı yürüşləri"
       }
     ]
   },
@@ -1058,15 +1058,15 @@
       },
       {
         "level": 2,
-        "title": "I Pyotr",
-        "hero": "I Pyotr",
-        "text": "Donanma və islahatlar"
-      },
-      {
-        "level": 3,
         "title": "II Yekaterina",
         "hero": "II Yekaterina",
         "text": "İmperiyanın zirvəsi"
+      },
+      {
+        "level": 3,
+        "title": "I Pyotr",
+        "hero": "I Pyotr",
+        "text": "Donanma və islahatlar"
       }
     ]
   },
@@ -1113,20 +1113,20 @@
       {
         "level": 1,
         "title": "I İzabella",
-        "hero": "I İzabella",
+        "hero": "İzabella I",
         "text": "Rekonkista və kəşflər"
       },
       {
         "level": 2,
-        "title": "V Karl",
-        "hero": "V Karl",
-        "text": "Günəş batmayan imperiya"
-      },
-      {
-        "level": 3,
         "title": "II Filipp",
         "hero": "II Filipp",
         "text": "Böyük Armada"
+      },
+      {
+        "level": 3,
+        "title": "V Karl",
+        "hero": "V Karl",
+        "text": "Günəş batmayan imperiya"
       }
     ]
   },
@@ -1173,20 +1173,20 @@
       {
         "level": 1,
         "title": "Fridrix Vilhelm",
-        "hero": "Fridrix Vilhelm",
+        "hero": "Fridrix Vilhelm I",
         "text": "Nizami ordunun qurucusu"
       },
       {
         "level": 2,
-        "title": "Böyük Fridrix",
-        "hero": "II Fridrix",
-        "text": "Çəp düzülüş taktikası"
-      },
-      {
-        "level": 3,
         "title": "I Vilhelm",
         "hero": "I Vilhelm",
         "text": "Almaniyanın birləşməsi"
+      },
+      {
+        "level": 3,
+        "title": "Fridrix Vilhelm",
+        "hero": "Böyük Fridrix",
+        "text": "Nizami ordunun qurucusu"
       }
     ]
   },
@@ -1232,9 +1232,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "Aslan Ürəkli Riçard",
-        "hero": "I Riçard",
-        "text": "Cəngavərlər və uzun yaylar"
+        "title": "Böyük Alfred",
+        "hero": "Böyük Alfred",
+        "text": "Vikinqlərə qarşı müdafiə, ilk donanma"
       },
       {
         "level": 2,
@@ -1299,14 +1299,14 @@
       {
         "level": 2,
         "title": "Han U-di",
-        "hero": "Han U-di",
+        "hero": "Han Vudi",
         "text": "İpək yolu və Hunlara qarşı səfərlər"
       },
       {
         "level": 3,
-        "title": "Tan Tay-tszun",
-        "hero": "Tay-tszun",
-        "text": "Qızıl dövr: elm və ticarət"
+        "title": "Kansi",
+        "hero": "Kansi",
+        "text": "Qing dövrünün zirvəsi, uzun hakimiyyət"
       }
     ]
   },
@@ -1356,21 +1356,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Çingiz Xan",
-        "hero": "Çingiz Xan",
-        "text": "Böyük Yasa, keşik mühafizəsi"
-      },
-      {
-        "level": 2,
         "title": "Ögedey",
-        "hero": "Ögedey Xaqan",
+        "hero": "Ögedey",
         "text": "Avropa yürüşü"
       },
       {
-        "level": 3,
+        "level": 2,
         "title": "Xubilay",
-        "hero": "Xubilay Xan",
+        "hero": "Xubilay",
         "text": "Yuan sülaləsi, ticarət"
+      },
+      {
+        "level": 3,
+        "title": "Çingiz Xan",
+        "hero": "Çingiz Xan",
+        "text": "Böyük Yasa, keşik mühafizəsi"
       }
     ]
   },
@@ -1398,7 +1398,7 @@
     },
     "shipName": "Atakebune",
     "strengths": [
-      "Samuray: ən güclü piyada (hücum 4)",
+      "Samuray: güclü piyada (hücum 4, can 13)",
       "Döyüşçülər hücum 3",
       "Tanegaşima: Teppo tüfəngçisi (hücum 3, məsafə 2)"
     ],
@@ -1423,13 +1423,13 @@
       {
         "level": 2,
         "title": "Toyotomi Hideyoşi",
-        "hero": "Hideyoşi",
+        "hero": "Toyotomi Hideyoşi",
         "text": "Yaponiyanın birləşməsi"
       },
       {
         "level": 3,
         "title": "Tokuqava İeyasu",
-        "hero": "İeyasu",
+        "hero": "Tokuqava İeyasu",
         "text": "Edo dövrü: sülh və iqtisadiyyat"
       }
     ]
@@ -1476,15 +1476,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Diyarbəkir bəyliyi",
-        "hero": "Qara Yuluq Osman",
-        "text": "Atlı axınları, kəndlər tez tutulur"
-      },
-      {
-        "level": 2,
         "title": "Elmlər sarayı",
         "hero": "Sultan Yaqub",
         "text": "Təbriz sarayı, iqtisadiyyat"
+      },
+      {
+        "level": 2,
+        "title": "Diyarbəkir bəyliyi",
+        "hero": "Qara Yuluq Osman",
+        "text": "Atlı axınları, kəndlər tez tutulur"
       },
       {
         "level": 3,
@@ -1533,15 +1533,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Qara Yusif dövrü",
-        "hero": "Qara Yusif",
-        "text": "Təbrizin alınması, atlı ordu"
-      },
-      {
-        "level": 2,
         "title": "İsgəndər bəy",
         "hero": "İsgəndər bəy",
         "text": "Qafqaz yürüşləri"
+      },
+      {
+        "level": 2,
+        "title": "Qara Yusif dövrü",
+        "hero": "Qara Yusif",
+        "text": "Təbrizin alınması, atlı ordu"
       },
       {
         "level": 3,
@@ -1653,21 +1653,21 @@
     "levels": [
       {
         "level": 1,
+        "title": "I Məsud",
+        "hero": "I Məsud",
+        "text": "Böyük ordu, geniş sərhəd"
+      },
+      {
+        "level": 2,
         "title": "Səbüktəkin",
         "hero": "Səbüktəkin",
         "text": "Qəznə əmirliyi, qulam ordusu"
       },
       {
-        "level": 2,
+        "level": 3,
         "title": "Qəznəli Mahmud",
         "hero": "Qəznəli Mahmud",
         "text": "17 Hind yürüşü, filli ordu"
-      },
-      {
-        "level": 3,
-        "title": "I Məsud",
-        "hero": "I Məsud",
-        "text": "Böyük ordu, geniş sərhəd"
       }
     ]
   },
@@ -1710,21 +1710,21 @@
     "levels": [
       {
         "level": 1,
+        "title": "Yosef Xaqan",
+        "hero": "Yosef Xaqan",
+        "text": "Varlı xaqanlıq, böyük tranzit"
+      },
+      {
+        "level": 2,
         "title": "Xaqan Bulan",
         "hero": "Xaqan Bulan",
         "text": "İtil çayı, ticarət"
       },
       {
-        "level": 2,
+        "level": 3,
         "title": "Barjik Xaqan",
         "hero": "Barjik Xaqan",
         "text": "Ərəblərə qarşı Qafqaz yürüşü"
-      },
-      {
-        "level": 3,
-        "title": "Yosef Xaqan",
-        "hero": "Yosef Xaqan",
-        "text": "Varlı xaqanlıq, böyük tranzit"
       }
     ]
   },
@@ -1736,7 +1736,7 @@
     "color": "#4fc3f7",
     "king": "Bögü Xaqan",
     "title": "Xaqan",
-    "startTech": "horsemanship",
+    "startTech": "compositeBow",
     "style": "economy",
     "uniqueTechs": {
       "archery": "compositeBow",
@@ -1749,7 +1749,7 @@
     },
     "shipName": "Çay qayığı",
     "strengths": [
-      "Kompozit yay: oxçular dərhal",
+      "Kompozit yay: oxçu və atlı oxçu dərhal açıq",
       "İpək yolu: yolla bağlı şəhərlər +2 qızıl",
       "Dözümlü atlı oxçular (can 11)"
     ],
@@ -1830,15 +1830,15 @@
       },
       {
         "level": 2,
-        "title": "Yusif Qədir xan",
-        "hero": "Yusif Qədir xan",
-        "text": "Xotənin alınması, Divanü Lüğat-it-Türk dövrü"
-      },
-      {
-        "level": 3,
         "title": "Tamğac Buğra xan",
         "hero": "Tamğac Buğra xan",
         "text": "Səmərqənd mədrəsələri"
+      },
+      {
+        "level": 3,
+        "title": "Yusif Qədir xan",
+        "hero": "Yusif Qədir xan",
+        "text": "Xotənin alınması, Divanü Lüğat-it-Türk dövrü"
       }
     ]
   },
@@ -1888,15 +1888,15 @@
       },
       {
         "level": 2,
-        "title": "Əlaəddin Təkiş",
-        "hero": "Əlaəddin Təkiş",
-        "text": "Səlcuqlulardan sonra ən güclü dövlət"
-      },
-      {
-        "level": 3,
         "title": "Cəlaləddin Məngüberdi",
         "hero": "Cəlaləddin Məngüberdi",
         "text": "Monqollara qarşı son müqavimət"
+      },
+      {
+        "level": 3,
+        "title": "Əlaəddin Təkiş",
+        "hero": "Əlaəddin Təkiş",
+        "text": "Səlcuqlulardan sonra ən güclü dövlət"
       }
     ]
   },
@@ -1946,15 +1946,15 @@
       },
       {
         "level": 2,
-        "title": "Sultan Baybars",
-        "hero": "Sultan Baybars",
-        "text": "Qıpçaq sultanı, səlib qalaları alınır"
-      },
-      {
-        "level": 3,
         "title": "Qalavun",
         "hero": "Qalavun",
         "text": "Qalavun xəstəxanası, sülalə"
+      },
+      {
+        "level": 3,
+        "title": "Sultan Baybars",
+        "hero": "Sultan Baybars",
+        "text": "Qıpçaq sultanı, səlib qalaları alınır"
       }
     ]
   },
@@ -1998,9 +1998,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "Axşunvar",
-        "hero": "Axşunvar",
-        "text": "Sasani şahı Firuz məğlub edilir"
+        "title": "Mihirakula",
+        "hero": "Mihirakula",
+        "text": "Pəncabdan Kəşmirə qədər"
       },
       {
         "level": 2,
@@ -2010,9 +2010,9 @@
       },
       {
         "level": 3,
-        "title": "Mihirakula",
-        "hero": "Mihirakula",
-        "text": "Pəncabdan Kəşmirə qədər"
+        "title": "Axşunvar",
+        "hero": "Axşunvar",
+        "text": "Sasani şahı Firuz məğlub edilir"
       }
     ]
   },
@@ -2058,21 +2058,21 @@
     "levels": [
       {
         "level": 1,
+        "title": "Qızıl Arslan",
+        "hero": "Qızıl Arslan",
+        "text": "Sultan taxtına yürüş"
+      },
+      {
+        "level": 2,
         "title": "Şəmsəddin Eldəniz",
         "hero": "Şəmsəddin Eldəniz",
         "text": "Naxçıvan, Möminə xatın türbəsi"
       },
       {
-        "level": 2,
+        "level": 3,
         "title": "Cahan Pəhləvan",
         "hero": "Məhəmməd Cahan Pəhləvan",
         "text": "Ən güclü atabəy, sabitlik"
-      },
-      {
-        "level": 3,
-        "title": "Qızıl Arslan",
-        "hero": "Qızıl Arslan",
-        "text": "Sultan taxtına yürüş"
       }
     ]
   },
@@ -2121,15 +2121,15 @@
       },
       {
         "level": 2,
-        "title": "III Tutmos",
-        "hero": "III Tutmos",
-        "text": "Megiddo, ən böyük sərhədlər"
-      },
-      {
-        "level": 3,
         "title": "II Ramses",
         "hero": "II Ramses",
         "text": "Kadeş, Abu-Simbel"
+      },
+      {
+        "level": 3,
+        "title": "III Tutmos",
+        "hero": "III Tutmos",
+        "text": "Megiddo, ən böyük sərhədlər"
       }
     ]
   },
@@ -2181,15 +2181,15 @@
       },
       {
         "level": 2,
-        "title": "III Kazimir",
-        "hero": "III Kazimir",
-        "text": "Taxta Lehistanı daşa çevirdi"
-      },
-      {
-        "level": 3,
         "title": "III Yan Sobieski",
         "hero": "III Yan Sobieski",
         "text": "Vyana, qanadlı hussarlar"
+      },
+      {
+        "level": 3,
+        "title": "Yagello",
+        "hero": "II Vladislav Yagello",
+        "text": "Qrünvald: Tevton ordeni məğlub edildi"
       }
     ]
   },
@@ -2232,15 +2232,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Arpad",
-        "hero": "Arpad",
-        "text": "Vətən tutma: atlı tayfalar Dunaya gəlir"
-      },
-      {
-        "level": 2,
         "title": "I İştvan",
         "hero": "I İştvan",
         "text": "Krallıq, Esterqom"
+      },
+      {
+        "level": 2,
+        "title": "Böyük Layoş",
+        "hero": "Böyük Layoş",
+        "text": "Krallığın ən geniş sərhədləri"
       },
       {
         "level": 3,
@@ -2290,15 +2290,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "əl-Adil",
-        "hero": "əl-Adil",
-        "text": "Qardaşın mirası, birlik"
-      },
-      {
-        "level": 2,
         "title": "əl-Kamil",
         "hero": "əl-Kamil",
         "text": "Dimyatın müdafiəsi"
+      },
+      {
+        "level": 2,
+        "title": "əl-Adil",
+        "hero": "əl-Adil",
+        "text": "Qardaşın mirası, birlik"
       },
       {
         "level": 3,
@@ -2347,9 +2347,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "I Yustinian",
-        "hero": "I Yustinian",
-        "text": "Ayasofya, qanunlar"
+        "title": "Herakli",
+        "hero": "I Herakli",
+        "text": "Sasanilərə qarşı zəfər, yunan dili dövlət dili oldu"
       },
       {
         "level": 2,
@@ -2359,9 +2359,9 @@
       },
       {
         "level": 3,
-        "title": "XI Konstantin",
-        "hero": "XI Konstantin Paleoloq",
-        "text": "Son müdafiə, 1453"
+        "title": "I Yustinian",
+        "hero": "I Yustinian",
+        "text": "Ayasofya, qanunlar"
       }
     ]
   },
@@ -2462,21 +2462,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Nabonid",
-        "hero": "Nabonid",
-        "text": "Qədim məbədlər, Teyma"
+        "title": "Nabopalassar",
+        "hero": "Nabopalassar",
+        "text": "Assuriyadan azadlıq, Yeni Babil krallığı"
       },
       {
         "level": 2,
-        "title": "II Navuxodonosor",
-        "hero": "II Navuxodonosor",
-        "text": "İştar qapısı, asma bağlar"
-      },
-      {
-        "level": 3,
         "title": "Hammurapi",
         "hero": "Hammurapi",
         "text": "İlk yazılı qanunlar"
+      },
+      {
+        "level": 3,
+        "title": "II Navuxodonosor",
+        "hero": "II Navuxodonosor",
+        "text": "İştar qapısı, asma bağlar"
       }
     ]
   },
@@ -2528,15 +2528,15 @@
       },
       {
         "level": 2,
-        "title": "Aşşurbanipal",
-        "hero": "Aşşurbanipal",
-        "text": "Nineviya kitabxanası"
-      },
-      {
-        "level": 3,
         "title": "III Tiqlatpalasar",
         "hero": "III Tiqlatpalasar",
         "text": "Daimi ordu, böyük imperiya"
+      },
+      {
+        "level": 3,
+        "title": "Aşşurbanipal",
+        "hero": "Aşşurbanipal",
+        "text": "Nineviya kitabxanası"
       }
     ]
   },
@@ -2579,9 +2579,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "I Şuppiluliuma",
-        "hero": "I Şuppiluliuma",
-        "text": "Mitanni məğlub, böyük krallıq"
+        "title": "Murşili",
+        "hero": "I Murşili",
+        "text": "Halepi və Babili aldı"
       },
       {
         "level": 2,
@@ -2591,9 +2591,9 @@
       },
       {
         "level": 3,
-        "title": "III Hattuşili",
-        "hero": "III Hattuşili",
-        "text": "Tarixdə ilk yazılı sülh müqaviləsi"
+        "title": "I Şuppiluliuma",
+        "hero": "I Şuppiluliuma",
+        "text": "Mitanni məğlub, böyük krallıq"
       }
     ]
   },
@@ -2642,9 +2642,9 @@
       },
       {
         "level": 2,
-        "title": "Frans İosif",
-        "hero": "Frans İosif",
-        "text": "Uzun hakimiyyət, dəmir yolları"
+        "title": "I Leopold",
+        "hero": "I Leopold",
+        "text": "Vyana mühasirəsindən sonra böyük genişlənmə"
       },
       {
         "level": 3,
@@ -2693,15 +2693,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "XI Karl",
-        "hero": "XI Karl",
-        "text": "Güclü kral, nizami ordu"
-      },
-      {
-        "level": 2,
         "title": "XII Karl",
         "hero": "XII Karl",
         "text": "Narva, Poltava, Bender"
+      },
+      {
+        "level": 2,
+        "title": "X Karl Qustav",
+        "hero": "X Karl Qustav",
+        "text": "Buz üstündən yürüş, Danimarkaya qələbə"
       },
       {
         "level": 3,
@@ -2807,15 +2807,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "Oranjlı Moris",
-        "hero": "Oranjlı Moris",
-        "text": "Ordu islahatı, nizami təlim"
+        "title": "Susqun Vilhelm",
+        "hero": "Susqun Vilhelm",
+        "text": "Müstəqillik üsyanının başçısı"
       },
       {
         "level": 2,
-        "title": "II Vilhelm",
-        "hero": "II Vilhelm",
-        "text": "Respublikanın müstəqilliyi"
+        "title": "Oranjlı Moris",
+        "hero": "Oranjlı Moris",
+        "text": "Ordu islahatı, nizami təlim"
       },
       {
         "level": 3,
@@ -2864,15 +2864,15 @@
     "levels": [
       {
         "level": 1,
-        "title": "IV David",
-        "hero": "IV David",
-        "text": "Didqori döyüşü, birləşmə"
-      },
-      {
-        "level": 2,
         "title": "V Georgi",
         "hero": "V Georgi",
         "text": "Monqollardan sonra bərpa"
+      },
+      {
+        "level": 2,
+        "title": "IV David",
+        "hero": "IV David Quruculu",
+        "text": "Didqori döyüşü, birləşmə"
       },
       {
         "level": 3,
@@ -2925,9 +2925,9 @@
     "levels": [
       {
         "level": 1,
-        "title": "Mpande",
-        "hero": "Mpande",
-        "text": "Uzun sülh, böyüyən krallıq"
+        "title": "Dingane",
+        "hero": "Dingane",
+        "text": "Krallığı genişləndirdi, Voortrekkerlərlə döyüşlər"
       },
       {
         "level": 2,
@@ -3040,21 +3040,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Atahualpa",
-        "hero": "Atahualpa",
-        "text": "Vətəndaş müharibəsinin qalibi"
+        "title": "Huayna Kapak",
+        "hero": "Huayna Kapak",
+        "text": "Şimala yürüş, Kitonun alınması"
       },
       {
         "level": 2,
-        "title": "Tupak Yupanki",
-        "hero": "Tupak İnka Yupanki",
-        "text": "Ən geniş sərhədlər"
-      },
-      {
-        "level": 3,
         "title": "Paçakuti",
         "hero": "Paçakuti",
         "text": "Kuskonun yenidən qurulması, Maçu-Pikçu"
+      },
+      {
+        "level": 3,
+        "title": "Tupak Yupanki",
+        "hero": "Tupak İnka Yupanki",
+        "text": "Ən geniş sərhədlər"
       }
     ]
   },
@@ -3110,9 +3110,9 @@
       },
       {
         "level": 3,
-        "title": "II Montesuma",
-        "hero": "II Montesuma",
-        "text": "Tenoçtitlanın zirvəsi"
+        "title": "Ahuitsotl",
+        "hero": "Ahuitsotl",
+        "text": "Ən geniş sərhədlər, Böyük məbədin genişlənməsi"
       }
     ]
   },
@@ -3130,18 +3130,19 @@
       "smithing": "agoge"
     },
     "units": {
-      "warrior": {
+      "spearman": {
         "hp": 11,
         "defense": 3
       },
-      "legionary": {
-        "attack": 3
-      },
-      "catapult": {
-        "hp": 9
+      "warrior": {
+        "defense": 3
       },
       "ship": {
-        "hp": 12
+        "hp": 8,
+        "attack": 1
+      },
+      "catapult": {
+        "attack": 3
       },
       "rider": {
         "hp": 9
@@ -3149,11 +3150,11 @@
     },
     "shipName": "Trirem",
     "strengths": [
-      "Legioner: ən dözümlü piyada",
-      "Roma yolları: yollu şəhərlər +1 qızıl",
-      "Güclü donanma (can 12)"
+      "Spartalı Hoplit: ən dözümlü piyada (can 14, müdafiə 4)",
+      "Aqoq təlimi: nizəçilər güclü (can 11, müdafiə 3)",
+      "Piyada müdafiəsi 3"
     ],
-    "weakness": "Zəif atlı və donanma",
+    "weakness": "Zəif donanma, mühasirə və atlı",
     "cityNames": [
       "Sparta",
       "Amiklay",
@@ -3169,21 +3170,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Respublika",
-        "hero": "Skipion",
-        "text": "Legion ordusu, yollar"
+        "title": "I Kleomen",
+        "hero": "I Kleomen",
+        "text": "Peloponnes ittifaqının qurucusu"
       },
       {
         "level": 2,
-        "title": "Yuli Sezar",
-        "hero": "Yuli Sezar",
-        "text": "Qalliya yürüşü, sürətli fəth"
+        "title": "Termopil",
+        "hero": "I Leonid",
+        "text": "300 spartalı: Termopil müdafiəsi"
       },
       {
         "level": 3,
-        "title": "Avqust",
-        "hero": "Avqust",
-        "text": "Pax Romana: iqtisadiyyat"
+        "title": "Sparta hegemoniyası",
+        "hero": "II Agesilay",
+        "text": "Kiçik Asiya yürüşü, uzun hakimiyyət"
       }
     ]
   },
@@ -3196,35 +3197,35 @@
     "king": "Harald Hardrada",
     "title": "Konunq",
     "startTech": "fishing",
-    "style": "defense",
+    "style": "naval",
     "uniqueTechs": {
       "sailing": "drakkar"
     },
     "units": {
       "warrior": {
-        "hp": 11,
-        "defense": 3
-      },
-      "legionary": {
         "attack": 3
       },
-      "catapult": {
-        "hp": 9
+      "boat": {
+        "move": 4
       },
       "ship": {
-        "hp": 12
+        "hp": 12,
+        "move": 3
       },
       "rider": {
         "hp": 9
+      },
+      "catapult": {
+        "attack": 3
       }
     },
-    "shipName": "Trirem",
+    "shipName": "Drakkar",
     "strengths": [
-      "Legioner: ən dözümlü piyada",
-      "Roma yolları: yollu şəhərlər +1 qızıl",
-      "Güclü donanma (can 12)"
+      "Drakkar: sürətli döyüş gəmisi (can 12, hərəkət 3)",
+      "Bersekr: hücumçu piyada (hücum 4, hərəkət 2)",
+      "Balta piyadası: hücum 3, kiçik qayıq hərəkət 4"
     ],
-    "weakness": "Zəif qala divarları",
+    "weakness": "Zəif atlı və mühasirə",
     "cityNames": [
       "Katteqat",
       "Uppsala",
@@ -3240,21 +3241,21 @@
     "levels": [
       {
         "level": 1,
-        "title": "Respublika",
-        "hero": "Skipion",
-        "text": "Legion ordusu, yollar"
+        "title": "Böyük ordu",
+        "hero": "Sümüksüz İvar",
+        "text": "Böyük Bütpərəst Ordusu: İngiltərəyə yürüş"
       },
       {
         "level": 2,
-        "title": "Yuli Sezar",
-        "hero": "Yuli Sezar",
-        "text": "Qalliya yürüşü, sürətli fəth"
+        "title": "Son vikinq kralı",
+        "hero": "Harald Hardrada",
+        "text": "Varyaq qvardiyası təcrübəsi, sahil basqınları"
       },
       {
         "level": 3,
-        "title": "Avqust",
-        "hero": "Avqust",
-        "text": "Pax Romana: iqtisadiyyat"
+        "title": "Şimal dənizi imperiyası",
+        "hero": "Böyük Knud",
+        "text": "İngiltərə, Danimarka və Norveç tacı"
       }
     ]
   }

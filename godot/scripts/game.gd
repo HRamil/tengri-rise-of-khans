@@ -1329,23 +1329,6 @@ func _refresh_cards() -> void:
 	var acap := Rules.army_cap(plan, ME)
 	v.add_child(_card_line("swords", army, acap))
 	v.add_child(_card_bar(army, acap))
-	var ships: int = 0
-	for u_val in plan.units.values():
-		if u_val.owner == ME and Rules.is_naval(u_val.type):
-			ships += 1
-	var ship_cap: int = 0
-	if Rules.has_method("ship_cap"):
-		ship_cap = int(Rules.call("ship_cap", plan, ME))
-	else:
-		for tile_val in plan.tiles:
-			var tb = tile_val.get("building")
-			if tile_val.get("owner") == ME and tb != null and tb.type == "port":
-				ship_cap += 2
-	var gap2 := Control.new()
-	gap2.custom_minimum_size.y = 4
-	v.add_child(gap2)
-	v.add_child(_card_line("anchor", ships, ship_cap))
-	v.add_child(_card_bar(ships, maxi(1, ship_cap)))
 	var ships := 0
 	for u in Rules.units_of(plan, ME):
 		if Rules.is_naval(u.type):

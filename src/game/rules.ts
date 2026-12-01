@@ -41,6 +41,24 @@ export const UPGRADE_COST = buildings.upgradeCost as Record<Workplace, [Partial<
 
 /** Tech that opens port level 2 (Liman) and level 3 (Tərsanə); level 1 (Körpü) comes with Balıqçılıq */
 export const PORT_LEVEL_TECH = buildings.portLevelTech as [string, string];
+/** Qışla: Atçılıq, Ox atma, Dəmirçilik — 1-ci səviyyə üçün biri, 2-ci üçün ikisi, 3-cü üçün üçü + Mühasirə */
+export const BARRACKS_TECHS = (buildings as any).barracksTechs as string[];
+export const BARRACKS_TECH_NEED = (buildings as any).barracksTechNeed as number[];
+export const BARRACKS_LEVEL3_TECH = (buildings as any).barracksLevel3Tech as string;
+
+export function barracksTechCount(p: Player): number {
+  return BARRACKS_TECHS.filter((t) => hasTech(p.techs, p.civId, t)).length;
+}
+
+/** Why a barracks of this level can't be built / reached yet (undefined = allowed) */
+export function barracksLevelBlocker(p: Player, level: number): { text: string; params?: Record<string, string> } | undefined {
+  const need = BARRACKS_TECH_NEED[level - 1] ?? 1;
+  if (barracksTechCount(p) < need)
+    return { text: 'Qışla {n}-ci səviyyə üçün Atçılıq, Ox atma və Dəmirçilik araşdırmalarından {k} dənəsi lazımdır', params: { n: String(level), k: String(need) } };
+  if (level >= 3 && !hasTech(p.techs, p.civId, BARRACKS_LEVEL3_TECH))
+    return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${BARRACKS_LEVEL3_TECH}` } };
+  return undefined;
+}
 /** Price of raising a port to level 2 and to level 3 */
 export const PORT_UPGRADE_COST = buildings.portUpgradeCost as [Partial<Resources>, Partial<Resources>];
 /** The port level a ship needs to be built (and upgraded) */
@@ -126,7 +144,8 @@ export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?:
   if (!b || !(isWorkplace(b.type) || b.type === 'port' || b.type === 'barracks') || t.owner !== p.id) return { text: 'Burada yüksəldiləcək bina yoxdur' };
   const lvl = b.level ?? 1;
   if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
-  const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : b.type === 'barracks' ? ['smithing', 'armor'][lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
+  if (b.type === 'barracks') return barracksLevelBlocker(p, lvl + 1);
+  const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
   if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${tech}` } };
   return undefined;
 }
@@ -429,7 +448,7 @@ export function trainableUnits(s: GameState, p: Player, city: City): UnitType[] 
     if (banned.includes(ut)) return false;
     if (isNaval(ut)) return !!freePort(s, city, SHIP_PORT_LEVEL[ut] ?? 1);
     if (ut === 'militia') return true;
-    return bLvl > 0 && !!freeBarracks(s, city, unitBarracksLevel(ut));
+    return bLvl > 0 && !!freeBarracks(s, city, unitBarracksLevel(ut, p.civId));
   });
 }
 
@@ -458,10 +477,12 @@ export function freeBarracks(s: GameState, city: City, minLevel = 1): Tile | und
   );
 }
 
-export function unitBarracksLevel(ut: UnitType): number {
+export function unitBarracksLevel(ut: UnitType, civId?: string): number {
   /* strict-lv2 */
   if (ut === 'militia') return 0;
   if (ut === 'warrior') return 1;
+  // the state's own starting unit (Babur's elephant, Monqol keşiki...) comes from a level-1 barracks
+  if (civId && startTechUnlocksUnit(civId, ut)) return 1;
   const base = (() => {
   const map = { militia: 0, warrior: 1, spearman: 1, archer: 1, rider: 1, horseArcher: 1, catapult: 3, grenadier: 3, elephant: 3 };
   return ut in map ? map[ut] : 2;
@@ -570,7 +591,7 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   if (t.terrain === 'water' && unlocked.has('port') && neighbors(s, t.x, t.y).some((n) => isLand(n) && n.owner === p.id)) out.push('port');
   // one market per city, on open land
   if (t.terrain === 'field' && !t.resource && unlocked.has('market') && t.ownerCity && !cityHasMarket(s, t.ownerCity)) out.push('market');
-  if (t.terrain === 'field' && !t.resource && t.ownerCity) out.push('barracks');
+  if (t.terrain === 'field' && !t.resource && t.ownerCity && !barracksLevelBlocker(p, 1)) out.push('barracks');
   return out;
 }
 
