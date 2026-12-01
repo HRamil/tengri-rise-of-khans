@@ -60,7 +60,8 @@ var _btn_undo: Button
 var _btn_dip: Button
 var _btn_tech: Button
 var _btn_rank: Button
-var _rank_badge: Label
+var _rank_place: Label
+var _rank_score: Label
 var _screen: Control
 var _screen_kind := ""
 var _thread: Thread
@@ -1072,60 +1073,17 @@ func _hud() -> void:
 	_sheet_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sc.add_child(_sheet_body)
 
-	# ---- the action row, as on the phone: icon over a short label, then the big gold button ----
+	# ---- the action row: hexagon buttons with the label underneath (Hexonia-style), centred ----
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 26)
 	dv.add_child(row)
-	_btn_rank = _act_btn("trophy", I18n.t("Sıralama"), func():
-		_rank_open = not _rank_open
-		_refresh_cards())
-	_btn_tech = _act_btn("book", I18n.t("Araşdırma"), func(): open_screen("research"))
-	_btn_dip = _act_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
-	_btn_undo = _act_btn("g-undo", I18n.t("Geri"), undo)
-	_btn_end = UiKit.button("✓  " + I18n.t("Turu bitir"), end_turn, "main")
-	_btn_end.custom_minimum_size = Vector2(0, 62)
-	_btn_end.add_theme_font_size_override("font_size", 20)
-	_btn_end.add_theme_color_override("font_color", Color.WHITE)
-	_btn_end.add_theme_color_override("font_hover_color", Color.WHITE)
-	_btn_end.add_theme_color_override("font_pressed_color", Color("e8fff0"))
-	for st_end in ["normal", "hover", "pressed", "disabled"]:
-		var eb: StyleBoxFlat = StyleBoxFlat.new()
-		if st_end == "hover":
-			eb.bg_color = Color("28c264")
-		elif st_end == "pressed":
-			eb.bg_color = Color("178c45")
-		elif st_end == "disabled":
-			eb.bg_color = Color("2a3c4a")
-		else:
-			eb.bg_color = Color("1fa955")
-		eb.set_corner_radius_all(14)
-		eb.border_width_left = 2
-		eb.border_width_right = 2
-		eb.border_width_top = 2
-		eb.border_width_bottom = 5 if st_end != "pressed" else 2
-		eb.border_color = Color("7ef2aa") if st_end != "disabled" else Color("4a5c6a")
-		eb.shadow_color = Color(0, 0, 0, 0.35)
-		eb.shadow_size = 4
-		eb.shadow_offset = Vector2(0, 2)
-		_btn_end.add_theme_stylebox_override(st_end, eb)
-	for b in [_btn_rank, _btn_tech, _btn_dip, _btn_undo, _btn_end]:
+	_btn_tech = _hex_btn("book", I18n.t("Araşdırma"), func(): open_screen("research"))
+	_btn_dip = _hex_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
+	_btn_undo = _hex_btn("g-undo", I18n.t("Geri"), undo)
+	_btn_end = _hex_btn("", I18n.t("Turu bitir"), end_turn, true)
+	for b in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(b)
-	_btn_end.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rank_badge = Label.new()
-	_rank_badge.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
-	_rank_badge.add_theme_font_size_override("font_size", 13)
-	_rank_badge.add_theme_color_override("font_color", Color("10192b"))
-	_rank_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rank_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var rbb := UiKit.box(UiKit.GOLD, 11, Color("10192b"))
-	rbb.set_border_width_all(2)
-	rbb.content_margin_left = 6
-	rbb.content_margin_right = 6
-	_rank_badge.add_theme_stylebox_override("normal", rbb)
-	_rank_badge.custom_minimum_size = Vector2(28, 22)
-	_rank_badge.position = Vector2(4, -8)
-	_rank_badge.visible = false
-	_btn_rank.add_child(_rank_badge)
 	_dip_badge = Label.new()
 	_dip_badge.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
 	_dip_badge.add_theme_font_size_override("font_size", 14)
@@ -1138,7 +1096,7 @@ func _hud() -> void:
 	db.content_margin_right = 6
 	_dip_badge.add_theme_stylebox_override("normal", db)
 	_dip_badge.custom_minimum_size = Vector2(26, 26)
-	_dip_badge.position = Vector2(52, -8)
+	_dip_badge.position = Vector2(66, -2)
 	_dip_badge.visible = false
 	_btn_dip.add_child(_dip_badge)
 
@@ -1154,7 +1112,10 @@ func _hud() -> void:
 	over.add_child(_pop_card)
 	_pop_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	_pop_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	# Asagi solda (yalniz asagidaki Siralama duymesine basanda acilir)
+	# Sol yuxarida: Siralama (yer + xal); basanda siyahi altinda acilir
+	_btn_rank = _rank_chip()
+	over.add_child(_btn_rank)
+	_btn_rank.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)
 	_rank_card = _glass_card()
 	_rank_card.custom_minimum_size.x = 250
 	_rank_card.visible = false
@@ -1165,9 +1126,8 @@ func _hud() -> void:
 			_rank_open = false
 			_refresh_cards())
 	over.add_child(_rank_card)
-	_rank_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
-	_rank_card.offset_bottom = -90
-	_rank_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_rank_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	_btn_rank.resized.connect(func(): _rank_card.offset_top = 12 + _btn_rank.size.y + 8)
 	# Kohne sag sira karti silindi (gizli saxlanilir ki testler qirilmasin)
 	_rail = PanelContainer.new()
 	_rail.visible = false
@@ -1196,6 +1156,128 @@ func _round_btn(text: String, cb: Callable) -> Button:
 		var sb := UiKit.box(UiKit.BG if st != "pressed" else UiKit.PANEL2, 17, Color(0.953, 0.914, 0.824, 0.1))
 		sb.set_border_width_all(1)
 		b.add_theme_stylebox_override(st, sb)
+	return b
+
+
+## A hexagon action button (Hexonia-style): a bevelled hex with the icon, the label under it.
+## The big one (end turn) is green; the rest are blue with a gold rim.
+func _hex_btn(icon: String, text: String, cb: Callable, main := false) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	var r := 42.0 if main else 35.0
+	b.custom_minimum_size = Vector2(r * 2.0 + 30.0, r * 2.0 + 30.0)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.pressed.connect(UiKit._click)
+	b.pressed.connect(cb)
+	var top := Color("43c97a") if main else Color("3d7fd1")
+	var bot := Color("1e9450") if main else Color("214f93")
+	var rim := Color("9af5bd") if main else Color("e2be62")
+	b.draw.connect(func():
+		var mode := b.get_draw_mode()
+		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+		var lift := 0.0 if down else 4.0
+		var c := Vector2(b.size.x / 2.0, r + 4.0 + (4.0 - lift))
+		var t := top
+		var bt := bot
+		var rm := rim
+		if b.disabled:
+			t = Color("3a4658")
+			bt = Color("262f3e")
+			rm = Color(0.55, 0.58, 0.65, 0.5)
+		elif mode == BaseButton.DRAW_HOVER:
+			t = t.lightened(0.12)
+			bt = bt.lightened(0.1)
+		var pts := PackedVector2Array()
+		var edge := PackedVector2Array()
+		for k in 6:
+			var a := deg_to_rad(-90.0 + 60.0 * k)
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		# shadow + bevel (the darker hex under it)
+		var sh := PackedVector2Array()
+		var bev := PackedVector2Array()
+		for q in pts:
+			sh.append(q + Vector2(0, lift + 3.0))
+			bev.append(q + Vector2(0, lift))
+		b.draw_colored_polygon(sh, Color(0, 0, 0, 0.35))
+		b.draw_colored_polygon(bev, bt.darkened(0.35))
+		var cols := PackedColorArray()
+		for q in pts:
+			cols.append(t.lerp(bt, clampf((q.y - (c.y - r)) / (2.0 * r), 0.0, 1.0)))
+		b.draw_polygon(pts, cols)
+		# soft shine on the upper half
+		var shine := PackedVector2Array([pts[5].lerp(c, 0.12), pts[0].lerp(c, 0.12), pts[1].lerp(c, 0.12), c.lerp(pts[1], 0.55), c.lerp(pts[5], 0.55)])
+		b.draw_colored_polygon(shine, Color(1, 1, 1, 0.10))
+		edge = pts.duplicate()
+		edge.append(pts[0])
+		b.draw_polyline(edge, rm, 2.5, true)
+		if icon == "":  # the end-turn tick, drawn so it sits dead centre
+			var tick := PackedVector2Array([c + Vector2(-r * 0.36, 0.0), c + Vector2(-r * 0.1, r * 0.27), c + Vector2(r * 0.4, -r * 0.28)])
+			b.draw_polyline(tick, Color(0, 0, 0, 0.25), r * 0.2, true)
+			var tick2 := PackedVector2Array()
+			for q in tick:
+				tick2.append(q + Vector2(0, -2))
+			b.draw_polyline(tick2, Color.WHITE if not b.disabled else Color(1, 1, 1, 0.5), r * 0.17, true))
+	if icon != "":
+		var ic := _icon_rect(icon, r, Color.WHITE)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		b.add_child(ic)
+		b.resized.connect(func():
+			ic.position = Vector2(b.size.x / 2.0 - ic.size.x / 2.0, 4.0 + r - ic.size.y / 2.0))
+		b.button_down.connect(func(): ic.position.y = 8.0 + r - ic.size.y / 2.0)
+		b.button_up.connect(func(): ic.position.y = 4.0 + r - ic.size.y / 2.0)
+	var l := UiKit.label(text, 15, Color.WHITE, true)
+	l.name = "Text"
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_outline_color", Color("0b1222"))
+	l.add_theme_constant_override("outline_size", 5)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = -20
+	l.offset_left = -12
+	l.offset_right = 12
+	b.add_child(l)
+	return b
+
+
+## The ranking chip at the top left of the map: trophy, place / players, score; tap to open the list
+func _rank_chip() -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb := UiKit.box(Color(0.071, 0.09, 0.2, 0.9 if st != "hover" else 0.97), 18, UiKit.LINE if st != "hover" else UiKit.GOLD)
+		sb.set_border_width_all(1)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 14
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(UiKit._click)
+	b.pressed.connect(func():
+		_rank_open = not _rank_open
+		_refresh_cards())
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(_icon_rect("trophy", 30))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	_rank_place = UiKit.label("", 19, UiKit.TEXT, true)
+	_rank_place.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_rank_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_rank_place)
+	_rank_score = UiKit.label("", 13, UiKit.DIM)
+	_rank_score.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_rank_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_rank_score)
+	# the button sizes to its content
+	h.resized.connect(func(): b.custom_minimum_size = h.size + Vector2(26, 16))
 	return b
 
 
@@ -1249,7 +1331,8 @@ func _act_text(b: Button, text: String) -> void:
 	var l: Label = b.find_child("Text", true, false)
 	if l != null:
 		l.text = text
-	b.modulate.a = 0.35 if b.disabled else 1.0
+		l.modulate.a = 0.5 if b.disabled else 1.0
+	b.queue_redraw()
 
 
 ## A dark see-through card on the map
@@ -1293,11 +1376,11 @@ func _refresh_hud() -> void:
 		_meta_goal_icon.visible = false
 		_meta_goal.text = ""
 	_refresh_cards()
-	_btn_end.text = I18n.t("Gözlə...") if busy else ("✓  " + I18n.t("Turu bitir"))
+	_act_text(_btn_end, I18n.t("Gözlə...") if busy else I18n.t("Turu bitir"))
 	_btn_end.disabled = busy or state.over
 	_btn_undo.disabled = busy or orders.is_empty()
 	if mode == "online":
-		_btn_end.text = ("✓ " + I18n.t("Göndərildi")) if net.submitted else (I18n.t("Gözlə...") if busy else ("✓  " + I18n.t("Göndər")))
+		_act_text(_btn_end, I18n.t("Göndərildi") if net.submitted else (I18n.t("Gözlə...") if busy else I18n.t("Göndər")))
 		_btn_end.disabled = busy or state.over or net.submitted or _bot_me()
 		_btn_undo.disabled = busy or (orders.is_empty() and not net.submitted)
 		_refresh_net()
@@ -1369,11 +1452,9 @@ func _refresh_cards() -> void:
 	rv.add_theme_constant_override("separation", 4)
 	rv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rank_card.add_child(rv)
-	rv.add_child(_card_line("trophy", mine, rows.size()))
-	rv.add_child(UiKit.label(I18n.t("{n} xal", {"n": Rules.score(plan, ME)}), 14, UiKit.DIM))
-	if _rank_badge != null:
-		_rank_badge.text = "%d." % mine
-		_rank_badge.visible = mine > 0
+	if _rank_place != null:
+		_rank_place.text = "%d / %d" % [mine, rows.size()]
+		_rank_score.text = I18n.t("{n} xal", {"n": Rules.score(plan, ME)})
 	_rank_card.visible = _rank_open
 	_rank_card.custom_minimum_size.x = 250
 	if _rank_open:
