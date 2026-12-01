@@ -73,7 +73,7 @@ jobs:
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           sudo apt-get install -y -qq xvfb > /dev/null
           (cd server && npm ci --silent)
-          (cd server && PORT=3998 DATA_DIR=$(mktemp -d) DEV_SHOW_CODE=1 npx tsx index.ts > /tmp/server.log 2>&1 &)
+          (cd server && PORT=3998 DATA_DIR=$(mktemp -d) DEV_SHOW_CODE=1 ADMIN_EMAILS=ci-admin@example.com npx tsx index.ts > /tmp/server.log 2>&1 &)
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:3998/api/health && break; sleep 0.5; done

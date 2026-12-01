@@ -67,8 +67,24 @@ func _run() -> void:
 	# B asks A to be friends
 	r = await Net.call_api("POST", "/api/friends/request", {"name": "Ramil" + stamp})
 	check(r.ok, "B sent a friend request")
+	# ---- online play needs a bought ruler: the CI admin (ADMIN_EMAILS=ci-admin@example.com) gives A and B premium
+	Net.token = ""
+	r = await Net.start_signup("CiAdmin", "ci-admin@example.com", "parol789")
+	if r.ok:
+		r = await Net.finish_signup("ci-admin@example.com", str(r.data.devCode))
+	else:
+		r = await Net.login("ci-admin@example.com", "parol789")
+	check(r.ok, "admin logged in")
+	r = await Net.call_api("GET", "/api/admin/users")
+	check(r.ok, "admin: user list")
+	for u in (r.data if r.ok else []):
+		if str(u.get("username", "")) in ["Ramil" + stamp, "Dost" + stamp]:
+			var pr: Dictionary = await Net.call_api("POST", "/api/admin/users/%s/premium" % u.id, {"premium": true})
+			check(pr.ok, "premium for " + str(u.username))
 	Net.token = tok_a
 	Net.user_name = "Ramil" + stamp
+	await Store.sync_account()
+	check(Store.can_play_online(), "A can play online")
 
 	# ---- A: the online screen shows 1 waiting, the friends screen accepts
 	App.go("online")
