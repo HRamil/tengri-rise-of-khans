@@ -815,6 +815,23 @@ export const FOOT_TYPES = FOOT;
 const ARCHERS: UnitType[] = ['archer', 'horseArcher', 'sakaArcher', 'immortal', 'longbowman', 'chukonu', 'keshik'];
 const PIKES: UnitType[] = ['spearman', 'janissary', 'phalanx', 'guard'];
 
+/** Nizə sırası: a pikeman with another friendly pikeman next to it stands as a line */
+export function inPikeRow(s: GameState, u: Unit): boolean {
+  return neighbors(s, u.x, u.y).some((t) => {
+    const o = unitAt(s, t.x, t.y);
+    return !!o && o.id !== u.id && o.owner === u.owner && PIKES.includes(o.type);
+  });
+}
+
+/**
+ * Type bonus with the board in view. Nizəçi ⟷ fil: a lone pikeman ×1.5, a pike row (another pikeman
+ * next to it) ×2 — it takes two pikemen to stop an elephant. Other pairs: typeBonus.
+ */
+function typeBonusAt(s: GameState, att: Unit, def: Unit): number {
+  if (PIKES.includes(att.type) && def.type === 'elephant') return inPikeRow(s, att) ? 2 : 1.5;
+  return typeBonus(att.type, def.type);
+}
+
 function typeBonus(att: UnitType, def: UnitType): number {
   if (PIKES.includes(att) && CAVALRY.includes(def)) return 2;
   if (att === 'elephant' && MELEE_CAVALRY.includes(def)) return 1.5;
@@ -917,11 +934,13 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const dTile = tileAt(s, d.x, d.y);
   const malazgird = CIVS[player(s, a.owner).civId].enemyLandAttack && !!dTile?.owner && dTile.owner !== a.owner ? 1 : 0;
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
-  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a) + situationalAttack(s, a, d)) * typeBonus(a.type, d.type) * chargeBonus(s, a, d);
+  // Nizəli atlı fil ilə döyüşəndə +1 hücum
+  const lancerVsElephant = d.type === 'elephant' && isLancer(s, a) ? 1 : 0;
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a) + situationalAttack(s, a, d) + lancerVsElephant) * typeBonusAt(s, a, d) * chargeBonus(s, a, d);
   // Tanrıçılıq: +0.5 defence anywhere on your own land
   const holy = dTile?.owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 0.5 : 0;
   const dDoc = doctrineDefense(s, d, dTile);
-  const dDef = Math.max(0.5, ds.defense + decimalBonus(s, d) + holy + dDoc) * typeBonus(d.type, a.type);
+  const dDef = Math.max(0.5, ds.defense + decimalBonus(s, d) + holy + dDoc) * typeBonusAt(s, d, a);
   const aForce = aAtk * (a.hp / as.hp);
   const dForce = dDef * (d.hp / ds.hp) * defenseBonus(s, d, a);
   const total = aForce + dForce || 1;

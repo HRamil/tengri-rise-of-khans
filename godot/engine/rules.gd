@@ -919,6 +919,22 @@ static func charge_bonus(s: Dictionary, a: Dictionary, d: Dictionary) -> float:
 	return 1.5 if t != null and t.terrain == "field" and not t.get("cityId") else 1.0
 
 
+## Nizə sırası: a pikeman with another friendly pikeman next to it stands as a line
+static func in_pike_row(s: Dictionary, u: Dictionary) -> bool:
+	for t in neighbors(s, u.x, u.y):
+		var o = unit_at(s, t.x, t.y)
+		if o != null and o.id != u.id and o.owner == u.owner and PIKES.has(o.type):
+			return true
+	return false
+
+
+## Nizəçi ⟷ fil: a lone pikeman ×1.5, a pike row ×2. Other pairs: type_bonus
+static func type_bonus_at(s: Dictionary, att: Dictionary, def: Dictionary) -> float:
+	if PIKES.has(att.type) and def.type == "elephant":
+		return 2.0 if in_pike_row(s, att) else 1.5
+	return type_bonus(att.type, def.type)
+
+
 static func type_bonus(att: String, def: String) -> float:
 	var cav := cavalry()
 	var melee: Array = Data.units.meleeCavalry
@@ -1025,10 +1041,12 @@ static func preview_combat(s: Dictionary, a: Dictionary, d: Dictionary) -> Dicti
 	var acv: Dictionary = Data.civs[player(s, a.owner).civId]
 	var malazgird := 1 if acv.get("enemyLandAttack", false) and d_tile != null and d_tile.get("owner") and d_tile.owner != a.owner else 0
 	var king_hunt := 2 if acv.get("kingHunter", false) and d.type == "king" else 0
-	var a_atk: float = (ast.attack + decimal_bonus(s, a) + malazgird + king_hunt + cannon_bonus(s, a) + situational_attack(s, a, d)) * type_bonus(a.type, d.type) * charge_bonus(s, a, d)
+	# Nizəli atlı fil ilə döyüşəndə +1 hücum
+	var lancer_vs_elephant := 1 if d.type == "elephant" and is_lancer(s, a) else 0
+	var a_atk: float = (ast.attack + decimal_bonus(s, a) + malazgird + king_hunt + cannon_bonus(s, a) + situational_attack(s, a, d) + lancer_vs_elephant) * type_bonus_at(s, a, d) * charge_bonus(s, a, d)
 	var holy := 0.5 if d_tile != null and d_tile.get("owner") == d.owner and player(s, d.owner).techs.has("tengri") else 0.0
 	var d_doc := doctrine_defense(s, d, d_tile)
-	var d_def: float = maxf(0.5, dst.defense + decimal_bonus(s, d) + holy + d_doc) * type_bonus(d.type, a.type)
+	var d_def: float = maxf(0.5, dst.defense + decimal_bonus(s, d) + holy + d_doc) * type_bonus_at(s, d, a)
 	var a_force: float = a_atk * (float(a.hp) / float(ast.hp))
 	var d_force: float = d_def * (float(d.hp) / float(dst.hp)) * defense_bonus(s, d, a)
 	var total := a_force + d_force

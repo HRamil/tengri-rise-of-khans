@@ -991,5 +991,34 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   check(unitBarracksLevel('elephant', 'mughal') === 1 && unitBarracksLevel('elephant', 'timurid') === 3, 'barracks: own starting unit from level 1 (Babur fil), others keep their level');
 }
 
+
+// --- Nizə sırası: a lone pikeman ×1.5 against an elephant, ×2 with another pikeman next to it; Nizəli atlı +1 against an elephant ---
+{
+  const g = newGame({ seed: 41, size: 14, mapType: 'drylands', players: [{ civId: 'rome', isAI: false }, { civId: 'mughal', isAI: false }] });
+  for (const id of Object.keys(g.units)) if (g.units[id].type !== 'king') delete g.units[id];
+  for (const t of g.tiles) { t.terrain = 'field'; t.cityId = undefined; t.owner = undefined; t.building = undefined; }
+  const place = (type: any, owner: string, x: number, y: number) => {
+    const id = `t${x}_${y}`;
+    g.units[id] = { id, type, owner, x, y, hp: type === 'elephant' ? 18 : type === 'lancer' ? 12 : 10, moved: false, attacked: false } as any;
+    return g.units[id];
+  };
+  for (const k of Object.values(g.units)) if (k.type === 'king') { k.x = 0; k.y = k.owner === 'p1' ? 0 : 13; }
+  const [r, m] = g.players;
+  const pike = place('spearman', r.id, 5, 5);
+  const ele = place('elephant', m.id, 6, 5);
+  const lone = previewCombat(g, ele, pike);
+  const loneAtk = previewCombat(g, pike, ele);
+  place('spearman', r.id, 5, 6);
+  const row = previewCombat(g, ele, pike);
+  const rowAtk = previewCombat(g, pike, ele);
+  check(lone.damage > row.damage && row.retaliation > lone.retaliation, `Nizə sırası: elephant hits a pike row softer (${lone.damage}→${row.damage}) and takes more back (${lone.retaliation}→${row.retaliation})`);
+  check(rowAtk.damage > loneAtk.damage, `Nizə sırası: a pike row hits an elephant harder (${loneAtk.damage}→${rowAtk.damage})`);
+  const lancer = place('lancer', r.id, 7, 6);
+  const withPlus = previewCombat(g, lancer, ele);
+  const civ = r.civId;
+  check(withPlus.damage > 0 && withPlus.damage < 18, `Nizəli atlı vs fil: hurts but no one-hit kill (${withPlus.damage})`);
+  void civ;
+}
+
 console.log(failed ? `${failed} FAILED` : 'all rules ok');
 process.exit(failed ? 1 : 0);
