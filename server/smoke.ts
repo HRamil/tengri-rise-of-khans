@@ -51,9 +51,9 @@ try {
   a.token = reset.token;
   // store: a paid ruler is closed until bought or gifted; free level 1 is open; premium opens all
   await expectFail('paid ruler closed', () => call('POST', '/api/games', b.token, { civId: 'ottoman', ruler: 0, sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'hökmdar');
-  await expectFail('online needs one bought ruler', () => call('POST', '/api/games', b.token, { civId: 'uyghur', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'ən azı bir hökmdar');
+  await expectFail('online needs one bought ruler', () => call('POST', '/api/games', b.token, { civId: 'mamluk', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'ən azı bir hökmdar');
   await call('POST', '/api/store/purchase', b.token, { productId: 'king_ottoman_1', purchaseToken: 'tok-1' });
-  const free = await call('POST', '/api/games', b.token, { civId: 'uyghur', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
+  const free = await call('POST', '/api/games', b.token, { civId: 'mamluk', sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 });
   if (free.seats?.[0] && free.seats[0].ruler !== undefined && free.seats[0].ruler !== 0) throw new Error('free civ should sit with ruler 1');
   console.log('ok: after one purchase, online opens (free level 1 too)');
   await expectFail('level 3 not owned after buying level 1', () => call('POST', '/api/games', b.token, { civId: 'ottoman', ruler: 2, sizeId: 'small', aiCount: 1, maxHumans: 2, turnSeconds: 0 }), 'səndə yoxdur');
@@ -71,11 +71,11 @@ try {
   if (au.sessions !== 1 || au.seconds !== 60 || au.offlineGames !== 1 || !au.premium) throw new Error('usage not counted ' + JSON.stringify(au));
   console.log('ok: gift, premium, usage counters');
   // waiting room: change my state and ruler, the host changes the settings, add a friend, leave
-  const room = await call('POST', '/api/games', a.token, { civId: 'uyghur', sizeId: 'small', aiCount: 0, maxHumans: 3, turnSeconds: 0 });
-  await call('POST', '/api/games/join', b.token, { code: room.code, civId: 'hittite' });
-  await expectFail('seat: state taken', () => call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'uyghur' }), 'artıq seçilib');
-  const moved = await call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'georgia', ruler: 2 });
-  if (!moved.seats.some((x: any) => x.isYou && x.civId === 'georgia' && x.ruler === 2)) throw new Error('seat change failed');
+  const room = await call('POST', '/api/games', a.token, { civId: 'mamluk', sizeId: 'small', aiCount: 0, maxHumans: 3, turnSeconds: 0 });
+  await call('POST', '/api/games/join', b.token, { code: room.code, civId: 'aztec' });
+  await expectFail('seat: state taken', () => call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'mamluk' }), 'artıq seçilib');
+  const moved = await call('POST', `/api/games/${room.id}/seat`, b.token, { civId: 'zulu', ruler: 0 });
+  if (!moved.seats.some((x: any) => x.isYou && x.civId === 'zulu' && x.ruler === 0)) throw new Error('seat change failed');
   await expectFail('settings: only the host', () => call('POST', `/api/games/${room.id}/settings`, b.token, { maxHumans: 4 }), 'yalnız');
   const set = await call('POST', `/api/games/${room.id}/settings`, a.token, { maxHumans: 4, mapType: 'archipelago' });
   if (set.settings.maxHumans !== 4 || set.settings.mapType !== 'archipelago' || set.settings.sizeId !== 'small') throw new Error('settings change failed');

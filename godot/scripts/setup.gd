@@ -20,7 +20,7 @@ var win_mode := "score"
 var score_limit := 5000
 var difficulty := "normal"
 var rivals := 3
-var sel := "uyghur"
+var sel := "mamluk"
 var picked: Array = ["europeanHuns"]
 var ruler_pick := {} ## civ -> 0..2
 var humans := 2 ## online: people in the game
@@ -38,7 +38,7 @@ func _ready() -> void:
 	theme = UiKit.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	if mode == "hotseat":
-		picked = ["uyghur", "hittite"]
+		picked = ["aztec", "mamluk"]
 		rivals = 1
 	if mode == "create":
 		rivals = 0
