@@ -141,9 +141,18 @@ func offers_for(civ: String) -> Array:
 	return out
 
 
-## "Azərbaycan" prices when the phone is set to Azerbaijan; Google Play shows the real price anyway
+## Price market from the phone's country: AZ 50%, high-wage developed countries +30%, the rest
+## (Turkic states included) standard. Google Play shows the real price anyway once it has loaded.
 func market() -> String:
-	return "az" if OS.get_locale().to_upper().ends_with("_AZ") or OS.get_locale_language() == "az" else "world"
+	var loc := OS.get_locale()
+	var country := loc.get_slice("_", 1).to_upper() if loc.contains("_") else ""
+	if country == "" and OS.get_locale_language() == "az":
+		country = "AZ"
+	var m: Dictionary = data.get("markets", {})
+	for k in ["az", "high"]:
+		if (m.get(k, []) as Array).has(country):
+			return k
+	return "world"
 
 
 func price_text(p: Dictionary) -> String:

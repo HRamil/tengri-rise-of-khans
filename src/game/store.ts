@@ -11,7 +11,18 @@ import store from '../../shared/store.json';
 
 export const FREE_LEVEL1: string[] = store.freeLevel1;
 export const BUNDLE_DISCOUNT: number = store.bundleDiscount;
-export const PRICES = store.prices as { world: number[]; az: number[] };
+export type Market = 'world' | 'az' | 'high';
+export const PRICES = store.prices as Record<Market, number[]>;
+/** Country codes per market; any country not listed pays the standard ("world") price */
+export const MARKETS = store.markets as Record<Market, string[]>;
+
+/** The price market of a country (ISO 3166 alpha-2): AZ 50%, high-wage countries +30%, the rest standard */
+export function marketOf(country: string): Market {
+  const c = country.toUpperCase();
+  if (MARKETS.az.includes(c)) return 'az';
+  if (MARKETS.high.includes(c)) return 'high';
+  return 'world';
+}
 
 /** What an account holds: bought or gifted levels as "civId:level" (level 1..3), and the premium flag */
 export interface Entitlements {
@@ -76,8 +87,8 @@ export function grant(e: Entitlements, levels: number[], civId: string): void {
   e.owned = [...set].sort();
 }
 
-/** Display price in USD for a market ("world" or "az") — the real one comes from Google Play */
-export function listPrice(p: Product, market: 'world' | 'az' = 'world'): number {
+/** Display price in USD for a market — the real one comes from Google Play */
+export function listPrice(p: Product, market: Market = 'world'): number {
   const sum = p.levels.reduce((a, l) => a + PRICES[market][l - 1], 0);
   return p.levels.length > 1 ? Math.round(sum * (1 - BUNDLE_DISCOUNT) * 100) / 100 : sum;
 }

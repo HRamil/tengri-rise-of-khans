@@ -69,7 +69,11 @@ Tengri: War of Khans is a turn-based strategy game about the Turkic khaganates a
 ## Tətbiqdaxili ödəniş (hökmdarlar) — quraşdırma
 1. **Plagin:** Godot redaktorunda AssetLib → "Godot Google Play Billing" → Download → Install ("Ignore asset root" işarəsiz). Project Settings → Plugins → **GodotGooglePlayBilling** aktiv et. Kod onu özü tapır (`scripts/store.gd`); plagin olmasa, oyun işləyir, sadəcə alış düyməsi "Google Play-dən Android-də" yazır.
 2. **Export:** "Android AAB" presetində `gradle_build/use_gradle_build` artıq açıqdır (köhnə "Android" presetində bağlıdır — Play üçün AAB presetindən istifadə et).
-3. **Play Console → Monetize → Products → One-time products:** `store/play-products.csv` faylındakı 253 məhsulu yarat (`npx tsx scripts/store-products.ts` yenidən yaradır). Defolt qiymət `price_usd_world`, Azərbaycan üçün ölkə qiyməti `price_usd_az` (50% endirim). Paketlər 25% endirimlidir.
+3. **Play Console → Monetize → Products → One-time products:** `store/play-products.csv` faylındakı 253 məhsulu yarat (`npx tsx scripts/store-products.ts` yenidən yaradır). Paketlər 25% endirimlidir. Qiymətlər ölkəyə görə (`shared/store.json` → `markets`):
+   - **Defolt** `price_usd_world` (1 / 1.5 / 2 $). Türk dövlətlərinə (TR KZ UZ KG TM) də eyni qiyməti **əl ilə** yaz — yoxsa Play yerli valyutaya çevirəndə endirib yuvarlaya bilər.
+   - **Azərbaycan** `price_usd_az` (50%: 0.5 / 0.75 / 1 $).
+   - **Əmək haqqı yüksək ölkələr** `price_usd_high` (+30%: 1.3 / 1.95 / 2.6 $): US CA GB IE DE FR NL BE LU AT CH LI MC DK SE NO FI IS AU NZ JP KR SG IL AE QA.
+   - Oyun telefonun ölkəsinə görə eyni cədvəli göstərir; Play qiyməti yüklənəndə həmişə Play-in qiymətini göstərir.
    - Pulsuz 1-ci səviyyə: Astek, Zulu, İnka, Məmlüklər, Qaraxanilər, Xəzərlər (`shared/store.json`).
    - Ardıcıllıq: 2-ci səviyyə 1-ci olmadan, 3-cü 2-ci olmadan alınmır; `pack_*_all` heç bir səviyyəsi olmayana, `pack_*_23` 1-ci səviyyəsi olana.
 4. **Server yoxlaması:** Play Console → Setup → API access → service account yarat, "View financial data / Manage orders" icazəsi ver, JSON açarını serverə qoy və `server/.env`-ə yaz:
