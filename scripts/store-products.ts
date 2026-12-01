@@ -2,7 +2,7 @@
 //   npx tsx scripts/store-products.ts
 // Create these in Play Console → Monetize → Products → One-time products. Prices: price_usd_world is the
 // default price (and an explicit override for the Turkic states, so Play's local rounding doesn't lower it);
-// price_usd_az is the Azerbaijan override (50%); price_usd_high the override for every high-wage country (+30%).
+// price_usd_az is the Azerbaijan override (50%); price_usd_high the override for every high-wage country (+50%).
 // The country lists are in shared/store.json → markets, and printed at the end.
 import fs from 'node:fs';
 import { CIVS } from '../src/game/civs';
@@ -27,5 +27,5 @@ fs.mkdirSync('store', { recursive: true });
 fs.writeFileSync('store/play-products.csv', rows.join('\n') + '\n');
 console.log(`${rows.length - 1} products → store/play-products.csv`);
 console.log(`AZ (50%): ${MARKETS.az.join(' ')}`);
-console.log(`high (+30%): ${MARKETS.high.join(' ')}`);
+console.log(`high (+50%): ${MARKETS.high.join(' ')}`);
 console.log(`standard, set explicitly: ${MARKETS.world.join(' ')}`);

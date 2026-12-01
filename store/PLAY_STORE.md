@@ -72,7 +72,7 @@ Tengri: War of Khans is a turn-based strategy game about the Turkic khaganates a
 3. **Play Console → Monetize → Products → One-time products:** `store/play-products.csv` faylındakı 253 məhsulu yarat (`npx tsx scripts/store-products.ts` yenidən yaradır). Paketlər 25% endirimlidir. Qiymətlər ölkəyə görə (`shared/store.json` → `markets`):
    - **Defolt** `price_usd_world` (1 / 1.5 / 2 $). Türk dövlətlərinə (TR KZ UZ KG TM) də eyni qiyməti **əl ilə** yaz — yoxsa Play yerli valyutaya çevirəndə endirib yuvarlaya bilər.
    - **Azərbaycan** `price_usd_az` (50%: 0.5 / 0.75 / 1 $).
-   - **Əmək haqqı yüksək ölkələr** `price_usd_high` (+30%: 1.3 / 1.95 / 2.6 $): US CA GB IE DE FR NL BE LU AT CH LI MC DK SE NO FI IS AU NZ JP KR SG IL AE QA.
+   - **Əmək haqqı yüksək ölkələr** `price_usd_high` (+50%: 1.5 / 2.25 / 3 $): US CA GB IE DE FR NL BE LU AT CH LI MC DK SE NO FI IS AU NZ JP KR SG IL AE QA.
    - Oyun telefonun ölkəsinə görə eyni cədvəli göstərir; Play qiyməti yüklənəndə həmişə Play-in qiymətini göstərir.
    - Pulsuz 1-ci səviyyə: Astek, Zulu, İnka, Məmlüklər, Qaraxanilər, Xəzərlər (`shared/store.json`).
    - Ardıcıllıq: 2-ci səviyyə 1-ci olmadan, 3-cü 2-ci olmadan alınmır; `pack_*_all` heç bir səviyyəsi olmayana, `pack_*_23` 1-ci səviyyəsi olana.

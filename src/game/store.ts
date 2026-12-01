@@ -16,7 +16,7 @@ export const PRICES = store.prices as Record<Market, number[]>;
 /** Country codes per market; any country not listed pays the standard ("world") price */
 export const MARKETS = store.markets as Record<Market, string[]>;
 
-/** The price market of a country (ISO 3166 alpha-2): AZ 50%, high-wage countries +30%, the rest standard */
+/** The price market of a country (ISO 3166 alpha-2): AZ 50%, high-wage countries +50%, the rest standard */
 export function marketOf(country: string): Market {
   const c = country.toUpperCase();
   if (MARKETS.az.includes(c)) return 'az';

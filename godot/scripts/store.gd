@@ -141,7 +141,7 @@ func offers_for(civ: String) -> Array:
 	return out
 
 
-## Price market from the phone's country: AZ 50%, high-wage developed countries +30%, the rest
+## Price market from the phone's country: AZ 50%, high-wage developed countries +50%, the rest
 ## (Turkic states included) standard. Google Play shows the real price anyway once it has loaded.
 func market() -> String:
 	var loc := OS.get_locale()
