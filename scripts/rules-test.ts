@@ -1020,5 +1020,20 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   void civ;
 }
 
+
+// --- soldier fixes (2026-12-01): hidden armour, defence-only bonuses, elephant is not a horse, no double multipliers ---
+{
+  const g = newGame({ seed: 43, size: 14, mapType: 'drylands', players: [{ civId: 'zulu', isAI: false }, { civId: 'gokturk', isAI: false }] });
+  const [z, k] = g.players;
+  z.techs.push('decimalArmy');
+  k.techs.push('orkhonOath');
+  check(unitStats(g, { type: 'warrior', owner: z.id }).defense === 2 && !unitCost(z, 'warrior').stone, 'Onluq sistem is not armour: no hidden +1 defence, no +1 stone');
+  check(unitStats(g, { type: 'spearman', owner: k.id }).defense === 3 && unitCost(k, 'spearman').stone === 1, 'Orxon andı is armour (says so): +1 defence, +1 stone');
+  const r = newGame({ seed: 44, size: 14, players: [{ civId: 'mughal', isAI: false }, { civId: 'rome', isAI: false }] });
+  r.players[0].techs.push('barding', 'stirrup');
+  check(unitStats(r, { type: 'elephant', owner: r.players[0].id }).hp === 18 + 0, 'elephant: no barding (+3 health is for horses)');
+  check(unitStats(r, { type: 'lancer', owner: r.players[1].id }).attack === 3, 'Roma: the -1 for riders does not hit the lancer');
+}
+
 console.log(failed ? `${failed} FAILED` : 'all rules ok');
 process.exit(failed ? 1 : 0);

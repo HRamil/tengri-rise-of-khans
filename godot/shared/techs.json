@@ -613,7 +613,8 @@
       "tier": 3,
       "requires": "smithing",
       "unique": true,
-      "text": "Yanında 2+ dost olan vahid +1 hücum, +1 müdafiə"
+      "text": "Yanında 2+ dost olan vahid +1 hücum, +1 müdafiə",
+      "noArmor": true
     },
     {
       "id": "whistlingArrow",
@@ -674,7 +675,7 @@
       "tier": 3,
       "requires": "ironForge",
       "unique": true,
-      "text": "Zireh (+1 müdafiə) və qəhrəmanlar +5 can"
+      "text": "Zireh (+1 müdafiə) və qəhrəmanlar +5 can; piyada və atlı hazırlığı +1 daş"
     },
     {
       "id": "turkmenRaid",
@@ -698,7 +699,7 @@
       "unlocksUnits": [
         "ghulam"
       ],
-      "text": "Zireh (+1 müdafiə) və Qulam elit atlısı"
+      "text": "Zireh (+1 müdafiə) və Qulam elit atlısı; piyada və atlı hazırlığı +1 daş"
     },
     {
       "id": "warElephants",
@@ -768,7 +769,7 @@
       "tier": 3,
       "requires": "smithing",
       "unique": true,
-      "text": "Zireh (+1 müdafiə), atlılar +2 can"
+      "text": "Zireh (+1 müdafiə), atlılar +2 can; piyada və atlı hazırlığı +1 daş"
     },
     {
       "id": "immortals",
@@ -968,7 +969,7 @@
       "branch": "mining",
       "tier": 3,
       "unique": true,
-      "text": "Zireh (+1 müdafiə) və qrenadirlər +1 hücum"
+      "text": "Zireh (+1 müdafiə) və qrenadirlər +1 hücum; piyada və atlı hazırlığı +1 daş"
     },
     {
       "id": "longbow",

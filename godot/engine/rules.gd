@@ -78,7 +78,7 @@ static func unit_cost(p: Dictionary, type: String) -> Dictionary:
 		c = _add(c, "food", 2)
 	if is_naval(type) and civ == "france":
 		c = _add(c, "wood", 1)
-	if (FOOT.has(type) or cav.has(type)) and Data.has_tech(p.techs, p.civId, "armor"):
+	if (FOOT.has(type) or cav.has(type)) and armor_on(p):
 		c = _add(c, "stone", 1)
 	if type == "bigShip" and p.civId == "spain" and c.get("wood", 0):
 		c = c.duplicate()
@@ -428,13 +428,13 @@ static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
 	var t: Array = p.techs
 	var type: String = u.type
 	var cav := cavalry()
-	if not st.get("naval", false) and type != "king" and type != "commander" and Data.has_tech(t, p.civId, "armor"):
+	if not st.get("naval", false) and type != "king" and type != "commander" and armor_on(p):
 		st.defense += 1
 	if (type == "king" or type == "commander") and t.has("orkhonOath"):
 		st.hp += 5
 	if type == "king" and p.civId == "macedon":
 		st.attack += 2
-	if cav.has(type) and p.civId == "rome":
+	if cav.has(type) and type != "lancer" and p.civId == "rome":
 		st.attack = maxi(1, st.attack - 1)
 	if t.has("goldenArmor") and ["rider", "horseArcher", "sakaArcher"].has(type):
 		st.hp += 2
@@ -460,7 +460,7 @@ static func unit_stats(s: Dictionary, u: Dictionary) -> Dictionary:
 			st.attack += 1
 	if type == "grenadier" and t.has("obliqueOrder"):
 		st.attack += 1
-	if cav.has(type) and t.has("barding"):
+	if cav.has(type) and type != "elephant" and t.has("barding"):
 		st.hp += 3
 	if FOOT.has(type) and t.has("steel"):
 		st.attack += 1
@@ -929,9 +929,13 @@ static func in_pike_row(s: Dictionary, u: Dictionary) -> bool:
 
 
 ## Nizəçi ⟷ fil: a lone pikeman ×1.5, a pike row ×2. Other pairs: type_bonus
-static func type_bonus_at(s: Dictionary, att: Dictionary, def: Dictionary) -> float:
+static func type_bonus_at(s: Dictionary, att: Dictionary, def: Dictionary, attacking: bool) -> float:
 	if PIKES.has(att.type) and def.type == "elephant":
 		return 2.0 if in_pike_row(s, att) else 1.5
+	# archers over foot and riders over archers work only when they strike, not when they are struck
+	var melee: Array = Data.units.meleeCavalry
+	if not attacking and ((melee.has(att.type) and ARCHERS.has(def.type)) or (ARCHERS.has(att.type) and FOOT.has(def.type))):
+		return 1.0
 	return type_bonus(att.type, def.type)
 
 
@@ -1013,7 +1017,7 @@ static func situational_attack(s: Dictionary, a: Dictionary, d: Dictionary) -> i
 	var p := player(s, a.owner)
 	var t = tile_at(s, d.x, d.y)
 	var b := 0
-	if cavalry().has(a.type) and Data.has_tech(p.techs, p.civId, "stirrup") and t != null and t.terrain == "field" and not t.get("cityId"):
+	if cavalry().has(a.type) and a.type != "elephant" and Data.has_tech(p.techs, p.civId, "stirrup") and t != null and t.terrain == "field" and not t.get("cityId"):
 		b += 1
 	if FOOT.has(a.type) and p.techs.has("steel") and t != null and t.get("cityId"):
 		b += 1
@@ -1034,6 +1038,19 @@ static func decimal_bonus(s: Dictionary, u: Dictionary) -> int:
 	return 1 if friends >= 2 else 0
 
 
+## Damage = share of force × (attack + 2) × 2.25: at attack 2 the old ×4.5, higher attack no longer counts twice
+const DMG_BASE := 2.0
+const DMG_SCALE := 2.25
+
+
+## Zireh is on: the common tech, or a state's own tech in its slot that says so; Onluq sistem is not armour ("noArmor")
+static func armor_on(p: Dictionary) -> bool:
+	if p.techs.has("armor"):
+		return true
+	var id = Data.civs[p.civId].uniqueTechs.get("armor")
+	return id != null and p.techs.has(id) and not Data.all_techs.get(id, {}).get("noArmor", false)
+
+
 static func preview_combat(s: Dictionary, a: Dictionary, d: Dictionary) -> Dictionary:
 	var ast := unit_stats(s, a)
 	var dst := unit_stats(s, d)
@@ -1043,18 +1060,18 @@ static func preview_combat(s: Dictionary, a: Dictionary, d: Dictionary) -> Dicti
 	var king_hunt := 2 if acv.get("kingHunter", false) and d.type == "king" else 0
 	# Nizəli atlı fil ilə döyüşəndə +1 hücum
 	var lancer_vs_elephant := 1 if d.type == "elephant" and is_lancer(s, a) else 0
-	var a_atk: float = (ast.attack + decimal_bonus(s, a) + malazgird + king_hunt + cannon_bonus(s, a) + situational_attack(s, a, d) + lancer_vs_elephant) * type_bonus_at(s, a, d) * charge_bonus(s, a, d)
+	var a_atk: float = (ast.attack + decimal_bonus(s, a) + malazgird + king_hunt + cannon_bonus(s, a) + situational_attack(s, a, d) + lancer_vs_elephant) * maxf(type_bonus_at(s, a, d, true), charge_bonus(s, a, d))
 	var holy := 0.5 if d_tile != null and d_tile.get("owner") == d.owner and player(s, d.owner).techs.has("tengri") else 0.0
 	var d_doc := doctrine_defense(s, d, d_tile)
-	var d_def: float = maxf(0.5, dst.defense + decimal_bonus(s, d) + holy + d_doc) * type_bonus_at(s, d, a)
+	var d_def: float = maxf(0.5, dst.defense + decimal_bonus(s, d) + holy + d_doc) * type_bonus_at(s, d, a, false)
 	var a_force: float = a_atk * (float(a.hp) / float(ast.hp))
 	var d_force: float = d_def * (float(d.hp) / float(dst.hp)) * defense_bonus(s, d, a)
 	var total := a_force + d_force
 	if total == 0:
 		total = 1.0
-	var damage := maxi(1, JS.jround((a_force / total) * a_atk * 4.5))
+	var damage := maxi(1, JS.jround((a_force / total) * (a_atk + DMG_BASE) * DMG_SCALE))
 	var in_range: bool = idist(a.x, a.y, d.x, d.y) <= dst.range
-	var retaliation := JS.jround((d_force / total) * d_def * 4.5) if d.hp - damage > 0 and in_range else 0
+	var retaliation := JS.jround((d_force / total) * (d_def + DMG_BASE) * DMG_SCALE) if d.hp - damage > 0 and in_range else 0
 	return {"damage": damage, "retaliation": retaliation}
 
 

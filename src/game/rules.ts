@@ -96,11 +96,21 @@ export function unitCost(p: Player, type: UnitType): Partial<Resources> {
   if (type === 'elephant' && civ === 'mughal') c = { ...c, food: (c.food ?? 0) + 2 };
   if (isNaval(type) && civ === 'france') c = { ...c, wood: (c.wood ?? 0) + 1 };
   // Zireh: armouring foot soldiers and riders takes 1 stone more
-  if ((FOOT.includes(type) || CAVALRY.includes(type)) && hasTech(p.techs, p.civId, 'armor')) c = { ...c, stone: (c.stone ?? 0) + 1 };
+  if ((FOOT.includes(type) || CAVALRY.includes(type)) && armorOn(p)) c = { ...c, stone: (c.stone ?? 0) + 1 };
   // İspaniya: big ships 2 wood cheaper (Armada)
   if (type === 'bigShip' && p.civId === 'spain' && c.wood) c = { ...c, wood: Math.max(0, c.wood - 2) };
   if (!p.techs.includes('camp') || !c.food) return c;
   return { ...c, food: Math.max(0, c.food - 1) };
+}
+
+/**
+ * Zireh is on: the common tech, or a state's own tech in its slot that says so (Orxon andı, Qulam mühafizəsi,
+ * Qızıl zireh, Çəp düzülüş). Onluq sistem sits in the Zireh slot but is not armour (techs.json "noArmor").
+ */
+export function armorOn(p: Player): boolean {
+  if (p.techs.includes('armor')) return true;
+  const id = CIVS[p.civId].uniqueTechs['armor'];
+  return !!id && p.techs.includes(id) && !(ALL_TECHS[id] as any)?.noArmor;
 }
 
 export function buildingLevel(t: Tile): number {
@@ -389,10 +399,10 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
   const civ = CIVS[p.civId];
   const st: UnitStats = { ...BASE_UNITS[u.type], ...(civ.units[u.type] ?? {}) };
   const t = p.techs;
-  if (!st.naval && u.type !== 'king' && u.type !== 'commander' && hasTech(t, p.civId, 'armor')) st.defense += 1;
+  if (!st.naval && u.type !== 'king' && u.type !== 'commander' && armorOn(p)) st.defense += 1;
   if ((u.type === 'king' || u.type === 'commander') && t.includes('orkhonOath')) st.hp += 5;
   if (u.type === 'king' && p.civId === 'macedon') st.attack += 2; // İsgəndər fights in the front rank
-  if (CAVALRY.includes(u.type) && p.civId === 'rome') st.attack = Math.max(1, st.attack - 1);
+  if (CAVALRY.includes(u.type) && u.type !== 'lancer' && p.civId === 'rome') st.attack = Math.max(1, st.attack - 1);
   if (t.includes('goldenArmor') && ['rider', 'horseArcher', 'sakaArcher'].includes(u.type)) st.hp += 2;
   if (u.type === 'catapult') {
     // Böyük batareya and Fil topları work by position (see cannonBonus); Tanegaşima gives muskets, not cannon power
@@ -414,8 +424,8 @@ export function unitStats(s: GameState, u: Pick<Unit, 'type' | 'owner'>): UnitSt
     }
   }
   if (u.type === 'grenadier' && t.includes('obliqueOrder')) st.attack += 1;
-  if (CAVALRY.includes(u.type)) {
-    // Üzəngi: +1 only on open field, see situationalAttack
+  if (CAVALRY.includes(u.type) && u.type !== 'elephant') {
+    // Üzəngi: +1 only on open field, see situationalAttack. Fil is its own kind: no horse barding
     if (t.includes('barding')) st.hp += 3;
   }
   if (FOOT.includes(u.type) && t.includes('steel')) st.attack += 1;
@@ -484,7 +494,7 @@ export function unitBarracksLevel(ut: UnitType, civId?: string): number {
   // the state's own starting unit (Babur's elephant, Monqol keşiki...) comes from a level-1 barracks
   if (civId && startTechUnlocksUnit(civId, ut)) return 1;
   const base = (() => {
-  const map = { militia: 0, warrior: 1, spearman: 1, archer: 1, rider: 1, horseArcher: 1, catapult: 3, grenadier: 3, elephant: 3 };
+  const map = (units as any).barracksUnitLevel as Record<string, number>;
   return ut in map ? map[ut] : 2;
   })();
   return Math.max(2, base);
@@ -827,8 +837,10 @@ export function inPikeRow(s: GameState, u: Unit): boolean {
  * Type bonus with the board in view. Nizəçi ⟷ fil: a lone pikeman ×1.5, a pike row (another pikeman
  * next to it) ×2 — it takes two pikemen to stop an elephant. Other pairs: typeBonus.
  */
-function typeBonusAt(s: GameState, att: Unit, def: Unit): number {
+function typeBonusAt(s: GameState, att: Unit, def: Unit, attacking: boolean): number {
   if (PIKES.includes(att.type) && def.type === 'elephant') return inPikeRow(s, att) ? 2 : 1.5;
+  // archers over foot and riders over archers work only when they strike, not when they are struck
+  if (!attacking && ((MELEE_CAVALRY.includes(att.type) && ARCHERS.includes(def.type)) || (ARCHERS.includes(att.type) && FOOT.includes(def.type)))) return 1;
   return typeBonus(att.type, def.type);
 }
 
@@ -906,7 +918,7 @@ export function situationalAttack(s: GameState, a: Unit, d: Unit): number {
   const p = player(s, a.owner);
   const t = tileAt(s, d.x, d.y);
   let b = 0;
-  if (CAVALRY.includes(a.type) && hasTech(p.techs, p.civId, 'stirrup') && t?.terrain === 'field' && !t.cityId) b += 1;
+  if (CAVALRY.includes(a.type) && a.type !== 'elephant' && hasTech(p.techs, p.civId, 'stirrup') && t?.terrain === 'field' && !t.cityId) b += 1;
   if (FOOT.includes(a.type) && p.techs.includes('steel') && t?.cityId) b += 1;
   // Yaponiya: a samurai below 3 health fights on with +2
   if (a.type === 'samurai' && p.civId === 'japan' && a.hp < 3) b += 2;
@@ -928,6 +940,13 @@ export interface CombatResult {
   retaliation: number;
 }
 
+/**
+ * Damage = share of force × (attack + 2) × 2.25. At attack 2 this is the old ×4.5; higher attack no longer
+ * counts twice (old: 4 → 18, 6 → 27; now 4 → 13.5, 6 → 18), low attack hurts a little more.
+ */
+const DMG_BASE = 2;
+const DMG_SCALE = 2.25;
+
 export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const as = unitStats(s, a);
   const ds = unitStats(s, d);
@@ -936,17 +955,17 @@ export function previewCombat(s: GameState, a: Unit, d: Unit): CombatResult {
   const kingHunt = CIVS[player(s, a.owner).civId].kingHunter && d.type === 'king' ? 2 : 0;
   // Nizəli atlı fil ilə döyüşəndə +1 hücum
   const lancerVsElephant = d.type === 'elephant' && isLancer(s, a) ? 1 : 0;
-  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a) + situationalAttack(s, a, d) + lancerVsElephant) * typeBonusAt(s, a, d) * chargeBonus(s, a, d);
+  const aAtk = (as.attack + decimalBonus(s, a) + malazgird + kingHunt + cannonBonus(s, a) + situationalAttack(s, a, d) + lancerVsElephant) * Math.max(typeBonusAt(s, a, d, true), chargeBonus(s, a, d));
   // Tanrıçılıq: +0.5 defence anywhere on your own land
   const holy = dTile?.owner === d.owner && player(s, d.owner).techs.includes('tengri') ? 0.5 : 0;
   const dDoc = doctrineDefense(s, d, dTile);
-  const dDef = Math.max(0.5, ds.defense + decimalBonus(s, d) + holy + dDoc) * typeBonusAt(s, d, a);
+  const dDef = Math.max(0.5, ds.defense + decimalBonus(s, d) + holy + dDoc) * typeBonusAt(s, d, a, false);
   const aForce = aAtk * (a.hp / as.hp);
   const dForce = dDef * (d.hp / ds.hp) * defenseBonus(s, d, a);
   const total = aForce + dForce || 1;
-  const damage = Math.max(1, Math.round((aForce / total) * aAtk * 4.5));
+  const damage = Math.max(1, Math.round((aForce / total) * (aAtk + DMG_BASE) * DMG_SCALE));
   const inRange = dist(a.x, a.y, d.x, d.y) <= ds.range;
-  const retaliation = d.hp - damage > 0 && inRange ? Math.round((dForce / total) * dDef * 4.5) : 0;
+  const retaliation = d.hp - damage > 0 && inRange ? Math.round((dForce / total) * (dDef + DMG_BASE) * DMG_SCALE) : 0;
   return { damage, retaliation };
 }
 

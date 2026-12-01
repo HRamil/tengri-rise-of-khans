@@ -2035,7 +2035,7 @@
    ],
    "orkhonOath": [
     "Orkhon oath",
-    "Armour (+1 defence) and heroes +5 health"
+    "Armour (+1 defence) and heroes +5 health; foot and riders cost +1 stone"
    ],
    "turkmenRaid": [
     "Turkmen raid",
@@ -2043,7 +2043,7 @@
    ],
    "ghulamGuard": [
     "Ghulam guard",
-    "Armour (+1 defence) and the Ghulam elite rider"
+    "Armour (+1 defence) and the Ghulam elite rider; foot and riders cost +1 stone"
    ],
    "warElephants": [
     "War elephants",
@@ -2067,7 +2067,7 @@
    ],
    "goldenArmor": [
     "Golden armour",
-    "Armour (+1 defence), riders +2 health"
+    "Armour (+1 defence), riders +2 health; foot and riders cost +1 stone"
    ],
    "immortals": [
     "Immortals",
@@ -2139,7 +2139,7 @@
    ],
    "obliqueOrder": [
     "Oblique order",
-    "Armour (+1 defence) and grenadiers +1 attack"
+    "Armour (+1 defence) and grenadiers +1 attack; foot and riders cost +1 stone"
    ],
    "longbow": [
     "Longbow",

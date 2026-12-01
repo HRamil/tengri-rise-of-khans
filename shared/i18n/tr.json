@@ -2035,7 +2035,7 @@
    ],
    "orkhonOath": [
     "Orhun andı",
-    "Zırh (+1 savunma) ve kahramanlar +5 can"
+    "Zırh (+1 savunma) ve kahramanlar +5 can; piyade ve süvari +1 taş"
    ],
    "turkmenRaid": [
     "Türkmen akını",
@@ -2043,7 +2043,7 @@
    ],
    "ghulamGuard": [
     "Gulam muhafızları",
-    "Zırh (+1 savunma) ve Gulam seçkin atlısı"
+    "Zırh (+1 savunma) ve Gulam seçkin atlısı; piyade ve süvari +1 taş"
    ],
    "warElephants": [
     "Savaş filleri",
@@ -2067,7 +2067,7 @@
    ],
    "goldenArmor": [
     "Altın zırh",
-    "Zırh (+1 savunma), atlılar +2 can"
+    "Zırh (+1 savunma), atlılar +2 can; piyade ve süvari +1 taş"
    ],
    "immortals": [
     "Ölümsüzler",
@@ -2139,7 +2139,7 @@
    ],
    "obliqueOrder": [
     "Eğik düzen",
-    "Zırh (+1 savunma) ve grenadiyerler +1 saldırı"
+    "Zırh (+1 savunma) ve grenadiyerler +1 saldırı; piyade ve süvari +1 taş"
    ],
    "longbow": [
     "Uzun yay",
