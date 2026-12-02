@@ -238,13 +238,19 @@ func _bridge(c: Vector2i) -> void:
 	var w := (to_px(c + e) - p).normalized() * (8.0 if upright else 6.5)  # half the deck width, across the bridge
 	if w.y < 0.0 or (is_zero_approx(w.y) and w.x < 0.0):
 		w = -w  # +w is the side nearer the viewer
-	var reach := 0.64  # the deck reaches this far onto each bank (0.5 = the water's edge)
+	# the deck reaches 0.64 onto each bank (0.5 = the water's edge), but stops at the shore where the
+	# bank is a city, so neither the deck nor the stone abutment climbs onto a castle/town tile
+	var city_neg: bool = cities.has("%d,%d" % [(c - d).x, (c - d).y])
+	var city_pos: bool = cities.has("%d,%d" % [(c + d).x, (c + d).y])
+	var rn := 0.46 if city_neg else 0.64  # reach toward -d
+	var rp := 0.46 if city_pos else 0.64  # reach toward +d
+	var reach_at := func(k: float) -> float: return rn if k < 0.0 else rp
 	var arch := 0.0 if upright else 6.0  # seen end-on, an arch would only stretch the deck
 	var n := 14
 	var mid: Array[Vector2] = []
 	for i in n + 1:
 		var k := -1.0 + 2.0 * i / n
-		mid.append(p + u * reach * k + Vector2(0, -arch * (1.0 - k * k)))
+		mid.append(p + u * reach_at.call(k) * k + Vector2(0, -arch * (1.0 - k * k)))
 	var wood_dark := Color("5c381a")
 	var wood := Color("9a6331")
 	var plank := Color("c8935a")
@@ -261,7 +267,7 @@ func _bridge(c: Vector2i) -> void:
 	draw_colored_polygon(sh, Color(0.05, 0.18, 0.32, 0.3))
 	# two piers standing in the water
 	for k in ([] if upright else [-0.28, 0.28]):
-		var top: Vector2 = p + u * reach * k + Vector2(0, -arch * (1.0 - k * k) + 2.0)
+		var top: Vector2 = p + u * reach_at.call(k) * k + Vector2(0, -arch * (1.0 - k * k) + 2.0)
 		var foot := Vector2(top.x, p.y + 9.0)
 		var pw := 3.2
 		draw_colored_polygon(PackedVector2Array([top + Vector2(-pw, 0), top + Vector2(pw, 0), foot + Vector2(pw, 0), foot + Vector2(-pw, 0)]), wood_dark)
@@ -269,8 +275,11 @@ func _bridge(c: Vector2i) -> void:
 		_wave(foot + Vector2(-6, 1), 12.0, -1.5, Color(1, 1, 1, 0.55), 1.2)
 	# stone abutments on both banks
 	for sgn in [-1.0, 1.0]:
+		if (sgn < 0.0 and city_neg) or (sgn > 0.0 and city_pos):
+			continue  # the city's own wall/gate stands on this bank; no separate stone abutment
+		var r: float = rn if sgn < 0.0 else rp
 		var a0: Vector2 = p + u * 0.47 * sgn
-		var a1: Vector2 = p + u * (reach + 0.04) * sgn
+		var a1: Vector2 = p + u * (r + 0.04) * sgn
 		var ww := w * 1.3
 		draw_colored_polygon(PackedVector2Array([a0 + ww, a1 + ww, a1 + ww + Vector2(0, 4), a0 + ww + Vector2(0, 4)]), stone_dark)
 		draw_colored_polygon(PackedVector2Array([a0 - ww, a1 - ww, a1 + ww, a0 + ww]), stone)
@@ -294,7 +303,7 @@ func _bridge(c: Vector2i) -> void:
 	var planks := 18
 	for i in planks + 1:
 		var k := -1.0 + 2.0 * i / planks
-		var q := p + u * reach * k + Vector2(0, -arch * (1.0 - k * k))
+		var q := p + u * reach_at.call(k) * k + Vector2(0, -arch * (1.0 - k * k))
 		draw_line(q - w * 0.92, q + w * 0.92, plank_hi if i % 2 == 0 else plank, 2.0, true)
 	draw_polyline(_shift(mid, -w), wood_dark, 1.0, true)
 	draw_polyline(_shift(mid, w), wood_dark, 1.0, true)
