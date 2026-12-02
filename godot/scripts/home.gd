@@ -22,37 +22,33 @@ func _build() -> void:
 	UiKit.clear(self)
 	var vs := size if size.x > 0.0 and size.y > 0.0 else get_viewport_rect().size
 	_built_for = size
-	# a wide (PC) window is short: less air, the menu in a centred column
-	var wide := vs.x > vs.y
-	# a PC window (wide, or the centred column of the PC layout) is short: smaller buttons, no extra air
-	var short := wide or vs.y < 1100.0
+	# a PC window (wide, or the centred column of the PC layout) is short: smaller logo, no extra air
+	var short := vs.x > vs.y or vs.y < 1100.0
 	var bg := ColorRect.new()
-	bg.color = UiKit.BG
+	bg.color = Color8(2, 14, 35)  # the top of the night sky in the picture
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	# the steppe at night: stars, the rising sun over the mountains, yurts; it fades into the navy below
+	# the steppe at night: stars, the sun rising over the mountains, the yurts, the meadow under the buttons
 	var pic := TextureRect.new()
 	pic.texture = UiKit.art("menu_bg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pic)
-	if wide:
-		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	else:
-		pic.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		pic.offset_bottom = vs.x * 1100.0 / 853.0
+	var pic_w := maxf(vs.x, 560.0)
+	var pic_h := pic_w * 1844.0 / 853.0
+	pic.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	pic.offset_left = -pic_w / 2.0
+	pic.offset_right = pic_w / 2.0
+	pic.offset_bottom = pic_h
 
 	var m := MarginContainer.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var side := maxf(28.0, (vs.x - 600.0) / 2.0) if wide else 34.0
-	for k in ["left", "right"]:
-		m.add_theme_constant_override("margin_" + k, int(side))
-	m.add_theme_constant_override("margin_top", 14 if short else 36)
-	m.add_theme_constant_override("margin_bottom", 12 if short else 30)
+	m.add_theme_constant_override("margin_top", 14 if short else 40)
+	m.add_theme_constant_override("margin_bottom", 10 if short else 26)
 	add_child(m)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8 if short else 14)
+	v.add_theme_constant_override("separation", 10 if short else 16)
 	m.add_child(v)
 
 	# the logo fills the room the buttons leave (the real logo, godot/icon.png without its square)
@@ -60,28 +56,26 @@ func _build() -> void:
 	logo.texture = UiKit.art("logo")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size.y = 120 if short else 240
+	logo.custom_minimum_size.y = 130 if short else 250
 	logo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(logo)
-	# leave the scene with the sun and the yurts visible between the logo and the buttons
+	# the sun and the yurts stay in view between the logo and the buttons
 	var air := Control.new()
-	air.custom_minimum_size.y = 0.0 if short else vs.x * 0.30
+	air.custom_minimum_size.y = 40.0 if short else vs.x * 0.36
 	air.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(air)
 
+	# the buttons: a centred column, about three quarters of the width (the meadow shows at the sides)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10 if short else 16)
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.custom_minimum_size.x = minf(vs.x * 0.76, 560.0)
+	v.add_child(col)
 	var saved = App.load_save()
 	var first := UiKit.menu_button(UiKit.art("swords_dark"), I18n.t("Kompüterə qarşı"), func(): _setup("ai"), true)
-	v.add_child(first)
-	if not wide:
-		# on a shorter screen the picture slides up so the yurts still stand just above the first button
-		var fit := func():
-			var h := vs.x * 1100.0 / 853.0
-			var top := minf(0.0, first.global_position.y - 6.0 - h * 885.0 / 1100.0)
-			pic.offset_top = top
-			pic.offset_bottom = top + h
-		first.item_rect_changed.connect(fit)
-	v.add_child(UiKit.menu_button(UiKit.art("people"), I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account")))
+	col.add_child(first)
+	col.add_child(UiKit.menu_button(UiKit.art("people"), I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account")))
 	if saved != null:
 		var st: Dictionary = saved.state
 		var human = null
@@ -90,46 +84,47 @@ func _build() -> void:
 				human = p
 				break
 		var face: Texture2D = UiKit.art("phone") if saved.get("mode") == "hotseat" or human == null else _portrait(human)
-		v.add_child(UiKit.menu_button(face, I18n.t("Davam et"), App.continue_game, false, I18n.t("Tur {n}", {"n": st.round})))
-	v.add_child(UiKit.menu_button(UiKit.art("phone"), I18n.t(Layout.one_device()), func(): _setup("hotseat")))
-	v.add_child(UiKit.menu_button(UiKit.art("compass"), I18n.t("Təlim"), App.start_tutorial))
+		col.add_child(UiKit.menu_button(face, I18n.t("Davam et"), App.continue_game, false, I18n.t("Tur {n}", {"n": st.round})))
+	col.add_child(UiKit.menu_button(UiKit.art("phone"), I18n.t(Layout.one_device()), func(): _setup("hotseat")))
+	col.add_child(UiKit.menu_button(UiKit.art("compass"), I18n.t("Təlim"), App.start_tutorial))
 	# rulers are bought where they are picked: the state and ruler choice of a new game
-	v.add_child(UiKit.menu_button(UiKit.art("crown"), I18n.t("Xaqanlar mağazası"), func(): _setup("ai")))
-	v.add_child(UiKit.menu_button(UiKit.art("profile"), I18n.t("Profil"), func(): App.go("profile" if Net.logged_in() else "account")))
-
+	col.add_child(UiKit.menu_button(UiKit.art("crown"), I18n.t("Xaqanlar mağazası"), func(): _setup("ai")))
+	col.add_child(UiKit.menu_button(UiKit.art("profile"), I18n.t("Profil"), func(): App.go("profile" if Net.logged_in() else "account")))
 	if short:
-		for c in v.get_children():
-			if c is Button:
-				c.custom_minimum_size.y = 56
-	# sound: effects, music, the soldiers' answer
+		for c in col.get_children():
+			c.custom_minimum_size.y = 54
+	# the yurts stand just above the first button whatever the screen's height
+	var fit := func():
+		var top := first.global_position.y - global_position.y - 8.0 - pic_h * 885.0 / 1844.0
+		pic.offset_top = top
+		pic.offset_bottom = top + pic_h
+	first.item_rect_changed.connect(fit)
+
+	# the footer: a gold rule with a diamond, the three sound switches as small round icons, one line
+	v.add_child(_rule())
 	var snd := HBoxContainer.new()
-	snd.add_theme_constant_override("separation", 8)
-	for o in [["sfx", "🔊 " + I18n.t("Effektlər")], ["music", "🎵 " + I18n.t("Musiqi")], ["voice", "🗣 " + I18n.t("Səs cavabı")]]:
+	snd.alignment = BoxContainer.ALIGNMENT_CENTER
+	snd.add_theme_constant_override("separation", 22)
+	for o in [["sfx", "speaker", "Effektlər"], ["music", "note", "Musiqi"], ["voice", "speech", "Səs cavabı"]]:
 		var on: bool = Sfx.get(o[0])
-		var b := UiKit.button(o[1], func(): Sfx.set_option(o[0], not Sfx.get(o[0])); _build(), "main" if on else "second")
-		b.custom_minimum_size = Vector2(0, 46)
-		b.add_theme_font_size_override("font_size", 16)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.clip_text = true
+		var b := UiKit.round_icon_button(UiKit.art(o[1]), func(): Sfx.set_option(o[0], not Sfx.get(o[0])); _build(), 48.0)
+		b.tooltip_text = I18n.t(o[2])
+		if not on:
+			b.modulate = Color(1, 1, 1, 0.4)
+			var slash := Control.new()
+			slash.set_anchors_preset(Control.PRESET_FULL_RECT)
+			slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slash.draw.connect(func(): slash.draw_line(Vector2(10, 10), slash.size - Vector2(10, 10), UiKit.DANGER, 3.0, true))
+			b.add_child(slash)
 		snd.add_child(b)
 	v.add_child(snd)
-	# a thin gold rule with a diamond, then the line about the game
-	var rule := Control.new()
-	rule.custom_minimum_size.y = 14
-	rule.draw.connect(func():
-		var w := rule.size.x
-		var y := rule.size.y / 2.0
-		rule.draw_line(Vector2(w * 0.08, y), Vector2(w * 0.92, y), Color(UiKit.GOLD, 0.6), 1.5)
-		var c := Vector2(w / 2.0, y)
-		rule.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(9, 0), c + Vector2(0, 6), c + Vector2(-9, 0)]), UiKit.GOLD))
-	v.add_child(rule)
 	var note_text := "{n} xalq · kompüterə qarşı, bir kompüterdə və ya online" if Layout.is_pc() else "{n} xalq · kompüter, bir telefonda və ya online"
-	var note := UiKit.label(I18n.t(note_text, {"n": Data.civ_ids.size()}), 17, UiKit.GOLD)
+	var note := UiKit.label(I18n.t(note_text, {"n": Data.civ_ids.size()}), 15, Color(UiKit.GOLD, 0.85))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
 
 	# one language button in the top-right corner; the list comes from App.LANGS (add a language there)
-	var lang_btn := UiKit.round_icon_button(UiKit.art("globe"), _open_langs, 64.0)
+	var lang_btn := UiKit.round_icon_button(UiKit.art("globe"), _open_langs, 58.0)
 	lang_btn.tooltip_text = I18n.lang.to_upper()
 	var code := UiKit.label(I18n.lang.to_upper(), 13, UiKit.GOLD, true)
 	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -142,11 +137,27 @@ func _build() -> void:
 	lang_btn.add_child(code)
 	lang_btn.anchor_left = 1.0
 	lang_btn.anchor_right = 1.0
-	lang_btn.offset_left = -84
+	lang_btn.offset_left = -78
 	lang_btn.offset_right = -20
 	lang_btn.offset_top = 20
-	lang_btn.offset_bottom = 84
+	lang_btn.offset_bottom = 78
 	add_child(lang_btn)
+
+
+static func _rule() -> Control:
+	var rule := Control.new()
+	rule.custom_minimum_size.y = 14
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.draw.connect(func():
+		var w := rule.size.x
+		var y := rule.size.y / 2.0
+		rule.draw_line(Vector2(w * 0.06, y), Vector2(w * 0.94, y), Color(UiKit.GOLD, 0.55), 1.5)
+		var c := Vector2(w / 2.0, y)
+		rule.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(10, 0), c + Vector2(0, 6), c + Vector2(-10, 0)]), UiKit.GOLD)
+		for k in [-1.0, 1.0]:
+			var d := c + Vector2(k * 22.0, 0)
+			rule.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -3), d + Vector2(5, 0), d + Vector2(0, 3), d + Vector2(-5, 0)]), Color(UiKit.GOLD, 0.8)))
+	return rule
 
 
 ## The ruler of the saved game, for the "Davam et" button

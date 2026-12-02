@@ -6,6 +6,7 @@ extends Node
 ## - landscape windows use a 1600x1000 base size, so text and HUD stay crisp and compact on PC;
 ## - menu screens become a centred column on the dark background; the game screen stays full width;
 ## - on Windows/PC a compact top-right window bar gives Minimize (—), Fullscreen (⛶ / F11) and Quit (✕);
+##   it stays hidden and slides in only when the mouse touches the top edge of the screen (as in most games);
 ## - on Windows the window opens at 1280x800 (or where the player left it) and is remembered.
 
 const LANDSCAPE := Vector2i(1600, 1000)
@@ -17,6 +18,9 @@ const SETTINGS := "user://settings.cfg"
 var _scene: Node
 var _bg: CanvasLayer
 var _pc_bar: CanvasLayer
+var _pc_box: Control ## the buttons of the window bar (hidden until the mouse is at the top edge)
+var _pc_shown := false
+var _pc_away := 0.0
 var _fs_btn: Button
 var _prev_size := Vector2i(1280, 800)
 
@@ -57,6 +61,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(_d: float) -> void:
+	_auto_hide_bar(_d)
 	var s := get_tree().current_scene
 	if s != _scene:
 		_scene = s
@@ -98,11 +103,36 @@ func _build_pc_controls() -> void:
 	h.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	h.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_pc_bar.add_child(h)
+	_pc_box = h
+	h.modulate.a = 0.0
+	h.visible = false
 	h.add_child(_win_btn("—", "Kiçilt", minimize_window))
 	_fs_btn = _win_btn("⛶", "Tam ekran (F11)", toggle_fullscreen)
 	h.add_child(_fs_btn)
 	h.add_child(_win_btn("✕", "Çıxış", quit_game, true))
 	_sync_fs_icon()
+
+
+## The window bar shows while the mouse is at the very top of the screen (or over the bar) and
+## hides again a moment after it leaves
+func _auto_hide_bar(delta: float) -> void:
+	if _pc_box == null:
+		return
+	var y := get_viewport().get_mouse_position().y
+	var over := _pc_box.visible and _pc_box.get_global_rect().grow(12).has_point(get_viewport().get_mouse_position())
+	if y <= 6.0 or over:
+		_pc_away = 0.0
+		if not _pc_shown:
+			_pc_shown = true
+			_pc_box.visible = true
+			create_tween().tween_property(_pc_box, "modulate:a", 1.0, 0.15)
+	elif _pc_shown:
+		_pc_away += delta
+		if _pc_away > 0.8:
+			_pc_shown = false
+			var tw := create_tween()
+			tw.tween_property(_pc_box, "modulate:a", 0.0, 0.2)
+			tw.tween_callback(func(): if not _pc_shown: _pc_box.visible = false)
 
 
 func _win_btn(txt: String, tip: String, cb: Callable, danger := false) -> Button:

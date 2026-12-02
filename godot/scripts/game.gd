@@ -939,7 +939,7 @@ func _hud() -> void:
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	var tb := UiKit.box(Color("0f1430"), 0)
 	tb.content_margin_left = 12
-	tb.content_margin_right = 128 if Layout.is_pc() else 12
+	tb.content_margin_right = 12
 	tb.content_margin_top = 8
 	tb.content_margin_bottom = 0
 	top.add_theme_stylebox_override("panel", tb)

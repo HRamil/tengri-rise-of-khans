@@ -249,24 +249,12 @@ static func _unit(g, box: VBoxContainer, u: Dictionary) -> void:
 	if Rules.is_naval(u.type):
 		for cu in u.get("cargo", []):
 			flow.add_child(_action_btn("down", I18n.t("{u} endir", {"u": I18n.unit_name(cu.type, p.civId)}) + " (%d)" % int(cu.hp), {}, func(): g.start_unload(u.id, cu.id), "main"))
-		if u.get("cargo", []).size() > 0:
-			box.add_child(UiKit.label(I18n.t("Gəmini sahilə yaxınlaşdır, sonra əsgəri endir və ya birbaşa qonşu sahilə toxun."), 15, UiKit.DIM))
 		var info: Dictionary = Rules.ship_upgrade_info(s, u)
 		if not info.has("text"):
 			flow.add_child(_action_btn("up", I18n.t("Gəmini böyüt"), info.cost, func(): g.order({"kind": "upgradeShip", "unitId": u.id}), "second", Rules.can_afford(Rules.player(s, g.ME).resources, info.cost)))
 	if flow.get_child_count() == 0:
 		flow.visible = false
 
-	if u.type == "king":
-		box.add_child(UiKit.label(I18n.t("{title} həlak olsa, 3 tur üsyan olur və heç nə idarə edə bilməzsən.", {"title": I18n.t(String(Data.civs[p.civId].get("title", "")))}), 15, UiKit.DIM))
-	elif u.type == "commander":
-		box.add_child(UiKit.label(I18n.t("Sərkərdə ölsə, geri qayıtmır."), 15, UiKit.DIM))
-	if u.fresh:
-		box.add_child(UiKit.label(I18n.t("Yeni hazırlanıb – gələn tur hərəkət edər"), 16, UiKit.DIM))
-	elif u.moved and u.attacked:
-		box.add_child(UiKit.label(I18n.t("Bu tur artıq hərəkət edib"), 16, UiKit.DIM))
-	elif not u.moved:
-		box.add_child(UiKit.label(I18n.t("Yaşıl xanaya toxun – get; düşmənə toxun – hücum et"), 16, UiKit.DIM))
 
 
 static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
@@ -274,37 +262,44 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	var me: Dictionary = Rules.player(s, g.ME)
 	var need: int = city.level + 1 + (1 if me.civId == "prussia" else 0)
 	var b_lvl: int = Rules.city_barracks_level(s, city.id)
-	var tag := (I18n.t("Paytaxt") + " · ") if city.isCapital else ""
+	# one line: what the city is, and how far it is from the next level (the counters are in the dock)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var tags := PackedStringArray()
+	if city.isCapital:
+		tags.append(I18n.t("Paytaxt"))
 	if city.walls:
-		tag += I18n.t("divar") + " · "
+		tags.append(I18n.t("divar"))
 	if b_lvl > 0:
-		tag += I18n.t("Qışla {n}", {"n": b_lvl}) + " · "
-	var ships := 0
-	for u in Rules.units_of(s, g.ME):
-		if Rules.is_naval(u.type):
-			ships += 1
-	var ports := 0
-	var scap := 0
-	for tt in s.tiles:
-		var bb = tt.get("building")
-		if tt.get("owner") == g.ME and bb != null and bb.type == "port":
-			ports += 1
-			scap += Rules.port_level(tt)
-	var ship_str := (" · %s %d/%d (%d %s)" % [I18n.t("Gəmi"), ships, scap, ports, I18n.t("liman")]) if (ports > 0 or ships > 0) else ""
-	var room := "%s %d/%d · %s %d/%d%s" % [I18n.t("Əsgər"), Rules.army_count(s, g.ME), Rules.army_cap(s, g.ME), I18n.t("Kəndli"), me.villagers, Rules.villager_cap(s, g.ME), ship_str]
-	box.add_child(UiKit.label(tag + I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}) + " · " + room, 15, UiKit.DIM))
-
-	if b_lvl == 0:
-		box.add_child(UiKit.label(I18n.t("Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik."), 15, UiKit.GOLD))
-		var bar_why = Rules.barracks_level_blocker(me, 1)
-		if bar_why != null:
-			box.add_child(UiKit.label(I18n.t(bar_why.text, bar_why.get("params", {})), 15, UiKit.GOLD))
+		tags.append(I18n.t("Qışla {n}", {"n": b_lvl}))
+	if tags.size():
+		var tl := UiKit.label(" · ".join(tags), 15, UiKit.DIM, true)
+		tl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(tl)
+	var gl := UiKit.label(I18n.t("İnkişaf {a}/{b}", {"a": city.pop, "b": need}), 15, UiKit.TURQ, true)
+	gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(gl)
+	var bar := Panel.new()
+	bar.custom_minimum_size = Vector2(90, 8)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 4))
+	var fill := Panel.new()
+	fill.add_theme_stylebox_override("panel", UiKit.box(UiKit.TURQ, 4))
+	fill.anchor_bottom = 1.0
+	fill.anchor_right = clampf(float(city.pop) / maxf(1.0, float(need)), 0.0, 1.0)
+	bar.add_child(fill)
+	row.add_child(bar)
 
 	var flow := _flow(box)
 	var vc: Dictionary = Data.units.villagerCost
 	flow.add_child(_action_btn("villager", I18n.t("Kəndli"), vc, func(): g.train_villager(city.id), "second", Rules.can_train_villager(s, g.ME) and Rules.can_afford(me.resources, vc)))
 	var free_tile: bool = Rules.unit_at(s, city.x, city.y) == null
 	for ut in Rules.trainable_units(s, me, city):
+		# the militia appears on the city tile: while someone stands there it is simply not offered
+		if String(ut) == "militia" and not free_tile:
+			continue
 		var cost: Dictionary = Rules.unit_cost(me, ut)
 		var naval := Rules.is_naval(ut)
 		var has_spot: bool = free_tile if String(ut) == "militia" else (Rules.free_barracks(s, city, Rules.unit_barracks_level(String(ut), String(me.civId))) != null)
@@ -314,42 +309,18 @@ static func _city(g, box: VBoxContainer, city: Dictionary) -> void:
 	for b in Rules.buildable_here(s, me, t):
 		var cost: Dictionary = Rules.building_cost(me, b)
 		flow.add_child(_action_btn(_building_icon_name(String(b)), I18n.building_name(b), cost, func(): g.order({"kind": "build", "x": city.x, "y": city.y, "building": b}), "second", Rules.can_afford(me.resources, cost)))
-	if b_lvl > 0 and Rules.free_barracks(s, city, 1) == null:
-		box.add_child(UiKit.label(I18n.t("Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik."), 15, UiKit.GOLD))
-	if not free_tile:
-		box.add_child(UiKit.label(I18n.t("Şəhər xanası doludur – mühafizəçi üçün oranı boşalt"), 15, UiKit.DIM))
-
-	_city_details(g, box, city, need)
-
-
-static func _city_details(g, box: VBoxContainer, city: Dictionary, need: int) -> void:
-	var s: Dictionary = g.plan
-	var me: Dictionary = Rules.player(s, g.ME)
-	var blds := Rules.city_buildings(s, city)
-	var line := I18n.t("+{n} kəndli və əsgər yeri", {"n": int(city.level) + 1}) + " · " + I18n.t("binalar: {n}", {"n": blds.size()})
-	box.add_child(UiKit.label(line, 15, UiKit.DIM))
-	if not city.isCapital:
-		var linked := Rules.connected_to_capital(s, city)
-		var gold := int(Data.num("roadLinkGold"))
-		box.add_child(UiKit.label(I18n.t("Paytaxta yolla bağlıdır: hər tur +{g} qızıl", {"g": gold}) if linked else I18n.t("Paytaxta yol çək: bağlı şəhər hər tur +{g} qızıl verir", {"g": gold}), 15, UiKit.GOLD if linked else UiKit.DIM))
-	if Rules.free_villagers(s, g.ME) > 0 and blds.any(func(t): return not t.building.worked):
-		box.add_child(UiKit.label(I18n.t("Boş binalar var: binaya toxunub kəndli göndər."), 15, UiKit.TURQ))
-	var title := I18n.unit_name("commander", me.civId)
-	var from_level := int(Data.num("commanderLevel"))
-	var left: int = maxi(0, need - int(city.pop))
-	var cl: String
-	if int(city.level) + 1 < from_level:
-		cl = I18n.t("{title}: şəhər {n}-cü səviyyəyə çatanda gəlir", {"title": title, "n": from_level})
-	else:
-		cl = I18n.t("Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb", {"title": title, "k": left})
-	box.add_child(UiKit.label(cl, 15, UiKit.GOLD))
-	var mine := 0
-	for id in s.units:
-		var u: Dictionary = s.units[id]
-		if u.owner == g.ME and u.type == "commander":
-			mine += 1
-	if mine:
-		box.add_child(UiKit.label(I18n.t("Ordunda {n} {title} var. Ölən geri qayıtmır.", {"n": mine, "title": title}), 14, UiKit.DIM))
+	# at most one short hint, the most useful one
+	var hint := ""
+	var hint_col := UiKit.GOLD
+	if b_lvl == 0:
+		hint = I18n.t("Ordu üçün şəhər torpağında Qışla tik")
+	elif Rules.free_barracks(s, city, 1) == null:
+		hint = I18n.t("Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik.")
+	elif Rules.free_villagers(s, g.ME) > 0 and Rules.city_buildings(s, city).any(func(bt): return not bt.building.worked):
+		hint = I18n.t("Boş binalar var: binaya toxunub kəndli göndər.")
+		hint_col = UiKit.TURQ
+	if hint != "":
+		box.add_child(UiKit.label(hint, 14, hint_col))
 
 
 ## Count cities and other markets connected to this market tile via roads/cities/markets

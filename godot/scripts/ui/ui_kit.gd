@@ -113,41 +113,66 @@ static func button(text: String, cb: Callable, kind := "second", enabled := true
 static func menu_button(icon: Texture2D, text: String, cb: Callable, main := false, note := "") -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 76)
+	b.flat = true
+	b.custom_minimum_size = Vector2(0, 64)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var bg := GOLD if main else PANEL
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg.lightened(0.07) if st == "hover" else (bg.darkened(0.12) if st == "pressed" else bg)
-		sb.set_corner_radius_all(12)
-		sb.set_border_width_all(2)
-		sb.border_width_bottom = 2 if st == "pressed" else 4
-		sb.border_color = GOLD_DEEP if main else GOLD
-		sb.shadow_color = Color(0, 0, 0, 0.45)
-		sb.shadow_size = 6
-		sb.shadow_offset = Vector2(0, 3)
-		b.add_theme_stylebox_override(st, sb)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.pressed.connect(_click)
 	b.pressed.connect(cb)
+	# the plate: pointed ends like a banner, a gold rim and a thin inner line
+	b.draw.connect(func():
+		var mode := b.get_draw_mode()
+		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+		var w := b.size.x
+		var h := b.size.y
+		var e := minf(18.0, h * 0.3)
+		var dy := 2.0 if down else 0.0
+		var pts := PackedVector2Array([Vector2(e, 0), Vector2(w - e, 0), Vector2(w, h / 2.0), Vector2(w - e, h), Vector2(e, h), Vector2(0, h / 2.0)])
+		var shadow := PackedVector2Array()
+		var plate := PackedVector2Array()
+		for q in pts:
+			shadow.append(q + Vector2(0, 4))
+			plate.append(q + Vector2(0, dy))
+		b.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
+		var top := Color("f3cd6a") if main else Color("232c5a")
+		var bot := Color("c99a35") if main else Color("141a3a")
+		if mode == BaseButton.DRAW_HOVER:
+			top = top.lightened(0.08)
+			bot = bot.lightened(0.08)
+		var cols := PackedColorArray()
+		for q in plate:
+			cols.append(top.lerp(bot, clampf((q.y - dy) / h, 0.0, 1.0)))
+		b.draw_polygon(plate, cols)
+		var rim := plate.duplicate()
+		rim.append(plate[0])
+		b.draw_polyline(rim, Color("e9b949") if not main else Color("8a6420"), 2.5, true)
+		var inner := PackedVector2Array()
+		for q in pts:
+			var c := Vector2(w / 2.0, h / 2.0)
+			var d := (q - c)
+			inner.append(c + Vector2(d.x - signf(d.x) * 5.0, d.y - signf(d.y) * 5.0) + Vector2(0, dy))
+		inner.append(inner[0])
+		b.draw_polyline(inner, Color(1, 0.86, 0.5, 0.45) if not main else Color(1, 0.95, 0.75, 0.6), 1.0, true))
 	var fg := ON_GOLD if main else TEXT
-	var line_col := Color(GOLD_DEEP, 0.9) if main else Color(GOLD, 0.55)
+	var line_col := Color("8a6420") if main else Color(GOLD, 0.55)
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 18
-	h.offset_right = -18
-	h.add_theme_constant_override("separation", 16)
+	h.offset_left = 28
+	h.offset_right = -28
+	h.add_theme_constant_override("separation", 14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
 	var ic := TextureRect.new()
 	ic.texture = icon
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(56, 56)
+	ic.custom_minimum_size = Vector2(44, 44)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(ic)
 	h.add_child(_vline(line_col))
-	var l := label(text, 30, fg)
+	var l := label(text, 27, fg)
 	l.name = "Text"
 	l.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -159,7 +184,7 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 	h.add_child(l)
 	if note != "":
 		h.add_child(_vline(line_col))
-		var n := label(note, 22, TURQ if not main else ON_GOLD)
+		var n := label(note, 20, TURQ if not main else ON_GOLD)
 		n.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
 		n.autowrap_mode = TextServer.AUTOWRAP_OFF
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -168,7 +193,7 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 	else:
 		# keep the label centred on the plate: as wide on the right as the icon on the left
 		var pad := Control.new()
-		pad.custom_minimum_size.x = 56 + 18
+		pad.custom_minimum_size.x = 44 + 16
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(pad)
 	return b
@@ -177,7 +202,7 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 static func _vline(c: Color) -> ColorRect:
 	var r := ColorRect.new()
 	r.color = c
-	r.custom_minimum_size = Vector2(2, 40)
+	r.custom_minimum_size = Vector2(2, 34)
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
