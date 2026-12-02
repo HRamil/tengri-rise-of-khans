@@ -155,6 +155,8 @@ jobs:
           unzip -qo ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d godot/android/build
           echo "${GODOT_VERSION}.stable" > godot/android/.build_version
           touch godot/android/build/.gdignore
+          # R8: shrink/obfuscate the Android Java/JNI shell of the signed release AAB
+          python3 scripts/ci/android-r8.py godot/android/build
           # Inject release keystore settings into Android AAB preset
           python3 - <<'PY'
           import os, re
