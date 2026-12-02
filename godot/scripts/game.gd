@@ -1149,14 +1149,7 @@ func _hud() -> void:
 	over.add_child(gear)
 	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	gear.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	# under the gear: villagers (with how many stand idle), soldiers and ships against their limits
-	_pop_card = _glass_card()
-	_pop_card.custom_minimum_size.x = 150
-	over.add_child(_pop_card)
-	_pop_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	_pop_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_pop_card.offset_top = 12 + 62 + 10
-	# zoom (one pill: + on top, − below) and centre, at the bottom right just above the dock
+	# zoom (one pill: + on top, − below) and centre, at the top right under the gear
 	var zoom := VBoxContainer.new()
 	zoom.add_theme_constant_override("separation", 8)
 	zoom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1183,14 +1176,24 @@ func _hud() -> void:
 		hb.pressed.connect(func(): _zoom(z))
 		halves.add_child(hb)
 	zoom.add_child(UiKit.picture_button("center", _center_view, Vector2(58, 64)))
-	zoom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	zoom.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	zoom.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	zoom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	zoom.offset_top = 12 + 62 + 12
+	zoom.offset_bottom = zoom.offset_top + zoom.get_combined_minimum_size().y
+	# at the bottom right just above the dock: villagers (with how many stand idle), soldiers and
+	# ships against their limits
+	_pop_card = _glass_card()
+	_pop_card.custom_minimum_size.x = 150
+	over.add_child(_pop_card)
+	_pop_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_pop_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_pop_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var lift := func():
-		zoom.offset_bottom = -bottom.size.y - 12.0
-		zoom.offset_top = zoom.offset_bottom - zoom.get_combined_minimum_size().y
+		_pop_card.offset_bottom = -bottom.size.y - 12.0
+		_pop_card.offset_top = _pop_card.offset_bottom - _pop_card.get_combined_minimum_size().y
 	bottom.resized.connect(lift)
 	top.resized.connect(lift)
+	_pop_card.minimum_size_changed.connect(lift)
 	# the ranking list opens under the top bar, left of the gear
 	_rank_card = _glass_card()
 	_rank_card.custom_minimum_size.x = 250

@@ -10,6 +10,10 @@ var note := ""
 var _scroll: ScrollContainer
 var _scroll_pos := 0
 var _strip: AtlasTexture  ## the steppe of the menu picture, behind each card
+var _detail_holder: VBoxContainer  ## the bottom panel; choosing a ruler rebuilds only this
+var _card_rims := {}  ## civ -> the card's StyleBoxFlat
+var _slot_rims := {}  ## "civ:lvl" -> the portrait frame's StyleBoxFlat
+var _press_scroll := 0  ## where the list stood when a ruler was pressed: a drag is not a tap
 
 
 func _ready() -> void:
@@ -52,6 +56,8 @@ func _build() -> void:
 	if _scroll != null and is_instance_valid(_scroll):
 		_scroll_pos = _scroll.scroll_vertical
 	UiKit.clear(self)
+	_card_rims.clear()
+	_slot_rims.clear()
 	var back := ColorRect.new()
 	back.color = Color8(10, 16, 36)
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -119,15 +125,50 @@ func _build() -> void:
 	_scroll.set_deferred("scroll_vertical", _scroll_pos)
 
 	# --- the chosen ruler, the pack, buy / back ---
-	root.add_child(_detail())
+	_detail_holder = VBoxContainer.new()
+	_detail_holder.add_theme_constant_override("separation", 0)
+	root.add_child(_detail_holder)
+	_detail_holder.add_child(_detail())
+
+
+## Choose a ruler: only the two frames and the bottom panel change, the list is not rebuilt
+## (rebuilding 53 cards took long enough on a phone to freeze the scrolling)
+func _select(civ: String, lvl: int) -> void:
+	var old_civ := sel_civ
+	var old_lvl := sel_lvl
+	sel_civ = civ
+	sel_lvl = lvl
+	note = ""
+	_paint_slot(old_civ, old_lvl)
+	_paint_slot(civ, lvl)
+	for c in [old_civ, civ]:
+		var cs: StyleBoxFlat = _card_rims.get(c)
+		if cs != null:
+			cs.border_color = _card_rim(c)
+	UiKit.clear(_detail_holder)
+	_detail_holder.add_child(_detail())
+
+
+func _card_rim(civ: String) -> Color:
+	return UiKit.GOLD if civ == sel_civ else Color(UiKit.GOLD, 0.55)
+
+
+func _paint_slot(civ: String, lvl: int) -> void:
+	var fs: StyleBoxFlat = _slot_rims.get("%s:%d" % [civ, lvl])
+	if fs == null:
+		return
+	var chosen := civ == sel_civ and lvl == sel_lvl
+	fs.border_color = UiKit.GOLD if chosen else (UiKit.TURQ if Store.owns(civ, lvl) else Color(UiKit.GOLD, 0.45))
+	fs.set_border_width_all(3 if chosen else 2)
 
 
 ## One state: its banner on the left, the three rulers, the name on a ribbon
 func _card(civ: String) -> Control:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := UiKit.box(Color("16204a"), 8, UiKit.GOLD if civ == sel_civ else Color(UiKit.GOLD, 0.55))
+	var sb := UiKit.box(Color("16204a"), 8, _card_rim(civ))
 	sb.set_border_width_all(2)
+	_card_rims[civ] = sb
 	sb.content_margin_left = 0
 	sb.content_margin_right = 0
 	sb.content_margin_top = 0
@@ -210,12 +251,13 @@ func _slot(civ: String, lvl: int) -> Control:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	b.pressed.connect(UiKit._click)
+	b.button_down.connect(func(): _press_scroll = _scroll.scroll_vertical)
 	b.pressed.connect(func():
-		sel_civ = civ
-		sel_lvl = lvl
-		note = ""
-		_build())
+		# a finger that scrolled the list and lifted on a ruler did not mean to choose it
+		if absi(_scroll.scroll_vertical - _press_scroll) > 6:
+			return
+		UiKit._click()
+		_select(civ, lvl))
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 2)
@@ -225,6 +267,7 @@ func _slot(civ: String, lvl: int) -> Control:
 	var rim: Color = UiKit.GOLD if chosen else (UiKit.TURQ if mine else Color(UiKit.GOLD, 0.45))
 	var fs := UiKit.box(Color("0c1230"), 6, rim)
 	fs.set_border_width_all(3 if chosen else 2)
+	_slot_rims["%s:%d" % [civ, lvl]] = fs
 	fs.content_margin_left = 2
 	fs.content_margin_right = 2
 	fs.content_margin_top = 2
