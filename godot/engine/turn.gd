@@ -286,7 +286,7 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				b["hp"] = mini(_next_max, int(b.hp) + maxi(0, _next_max - _prev_max))
 			ev.append({"kind": "upgrade", "playerId": p.id, "x": t.x, "y": t.y, "level": b.level})
 			var c = s.cities[t.ownerCity] if t.get("ownerCity") else null
-			if c != null and c.get("owner") == p.id:
+			if c != null and c.get("owner") == p.id and b.get("type") != "port":
 				_grow_city(s, p, c, 1, ev)
 		"upgradeShip":
 			var u = s.units.get(o.unitId)

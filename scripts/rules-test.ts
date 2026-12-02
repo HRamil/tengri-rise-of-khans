@@ -11,7 +11,7 @@ import { viewFor, type FogMemory } from '../src/game/view';
 import { applyOrder, refloatShips, resolveRound, spawnUnit, type Frame } from '../src/game/turn';
 import { drawTurnOrder, isBot, seededPick } from '../src/game/order';
 import { planAI } from '../src/game/ai';
-import type { CivId, GameEvent, GameState, Order } from '../src/game/types';
+import type { City, CivId, GameEvent, GameState, Order } from '../src/game/types';
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -33,6 +33,13 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     .filter((t) => t.terrain !== 'water' && t.terrain !== 'ocean' && !t.cityId && !unitAt(s, t.x, t.y))
     .sort((a, b) => Math.hypot(a.x - nearX, a.y - nearY) - Math.hypot(b.x - nearX, b.y - nearY))[0];
 
+// units other than militia now come from a barracks (qışla): give the city one for the unit tests
+const withBarracks = (s: GameState, city: City, level = 3) => {
+  const t = s.tiles.find((x) => x.ownerCity === city.id && !x.cityId && !x.building && x.terrain !== 'water' && x.terrain !== 'ocean' && !unitAt(s, x.x, x.y));
+  if (t) t.building = { type: 'barracks', growIn: 0, worked: false, level };
+  return city;
+};
+
 // --- peace stops fighting ---
 {
   let s = fresh();
@@ -50,8 +57,11 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const hp = s.units[ub.id].hp;
   s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
   check(s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'fail'), 'no attack while at peace');
+  // breaking a peace gives the other side one round of warning: no attack in the same round
   s = round(s, { p0: [{ kind: 'declareWar', target: 'p1' }, { kind: 'attack', unitId: ua.id, targetId: ub.id }] });
-  check(relation(s, 'p0', 'p1') === 'war' && (s.units[ub.id]?.hp ?? 0) < hp, 'war declared, attack works again');
+  check(relation(s, 'p0', 'p1') === 'war' && s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'notice' && e.playerId === 'p1'), 'war declared: the victim is warned, no attack that round');
+  s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
+  check((s.units[ub.id]?.hp ?? 0) < hp, 'a round later the attack works again');
 }
 
 // --- trade a city for gold ---
@@ -435,13 +445,24 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const drawn = start.map((id) => s.turnDraw?.[id]);
   check(drawn.join() === '1,2,3,4', `the order follows the numbers drawn (${drawn.join(' ')})`);
   check(newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) }).turnOrder!.join() === start.join(), 'same seed, same order');
+  // since the phased turns (f01302f) the drawn order rotates by one place every round,
+  // and only rulers who move or attack get a 'phase' step: give everyone one move order
+  const wave = (st: GameState) => Object.fromEntries(st.players.filter((p) => p.alive).map((p) => {
+    const u = Object.values(st.units).find((x) => x.owner === p.id)!;
+    return [p.id, u ? [{ kind: 'move', unitId: u.id, x: u.x, y: u.y } as Order] : []];
+  }));
+  const rotated = (base: string[], r: number) => { const k = ((r - 1) % base.length + base.length) % base.length; return [...base.slice(k), ...base.slice(0, k)]; };
+  const acted = (st: GameState) => st.lastEvents.filter((e) => e.kind === 'phase').map((e) => e.playerId);
   let g = s;
   const phases: string[][] = [];
+  const want: string[][] = [];
   for (let k = 0; k < 4; k++) {
-    g = round(g, {});
-    phases.push(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId));
+    want.push(rotated(start, g.round));
+    g = round(g, wave(g));
+    phases.push(acted(g));
   }
-  check(phases.every((p) => p.join() === start.join()), `the order is the same in every round (${phases.map((p) => p.join('')).join(' / ')})`);
+  check(phases.every((p, k) => p.join() === want[k].join()), `the order rotates by one every round (${phases.map((p) => p.join('')).join(' / ')})`);
+  check(new Set(phases.map((p) => p[0])).size === 4, 'everyone acts first once in four rounds');
   check(g.turnOrder!.join() === start.join(), 'the stored order never changes');
 
   // a knocked-out ruler leaves the order, the others keep their places
@@ -449,16 +470,18 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   for (const c of citiesOf(g, out)) g.cities[c.id].owner = null;
   g = round(g, {});
   check(!g.players.find((p) => p.id === out)!.alive && g.turnOrder!.join() === start.filter((id) => id !== out).join(), `knocked-out ${out} leaves: ${g.turnOrder!.join(' ')}`);
-  g = round(g, {});
-  check(g.lastEvents.filter((e) => e.kind === 'phase' || e.kind === 'rebellion').map((e) => e.playerId).join() === start.filter((id) => id !== out).join(), 'the rest act in the same order');
+  const rest = start.filter((id) => id !== out);
+  const wantRest = rotated(rest, g.round);
+  g = round(g, wave(g));
+  check(acted(g).join() === wantRest.join(), 'the rest keep rotating without the knocked-out ruler');
 
   // an old save without an order gets one, once, from the player list
   const old: GameState = JSON.parse(JSON.stringify(s));
   delete old.turnOrder;
   delete old.turnDraw;
-  const after = round(old, {});
+  const after = round(old, wave(old));
   check(after.turnOrder!.join() === old.players.map((p) => p.id).join(), 'old save: order made from the player list');
-  check(after.lastEvents.filter((e) => e.kind === 'phase').map((e) => e.playerId).join() === old.players.map((p) => p.id).join(), 'old save: that order is used');
+  check(acted(after).join() === rotated(old.players.map((p) => p.id), old.round).join(), 'old save: that order is used');
 
   // a seat handed to the computer: the computer plans it and answers its offers
   const h = newGame({ seed: 5, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
@@ -655,7 +678,7 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
     const { g, p, foe, fx, fy } = mk('ottoman');
     check(!trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'no lancer before Üzəngi');
     p.techs.push('horsemanship', 'mounted', 'stirrup');
-    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('lancer'), 'Üzəngi unlocks the lancer');
+    check(trainableUnits(g, p, withBarracks(g, citiesOf(g, p.id)[0])).includes('lancer'), 'Üzəngi unlocks the lancer');
     const l = spawnUnit(g, p, 'lancer', fx, fy);
     l.moved = false; // a new unit counts as having moved
     const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
@@ -750,7 +773,7 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   {
     const { g, p, foe, fx, fy } = mk('japan');
     p.techs.push('tanegashima');
-    check(trainableUnits(g, p, citiesOf(g, p.id)[0]).includes('teppo'), 'Tanegaşima: Teppo musketeers');
+    check(trainableUnits(g, p, withBarracks(g, citiesOf(g, p.id)[0])).includes('teppo'), 'Tanegaşima: Teppo musketeers');
     const t = spawnUnit(g, p, 'teppo', fx, fy);
     check(unitStats(g, t).attack === 3 && unitStats(g, t).range === 2, 'Teppo: attack 3, range 2');
     const d = spawnUnit(g, foe, 'warrior', fx + 2, fy);
@@ -915,7 +938,11 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   for (const t of g.tiles) if (Math.abs(t.x - fx) <= 2 && Math.abs(t.y - fy) <= 2 && !t.cityId) { t.terrain = 'field'; delete t.building; t.owner = undefined; }
   for (const u of Object.values(g.units)) if (Math.abs(u.x - fx) <= 3 && Math.abs(u.y - fy) <= 3) delete g.units[u.id];
   const r = spawnUnit(g, p, 'rider', fx, fy);
-  const d = spawnUnit(g, foe, 'warrior', fx + 1, fy);
+  // the defender must stand in the open, not on a village or city next to the rider
+  const openNear = (x: number, y: number) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]
+    .map(([dx, dy]) => tileAt(g, x + dx, y + dy)).find((t) => !!t && !t.cityId && t.terrain === 'field' && !unitAt(g, t.x, t.y))!;
+  const dt = openNear(fx, fy);
+  const d = spawnUnit(g, foe, 'warrior', dt.x, dt.y);
   p.techs.push('stirrup');
   check(situationalAttack(g, r, d) === 1, 'Üzəngi: +1 against a unit on open field');
   tileAt(g, d.x, d.y)!.terrain = 'forest';
@@ -924,7 +951,8 @@ const freeLand = (s: GameState, nearX: number, nearY: number) =>
   const plainCost = unitCost(p, 'warrior').stone ?? 0;
   p.techs.push('armor');
   check((unitCost(p, 'warrior').stone ?? 0) === plainCost + 1 && (unitCost(p, 'archer').stone ?? 0) === 0, 'Zireh: foot soldiers and riders +1 stone (archers not)');
-  const w = spawnUnit(g, p, 'warrior', fx, fy + 1);
+  const wt = openNear(d.x, d.y);
+  const w = spawnUnit(g, p, 'warrior', wt.x, wt.y);
   p.techs.push('steel');
   check(situationalAttack(g, w, d) === 0, 'Polad: no extra against a unit in the field');
   const ct = spawnUnit(g, foe, 'warrior', cap.x, cap.y);

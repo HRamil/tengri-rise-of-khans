@@ -765,7 +765,51 @@
   "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "Этот правитель ещё не продаётся в Google Play",
   "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "В этой версии нет оплаты — обнови игру из Play Store",
   "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "Браузер заблокировал новое окно — нажми кнопку ещё раз",
-  "Hökmdar açıldı!": "Правитель открыт!"
+  "Hökmdar açıldı!": "Правитель открыт!",
+  "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik": "{city}: в этом городе нет казармы – постройте Казарму, чтобы набирать войско",
+  "{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik": "{city}: нет свободной казармы – уведите солдата с казармы или постройте новую",
+  "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.": "{who} нарушил мир! Через 1 ход может атаковать.",
+  "Səviyyə səhvdir": "Неверный уровень",
+  "Yüklənir...": "Загрузка...",
+  "Əmrlər göndərilib. Dəyişmək üçün ↩ ilə geri al.": "Приказы отправлены. Чтобы изменить, отмените через ↩.",
+  "{city} şəhəri -{n} inkişaf itirəcək.": "Город {city} потеряет {n} роста.",
+  "Əsgəri endirmək üçün sahildə yaşıl xanaya toxun": "Нажмите на зелёную клетку на берегу, чтобы высадить солдата",
+  "{p}: hücum – {d} zərər": "{p}: атака – {d} урона",
+  "{city}: inkişaf -{n}": "{city}: рост -{n}",
+  "Sıra oyunun əvvəlində püşklə (1-{n}) təyin olundu və oyunun sonuna qədər dəyişmir.": "Очерёдность определена жребием (1-{n}) в начале игры и не меняется до конца.",
+  "Gözlə...": "Подождите...",
+  "{p} liman · gəmi limiti": "{p} порт · лимит кораблей",
+  "Əmrlər geri alındı – dəyişib yenidən göndər": "Приказы отменены – измените и отправьте снова",
+  "tur həll olunur...": "ход обрабатывается...",
+  "Özəlliklər": "Особенности",
+  "Başlanğıc: {tech}": "Старт: {tech}",
+  "Neytral kənd – bir tur orada dayanıb tut": "Нейтральная деревня – простойте там один ход, чтобы захватить",
+  "{u} endir": "Высадить {u}",
+  "Gəmini sahilə yaxınlaşdır, sonra əsgəri endir və ya birbaşa qonşu sahilə toxun.": "Подведите корабль к берегу, затем высадите солдата или нажмите на соседний берег.",
+  "Yeni hazırlanıb – gələn tur hərəkət edər": "Только что обучен – пойдёт в следующем ходу",
+  "Yaşıl xanaya toxun – get; düşmənə toxun – hücum et": "Нажмите на зелёную клетку – идти; на врага – атаковать",
+  "Qışla {n}": "Казарма {n}",
+  "Gəmi": "Корабль",
+  "liman": "порт",
+  "Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik.": "В этом городе нет казармы — можно обучать только Крестьян и Ополченцев. Для армии постройте Казарму на его земле.",
+  "Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik.": "Все казармы заняты – уведите солдата с казармы или постройте новую.",
+  "Şəhər xanası doludur – mühafizəçi üçün oranı boşalt": "Клетка города занята – освободите её для ополченца",
+  "{title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "{title}: появится, когда город достигнет уровня {n}",
+  "Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "На следующем уровне появится новый {title} · осталось {k} роста",
+  "Bağlı şəhərlər: {c}  ·  Bağlı bazarlar: {m}": "Связанные города: {c}  ·  Связанные рынки: {m}",
+  "Şəhərlər: {list}": "Города: {list}",
+  "Takas ({n} ver → 1 al · hər şeyi hər şeylə dəyiş)": "Обмен (отдай {n} → получи 1 · что угодно на что угодно)",
+  "Əsas ordu açıqdır": "Основная армия открыта",
+  "Elit və xüsusi ordu açıqdır": "Элитная и особая армия открыта",
+  "Mühasirə və ağır ordu açıqdır (+1 əsgər yeri)": "Осадная и тяжёлая армия открыта (+1 место для солдата)",
+  "Hərbi qol": "Военная ветвь",
+  "İqtisadiyyat qolu": "Экономическая ветвь",
+  "Dənizçilik qolu": "Морская ветвь",
+  "Sənətkarlıq qolu": "Ремесленная ветвь",
+  "Dövlət və Elm qolu": "Ветвь государства и науки",
+  "Elit ordu və yüksək bina canı açılır": "Открывает элитную армию и прочность зданий выше",
+  "Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır": "Открывает тяжёлую/осадную армию, +1 к лимиту солдат и максимальную прочность",
+  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Для ур. {n} нужно Исследование → «{t}» ({b}){e}"
  },
  "data": {
   "civs": {
@@ -2270,6 +2314,10 @@
    "zamburakCorps": [
     "Замбуракчи",
     "Катапульта и замбурак (верблюжья пушка: бьёт издалека, после выстрела может отойти, соседние вражеские всадники −1 атака)"
+   ],
+   "allianceTrade": [
+    "Союзная торговля",
+    "Можно предлагать союз"
    ]
   },
   "units": {

@@ -765,7 +765,51 @@
   "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "Bu hükümdar henüz Google Play'de satışta değil",
   "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "Bu sürümde ödeme yok — oyunu Play Store'dan güncelle",
   "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "Tarayıcı yeni pencereyi engelledi — düğmeye tekrar dokun",
-  "Hökmdar açıldı!": "Hükümdar açıldı!"
+  "Hökmdar açıldı!": "Hükümdar açıldı!",
+  "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik": "{city}: bu şehrin kışlası yok – ordu için Kışla inşa et",
+  "{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik": "{city}: boş kışla yok – askeri kışladan çek veya yeni kışla inşa et",
+  "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.": "{who} barışı bozdu! 1 tur sonra saldırabilir.",
+  "Səviyyə səhvdir": "Seviye hatalı",
+  "Yüklənir...": "Yükleniyor...",
+  "Əmrlər göndərilib. Dəyişmək üçün ↩ ilə geri al.": "Emirler gönderildi. Değiştirmek için ↩ ile geri al.",
+  "{city} şəhəri -{n} inkişaf itirəcək.": "{city} şehri {n} gelişim kaybedecek.",
+  "Əsgəri endirmək üçün sahildə yaşıl xanaya toxun": "Askeri indirmek için kıyıdaki yeşil kareye dokun",
+  "{p}: hücum – {d} zərər": "{p}: saldırı – {d} hasar",
+  "{city}: inkişaf -{n}": "{city}: gelişim -{n}",
+  "Sıra oyunun əvvəlində püşklə (1-{n}) təyin olundu və oyunun sonuna qədər dəyişmir.": "Sıra oyunun başında kurayla (1-{n}) belirlendi ve oyun sonuna kadar değişmez.",
+  "Gözlə...": "Bekle...",
+  "{p} liman · gəmi limiti": "{p} liman · gemi sınırı",
+  "Əmrlər geri alındı – dəyişib yenidən göndər": "Emirler geri alındı – değiştir ve tekrar gönder",
+  "tur həll olunur...": "tur çözülüyor...",
+  "Özəlliklər": "Özellikler",
+  "Başlanğıc: {tech}": "Başlangıç: {tech}",
+  "Neytral kənd – bir tur orada dayanıb tut": "Tarafsız köy – almak için bir tur orada kal",
+  "{u} endir": "{u} indir",
+  "Gəmini sahilə yaxınlaşdır, sonra əsgəri endir və ya birbaşa qonşu sahilə toxun.": "Gemiyi kıyıya yaklaştır, sonra askeri indir veya doğrudan yandaki kıyıya dokun.",
+  "Yeni hazırlanıb – gələn tur hərəkət edər": "Yeni hazırlandı – gelecek tur hareket eder",
+  "Yaşıl xanaya toxun – get; düşmənə toxun – hücum et": "Yeşil kareye dokun – git; düşmana dokun – saldır",
+  "Qışla {n}": "Kışla {n}",
+  "Gəmi": "Gemi",
+  "liman": "liman",
+  "Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik.": "Bu şehrin kışlası yok — yalnızca Köylü ve Muhafız çıkarabilirsin. Ordu için toprağına Kışla inşa et.",
+  "Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik.": "Bütün kışlalar dolu – askeri kışladan çek veya yeni kışla inşa et.",
+  "Şəhər xanası doludur – mühafizəçi üçün oranı boşalt": "Şehir karesi dolu – muhafız için orayı boşalt",
+  "{title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "{title}: şehir {n}. seviyeye ulaşınca gelir",
+  "Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "Sonraki seviyede yeni {title} gelecek · {k} gelişim kaldı",
+  "Bağlı şəhərlər: {c}  ·  Bağlı bazarlar: {m}": "Bağlı şehirler: {c}  ·  Bağlı pazarlar: {m}",
+  "Şəhərlər: {list}": "Şehirler: {list}",
+  "Takas ({n} ver → 1 al · hər şeyi hər şeylə dəyiş)": "Takas ({n} ver → 1 al · her şeyi her şeyle değiştir)",
+  "Əsas ordu açıqdır": "Temel ordu açık",
+  "Elit və xüsusi ordu açıqdır": "Elit ve özel ordu açık",
+  "Mühasirə və ağır ordu açıqdır (+1 əsgər yeri)": "Kuşatma ve ağır ordu açık (+1 asker yeri)",
+  "Hərbi qol": "Askeri dal",
+  "İqtisadiyyat qolu": "Ekonomi dalı",
+  "Dənizçilik qolu": "Denizcilik dalı",
+  "Sənətkarlıq qolu": "Zanaat dalı",
+  "Dövlət və Elm qolu": "Devlet ve Bilim dalı",
+  "Elit ordu və yüksək bina canı açılır": "Elit ordu ve yüksek bina canı açılır",
+  "Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır": "Ağır/kuşatma ordusu, +1 asker sınırı ve azami can açılır",
+  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Sv {n} için Araştırma → «{t}» ({b}) açılmalı{e}"
  },
  "data": {
   "civs": {
@@ -2270,6 +2314,10 @@
    "zamburakCorps": [
     "Zenbûrekçiler",
     "Mancınık ve Zenbûrek (deve topu: uzaktan vurur, ateşten sonra yer değiştirebilir, yanındaki düşman atlısı −1 saldırı)"
+   ],
+   "allianceTrade": [
+    "İttifak Ticareti",
+    "İttifak teklifi"
    ]
   },
   "units": {

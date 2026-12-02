@@ -122,7 +122,7 @@ export function upgradeCost(p: Player, t: Tile): Partial<Resources> | undefined 
   const b = t.building;
   if (b?.type === 'barracks') {
     const blvl = b.level ?? 1;
-    if (blvl >= MAX_BUILDING_LEVEL) return null;
+    if (blvl >= MAX_BUILDING_LEVEL) return undefined;
     const bc: Partial<Resources> = blvl === 1 ? { wood: 3, stone: 2, gold: 1 } : { wood: 4, stone: 3, gold: 2 };
     return cheaper(p, bc);
   }

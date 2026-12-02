@@ -361,7 +361,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       ev.push({ kind: 'upgrade', playerId: p.id, x: t.x, y: t.y, level: b.level });
       // a better farm, orchard, mine... feeds the city too: +1 growth, like a new building (not a port)
       const c = t.ownerCity ? s.cities[t.ownerCity] : undefined;
-      if (c && c.owner === p.id) growCity(s, p, c, 1, ev);
+      if (c && c.owner === p.id && b.type !== 'port') growCity(s, p, c, 1, ev);
       return;
     }
     case 'upgradeShip': {
@@ -484,7 +484,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
         _dip.warGrace = _dip.warGrace ?? {};
         const _k = p.id < t.id ? `${p.id}|${t.id}` : `${t.id}|${p.id}`;
         _dip.warGrace[_k] = s.round + 1;
-        ev.push({ kind: 'notice', playerId: t.id, text: '{who} sülhü pozdu! 1 tur sonra hücum edə bilər.', params: { who: p.name } } as any);
+        ev.push({ kind: 'notice', playerId: t.id, text: '{who} sülhü pozdu! 1 tur sonra hücum edə bilər.', params: { who: p.name } });
       }
       const d = dip(s);
       const between = (x: import('./types').Offer) => (x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id);

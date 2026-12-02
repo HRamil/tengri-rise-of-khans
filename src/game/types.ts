@@ -353,6 +353,7 @@ export type GameEvent =
   /** we tore down a building of ours: the city loses its growth (1 per level, never a level) */
   | { kind: 'demolish'; playerId: string; x: number; y: number; building: BuildingType; cityId?: string; growthLost?: number }
   /** text = Azerbaijani template ("{city}: …"); the app translates it and fills in params */
+  | { kind: 'notice'; playerId: string; text: string; params?: Record<string, string | number> }
   | { kind: 'fail'; playerId: string; text: string; params?: Record<string, string | number> };
 
 export interface GameState {

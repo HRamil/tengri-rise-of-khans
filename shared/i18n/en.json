@@ -765,7 +765,51 @@
   "Bu hökmdar hələ Google Play-də satışa çıxmayıb": "This ruler is not on sale on Google Play yet",
   "Bu versiyada ödəniş yoxdur — oyunu Play Store-dan yenilə": "This version has no payments — update the game from the Play Store",
   "Brauzer yeni pəncərəni blokladı — düyməni bir də bas": "The browser blocked the new window — tap the button again",
-  "Hökmdar açıldı!": "Ruler unlocked!"
+  "Hökmdar açıldı!": "Ruler unlocked!",
+  "{city}: bu şəhərin qışlası yoxdur – ordu üçün Qışla tik": "{city}: this city has no barracks – build Barracks to train an army",
+  "{city}: boş qışla yoxdur – əsgəri qışladan çək və ya yeni qışla tik": "{city}: no free barracks – move the soldier off the barracks or build a new one",
+  "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.": "{who} broke the peace! They can attack in 1 round.",
+  "Səviyyə səhvdir": "Invalid level",
+  "Yüklənir...": "Loading...",
+  "Əmrlər göndərilib. Dəyişmək üçün ↩ ilə geri al.": "Orders sent. Undo with ↩ to change them.",
+  "{city} şəhəri -{n} inkişaf itirəcək.": "{city} will lose {n} growth.",
+  "Əsgəri endirmək üçün sahildə yaşıl xanaya toxun": "Tap a green tile on the shore to land the soldier",
+  "{p}: hücum – {d} zərər": "{p}: attack – {d} damage",
+  "{city}: inkişaf -{n}": "{city}: growth -{n}",
+  "Sıra oyunun əvvəlində püşklə (1-{n}) təyin olundu və oyunun sonuna qədər dəyişmir.": "The order was drawn by lot (1-{n}) at the start of the game and stays the same until the end.",
+  "Gözlə...": "Wait...",
+  "{p} liman · gəmi limiti": "{p} port · ship limit",
+  "Əmrlər geri alındı – dəyişib yenidən göndər": "Orders taken back – change them and send again",
+  "tur həll olunur...": "resolving the round...",
+  "Özəlliklər": "Traits",
+  "Başlanğıc: {tech}": "Start: {tech}",
+  "Neytral kənd – bir tur orada dayanıb tut": "Neutral village – stay there one round to take it",
+  "{u} endir": "Land {u}",
+  "Gəmini sahilə yaxınlaşdır, sonra əsgəri endir və ya birbaşa qonşu sahilə toxun.": "Bring the ship to the shore, then land the soldier, or tap the shore next to it.",
+  "Yeni hazırlanıb – gələn tur hərəkət edər": "Just trained – moves next round",
+  "Yaşıl xanaya toxun – get; düşmənə toxun – hücum et": "Tap a green tile to move; tap an enemy to attack",
+  "Qışla {n}": "Barracks {n}",
+  "Gəmi": "Ship",
+  "liman": "port",
+  "Bu şəhərin qışlası yoxdur — yalnız Kəndli və Mühafizəçi çıxarda bilərsən. Ordu üçün torpaqda Qışla tik.": "This city has no barracks — you can only train Villagers and Militia. Build Barracks on its land for an army.",
+  "Bütün qışlalar doludur – əsgəri qışladan çək və ya yeni qışla tik.": "All barracks are full – move a soldier off a barracks or build a new one.",
+  "Şəhər xanası doludur – mühafizəçi üçün oranı boşalt": "The city tile is occupied – clear it for the militia",
+  "{title}: şəhər {n}-cü səviyyəyə çatanda gəlir": "{title}: arrives when the city reaches level {n}",
+  "Növbəti səviyyədə yeni {title} gələcək · {k} inkişaf qalıb": "A new {title} arrives at the next level · {k} growth to go",
+  "Bağlı şəhərlər: {c}  ·  Bağlı bazarlar: {m}": "Linked cities: {c}  ·  Linked markets: {m}",
+  "Şəhərlər: {list}": "Cities: {list}",
+  "Takas ({n} ver → 1 al · hər şeyi hər şeylə dəyiş)": "Barter (give {n} → get 1 · swap anything for anything)",
+  "Əsas ordu açıqdır": "Basic army unlocked",
+  "Elit və xüsusi ordu açıqdır": "Elite and special army unlocked",
+  "Mühasirə və ağır ordu açıqdır (+1 əsgər yeri)": "Siege and heavy army unlocked (+1 soldier slot)",
+  "Hərbi qol": "Military branch",
+  "İqtisadiyyat qolu": "Economy branch",
+  "Dənizçilik qolu": "Seafaring branch",
+  "Sənətkarlıq qolu": "Crafts branch",
+  "Dövlət və Elm qolu": "State and Science branch",
+  "Elit ordu və yüksək bina canı açılır": "Unlocks elite army and higher building health",
+  "Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır": "Unlocks heavy/siege army, +1 soldier limit and maximum health",
+  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Lv {n} needs Research → «{t}» ({b}){e}"
  },
  "data": {
   "civs": {
@@ -2270,6 +2314,10 @@
    "zamburakCorps": [
     "Zamburak corps",
     "Catapult and Zamburak (camel gun: fires from range, can still move after firing, adjacent enemy riders −1 attack)"
+   ],
+   "allianceTrade": [
+    "Alliance Trade",
+    "Alliance offers"
    ]
   },
   "units": {
