@@ -247,10 +247,6 @@
       "gold": 2
     }
   ],
-  "barracksLevelTech": [
-    "smithing",
-    "armor"
-  ],
   "barracksUpgradeCost": [
     {
       "wood": 3,
@@ -263,15 +259,15 @@
       "gold": 2
     }
   ],
-  "barracksTechs": [
-    "horsemanship",
-    "archery",
-    "smithing"
-  ],
-  "barracksTechNeed": [
-    1,
-    2,
-    3
-  ],
-  "barracksLevel3Tech": "siege"
+  "barracksLevelTechs": [
+    [],
+    [
+      "smithing",
+      "horsemanship"
+    ],
+    [
+      "archery",
+      "siege"
+    ]
+  ]
 }

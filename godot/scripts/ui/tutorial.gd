@@ -213,7 +213,7 @@ func _show() -> void:
 			_say(I18n.t("Parlayan \"Turu bitir\" düyməsinə bas."), I18n.t("Hamı eyni anda oynayır; tur bitəndə nəticəni görəcəksən."))
 			_glow_button(g._btn_end)
 		"outro":
-			_text.text = I18n.t("Afərin! Hər tur resurs gəlir (yuxarıda). Ordu üçün Qışla lazımdır: onu tikmək üçün Atçılıq, Ox atma və ya Dəmirçilik araşdır. Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!")
+			_text.text = I18n.t("Afərin! Hər tur resurs gəlir (yuxarıda). Ordu üçün şəhər torpağında Qışla tik. Onu böyütmək üçün araşdırma lazımdır: 2-ci səviyyəyə Dəmirçilik və Atçılıq, 3-cüyə Ox atma və Mühasirə. Şəhərlər böyüdükcə daha çox kəndli və əsgər yeri verir. Kəndləri tut, yol çək, diplomatiya qur. Bol uğurlar!")
 
 
 func _point(c: Vector2i) -> void:

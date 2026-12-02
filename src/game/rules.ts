@@ -41,22 +41,17 @@ export const UPGRADE_COST = buildings.upgradeCost as Record<Workplace, [Partial<
 
 /** Tech that opens port level 2 (Liman) and level 3 (Tərsanə); level 1 (Körpü) comes with Balıqçılıq */
 export const PORT_LEVEL_TECH = buildings.portLevelTech as [string, string];
-/** Qışla: Atçılıq, Ox atma, Dəmirçilik — 1-ci səviyyə üçün biri, 2-ci üçün ikisi, 3-cü üçün üçü + Mühasirə */
-export const BARRACKS_TECHS = (buildings as any).barracksTechs as string[];
-export const BARRACKS_TECH_NEED = (buildings as any).barracksTechNeed as number[];
-export const BARRACKS_LEVEL3_TECH = (buildings as any).barracksLevel3Tech as string;
-
-export function barracksTechCount(p: Player): number {
-  return BARRACKS_TECHS.filter((t) => hasTech(p.techs, p.civId, t)).length;
-}
+/** Qışla: tikmək üçün araşdırma lazım deyil; hər səviyyə üçün iki konkret araşdırma (2: Dəmirçilik + Atçılıq, 3: Ox atma + Mühasirə) */
+export const BARRACKS_LEVEL_TECHS = (buildings as any).barracksLevelTechs as string[][];
+/** Every tech any barracks level asks for */
+export const BARRACKS_TECHS = BARRACKS_LEVEL_TECHS.flat();
 
 /** Why a barracks of this level can't be built / reached yet (undefined = allowed) */
 export function barracksLevelBlocker(p: Player, level: number): { text: string; params?: Record<string, string> } | undefined {
-  const need = BARRACKS_TECH_NEED[level - 1] ?? 1;
-  if (barracksTechCount(p) < need)
-    return { text: 'Qışla {n}-ci səviyyə üçün Atçılıq, Ox atma və Dəmirçilik araşdırmalarından {k} dənəsi lazımdır', params: { n: String(level), k: String(need) } };
-  if (level >= 3 && !hasTech(p.techs, p.civId, BARRACKS_LEVEL3_TECH))
-    return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${BARRACKS_LEVEL3_TECH}` } };
+  const missing = (BARRACKS_LEVEL_TECHS[level - 1] ?? []).filter((t) => !hasTech(p.techs, p.civId, t));
+  if (missing.length === 1) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${missing[0]}` } };
+  if (missing.length > 1)
+    return { text: 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', params: { a: `@tech:${missing[0]}`, b: `@tech:${missing[1]}` } };
   return undefined;
 }
 /** Price of raising a port to level 2 and to level 3 */

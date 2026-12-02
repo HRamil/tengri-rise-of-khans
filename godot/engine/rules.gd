@@ -528,26 +528,20 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 	return null
 
 
-## Qışla: Atçılıq, Ox atma, Dəmirçilik — 1-ci səviyyə üçün biri, 2-ci üçün ikisi, 3-cü üçün üçü + Mühasirə
-static func barracks_tech_count(p: Dictionary) -> int:
-	Data.ensure()
-	var n := 0
-	for t in Data.buildings.barracksTechs:
-		if Data.has_tech(p.techs, p.civId, t):
-			n += 1
-	return n
-
-
+## Qışla: tikmək üçün araşdırma lazım deyil; hər səviyyə üçün iki konkret araşdırma (2: Dəmirçilik + Atçılıq, 3: Ox atma + Mühasirə)
 ## Why a barracks of this level can't be built / reached yet (null = allowed)
 static func barracks_level_blocker(p: Dictionary, level: int):
 	Data.ensure()
-	var needs: Array = Data.buildings.barracksTechNeed
-	var need: int = int(needs[level - 1]) if level - 1 < needs.size() else 1
-	if barracks_tech_count(p) < need:
-		return {"text": "Qışla {n}-ci səviyyə üçün Atçılıq, Ox atma və Dəmirçilik araşdırmalarından {k} dənəsi lazımdır", "params": {"n": str(level), "k": str(need)}}
-	var t3: String = Data.buildings.barracksLevel3Tech
-	if level >= 3 and not Data.has_tech(p.techs, p.civId, t3):
-		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + t3}}
+	var all: Array = Data.buildings.barracksLevelTechs
+	var need: Array = all[level - 1] if level - 1 < all.size() else []
+	var missing := []
+	for t in need:
+		if not Data.has_tech(p.techs, p.civId, t):
+			missing.append(t)
+	if missing.size() == 1:
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + missing[0]}}
+	if missing.size() > 1:
+		return {"text": 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', "params": {"a": "@tech:" + missing[0], "b": "@tech:" + missing[1]}}
 	return null
 
 

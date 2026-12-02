@@ -96,10 +96,11 @@ static func plan(state: Dictionary, pid: String) -> Array:
 	for id in Rules.available_techs(p):
 		if not fork_skip(p, id):
 			techs.append(Data.all_techs[id])
-	# the barracks techs (Atçılıq, Ox atma, Dəmirçilik, Mühasirə) count one tier cheaper
+	# the barracks techs (Dəmirçilik, Atçılıq, Ox atma, Mühasirə) count one tier cheaper
 	var barracks_ids := []
-	for bid in Data.buildings.barracksTechs + [Data.buildings.barracksLevel3Tech]:
-		barracks_ids.append(Data.civ_tech_id(p.civId, bid))
+	for lvl_techs in Data.buildings.barracksLevelTechs:
+		for bid in lvl_techs:
+			barracks_ids.append(Data.civ_tech_id(p.civId, bid))
 	JS.stable_sort(techs, func(a, b):
 		if at_war and a.id == "embassy":
 			return -1
