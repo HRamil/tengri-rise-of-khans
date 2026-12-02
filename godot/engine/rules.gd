@@ -614,12 +614,19 @@ static func repair_cost(b: Dictionary):
 	return {"wood": n} if is_flammable(b.type) else {"stone": n}
 
 
+## Buildings that are not workplaces but still have health and can be struck down
+static func is_raidable_extra(type: String) -> bool:
+	return type == "barracks" or type == "market"
+
+
 static func raid_targets(s: Dictionary, u: Dictionary, x: int, y: int) -> Array:
 	var t = tile_at(s, x, y)
 	var b = t.get("building") if t != null else null
 	var st := unit_stats(s, u)
-	var port: bool = b != null and b.type == "port" and st.get("naval", false)
-	if t == null or b == null or not (is_workplace(b.type) or port) or not t.get("owner") or t.owner == u.owner:
+	# every building with health can be struck: workplaces, barracks, markets; a port on the water
+	# is hit by ships (any) or shot from land by archers, horse archers and siege — never by melee
+	var port: bool = b != null and b.type == "port" and (st.get("naval", false) or st.range >= 2)
+	if t == null or b == null or not (is_workplace(b.type) or is_raidable_extra(b.type) or port) or not t.get("owner") or t.owner == u.owner:
 		return []
 	if not Diplomacy.hostile(s, u.owner, t.owner):
 		return []
