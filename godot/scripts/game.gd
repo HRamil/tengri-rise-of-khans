@@ -1111,9 +1111,8 @@ func _hud() -> void:
 	_btn_tech = _ring_btn("b_book", I18n.t("Araşdırma"), func(): open_screen("research"))
 	_btn_dip = _ring_btn("b_scroll", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _ring_btn("g-undo", I18n.t("Geri"), undo)
-	_pop_card = _limits_card()
 	_btn_end = _end_btn(I18n.t("Turu bitir"), end_turn)
-	for c in [_btn_tech, _btn_dip, _btn_undo, _pop_card, _btn_end]:
+	for c in [_btn_tech, _btn_dip, _btn_undo, _btn_end]:
 		row.add_child(c)
 	_dip_badge = Label.new()
 	_dip_badge.add_theme_font_override("font", UiKit.font("Commissioner_700Bold"))
@@ -1150,6 +1149,13 @@ func _hud() -> void:
 	over.add_child(gear)
 	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	gear.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	# under the gear: villagers (with how many stand idle), soldiers and ships against their limits
+	_pop_card = _glass_card()
+	_pop_card.custom_minimum_size.x = 150
+	over.add_child(_pop_card)
+	_pop_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_pop_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_pop_card.offset_top = 12 + 62 + 10
 	# zoom (one pill: + on top, − below) and centre, at the bottom right just above the dock
 	var zoom := VBoxContainer.new()
 	zoom.add_theme_constant_override("separation", 8)
@@ -1329,21 +1335,6 @@ func _end_btn(text: String, cb: Callable) -> Button:
 	l.offset_right = -10
 	b.add_child(l)
 	return b
-
-
-## The soldiers / villagers / ships counters next to "end turn" (filled by _refresh_cards)
-func _limits_card() -> PanelContainer:
-	var c := PanelContainer.new()
-	var sb := UiKit.box(Color(0.071, 0.09, 0.2, 0.95), 12, UiKit.GOLD)
-	sb.set_border_width_all(2)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	c.add_theme_stylebox_override("panel", sb)
-	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return c
 
 
 ## The gear on the map: sound on/off and back to the menu
@@ -1593,22 +1584,45 @@ func _refresh_cards() -> void:
 		var b = t.get("building")
 		if t.get("owner") == ME and b != null and b.type == "port":
 			scap += Rules.port_level(t)
+	var ports := 0
+	for t in plan.tiles:
+		var b = t.get("building")
+		if t.get("owner") == ME and b != null and b.type == "port":
+			ports += 1
 	UiKit.clear(_pop_card)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pop_card.add_child(row)
-	var cols := [["l_swords", army, acap, I18n.t("Əsgərlər")], ["l_villager", vil, cap, I18n.t("Kəndlilər")], ["l_ship", ships, scap, I18n.t("Gəmilər")]]
-	for i in cols.size():
-		if i > 0:
-			var sep := ColorRect.new()
-			sep.color = Color(UiKit.GOLD, 0.35)
-			sep.custom_minimum_size = Vector2(1, 50)
-			sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(sep)
-		row.add_child(_limit_col(cols[i][0], cols[i][1], cols[i][2], cols[i][3]))
-	_pop_card.tooltip_text = I18n.t("{w} işləyir · {f} boş", {"w": vil - free, "f": free})
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pop_card.add_child(v)
+	v.add_child(_card_line("villager", vil, cap))
+	v.add_child(_card_bar(vil, cap))
+	# idle villagers stand out in gold: they are the ones to put to work
+	var idle := RichTextLabel.new()
+	idle.bbcode_enabled = true
+	idle.fit_content = true
+	idle.autowrap_mode = TextServer.AUTOWRAP_OFF
+	idle.scroll_active = false
+	idle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	idle.add_theme_font_override("normal_font", UiKit.font("Commissioner_500Medium"))
+	idle.add_theme_font_override("bold_font", UiKit.font("Commissioner_700Bold"))
+	idle.add_theme_font_size_override("normal_font_size", 14)
+	idle.add_theme_color_override("default_color", UiKit.DIM)
+	var fs := "[color=#e9b949][b]%d[/b][/color]" % free if free > 0 else str(free)
+	idle.text = I18n.t("{w} işləyir · {f} boş", {"w": vil - free, "f": fs})
+	v.add_child(idle)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(gap)
+	v.add_child(_card_line("swords", army, acap))
+	v.add_child(_card_bar(army, acap))
+	if ports > 0 or ships > 0:
+		var gap2 := Control.new()
+		gap2.custom_minimum_size.y = 4
+		gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(gap2)
+		v.add_child(_card_line("ship", ships, scap))
+		v.add_child(_card_bar(ships, scap))
 	# ranking: everyone's place and score; rivals not met yet stay unnamed
 	var rows := []
 	for pl in plan.players:
@@ -1719,35 +1733,6 @@ func _refresh_cards() -> void:
 			onm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			oh.add_child(onm)
 			trv.add_child(oh)
-
-
-## One counter of the limits card: icon, "12/20" (red when full), the name under it
-func _limit_col(icon: String, n: int, cap: int, name: String) -> Control:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", -2)
-	v.custom_minimum_size.x = 64
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := _art_rect(icon, 30)
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(ic)
-	var t := RichTextLabel.new()
-	t.bbcode_enabled = true
-	t.fit_content = true
-	t.autowrap_mode = TextServer.AUTOWRAP_OFF
-	t.scroll_active = false
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_theme_font_override("normal_font", UiKit.font("Commissioner_700Bold"))
-	t.add_theme_font_size_override("normal_font_size", 18)
-	var full := cap > 0 and n >= cap
-	t.add_theme_color_override("default_color", UiKit.DANGER if full else UiKit.TEXT)
-	t.text = "[center]%d[color=%s][font_size=13]/%d[/font_size][/color][/center]" % [n, "#d0453a" if full else "#a3a8c6", cap]
-	v.add_child(t)
-	var l := UiKit.label(name, 12, UiKit.GOLD, true)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(l)
-	return v
 
 
 func _card_line(icon: String, n: int, cap: int) -> Control:
