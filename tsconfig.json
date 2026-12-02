@@ -17,6 +17,7 @@
     "scripts/godot-i18n-check.ts",
     "scripts/store-products.ts",
     "scripts/play-create-products.ts",
-    "scripts/bake"
+    "scripts/bake",
+    "scripts/check-pack.ts"
   ]
 }

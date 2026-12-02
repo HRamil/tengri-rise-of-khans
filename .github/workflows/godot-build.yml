@@ -118,6 +118,14 @@ jobs:
           $GODOT --headless --path godot --export-release "Web" ../build/godot/web/index.html
           ls -la build/godot build/godot/*
 
+      - name: Audit the exported builds (no dev files or secrets ship)
+        run: |
+          N=${{ github.run_number }}
+          npx -y tsx scripts/check-pack.ts \
+            build/godot/tengri.apk \
+            build/godot/windows/Tengri.exe \
+            build/godot/dist/tengri-$N.pck
+
       - name: Export Android AAB (Google Play release)
         id: aab
         continue-on-error: true
@@ -170,6 +178,7 @@ jobs:
           PY
           $GODOT --headless --path godot --export-release "Android AAB" ../build/godot/tengri.aab
           ls -lh build/godot/tengri.aab
+          npx -y tsx scripts/check-pack.ts build/godot/tengri.aab
           echo "built=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
