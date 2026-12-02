@@ -42,6 +42,7 @@
     "lint": "expo lint",
     "shared": "tsx scripts/sync-shared.ts",
     "shared:check": "tsx scripts/sync-shared.ts --check",
+    "check:secrets": "tsx scripts/check-secrets.ts",
     "conformance": "tsx scripts/conformance.ts",
     "fingerprint": "tsx scripts/engine-fingerprint.ts"
   },
