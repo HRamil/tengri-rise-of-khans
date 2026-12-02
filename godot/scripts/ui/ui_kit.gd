@@ -120,46 +120,19 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.pressed.connect(_click)
 	b.pressed.connect(cb)
-	# the plate: pointed ends like a banner, a gold rim and a thin inner line
+	# the plate from the mock-up: its two carved ends and a plain middle that stretches
+	var parts := plate_parts("plate_gold" if main else "plate_navy")
 	b.draw.connect(func():
 		var mode := b.get_draw_mode()
 		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
-		var w := b.size.x
-		var h := b.size.y
-		var e := minf(18.0, h * 0.3)
-		var dy := 2.0 if down else 0.0
-		var pts := PackedVector2Array([Vector2(e, 0), Vector2(w - e, 0), Vector2(w, h / 2.0), Vector2(w - e, h), Vector2(e, h), Vector2(0, h / 2.0)])
-		var shadow := PackedVector2Array()
-		var plate := PackedVector2Array()
-		for q in pts:
-			shadow.append(q + Vector2(0, 4))
-			plate.append(q + Vector2(0, dy))
-		b.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
-		var top := Color("f3cd6a") if main else Color("232c5a")
-		var bot := Color("c99a35") if main else Color("141a3a")
-		if mode == BaseButton.DRAW_HOVER:
-			top = top.lightened(0.08)
-			bot = bot.lightened(0.08)
-		var cols := PackedColorArray()
-		for q in plate:
-			cols.append(top.lerp(bot, clampf((q.y - dy) / h, 0.0, 1.0)))
-		b.draw_polygon(plate, cols)
-		var rim := plate.duplicate()
-		rim.append(plate[0])
-		b.draw_polyline(rim, Color("e9b949") if not main else Color("8a6420"), 2.5, true)
-		var inner := PackedVector2Array()
-		for q in pts:
-			var c := Vector2(w / 2.0, h / 2.0)
-			var d := (q - c)
-			inner.append(c + Vector2(d.x - signf(d.x) * 5.0, d.y - signf(d.y) * 5.0) + Vector2(0, dy))
-		inner.append(inner[0])
-		b.draw_polyline(inner, Color(1, 0.86, 0.5, 0.45) if not main else Color(1, 0.95, 0.75, 0.6), 1.0, true))
+		var tint := Color(1.08, 1.08, 1.08) if mode == BaseButton.DRAW_HOVER else Color.WHITE
+		draw_plate(b, parts, Rect2(Vector2(0, 2.0 if down else 0.0), b.size), tint))
 	var fg := ON_GOLD if main else TEXT
-	var line_col := Color("8a6420") if main else Color(GOLD, 0.55)
+	var line_col := Color("6b4c16") if main else Color(GOLD, 0.7)
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 28
-	h.offset_right = -28
+	h.offset_left = 30
+	h.offset_right = -30
 	h.add_theme_constant_override("separation", 14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
@@ -167,7 +140,7 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 	ic.texture = icon
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(44, 44)
+	ic.custom_minimum_size = Vector2(60, 52)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(ic)
@@ -193,7 +166,7 @@ static func menu_button(icon: Texture2D, text: String, cb: Callable, main := fal
 	else:
 		# keep the label centred on the plate: as wide on the right as the icon on the left
 		var pad := Control.new()
-		pad.custom_minimum_size.x = 44 + 16
+		pad.custom_minimum_size.x = 60 + 16
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(pad)
 	return b
@@ -206,6 +179,48 @@ static func _vline(c: Color) -> ColorRect:
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## A plate in three parts (res://art/ui/<kind>_l / _m / _r, cut from the mock-ups, see plate_parts): the ends keep
+## their shape at any height, the middle stretches to the width
+static func draw_plate(ci: CanvasItem, parts: Array, r: Rect2, tint := Color.WHITE) -> void:
+	if parts.size() < 3 or parts[0] == null or parts[1] == null or parts[2] == null:
+		return
+	var l: Texture2D = parts[0]
+	var m: Texture2D = parts[1]
+	var rr: Texture2D = parts[2]
+	var k := r.size.y / float(l.get_height())
+	var lw := l.get_width() * k
+	var rw := rr.get_width() * k
+	ci.draw_texture_rect(l, Rect2(r.position, Vector2(lw, r.size.y)), false, tint)
+	ci.draw_texture_rect(m, Rect2(r.position + Vector2(lw - 1.0, 0), Vector2(maxf(0.0, r.size.x - lw - rw + 2.0), r.size.y)), false, tint)
+	ci.draw_texture_rect(rr, Rect2(r.position + Vector2(r.size.x - rw, 0), Vector2(rw, r.size.y)), false, tint)
+
+
+## The three pictures of a plate, loaded up front (a texture first loaded inside a draw call shows white)
+static func plate_parts(kind: String) -> Array:
+	return [art(kind + "_l"), art(kind + "_m"), art(kind + "_r")]
+
+
+## A button that is just a picture from res://art/ui (gear, zoom, centre, globe); lighter on hover
+static func picture_button(name: String, cb: Callable, size: Vector2) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.custom_minimum_size = size
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.pressed.connect(_click)
+	b.pressed.connect(cb)
+	var tex := art(name)
+	b.draw.connect(func():
+		var mode := b.get_draw_mode()
+		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+		var tint := Color(1.12, 1.12, 1.12) if mode == BaseButton.DRAW_HOVER else Color.WHITE
+		if tex != null:
+			b.draw_texture_rect(tex, Rect2(Vector2(0, 1.5 if down else 0.0), b.size), false, tint))
+	return b
 
 
 ## A round button with a gold rim and an icon (the language globe, the in-game gear and zoom)

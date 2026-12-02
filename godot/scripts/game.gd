@@ -955,7 +955,7 @@ func _hud() -> void:
 		h.add_theme_constant_override("separation", 5)
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chips.add_child(h)
-		h.add_child(_icon_rect(k, 32))
+		h.add_child(_art_rect("r_" + k, 38))
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", -4)
 		cv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1006,19 +1006,17 @@ func _hud() -> void:
 	_top_res = Label.new()
 	_top_res.visible = false
 	tv.add_child(_top_res)
-	var rule := Control.new()
-	rule.custom_minimum_size.y = 10
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.draw.connect(func():
-		var w := rule.size.x
-		rule.draw_line(Vector2(-12, 2), Vector2(w + 140, 2), UiKit.GOLD, 2.0)
-		rule.draw_line(Vector2(-12, 9), Vector2(w + 140, 9), Color(UiKit.GOLD, 0.45), 1.0)
-		var x := 6.0
-		while x < w + 130.0:
-			var c := Vector2(x, 5.5)
-			rule.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2.5), c + Vector2(3, 0), c + Vector2(0, 2.5), c + Vector2(-3, 0)]), Color(UiKit.GOLD, 0.8))
-			x += 18.0)
-	tv.add_child(rule)
+	# the runic band of the mock-up along the bottom edge of the bar
+	var band := TextureRect.new()
+	band.texture = UiKit.art("rune_band")
+	band.stretch_mode = TextureRect.STRETCH_TILE
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.custom_minimum_size.y = 20
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.add_child(band)
+	top.resized.connect(func():
+		band.offset_left = -12
+		band.offset_right = 12)
 
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -1048,12 +1046,26 @@ func _hud() -> void:
 	var dk := UiKit.box(Color("0f1430"), 0)
 	dk.border_color = UiKit.GOLD
 	dk.border_width_top = 2
-	dk.content_margin_left = 16
-	dk.content_margin_right = 16
-	dk.content_margin_top = 8
-	dk.content_margin_bottom = 8
+	dk.border_width_left = 2
+	dk.border_width_right = 2
+	dk.corner_radius_top_left = 18
+	dk.corner_radius_top_right = 18
+	dk.content_margin_left = 22
+	dk.content_margin_right = 22
+	dk.content_margin_top = 16
+	dk.content_margin_bottom = 12
 	dock.add_theme_stylebox_override("panel", dk)
 	bottom.add_child(dock)
+	# the panel's frame as in the mock-up: a gold rim, a thin inner line, small diamonds at the top corners
+	dock.draw.connect(func():
+		var w := dock.size.x
+		var hh := dock.size.y
+		var inner := Rect2(Vector2(7, 7), Vector2(w - 14, hh - 7))
+		dock.draw_rect(inner, Color(UiKit.GOLD, 0.28), false, 1.0)
+		for side in [1.0, -1.0]:
+			var x0 := 4.0 if side > 0 else w - 4.0
+			var tip := Vector2(x0 + side * 46.0, 8.0)
+			dock.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -3), tip + Vector2(4, 0), tip + Vector2(0, 3), tip + Vector2(-4, 0)]), UiKit.GOLD))
 	var dv := VBoxContainer.new()
 	dv.add_theme_constant_override("separation", 6)
 	dock.add_child(dv)
@@ -1078,8 +1090,8 @@ func _hud() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 4)
 	dv.add_child(row)
-	_btn_tech = _ring_btn("book", I18n.t("Araşdırma"), func(): open_screen("research"))
-	_btn_dip = _ring_btn("ferman", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
+	_btn_tech = _ring_btn("b_book", I18n.t("Araşdırma"), func(): open_screen("research"))
+	_btn_dip = _ring_btn("b_scroll", I18n.t("Diplomatiya"), func(): open_screen("diplomacy"))
 	_btn_undo = _ring_btn("g-undo", I18n.t("Geri"), undo)
 	_pop_card = _limits_card()
 	_btn_end = _end_btn(I18n.t("Turu bitir"), end_turn)
@@ -1116,18 +1128,45 @@ func _hud() -> void:
 	logo.custom_minimum_size = Vector2(118, 118)
 	over.add_child(logo)
 	logo.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 10)
-	var gear := UiKit.round_icon_button(MapArt.icon("g-gear"), _open_menu, 58.0, UiKit.GOLD)
+	var gear := UiKit.picture_button("gear", _open_menu, Vector2(62, 62))
 	over.add_child(gear)
 	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	gear.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	# zoom (one pill: + on top, − below) and centre, at the bottom right just above the dock
 	var zoom := VBoxContainer.new()
 	zoom.add_theme_constant_override("separation", 8)
 	zoom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(zoom)
-	for z in [["g-plus", func(): _zoom(1.25)], ["g-minus", func(): _zoom(0.8)], ["g-center", _center_view]]:
-		zoom.add_child(UiKit.round_icon_button(MapArt.icon(z[0]), z[1], 54.0, UiKit.GOLD))
-	zoom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	var pill := TextureRect.new()
+	pill.texture = UiKit.art("zoom_pill")
+	pill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pill.stretch_mode = TextureRect.STRETCH_SCALE
+	pill.custom_minimum_size = Vector2(58, 118)
+	zoom.add_child(pill)
+	var halves := VBoxContainer.new()
+	halves.set_anchors_preset(Control.PRESET_FULL_RECT)
+	halves.add_theme_constant_override("separation", 0)
+	pill.add_child(halves)
+	for z in [1.25, 0.8]:
+		var hb := Button.new()
+		hb.flat = true
+		hb.focus_mode = Control.FOCUS_NONE
+		hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		hb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for st in ["normal", "hover", "pressed", "focus"]:
+			hb.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		hb.pressed.connect(UiKit._click)
+		hb.pressed.connect(func(): _zoom(z))
+		halves.add_child(hb)
+	zoom.add_child(UiKit.picture_button("center", _center_view, Vector2(58, 64)))
+	zoom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	zoom.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	zoom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var lift := func():
+		zoom.offset_bottom = -bottom.size.y - 12.0
+		zoom.offset_top = zoom.offset_bottom - zoom.get_combined_minimum_size().y
+	bottom.resized.connect(lift)
+	top.resized.connect(lift)
 	# the ranking list opens under the top bar, left of the gear
 	_rank_card = _glass_card()
 	_rank_card.custom_minimum_size.x = 250
@@ -1158,6 +1197,18 @@ func _icon_rect(name: String, size: float, tint := Color.WHITE) -> TextureRect:
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.modulate = tint
+	return r
+
+
+## A picture from res://art/ui (cut from the mock-ups), `size` pixels on its longer side
+func _art_rect(name: String, size: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = UiKit.art(name)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(size, size)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
 
@@ -1204,11 +1255,12 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 		if b.disabled:
 			fill = Color("141a30")
 		b.draw_circle(c, r, fill)
-		b.draw_arc(c, r, 0.0, TAU, 48, UiKit.GOLD if not b.disabled else Color(UiKit.GOLD, 0.35), 2.5, true)
-		b.draw_arc(c, r - 5.0, 0.0, TAU, 48, Color(UiKit.GOLD, 0.25), 1.0, true))
-	var ic := _icon_rect(icon, 32, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE)
+		# an open gold arc, as in the mock-up: the label sits in the gap at the bottom
+		b.draw_arc(c, r, deg_to_rad(140.0), deg_to_rad(400.0), 48, UiKit.GOLD if not b.disabled else Color(UiKit.GOLD, 0.35), 2.5, true))
+	var pic := UiKit.art(icon)
+	var ic: TextureRect = _icon_rect(icon, 32, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE) if pic == null else _art_rect(icon, 40)
 	b.add_child(ic)
-	var place := func(dy: float): ic.position = Vector2(b.size.x / 2.0 - 16.0, r + 3.0 - 16.0 + dy)
+	var place := func(dy: float): ic.position = Vector2(b.size.x / 2.0 - ic.custom_minimum_size.x / 2.0, r + 3.0 - ic.custom_minimum_size.y / 2.0 + dy)
 	b.resized.connect(func(): place.call(0.0))
 	b.button_down.connect(func(): place.call(2.0))
 	b.button_up.connect(func(): place.call(0.0))
@@ -1233,26 +1285,17 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 func _end_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(150, 74)
+	b.custom_minimum_size = Vector2(156, 70)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiKit.GOLD
-		if st == "hover":
-			sb.bg_color = UiKit.GOLD.lightened(0.08)
-		elif st == "pressed":
-			sb.bg_color = UiKit.GOLD.darkened(0.1)
-		elif st == "disabled":
-			sb.bg_color = Color("6b5a2e")
-		sb.set_corner_radius_all(37)
-		sb.set_border_width_all(2)
-		sb.border_width_bottom = 2 if st == "pressed" else 5
-		sb.border_color = UiKit.GOLD_DEEP
-		sb.shadow_color = Color(0, 0, 0, 0.45)
-		sb.shadow_size = 6
-		sb.shadow_offset = Vector2(0, 3)
-		b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var parts := UiKit.plate_parts("plate_end")
+	b.draw.connect(func():
+		var mode := b.get_draw_mode()
+		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+		var tint := Color(0.45, 0.42, 0.4) if b.disabled else (Color(1.08, 1.08, 1.08) if mode == BaseButton.DRAW_HOVER else Color.WHITE)
+		UiKit.draw_plate(b, parts, Rect2(Vector2(0, 2.0 if down else 0.0), b.size), tint))
 	b.pressed.connect(UiKit._click)
 	b.pressed.connect(cb)
 	var l := UiKit.label(text, 26, UiKit.ON_GOLD)
@@ -1348,7 +1391,7 @@ func _rank_chip() -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.flat = true
-	b.custom_minimum_size = Vector2(60, 60)
+	b.custom_minimum_size = Vector2(78, 61)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "focus"]:
@@ -1357,25 +1400,24 @@ func _rank_chip() -> Button:
 	b.pressed.connect(func():
 		_rank_open = not _rank_open
 		_refresh_cards())
+	var badge := UiKit.art("rank_badge")
 	b.draw.connect(func():
-		var c := b.size / 2.0
-		var r := minf(c.x, c.y) - 2.0
-		b.draw_circle(c, r, Color("162043"))
-		b.draw_arc(c, r, 0.0, TAU, 48, UiKit.GOLD, 2.5, true)
-		b.draw_arc(c, r - 5.0, 0.0, TAU, 48, Color(UiKit.GOLD, 0.35), 1.0, true))
+		if badge != null:
+			b.draw_texture_rect(badge, Rect2(Vector2.ZERO, b.size), false))
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", -8)
+	v.add_theme_constant_override("separation", -9)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_bottom = -14
 	b.add_child(v)
-	_rank_place = UiKit.label("", 24, UiKit.GOLD)
+	_rank_place = UiKit.label("", 22, UiKit.GOLD)
 	_rank_place.add_theme_font_override("font", UiKit.font("Alegreya_800ExtraBold"))
 	_rank_place.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_rank_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rank_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_rank_place)
-	_rank_score = UiKit.label("", 12, UiKit.DIM, true)
+	_rank_score = UiKit.label("", 10, UiKit.DIM, true)
 	_rank_score.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_rank_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rank_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1523,7 +1565,7 @@ func _refresh_cards() -> void:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pop_card.add_child(row)
-	var cols := [["swords", army, acap, I18n.t("Əsgərlər")], ["villager", vil, cap, I18n.t("Kəndlilər")], ["ship", ships, scap, I18n.t("Gəmilər")]]
+	var cols := [["l_swords", army, acap, I18n.t("Əsgərlər")], ["l_villager", vil, cap, I18n.t("Kəndlilər")], ["l_ship", ships, scap, I18n.t("Gəmilər")]]
 	for i in cols.size():
 		if i > 0:
 			var sep := ColorRect.new()
@@ -1652,7 +1694,7 @@ func _limit_col(icon: String, n: int, cap: int, name: String) -> Control:
 	v.add_theme_constant_override("separation", -2)
 	v.custom_minimum_size.x = 64
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := _icon_rect(icon, 26)
+	var ic := _art_rect(icon, 30)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var t := RichTextLabel.new()

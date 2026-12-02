@@ -73,9 +73,9 @@ func _build() -> void:
 	col.custom_minimum_size.x = minf(vs.x * 0.76, 560.0)
 	v.add_child(col)
 	var saved = App.load_save()
-	var first := UiKit.menu_button(UiKit.art("swords_dark"), I18n.t("Kompüterə qarşı"), func(): _setup("ai"), true)
+	var first := UiKit.menu_button(UiKit.art("m_swords"), I18n.t("Kompüterə qarşı"), func(): _setup("ai"), true)
 	col.add_child(first)
-	col.add_child(UiKit.menu_button(UiKit.art("people"), I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account")))
+	col.add_child(UiKit.menu_button(UiKit.art("m_people"), I18n.t("Online"), func(): App.go("online" if Net.logged_in() else "account")))
 	if saved != null:
 		var st: Dictionary = saved.state
 		var human = null
@@ -86,10 +86,10 @@ func _build() -> void:
 		var face: Texture2D = UiKit.art("phone") if saved.get("mode") == "hotseat" or human == null else _portrait(human)
 		col.add_child(UiKit.menu_button(face, I18n.t("Davam et"), App.continue_game, false, I18n.t("Tur {n}", {"n": st.round})))
 	col.add_child(UiKit.menu_button(UiKit.art("phone"), I18n.t(Layout.one_device()), func(): _setup("hotseat")))
-	col.add_child(UiKit.menu_button(UiKit.art("compass"), I18n.t("Təlim"), App.start_tutorial))
+	col.add_child(UiKit.menu_button(UiKit.art("m_compass"), I18n.t("Təlim"), App.start_tutorial))
 	# rulers are bought where they are picked: the state and ruler choice of a new game
-	col.add_child(UiKit.menu_button(UiKit.art("crown"), I18n.t("Xaqanlar mağazası"), func(): _setup("ai")))
-	col.add_child(UiKit.menu_button(UiKit.art("profile"), I18n.t("Profil"), func(): App.go("profile" if Net.logged_in() else "account")))
+	col.add_child(UiKit.menu_button(UiKit.art("m_crown"), I18n.t("Xaqanlar mağazası"), func(): _setup("ai")))
+	col.add_child(UiKit.menu_button(UiKit.art("m_profile"), I18n.t("Profil"), func(): App.go("profile" if Net.logged_in() else "account")))
 	if short:
 		for c in col.get_children():
 			c.custom_minimum_size.y = 54
@@ -124,7 +124,7 @@ func _build() -> void:
 	v.add_child(note)
 
 	# one language button in the top-right corner; the list comes from App.LANGS (add a language there)
-	var lang_btn := UiKit.round_icon_button(UiKit.art("globe"), _open_langs, 58.0)
+	var lang_btn := UiKit.picture_button("m_globe", _open_langs, Vector2(62, 62))
 	lang_btn.tooltip_text = I18n.lang.to_upper()
 	var code := UiKit.label(I18n.lang.to_upper(), 13, UiKit.GOLD, true)
 	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -137,10 +137,10 @@ func _build() -> void:
 	lang_btn.add_child(code)
 	lang_btn.anchor_left = 1.0
 	lang_btn.anchor_right = 1.0
-	lang_btn.offset_left = -78
+	lang_btn.offset_left = -82
 	lang_btn.offset_right = -20
 	lang_btn.offset_top = 20
-	lang_btn.offset_bottom = 78
+	lang_btn.offset_bottom = 82
 	add_child(lang_btn)
 
 
