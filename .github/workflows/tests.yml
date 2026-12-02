@@ -1,0 +1,64 @@
+name: Tests
+
+# Fast checks without Godot, on every push and pull request (and by hand from the Actions tab).
+# Every step runs even if an earlier one fails, so one run shows all the problems at once.
+# The Godot side (run_tests.gd, conformance.gd, screenshot scenes) runs in godot-build.yml.
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix server
+
+      - name: Shared tables in sync (shared/ → godot/shared)
+        if: ${{ !cancelled() }}
+        run: npx tsx scripts/sync-shared.ts --check
+
+      - name: Rules test
+        if: ${{ !cancelled() }}
+        run: npx tsx scripts/rules-test.ts
+
+      - name: Conformance fixture is up to date
+        if: ${{ !cancelled() }}
+        run: |
+          npx tsx scripts/conformance.ts
+          git diff --quiet -- godot/tests/conformance || { echo "::error::godot/tests/conformance is stale: run npx tsx scripts/conformance.ts and commit"; exit 1; }
+
+      - name: Translations (app)
+        if: ${{ !cancelled() }}
+        run: npx tsx scripts/i18n-check.ts
+
+      - name: Translations (Godot)
+        if: ${{ !cancelled() }}
+        run: npx tsx scripts/godot-i18n-check.ts
+
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: npx tsc --noEmit
+
+      - name: Server smoke test
+        if: ${{ !cancelled() }}
+        working-directory: server
+        run: timeout 300 npm test
