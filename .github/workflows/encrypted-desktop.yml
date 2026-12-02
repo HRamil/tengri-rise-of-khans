@@ -84,24 +84,26 @@ jobs:
           echo '{"build": 0, "base": "encrypted", "commit": "'"${GITHUB_SHA::7}"'"}' > godot/build.json
           xvfb-run -a $GODOT --headless --path godot --import > /dev/null 2>&1 || true
 
-      - name: Enable encryption on the Windows preset (custom template + script filter)
+      - name: Enable encryption on the Windows preset (custom template + encrypt everything)
         run: |
           TEMPLATE="$(ls "$PWD"/godot-src/bin/godot.windows.template_release.x86_64*.exe | head -1)"
           echo "custom template: $TEMPLATE"
-          python3 scripts/ci/godot-encrypt-preset.py Windows "$TEMPLATE" "*.gd"
+          # "*" encrypts every packed file, so scripts are covered whatever extension they get
+          python3 scripts/ci/godot-encrypt-preset.py Windows "$TEMPLATE" "*"
 
       - name: Export the encrypted Windows build
         env:
           GODOT_SCRIPT_ENCRYPTION_KEY: ${{ secrets.GODOT_ENCRYPTION_KEY }}
         run: |
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          mkdir -p build/godot/windows build/godot/dist
+          mkdir -p build/godot/windows
+          # embed_pck=false, so a full release export writes Tengri.exe AND a separate Tengri.pck
+          # beside it — the pack holds the game and is the file that must be encrypted
           xvfb-run -a $GODOT --headless --path godot --export-release "Windows" ../build/godot/windows/Tengri.exe
-          xvfb-run -a $GODOT --headless --path godot --export-pack "Windows" ../build/godot/dist/tengri-encrypted.pck
-          ls -lh build/godot/windows build/godot/dist
+          ls -lh build/godot/windows
 
-      - name: Verify the scripts are actually encrypted
-        run: python3 scripts/ci/check-encrypted.py build/godot/dist/tengri-encrypted.pck build/godot/windows/Tengri.exe
+      - name: Verify the game pack is actually encrypted
+        run: python3 scripts/ci/check-encrypted.py build/godot/windows/Tengri.pck
 
       - uses: actions/upload-artifact@v4
         with:
