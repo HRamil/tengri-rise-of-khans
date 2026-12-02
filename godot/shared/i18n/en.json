@@ -1944,7 +1944,7 @@
    ],
    "bridge": [
     "Bridge",
-    "Roads over shallow water (bridges): land units can cross"
+    "A bridge over one tile of shallow water (land on both sides): land units can cross"
    ],
    "courier": [
     "Couriers",

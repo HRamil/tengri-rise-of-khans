@@ -255,6 +255,19 @@ static func is_land(t: Dictionary) -> bool:
 	return t.terrain != "water" and t.terrain != "ocean"
 
 
+const BRIDGE_DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
+
+## A bridge crosses exactly one water tile: the two tiles on opposite sides of it (straight first, then
+## diagonal) are land. Returns that direction, or Vector2i.ZERO when the water is wider than one tile.
+static func bridge_span(s: Dictionary, t: Dictionary) -> Vector2i:
+	for d in BRIDGE_DIRS:
+		var a = tile_at(s, int(t.x) - d.x, int(t.y) - d.y)
+		var b = tile_at(s, int(t.x) + d.x, int(t.y) + d.y)
+		if a != null and b != null and is_land(a) and is_land(b) and a.terrain != "fog" and b.terrain != "fog":
+			return d
+	return Vector2i.ZERO
+
+
 static func can_afford(r: Dictionary, cost: Dictionary) -> bool:
 	for k in cost:
 		if r[k] < cost.get(k, 0):
@@ -646,7 +659,8 @@ static func buildable_here(s: Dictionary, p: Dictionary, t: Dictionary) -> Array
 	var road: bool = t.get("road", false)
 	if is_land(t) and not road and (Data.has_tech(p.techs, p.civId, "mountainPass") if t.terrain == "mountain" else unlocked.has("road")):
 		out.append("road")
-	if t.terrain == "water" and not road and t.get("building") == null and unlocked.has("road") and Data.has_tech(p.techs, p.civId, "bridge"):
+	# Körpü: a road over one tile of shallow water with land on both opposite sides (straight or diagonal)
+	if t.terrain == "water" and not road and t.get("building") == null and unlocked.has("road") and Data.has_tech(p.techs, p.civId, "bridge") and bridge_span(s, t) != Vector2i.ZERO:
 		out.append("road")
 	if t.get("building") != null:
 		return out

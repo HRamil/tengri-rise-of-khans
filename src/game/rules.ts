@@ -253,6 +253,18 @@ export function isLand(t: Tile): boolean {
   return t.terrain !== 'water' && t.terrain !== 'ocean';
 }
 
+/** A bridge crosses exactly one water tile: the two tiles on opposite sides of it (straight first, then diagonal) are land.
+ *  Returns that direction, or undefined when the water is wider than one tile. */
+export const BRIDGE_DIRS: [number, number][] = [[1, 0], [0, 1], [1, 1], [1, -1]];
+export function bridgeSpan(s: GameState, t: Tile): [number, number] | undefined {
+  for (const [dx, dy] of BRIDGE_DIRS) {
+    const a = tileAt(s, t.x - dx, t.y - dy);
+    const b = tileAt(s, t.x + dx, t.y + dy);
+    if (a && b && isLand(a) && isLand(b) && (a.terrain as string) !== 'fog' && (b.terrain as string) !== 'fog') return [dx, dy];
+  }
+  return undefined;
+}
+
 export function canAfford(r: Resources, cost: Partial<Resources>): boolean {
   return (Object.keys(cost) as (keyof Resources)[]).every((k) => r[k] >= (cost[k] ?? 0));
 }
@@ -582,8 +594,8 @@ export function buildableHere(s: GameState, p: Player, t: Tile): BuildingType[] 
   }
   // roads on mountains come with Dağ keçidi (no Yol needed); elsewhere with Yol
   if (isLand(t) && !t.road && (t.terrain === 'mountain' ? hasTech(p.techs, p.civId, 'mountainPass') : unlocked.has('road'))) out.push('road');
-  // Körpü: a road over shallow water (a bridge) — not on a building, not next to nothing
-  if (t.terrain === 'water' && !t.road && !t.building && unlocked.has('road') && hasTech(p.techs, p.civId, 'bridge')) out.push('road');
+  // Körpü: a road over one tile of shallow water with land on both opposite sides (straight or diagonal)
+  if (t.terrain === 'water' && !t.road && !t.building && unlocked.has('road') && hasTech(p.techs, p.civId, 'bridge') && bridgeSpan(s, t)) out.push('road');
   if (t.building) return out;
   if (t.terrain === 'field' && t.resource === 'fruit') out.push('gatherer');
   if (t.terrain === 'forest' && t.resource === 'animal') out.push('hunter');

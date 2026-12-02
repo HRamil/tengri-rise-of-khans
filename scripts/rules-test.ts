@@ -994,6 +994,28 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
 }
 
 
+// --- Körpü: only over one tile of water, with land on both opposite sides (straight or diagonal) ---
+{
+  const g = newGame({ seed: 31, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'mughal', isAI: true }] });
+  const p = g.players[0];
+  p.techs.push('horsemanship', 'roads', 'bridge');
+  const set = (x: number, y: number, terrain: 'field' | 'water') => { const t = tileAt(g, x, y)!; t.owner = p.id; t.terrain = terrain as any; t.road = false; t.building = undefined; t.resource = undefined; t.cityId = undefined; };
+  // a 5x5 patch of land at (4..8, 4..8)
+  for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) set(x, y, 'field');
+  // one-tile channel along x = 6: (6,6) has land at (5,6) and (7,6)
+  for (let y = 4; y <= 8; y++) set(6, y, 'water');
+  check(buildableHere(g, p, tileAt(g, 6, 6)!).includes('road'), 'Körpü: one tile of water between two land tiles');
+  // widen the channel: x = 6 and 7 are water -> two tiles wide, no bridge
+  for (let y = 4; y <= 8; y++) set(7, y, 'water');
+  check(!buildableHere(g, p, tileAt(g, 6, 6)!).includes('road') && !buildableHere(g, p, tileAt(g, 7, 6)!).includes('road'), 'Körpü: no bridge over two tiles of water');
+  // a lone water tile with land only on its diagonals
+  for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) set(x, y, 'water');
+  set(5, 5, 'field'); set(7, 7, 'field');
+  check(buildableHere(g, p, tileAt(g, 6, 6)!).includes('road'), 'Körpü: diagonal, corner to corner');
+  set(7, 7, 'water');
+  check(!buildableHere(g, p, tileAt(g, 6, 6)!).includes('road'), 'Körpü: land on one side only -> no bridge');
+}
+
 // --- barracks: built without research; level 2 needs Dəmirçilik + Atçılıq, level 3 Ox atma + Mühasirə ---
 {
   const g = newGame({ seed: 31, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'mughal', isAI: true }] });

@@ -1944,7 +1944,7 @@
    ],
    "bridge": [
     "Köprü",
-    "Sığ suya yol (köprü): kara birlikleri geçer"
+    "Tek karelik sığ suya köprü kurulabilir (iki tarafı da kara olmalı): kara birlikleri geçer"
    ],
    "courier": [
     "Ulaklar",

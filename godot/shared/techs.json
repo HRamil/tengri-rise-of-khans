@@ -106,7 +106,7 @@
       "branch": "riding",
       "tier": 3,
       "requires": "roads",
-      "text": "Dayaz suya yol (körpü) çəkmək olar: quru vahidlər keçir"
+      "text": "Bir xanalıq dayaz suya körpü salmaq olar (hər iki tərəfi quru olmalıdır): quru vahidlər keçir"
     },
     {
       "id": "courier",

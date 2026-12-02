@@ -431,14 +431,6 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 			flow.add_child(_action_btn("trash", I18n.t("Dağıt"), {}, func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
 		if kind == "road" and t.terrain == "water":
-			var can_bridge := Rules.is_coast(s, t)
-			if not can_bridge:
-				for n in Rules.neighbors(s, t.x, t.y):
-					if n.get("road", false):
-						can_bridge = true
-						break
-			if not can_bridge:
-				continue
 			var bcost: Dictionary = Rules.building_cost(me, kind)
 			flow.add_child(_action_btn("anchor", I18n.t("Körpü"), bcost, func(): g.order({"kind": "build", "x": t.x, "y": t.y, "building": kind}), "second", Rules.can_afford(me.resources, bcost)))
 			continue
