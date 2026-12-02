@@ -135,7 +135,7 @@ func _card(civ: String) -> Control:
 	card.add_theme_stylebox_override("panel", sb)
 	card.clip_contents = true
 	var layers := Control.new()
-	layers.custom_minimum_size.y = 196
+	layers.custom_minimum_size.y = 206
 	card.add_child(layers)
 	if _strip != null:
 		var land := TextureRect.new()
@@ -156,7 +156,7 @@ func _card(civ: String) -> Control:
 			fs.set("content_margin_" + k, 2)
 		fr.add_theme_stylebox_override("panel", fs)
 		fr.position = Vector2(6, 5)
-		fr.size = Vector2(66, 46)
+		fr.size = Vector2(84, 58)
 		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var f := TextureRect.new()
 		f.texture = flag
@@ -175,8 +175,8 @@ func _card(civ: String) -> Control:
 	ribbon.add_theme_stylebox_override("panel", rs)
 	ribbon.anchor_left = 0.0
 	ribbon.anchor_right = 1.0
-	ribbon.offset_left = 78
-	ribbon.offset_top = 12
+	ribbon.offset_left = 96
+	ribbon.offset_top = 16
 	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name := UiKit.title(I18n.civ_name(civ), 19, Color("f3e1b0"))
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -191,7 +191,7 @@ func _card(civ: String) -> Control:
 	row.anchor_bottom = 1.0
 	row.offset_left = 6
 	row.offset_right = -6
-	row.offset_top = 56
+	row.offset_top = 68
 	row.offset_bottom = -6
 	layers.add_child(row)
 	for l in [1, 2, 3]:
