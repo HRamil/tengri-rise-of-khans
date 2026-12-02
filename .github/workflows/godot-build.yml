@@ -72,6 +72,16 @@ jobs:
           $GODOT --headless --path godot -s res://tests/run_tests.gd
           $GODOT --headless --path godot -s res://tests/conformance.gd
 
+      - name: Game scene smoke (tutorial + map; loads the real game scene, no server)
+        # NOT continue-on-error: these load game.gd / map2d.gd fully, so a parse or compile error
+        # that only shows at scene load (which --import misses) fails the build here. They need no
+        # network, so they are deterministic — unlike the online test below.
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          sudo apt-get install -y -qq xvfb > /dev/null
+          timeout 120 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/tutorial_shots.tscn
+          timeout 120 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/map_shots.tscn
+
       - name: Online against a real server (sign up, create, join, start, send, withdraw, replay)
         continue-on-error: true
         run: |
@@ -83,8 +93,6 @@ jobs:
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:3998/api/health && break; sleep 0.5; done
           TENGRI_SERVER=http://127.0.0.1:3998 timeout 120 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/online_shots.tscn
-          timeout 120 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/tutorial_shots.tscn
-          timeout 120 xvfb-run -a $GODOT --path godot --rendering-driver opengl3 res://tests/map_shots.tscn
 
       - name: Android SDK and debug key for Godot
         run: |
