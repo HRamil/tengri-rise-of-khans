@@ -150,8 +150,10 @@ func _run() -> void:
 	# ---- A starts: the game opens
 	await _scene()._start()
 	await _frames(10)
+	# wait until the game scene is actually current and loaded — right after _start() the current
+	# scene may still be transitioning (a bare Node2D), so poll with get() and only then capture g
+	await _until(func(): return _scene().get("state") is Dictionary and not _scene().state.is_empty())
 	var g := _scene()
-	await _until(func(): return not g.state.is_empty())
 	check(g.mode == "online" and g.state.round == 1, "game loaded from the server, round 1")
 	await _frames(10)
 	await _shot("8_game_round1")
