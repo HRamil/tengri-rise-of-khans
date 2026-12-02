@@ -64,6 +64,14 @@ jobs:
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           cmp -s <(cd shared && find . -type f -exec sha1sum {} \; | sort) <(cd godot/shared && find . -type f -name '*.json' -exec sha1sum {} \; | sort) || { echo "godot/shared is stale: npx tsx scripts/sync-shared.ts"; exit 1; }
           $GODOT --headless --path godot --import > /dev/null 2>&1 || true
+          # second import pass: class_name types are registered now, so only real GDScript parse
+          # errors remain — fail the build if any script fails to load (e.g. a duplicate variable)
+          $GODOT --headless --path godot --import 2>&1 | tee /tmp/import.log || true
+          if grep -q "Failed to load script" /tmp/import.log; then
+            echo "::error::A GDScript failed to parse — see the parse errors below"
+            grep -E "Failed to load script|Parse Error:" /tmp/import.log | head -40
+            exit 1
+          fi
           $GODOT --headless --path godot -s res://tests/run_tests.gd
           $GODOT --headless --path godot -s res://tests/conformance.gd
 
