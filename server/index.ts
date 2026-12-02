@@ -98,6 +98,8 @@ interface User {
   premium?: boolean;
   /** Google Play purchases (token → product); verified = checked with Google */
   purchases?: { productId: string; token: string; at: number; verified: boolean; store?: 'play' | 'itch' }[];
+  /** last Play Integrity verdict for this account's app (anti-tamper; see /api/integrity) */
+  integrity?: { at: number; app?: string; device?: string[]; licensing?: string };
   /** gifts from an admin */
   gifts?: { civId: string; levels: number[]; at: number; by: string }[];
   /** usage: logins, app opens, seconds in the app, offline games started */
@@ -819,7 +821,7 @@ async function playAccessToken(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const head = b64({ alg: 'RS256', typ: 'JWT' });
-  const claim = b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: sa.token_uri ?? 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const claim = b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher https://www.googleapis.com/auth/playintegrity', aud: sa.token_uri ?? 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
   const sig = crypto.createSign('RSA-SHA256').update(`${head}.${claim}`).sign(sa.private_key).toString('base64url');
   const r = await fetch(sa.token_uri ?? 'https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -842,6 +844,51 @@ async function verifyPlayPurchase(productId: string, token: string): Promise<boo
   return j.purchaseState === 0;
 }
 
+// ---------- Play Integrity: is this really our unmodified app from Google Play? ----------
+// Anti-tamper for Android. The app asks Google Play for an integrity token and POSTs it here; we decode
+// it with the same service account (needs the Play Integrity API enabled for it). Recorded on the
+// account and shown in the admin panel. Enforcement is opt-in (INTEGRITY_ENFORCE=1): off by default so
+// a failed check never locks anyone out (no Play Store, offline, etc.).
+const INTEGRITY_ENFORCE = process.env.INTEGRITY_ENFORCE === '1';
+
+type IntegrityVerdict = { app?: string; device?: string[]; licensing?: string };
+
+/** Decoded verdict, or undefined when Integrity is not configured / cannot be checked. */
+async function verifyIntegrity(token: string): Promise<IntegrityVerdict | undefined> {
+  if (!PLAY_PACKAGE || !PLAY_SA_FILE || !token) return undefined;
+  const url = `https://playintegrity.googleapis.com/v1/${encodeURIComponent(PLAY_PACKAGE)}:decodeIntegrityToken`;
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await playAccessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ integrity_token: token }),
+  });
+  if (!r.ok) return undefined;
+  const j = (await r.json()) as { tokenPayloadExternal?: { appIntegrity?: { appRecognitionVerdict?: string }; deviceIntegrity?: { deviceRecognitionVerdict?: string[] }; accountDetails?: { appLicensingVerdict?: string } } };
+  const pl = j.tokenPayloadExternal ?? {};
+  return { app: pl.appIntegrity?.appRecognitionVerdict, device: pl.deviceIntegrity?.deviceRecognitionVerdict, licensing: pl.accountDetails?.appLicensingVerdict };
+}
+
+/** A verdict we are sure is a tampered / unrecognized build (only meaningful once configured). */
+function integrityTampered(v: IntegrityVerdict | undefined): boolean {
+  return !!v && v.app === 'UNRECOGNIZED_VERSION';
+}
+
+// The app sends the Play Integrity token it got from Google; we record the verdict on the account.
+app.post('/api/integrity', auth, async (req, res) => {
+  const u = (req as AuthedRequest).user;
+  let v: IntegrityVerdict | undefined;
+  try {
+    v = await verifyIntegrity(String(req.body?.token ?? ''));
+  } catch (e) {
+    console.error('Integrity check failed', e);
+    return bad(res, 'Yoxlama alınmadı', 503);
+  }
+  if (v === undefined) return void res.json({ ok: true, configured: false });
+  u.integrity = { at: Date.now(), app: v.app, device: v.device, licensing: v.licensing };
+  saveUsers();
+  res.json({ ok: true, configured: true, app: v.app });
+});
+
 app.post('/api/store/purchase', auth, async (req, res) => {
   const u = (req as AuthedRequest).user;
   const productId = String(req.body?.productId ?? '');
@@ -858,6 +905,7 @@ app.post('/api/store/purchase', auth, async (req, res) => {
     return bad(res, 'Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et', 503);
   }
   if (verified === false) return bad(res, 'Ödəniş təsdiqlənmədi', 402);
+  if (INTEGRITY_ENFORCE && integrityTampered(u.integrity)) return bad(res, 'Tətbiq Google Play tərəfindən tanınmadı', 403);
   (u.purchases ??= []).push({ productId, token, at: Date.now(), verified: verified === true });
   grant(u, p.levels, p.civId);
   saveUsers();

@@ -60,6 +60,13 @@ try {
   const bought = await call('POST', '/api/store/purchase', b.token, { productId: 'pack_ottoman_23', purchaseToken: 'tok-2' });
   if (!bought.owned.includes('ottoman:3')) throw new Error('pack 2+3 not granted');
   console.log('ok: purchases grant levels');
+  // Play Integrity: with no service account configured, the endpoint answers configured:false (never blocks)
+  {
+    const iv = await call('POST', '/api/integrity', b.token, { token: 'dummy' });
+    if (iv.ok !== true || iv.configured !== false) throw new Error('integrity endpoint should answer configured:false when unset');
+    await expectFail('integrity needs auth', () => call('POST', '/api/integrity', undefined, { token: 'x' }), 'Qeydiyyat');
+    console.log('ok: Play Integrity endpoint (not configured → never blocks)');
+  }
   // itch.io: the game gets a purchase link, itch calls back with a signed JWT, the level is granted once
   {
     const crypto = await import('node:crypto');
