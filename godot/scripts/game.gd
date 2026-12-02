@@ -1126,7 +1126,7 @@ func _hud() -> void:
 	db.content_margin_right = 6
 	_dip_badge.add_theme_stylebox_override("normal", db)
 	_dip_badge.custom_minimum_size = Vector2(26, 26)
-	_dip_badge.position = Vector2(46, -4)
+	_dip_badge.position = Vector2(66, -2)
 	_dip_badge.visible = false
 	_btn_dip.add_child(_dip_badge)
 
@@ -1266,13 +1266,13 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.flat = true
-	b.custom_minimum_size = Vector2(84, 92)
+	b.custom_minimum_size = Vector2(108, 120)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.pressed.connect(UiKit._click)
 	b.pressed.connect(cb)
-	var r := 31.0
+	var r := 40.0
 	b.draw.connect(func():
 		var mode := b.get_draw_mode()
 		var down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
@@ -1285,7 +1285,7 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 		# an open gold arc, as in the mock-up: the label sits in the gap at the bottom
 		b.draw_arc(c, r, deg_to_rad(140.0), deg_to_rad(400.0), 48, UiKit.GOLD if not b.disabled else Color(UiKit.GOLD, 0.35), 2.5, true))
 	var pic := UiKit.art(icon)
-	var ic: TextureRect = _icon_rect(icon, 32, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE) if pic == null else _art_rect(icon, 40)
+	var ic: TextureRect = _icon_rect(icon, 40, UiKit.TEXT if icon.begins_with("g-") else Color.WHITE) if pic == null else _art_rect(icon, 52)
 	b.add_child(ic)
 	var place := func(dy: float): ic.position = Vector2(b.size.x / 2.0 - ic.custom_minimum_size.x / 2.0, r + 3.0 - ic.custom_minimum_size.y / 2.0 + dy)
 	b.resized.connect(func(): place.call(0.0))
@@ -1294,16 +1294,16 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 	var l := UiKit.label(text, 14, UiKit.TEXT, true)
 	l.name = "Text"
 	l.add_theme_font_override("font", UiKit.font("Alegreya_800ExtraBold"))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 18)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_outline_color", Color("0b1222"))
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	l.offset_top = -24
-	l.offset_left = -4
-	l.offset_right = 4
+	l.offset_top = -28
+	l.offset_left = -6
+	l.offset_right = 6
 	b.add_child(l)
 	return b
 
@@ -1312,7 +1312,7 @@ func _ring_btn(icon: String, text: String, cb: Callable) -> Button:
 func _end_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(156, 70)
+	b.custom_minimum_size = Vector2(204, 88)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -1325,7 +1325,7 @@ func _end_btn(text: String, cb: Callable) -> Button:
 		UiKit.draw_plate(b, parts, Rect2(Vector2(0, 2.0 if down else 0.0), b.size), tint))
 	b.pressed.connect(UiKit._click)
 	b.pressed.connect(cb)
-	var l := UiKit.label(text, 26, UiKit.ON_GOLD)
+	var l := UiKit.label(text, 32, UiKit.ON_GOLD)
 	l.name = "Text"
 	l.add_theme_font_override("font", UiKit.font("Alegreya_800ExtraBold"))
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF

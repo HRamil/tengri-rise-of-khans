@@ -95,8 +95,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				_dragged = true # a second finger: no tap
 				_pinch_dist = _pinch()
 		else:
+			# a release whose press the map never saw (the interface took it, e.g. a panel button
+			# that rebuilt the panel under the finger) is not a tap on the map
+			var seen := _touches.has(e.index)
 			_touches.erase(e.index)
-			if e.index == _press_index and not _dragged and _touches.is_empty():
+			if seen and e.index == _press_index and not _dragged and _touches.is_empty():
 				tapped.emit(get_canvas_transform().affine_inverse() * e.position)
 			if _touches.size() == 1:
 				_pinch_dist = 0.0
