@@ -36,7 +36,7 @@ static func theme() -> Theme:
 		return _theme
 	var t := Theme.new()
 	t.default_font = font("Commissioner_500Medium")
-	t.default_font_size = 22
+	t.default_font_size = roundi(22 * App.text_factor())
 	t.set_color("font_color", "Label", TEXT)
 	t.set_stylebox("panel", "PanelContainer", box(PANEL, 18))
 	var sb := StyleBoxFlat.new()
@@ -47,6 +47,11 @@ static func theme() -> Theme:
 	t.set_stylebox("scroll", "VScrollBar", StyleBoxEmpty.new())
 	_theme = t
 	return t
+
+
+## Forget the theme so the next screen gets one with the new text size
+static func retheme() -> void:
+	_theme = null
 
 
 static func box(c: Color, radius := 14, border := Color(0, 0, 0, 0), bottom := 0) -> StyleBoxFlat:
@@ -257,6 +262,71 @@ static func round_icon_button(icon: Texture2D, cb: Callable, size := 64.0, tint 
 	ic.offset_bottom = -pad
 	b.add_child(ic)
 	return b
+
+
+## Settings: text size in five steps (the middle is the default) and the three sound switches.
+## `on_text` runs after the text size changed (the screen rebuilds itself with the new size).
+static func open_settings(host: Control, on_text: Callable) -> void:
+	var cover := ColorRect.new()
+	cover.color = Color(0, 0, 0, 0.6)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			cover.queue_free())
+	host.add_child(cover)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(center)
+	var panel := PanelContainer.new()
+	var ps := box(PANEL, 18, GOLD)
+	ps.set_border_width_all(2)
+	panel.add_theme_stylebox_override("panel", ps)
+	panel.custom_minimum_size.x = minf(560.0, host.get_viewport_rect().size.x - 40.0)
+	panel.gui_input.connect(func(e: InputEvent): panel.accept_event())
+	center.add_child(panel)
+	var m := MarginContainer.new()
+	for k in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + k, 20)
+	panel.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	m.add_child(v)
+	var t := title(I18n.t("Ayarlar"), 30)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	v.add_child(label(I18n.t("Yazı ölçüsü"), 20, GOLD, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for i in 5:
+		var n := i - 2
+		var on := n == App.text_size
+		var b := button("A", func():
+			App.set_text_size(n)
+			cover.queue_free()
+			on_text.call(), "main" if on else "second")
+		b.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
+		b.add_theme_font_size_override("font_size", 16 + i * 5)
+		b.set_meta("ts", true)  # the five "A"s keep their own sizes
+		b.custom_minimum_size = Vector2(0, 64)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	var names := ["Çox kiçik", "Kiçik", "Orta", "Böyük", "Çox böyük"]
+	var cur := label(I18n.t(names[App.text_size + 2]) + " · " + I18n.t("Xaqanların Savaşı"), 20, DIM)
+	cur.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(cur)
+	v.add_child(label(I18n.t("Səs"), 20, GOLD, true))
+	for o in [["sfx", "Effektlər"], ["music", "Musiqi"], ["voice", "Səs cavabı"]]:
+		var key: String = o[0]
+		var on: bool = Sfx.get(key)
+		var sb := button(("✓ " if on else "✕ ") + I18n.t(o[1]), func(): pass, "main" if on else "second")
+		sb.pressed.connect(func():
+			Sfx.set_option(key, not Sfx.get(key))
+			cover.queue_free()
+			open_settings(host, on_text))
+		v.add_child(sb)
+	v.add_child(button(I18n.t("Bağla"), func(): cover.queue_free()))
 
 
 ## A picture from res://art/ui (the menu icons, the logo, the menu background)

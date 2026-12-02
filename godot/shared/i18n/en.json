@@ -821,7 +821,14 @@
   "Pulsuz": "Free",
   "Səndə": "Owned",
   "Paket −25%": "Bundle −25%",
-  "Paketi al": "Buy bundle"
+  "Paketi al": "Buy bundle",
+  "{civ} – 3 hökmdar (Sv 1, 2, 3) −25%": "{civ} – 3 rulers (Lv 1, 2, 3) −25%",
+  "{civ} – 2 hökmdar (Sv 2, 3) −25%": "{civ} – 2 rulers (Lv 2, 3) −25%",
+  "{civ} – 3 hökmdar (Sv 1, 2, 3)": "{civ} – 3 rulers (Lv 1, 2, 3)",
+  "{civ} – 2 hökmdar (Sv 2, 3)": "{civ} – 2 rulers (Lv 2, 3)",
+  "Yazı ölçüsü": "Text size",
+  "Çox kiçik": "Very small",
+  "Çox böyük": "Very large"
  },
  "data": {
   "civs": {

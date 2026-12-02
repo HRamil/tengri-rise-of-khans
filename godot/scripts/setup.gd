@@ -322,7 +322,7 @@ func _states() -> void:
 		for p in offers:
 			var pp: Dictionary = p
 			var why: String = Store.buy_blocker(pp)
-			var what: String = I18n.t("Bütün hökmdarlar (−25%)") if pp.levels.size() == 3 else (I18n.t("2-ci və 3-cü hökmdar (−25%)") if pp.levels.size() == 2 else I18n.t("{n}-ci hökmdar", {"n": pp.levels[0]}))
+			var what: String = I18n.t("{civ} – 3 hökmdar (Sv 1, 2, 3) −25%", {"civ": I18n.civ_name(sel)}) if pp.levels.size() == 3 else (I18n.t("{civ} – 2 hökmdar (Sv 2, 3) −25%", {"civ": I18n.civ_name(sel)}) if pp.levels.size() == 2 else I18n.t("{n}-ci hökmdar", {"n": pp.levels[0]}))
 			shop.add_child(UiKit.button("🛒 %s · %s" % [what, Store.price_text(pp)], func(): Store.buy(pp), "main" if pp.levels.size() > 1 else "second", why == ""))
 	_bottom.add_child(box)
 	var ok := (mode != "hotseat" or picked.size() >= 2) and not busy

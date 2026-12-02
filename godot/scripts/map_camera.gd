@@ -5,6 +5,10 @@ extends Camera2D
 ## A short press without dragging is a tap: `tapped` gives the map point under it.
 
 signal tapped(world: Vector2)
+## Screen point -> true when an interface control lies there. A touch that starts on the interface
+## is not a tap or a drag of the map: on phones the touch itself also reaches the map after the
+## button under the finger took it, so a tap on a panel button also "tapped" the tile behind it.
+var blocks: Callable
 
 const DRAG_START := 12.0 ## pixels a press may wander and still count as a tap
 const MIN_ZOOM := 0.35
@@ -13,6 +17,7 @@ const MAX_ZOOM := 2.2
 var bounds := Rect2() ## the map, in world pixels
 
 var _touches := {} ## index -> screen position
+var _ignored := {} ## touch index -> true: started on the interface
 var _press_at := Vector2.ZERO
 var _press_index := -1
 var _dragged := false
@@ -74,6 +79,12 @@ func _zoom_at(factor: float, screen: Vector2) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
+		if e.pressed and blocks.is_valid() and blocks.call(e.position):
+			_ignored[e.index] = true
+			return
+		if not e.pressed and _ignored.has(e.index):
+			_ignored.erase(e.index)
+			return
 		if e.pressed:
 			_touches[e.index] = e.position
 			if _touches.size() == 1:
@@ -90,6 +101,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if _touches.size() == 1:
 				_pinch_dist = 0.0
 	elif e is InputEventScreenDrag:
+		if _ignored.has(e.index):
+			return
 		var old: Vector2 = _touches.get(e.index, e.position)
 		_touches[e.index] = e.position
 		if _touches.size() >= 2:
@@ -112,6 +125,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
 			_zoom_at(1.0 / 1.12, e.position)
 		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+			if e.pressed and blocks.is_valid() and blocks.call(e.position):
+				return
+			if not e.pressed and not _mouse_down:
+				return
 			if e.pressed:
 				_mouse_down = true
 				_press_at = e.position

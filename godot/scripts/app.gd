@@ -6,6 +6,12 @@ const SETTINGS := "user://settings.cfg"
 const SAVE := "user://save.json"
 const LANGS := [["az", "Azərbaycanca"], ["tr", "Türkçe"], ["en", "English"], ["ru", "Русский"]]
 
+## Text size, chosen in Settings: -2 … +2 (0 = the middle, which is already a little larger than
+## the sizes written in the code). Every font size set on a control is multiplied when the control
+## enters the tree (see _scale_text), so screens built later follow the choice.
+const TEXT_FACTORS := [0.88, 0.96, 1.06, 1.18, 1.32]
+var text_size := 0
+
 ## What the game screen should start: {"opts": {...}, "mode": "ai"|"hotseat"}, {"save": {...}} or {"online": id}
 var pending := {}
 
@@ -14,8 +20,41 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		I18n.lang = cfg.get_value("app", "lang", _device_lang())
+		text_size = clampi(int(cfg.get_value("app", "text_size", 0)), -2, 2)
 	else:
 		I18n.lang = _device_lang()
+	get_tree().node_added.connect(_on_node_added)
+
+
+func text_factor() -> float:
+	return TEXT_FACTORS[text_size + 2]
+
+
+func set_text_size(n: int) -> void:
+	text_size = clampi(n, -2, 2)
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)
+	cfg.set_value("app", "text_size", text_size)
+	cfg.save(SETTINGS)
+	UiKit.retheme()
+
+
+func _on_node_added(n: Node) -> void:
+	if n is Control:
+		_scale_text.call_deferred(n)
+
+
+## Multiply the font sizes set on one control by the chosen factor, once
+func _scale_text(c) -> void:
+	if not is_instance_valid(c) or c.has_meta("ts"):
+		return
+	c.set_meta("ts", true)
+	var f := text_factor()
+	if is_equal_approx(f, 1.0):
+		return
+	for k in ["font_size", "normal_font_size", "bold_font_size", "italics_font_size", "mono_font_size"]:
+		if c.has_theme_font_size_override(k):
+			c.add_theme_font_size_override(k, maxi(8, roundi(c.get_theme_font_size(k) * f)))
 
 
 func _device_lang() -> String:

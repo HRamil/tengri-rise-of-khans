@@ -135,7 +135,7 @@ func _card(civ: String) -> Control:
 	card.add_theme_stylebox_override("panel", sb)
 	card.clip_contents = true
 	var layers := Control.new()
-	layers.custom_minimum_size.y = 178
+	layers.custom_minimum_size.y = 196
 	card.add_child(layers)
 	if _strip != null:
 		var land := TextureRect.new()
@@ -146,22 +146,25 @@ func _card(civ: String) -> Control:
 		land.set_anchors_preset(Control.PRESET_FULL_RECT)
 		land.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layers.add_child(land)
-	# the banner hanging on the left
+	# the state's flag in its own shape, in a small gold frame at the top left
 	var flag := _flag(civ)
 	if flag != null:
+		var fr := PanelContainer.new()
+		var fs := UiKit.box(Color("0c1230"), 4, UiKit.GOLD)
+		fs.set_border_width_all(2)
+		for k in ["left", "right", "top", "bottom"]:
+			fs.set("content_margin_" + k, 2)
+		fr.add_theme_stylebox_override("panel", fs)
+		fr.position = Vector2(6, 5)
+		fr.size = Vector2(66, 46)
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var f := TextureRect.new()
 		f.texture = flag
 		f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		f.position = Vector2(8, 8)
-		f.size = Vector2(56, 84)
+		f.stretch_mode = TextureRect.STRETCH_SCALE
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layers.add_child(f)
-		var pole := ColorRect.new()
-		pole.color = UiKit.GOLD
-		pole.position = Vector2(4, 6)
-		pole.size = Vector2(64, 3)
-		layers.add_child(pole)
+		fr.add_child(f)
+		layers.add_child(fr)
 	# the name on a dark ribbon along the top
 	var ribbon := PanelContainer.new()
 	var rs := UiKit.box(Color(0.06, 0.08, 0.2, 0.88), 0)
@@ -172,10 +175,10 @@ func _card(civ: String) -> Control:
 	ribbon.add_theme_stylebox_override("panel", rs)
 	ribbon.anchor_left = 0.0
 	ribbon.anchor_right = 1.0
-	ribbon.offset_left = 70
-	ribbon.offset_top = 4
+	ribbon.offset_left = 78
+	ribbon.offset_top = 12
 	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name := UiKit.title(I18n.civ_name(civ), 18, Color("f3e1b0"))
+	var name := UiKit.title(I18n.civ_name(civ), 19, Color("f3e1b0"))
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name.clip_text = true
@@ -186,9 +189,9 @@ func _card(civ: String) -> Control:
 	row.add_theme_constant_override("separation", 5)
 	row.anchor_right = 1.0
 	row.anchor_bottom = 1.0
-	row.offset_left = 70
+	row.offset_left = 6
 	row.offset_right = -6
-	row.offset_top = 36
+	row.offset_top = 56
 	row.offset_bottom = -6
 	layers.add_child(row)
 	for l in [1, 2, 3]:
@@ -316,7 +319,7 @@ func _detail() -> Control:
 		pv.add_theme_constant_override("separation", -2)
 		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(pv)
-		var what: String = I18n.t("Bütün hökmdarlar (−25%)") if pack.levels.size() == 3 else I18n.t("2-ci və 3-cü hökmdar (−25%)")
+		var what: String = I18n.t("{civ} – 3 hökmdar (Sv 1, 2, 3)", {"civ": I18n.civ_name(sel_civ)}) if pack.levels.size() == 3 else I18n.t("{civ} – 2 hökmdar (Sv 2, 3)", {"civ": I18n.civ_name(sel_civ)})
 		pv.add_child(UiKit.label(what, 15, UiKit.TEXT))
 		var price := UiKit.label(Store.price_text(pack), 22, UiKit.GOLD, true)
 		pv.add_child(price)

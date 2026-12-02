@@ -151,6 +151,7 @@ func start(s: Dictionary) -> void:
 	# about as close as the phone starts (a tile a quarter of a phone's width)
 	rig.level = clampf(get_viewport_rect().size.x / 330.0, 1.0, 1.7)
 	rig.tapped.connect(_on_tap)
+	rig.blocks = _ui_covers
 	for c in Rules.cities_of(state, ME):
 		if c.isCapital:
 			rig.focus_on(map.to_px(Vector2i(c.x, c.y)))
@@ -432,6 +433,23 @@ func _show_unload_tiles() -> void:
 
 
 # ---------- taps ----------
+
+
+## Is there a control of the interface (panel, button, open screen, pop-up) at this screen point?
+func _ui_covers(p: Vector2) -> bool:
+	return _ui != null and _covers(_ui, p)
+
+
+func _covers(n: Node, p: Vector2) -> bool:
+	for c in n.get_children():
+		if c is Control and c.visible:
+			if c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.get_global_rect().has_point(p):
+				return true
+			if _covers(c, p):
+				return true
+		elif c is CanvasLayer and c.visible and _covers(c, p):
+			return true
+	return false
 
 
 func _on_tap(world: Vector2) -> void:
@@ -1359,12 +1377,27 @@ func _open_menu() -> void:
 		_open_menu())
 	snd.custom_minimum_size = Vector2(300, 60)
 	list.add_child(snd)
+	var sets := UiKit.button("⚙ " + I18n.t("Ayarlar"), func():
+		cover.queue_free()
+		UiKit.open_settings(_ui, _reopen))
+	sets.custom_minimum_size = Vector2(300, 60)
+	list.add_child(sets)
 	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func(): _save(); App.go("online" if mode == "online" else "home"))
 	home.custom_minimum_size = Vector2(300, 60)
 	list.add_child(home)
 	var back := UiKit.button(I18n.t("Bağla"), func(): cover.queue_free())
 	back.custom_minimum_size = Vector2(300, 60)
 	list.add_child(back)
+
+
+## Open this game again (after a new text size, so the whole screen is built with it)
+func _reopen() -> void:
+	if mode == "online" and game_id != "":
+		App.open_online(game_id)
+		return
+	_save()
+	if App.load_save() != null:
+		App.continue_game()
 
 
 func _zoom(f: float) -> void:

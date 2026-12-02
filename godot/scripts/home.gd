@@ -117,6 +117,9 @@ func _build() -> void:
 			slash.draw.connect(func(): slash.draw_line(Vector2(10, 10), slash.size - Vector2(10, 10), UiKit.DANGER, 3.0, true))
 			b.add_child(slash)
 		snd.add_child(b)
+	var gear := UiKit.picture_button("gear", func(): UiKit.open_settings(self, func(): App.go("home")), Vector2(52, 52))
+	gear.tooltip_text = I18n.t("Ayarlar")
+	snd.add_child(gear)
 	v.add_child(snd)
 	var note_text := "{n} xalq · kompüterə qarşı, bir kompüterdə və ya online" if Layout.is_pc() else "{n} xalq · kompüter, bir telefonda və ya online"
 	var note := UiKit.label(I18n.t(note_text, {"n": Data.civ_ids.size()}), 15, Color(UiKit.GOLD, 0.85))

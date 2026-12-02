@@ -821,7 +821,14 @@
   "Pulsuz": "Ücretsiz",
   "Səndə": "Sende",
   "Paket −25%": "Paket −25%",
-  "Paketi al": "Paketi al"
+  "Paketi al": "Paketi al",
+  "{civ} – 3 hökmdar (Sv 1, 2, 3) −25%": "{civ} – 3 hükümdar (Sv 1, 2, 3) −%25",
+  "{civ} – 2 hökmdar (Sv 2, 3) −25%": "{civ} – 2 hükümdar (Sv 2, 3) −%25",
+  "{civ} – 3 hökmdar (Sv 1, 2, 3)": "{civ} – 3 hükümdar (Sv 1, 2, 3)",
+  "{civ} – 2 hökmdar (Sv 2, 3)": "{civ} – 2 hükümdar (Sv 2, 3)",
+  "Yazı ölçüsü": "Yazı boyutu",
+  "Çox kiçik": "Çok küçük",
+  "Çox böyük": "Çok büyük"
  },
  "data": {
   "civs": {
