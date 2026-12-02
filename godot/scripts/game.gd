@@ -1691,8 +1691,8 @@ func _refresh_cards() -> void:
 			h.add_child(inf)
 			list_v.add_child(h)
 		# every row is shown; the list scrolls only when it would run past the map's free space
-		var cap := maxf(240.0, get_viewport_rect().size.y - 560.0)
-		sc.custom_minimum_size = Vector2(236, minf(list_v.get_combined_minimum_size().y + 4.0, cap))
+		var rank_max_h := maxf(240.0, get_viewport_rect().size.y - 560.0)
+		sc.custom_minimum_size = Vector2(236, minf(list_v.get_combined_minimum_size().y + 4.0, rank_max_h))
 	var order_ids: Array = plan.get("turnOrder", [])
 	if order_ids.is_empty():
 		for pl in plan.players:

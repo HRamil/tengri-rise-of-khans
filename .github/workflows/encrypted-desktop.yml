@@ -64,9 +64,13 @@ jobs:
         env:
           SCRIPT_AES256_ENCRYPTION_KEY: ${{ secrets.GODOT_ENCRYPTION_KEY }}
         run: |
+          set -o pipefail
           cd godot-src
-          # the key is read from the env var; the build prints an IMPORTANT line confirming it
-          scons platform=windows target=template_release arch=x86_64 use_mingw=yes production=yes -j"$(nproc)" 2>&1 | tee /tmp/scons.log
+          # d3d12 and accesskit need extra SDKs not installed in CI and abort SConscript reading;
+          # the game renders with OpenGL/Vulkan, so disable them. The key is read from the env var;
+          # core/SCsub prints an IMPORTANT line (see the grep below) confirming it was baked in.
+          scons platform=windows target=template_release arch=x86_64 use_mingw=yes \
+            d3d12=no accesskit=no -j"$(nproc)" 2>&1 | tee /tmp/scons.log
           if ! grep -q "Compiling Godot with custom .SCRIPT_AES256_ENCRYPTION_KEY" /tmp/scons.log; then
             echo "::error::Build did not pick up SCRIPT_AES256_ENCRYPTION_KEY — the template would not decrypt the pack."
             exit 1
