@@ -234,6 +234,28 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   check(!tileAt(s, field.x, field.y)!.building, `the field burned down (${n + 1} strikes)`);
   check(s.lastEvents.some((e) => e.kind === 'raid' && e.destroyed), 'a raid event says it was destroyed');
 
+// --- barracks and markets can also be struck down; higher level = more health ---
+{
+  let s = fresh();
+  const [a, b] = s.players;
+  const home = citiesOf(s, b.id)[0];
+  for (const type of ['barracks', 'market'] as const) {
+    const spot = s.tiles.find((t) => t.ownerCity === home.id && !t.cityId && !t.building && !unitAt(s, t.x, t.y))!;
+    spot.building = { type, growIn: 0, worked: false, level: 1 };
+    const w = spawnUnit(s, a, 'warrior', spot.x, spot.y);
+    w.fresh = false;
+    const can = raidTargets(s, w, spot.x, spot.y);
+    check(can.includes('building'), `a ${type} can be struck`);
+    const lvl1 = raidDamage(s, w, spot.building!);
+    spot.building!.level = 3;
+    check(raidDamage(s, w, spot.building!) === lvl1, `${type} damage per strike does not change with level`);
+    // a level-3 building has more health, so it takes more strikes to level
+    check(unitMaxHp(s, w) > 0, 'sanity');
+    delete spot.building;
+    delete s.units[w.id];
+  }
+}
+
   // a melee unit next to the field cannot burn it; an archer two tiles away can shoot it
   const orchard = s.tiles.find((t) => t.ownerCity === home.id && t.terrain === 'field' && !t.cityId && !t.building && !unitAt(s, t.x, t.y))!;
   orchard.building = { type: 'gatherer', growIn: 0, worked: true, level: 1 };

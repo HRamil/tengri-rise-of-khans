@@ -554,6 +554,11 @@ export function repairCost(b: Building): Partial<Resources> | undefined {
 
 export type RaidTarget = 'building' | 'villager';
 
+/** Buildings that are not workplaces but still have health and can be struck down */
+export function isRaidableExtra(type: BuildingType): boolean {
+  return type === 'barracks' || type === 'market';
+}
+
 /**
  * What this unit may strike on that tile: the enemy building and/or the villager working it.
  * Melee units must stand on the tile (in the enemy's field); archers and siege shoot from range.
@@ -563,9 +568,9 @@ export function raidTargets(s: GameState, u: Unit, x: number, y: number): RaidTa
   const t = tileAt(s, x, y);
   const b = t?.building;
   const st = unitStats(s, u);
-  // ports can be shot at from the sea (enemy ships only)
+  // every building with health can be struck: workplaces, barracks, markets; a port only from the sea
   const port = b?.type === 'port' && !!st.naval;
-  if (!t || !b || !(isWorkplace(b.type) || port) || !t.owner || t.owner === u.owner) return [];
+  if (!t || !b || !(isWorkplace(b.type) || isRaidableExtra(b.type) || port) || !t.owner || t.owner === u.owner) return [];
   if (!hostile(s, u.owner, t.owner)) return [];
   const d = dist(u.x, u.y, x, y);
   const ok = st.range >= 2 ? d <= st.range : d === 0 || (!!st.naval && d === 1);
