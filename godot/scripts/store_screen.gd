@@ -112,10 +112,12 @@ func _build() -> void:
 	root.add_child(_scroll)
 	var sm := MarginContainer.new()
 	sm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sm.mouse_filter = Control.MOUSE_FILTER_PASS
 	for k in ["left", "right", "top", "bottom"]:
 		sm.add_theme_constant_override("margin_" + k, 10)
 	_scroll.add_child(sm)
 	var grid := GridContainer.new()
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	grid.columns = 2 if get_viewport_rect().size.x < 1100.0 else 3
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
@@ -175,7 +177,10 @@ func _card(civ: String) -> Control:
 	sb.content_margin_bottom = 0
 	card.add_theme_stylebox_override("panel", sb)
 	card.clip_contents = true
+	# PASS all the way up, so a finger dragging over a card scrolls the list on a phone
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	var layers := Control.new()
+	layers.mouse_filter = Control.MOUSE_FILTER_PASS
 	layers.custom_minimum_size.y = 206
 	card.add_child(layers)
 	if _strip != null:
@@ -234,6 +239,7 @@ func _card(civ: String) -> Control:
 	row.offset_right = -6
 	row.offset_top = 68
 	row.offset_bottom = -6
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	layers.add_child(row)
 	for l in [1, 2, 3]:
 		row.add_child(_slot(civ, l))
@@ -247,6 +253,7 @@ func _slot(civ: String, lvl: int) -> Control:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS  ## lets a drag that starts on a ruler reach the ScrollContainer
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for st in ["normal", "hover", "pressed", "focus"]:
