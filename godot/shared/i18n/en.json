@@ -815,7 +815,13 @@
   "Kəndlilər": "Villagers",
   "Gəmilər": "Ships",
   "Xaqanlar mağazası": "Khans Store",
-  "Ordu üçün şəhər torpağında Qışla tik": "Build Barracks on the city's land to train an army"
+  "Ordu üçün şəhər torpağında Qışla tik": "Build Barracks on the city's land to train an army",
+  "Dövlətini seç. Taleyinə hökm et.": "Choose your empire. Command your destiny.",
+  "Sv {n}": "Lv {n}",
+  "Pulsuz": "Free",
+  "Səndə": "Owned",
+  "Paket −25%": "Bundle −25%",
+  "Paketi al": "Buy bundle"
  },
  "data": {
   "civs": {
