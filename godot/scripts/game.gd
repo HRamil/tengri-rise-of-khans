@@ -48,6 +48,7 @@ var _meta_goal_icon: TextureRect
 var _pop_card: PanelContainer
 var _rank_card: PanelContainer
 var _rank_open := false
+var _rank_press_y := 0.0  ## where a finger went down on the ranking: a drag is not a tap
 var _rail: PanelContainer
 var _rail_open := true
 var _dip_badge: Label
@@ -1201,9 +1202,13 @@ func _hud() -> void:
 	_rank_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_rank_card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_rank_card.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_rank_open = false
-			_refresh_cards())
+		# a tap closes the list; a finger that scrolled it does not
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_rank_press_y = e.position.y
+			elif absf(e.position.y - _rank_press_y) < 12.0:
+				_rank_open = false
+				_refresh_cards())
 	over.add_child(_rank_card)
 	_rank_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	_rank_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1648,8 +1653,8 @@ func _refresh_cards() -> void:
 	_rank_card.custom_minimum_size.x = 250
 	if _rank_open:
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(236, minf(rows.size() * 26.0 + 10.0, 240.0))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.mouse_filter = Control.MOUSE_FILTER_PASS
 		rv.add_child(sc)
 		var list_v := VBoxContainer.new()
 		list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1685,6 +1690,9 @@ func _refresh_cards() -> void:
 			inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			h.add_child(inf)
 			list_v.add_child(h)
+		# every row is shown; the list scrolls only when it would run past the map's free space
+		var cap := maxf(240.0, get_viewport_rect().size.y - 560.0)
+		sc.custom_minimum_size = Vector2(236, minf(list_v.get_combined_minimum_size().y + 4.0, cap))
 	var order_ids: Array = plan.get("turnOrder", [])
 	if order_ids.is_empty():
 		for pl in plan.players:
