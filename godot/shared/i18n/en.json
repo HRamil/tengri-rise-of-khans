@@ -726,6 +726,8 @@
   "Məhsul tapılmadı": "Product not found",
   "Ödənişi yoxlamaq olmadı, bir az sonra yenidən cəhd et": "Could not check the payment, try again a little later",
   "Ödəniş təsdiqlənmədi": "The payment was not confirmed",
+  "Yoxlama alınmadı": "The check could not be completed",
+  "Tətbiq Google Play tərəfindən tanınmadı": "The app was not recognized by Google Play",
   "Yadda saxla": "Save",
   "Dövlətimi / hökmdarımı dəyiş": "Change my state / ruler",
   "Otaq ayarlarını dəyiş": "Change room settings",
