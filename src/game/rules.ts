@@ -568,8 +568,9 @@ export function raidTargets(s: GameState, u: Unit, x: number, y: number): RaidTa
   const t = tileAt(s, x, y);
   const b = t?.building;
   const st = unitStats(s, u);
-  // every building with health can be struck: workplaces, barracks, markets; a port only from the sea
-  const port = b?.type === 'port' && !!st.naval;
+  // every building with health can be struck: workplaces, barracks, markets; a port on the water
+  // is hit by ships (any) or shot from land by archers, horse archers and siege — never by melee
+  const port = b?.type === 'port' && (!!st.naval || st.range >= 2);
   if (!t || !b || !(isWorkplace(b.type) || isRaidableExtra(b.type) || port) || !t.owner || t.owner === u.owner) return [];
   if (!hostile(s, u.owner, t.owner)) return [];
   const d = dist(u.x, u.y, x, y);

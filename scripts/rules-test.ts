@@ -678,7 +678,12 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     const can = raidTargets(g, ship, w.x, w.y);
     check(can.includes('building') || can.length === 0, 'port raid check runs');
     const land = spawnUnit(g, foe, 'warrior', w.x, w.y);
-    check(raidTargets(g, land, w.x, w.y).length === 0, 'land units cannot burn a port');
+    check(raidTargets(g, land, w.x, w.y).length === 0, 'melee land units cannot burn a port');
+    // an archer on the shore next to the port shoots it
+    const shoreX = tileAt(g, w.x + 1, w.y) ? w.x + 1 : w.x - 1;
+    const arch = spawnUnit(g, foe, 'archer', shoreX, w.y);
+    arch.fresh = false;
+    check(raidTargets(g, arch, w.x, w.y).includes('building'), 'archers shoot a port from the shore');
     void p;
   }
 }
