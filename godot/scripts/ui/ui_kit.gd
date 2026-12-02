@@ -107,6 +107,127 @@ static func button(text: String, cb: Callable, kind := "second", enabled := true
 	return b
 
 
+## A menu button in the look of the home screen mock-up: a gold (main) or navy plate with a gold rim,
+## an icon on the left behind a thin divider, the label in the title font, and an optional
+## turquoise note on the right ("Tur 31"). `icon` is a texture (a gold menu icon or a portrait).
+static func menu_button(icon: Texture2D, text: String, cb: Callable, main := false, note := "") -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 76)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var bg := GOLD if main else PANEL
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg.lightened(0.07) if st == "hover" else (bg.darkened(0.12) if st == "pressed" else bg)
+		sb.set_corner_radius_all(12)
+		sb.set_border_width_all(2)
+		sb.border_width_bottom = 2 if st == "pressed" else 4
+		sb.border_color = GOLD_DEEP if main else GOLD
+		sb.shadow_color = Color(0, 0, 0, 0.45)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(0, 3)
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(_click)
+	b.pressed.connect(cb)
+	var fg := ON_GOLD if main else TEXT
+	var line_col := Color(GOLD_DEEP, 0.9) if main else Color(GOLD, 0.55)
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 18
+	h.offset_right = -18
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = icon
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(56, 56)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	h.add_child(_vline(line_col))
+	var l := label(text, 30, fg)
+	l.name = "Text"
+	l.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.clip_text = true
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	if note != "":
+		h.add_child(_vline(line_col))
+		var n := label(note, 22, TURQ if not main else ON_GOLD)
+		n.add_theme_font_override("font", font("Alegreya_800ExtraBold"))
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(n)
+	else:
+		# keep the label centred on the plate: as wide on the right as the icon on the left
+		var pad := Control.new()
+		pad.custom_minimum_size.x = 56 + 18
+		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(pad)
+	return b
+
+
+static func _vline(c: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = c
+	r.custom_minimum_size = Vector2(2, 40)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## A round button with a gold rim and an icon (the language globe, the in-game gear and zoom)
+static func round_icon_button(icon: Texture2D, cb: Callable, size := 64.0, tint := Color.WHITE) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(size, size)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.071, 0.09, 0.2, 0.92) if st != "hover" else Color(0.11, 0.14, 0.28, 0.95)
+		if st == "pressed":
+			sb.bg_color = PANEL2
+		sb.set_corner_radius_all(int(size / 2.0))
+		sb.set_border_width_all(2)
+		sb.border_color = GOLD if st != "disabled" else Color(GOLD, 0.35)
+		sb.shadow_color = Color(0, 0, 0, 0.4)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(_click)
+	b.pressed.connect(cb)
+	var ic := TextureRect.new()
+	ic.texture = icon
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.modulate = tint
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var pad := size * 0.22
+	ic.offset_left = pad
+	ic.offset_top = pad
+	ic.offset_right = -pad
+	ic.offset_bottom = -pad
+	b.add_child(ic)
+	return b
+
+
+## A picture from res://art/ui (the menu icons, the logo, the menu background)
+static func art(name: String) -> Texture2D:
+	for ext in ["png", "webp"]:
+		var p := "res://art/ui/%s.%s" % [name, ext]
+		if ResourceLoader.exists(p):
+			return load(p)
+	return null
+
+
 ## The button click (found in the tree: headless test scripts compile without the autoloads)
 static func _click() -> void:
 	var tree := Engine.get_main_loop() as SceneTree

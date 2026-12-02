@@ -809,7 +809,12 @@
   "Dövlət və Elm qolu": "State and Science branch",
   "Elit ordu və yüksək bina canı açılır": "Unlocks elite army and higher building health",
   "Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır": "Unlocks heavy/siege army, +1 soldier limit and maximum health",
-  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Lv {n} needs Research → «{t}» ({b}){e}"
+  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Lv {n} needs Research → «{t}» ({b}){e}",
+  "Əsas menyu": "Main menu",
+  "Əsgərlər": "Soldiers",
+  "Kəndlilər": "Villagers",
+  "Gəmilər": "Ships",
+  "Xaqanlar mağazası": "Khans Store"
  },
  "data": {
   "civs": {

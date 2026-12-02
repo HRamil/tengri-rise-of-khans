@@ -809,7 +809,12 @@
   "Dövlət və Elm qolu": "Devlet ve Bilim dalı",
   "Elit ordu və yüksək bina canı açılır": "Elit ordu ve yüksek bina canı açılır",
   "Ağır/mühasirə ordusu, +1 əsgər limiti və maksimum can açılır": "Ağır/kuşatma ordusu, +1 asker sınırı ve azami can açılır",
-  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Sv {n} için Araştırma → «{t}» ({b}) açılmalı{e}"
+  "Sv {n} üçün Araşdırma → «{t}» ({b}) açılmalıdır{e}": "Sv {n} için Araştırma → «{t}» ({b}) açılmalı{e}",
+  "Əsas menyu": "Ana menü",
+  "Əsgərlər": "Askerler",
+  "Kəndlilər": "Köylüler",
+  "Gəmilər": "Gemiler",
+  "Xaqanlar mağazası": "Hanlar Mağazası"
  },
  "data": {
   "civs": {
