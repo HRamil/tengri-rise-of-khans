@@ -303,7 +303,7 @@ func _bridge(c: Vector2i) -> void:
 	var planks := 18
 	for i in planks + 1:
 		var k := -1.0 + 2.0 * i / planks
-		var q := p + u * reach_at.call(k) * k + Vector2(0, -arch * (1.0 - k * k))
+		var q: Vector2 = p + u * reach_at.call(k) * k + Vector2(0, -arch * (1.0 - k * k))
 		draw_line(q - w * 0.92, q + w * 0.92, plank_hi if i % 2 == 0 else plank, 2.0, true)
 	draw_polyline(_shift(mid, -w), wood_dark, 1.0, true)
 	draw_polyline(_shift(mid, w), wood_dark, 1.0, true)
