@@ -24,7 +24,8 @@ function checkKingdomOffers() {
     console.log('ok: kingdom offer —', name);
   }
   if (buyBlocker({ owned: ['ottoman:1'] }, twoThree) !== undefined) throw new Error('2+3 bundle should be available after level 1');
-  if (buyBlocker({ owned: ['ottoman:1', 'ottoman:3'] }, twoThree) === undefined) throw new Error('2+3 bundle must not re-sell an owned level 3');
+  if (buyBlocker({ owned: ['ottoman:1', 'ottoman:3'] }, twoThree) !== undefined) throw new Error('kingdom bundle should remain visible when level 2 is missing, even if level 3 is owned');
+  if (buyBlocker({ owned: ['ottoman:1', 'ottoman:2'] }, twoThree) === undefined) throw new Error('kingdom bundle must be hidden when levels 1 and 2 are owned');
 }
 checkKingdomOffers();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tengri-'));
