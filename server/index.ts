@@ -13,7 +13,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
-import nodemailer from 'nodemailer';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { planAI } from '../src/game/ai';
@@ -43,20 +42,12 @@ const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'games'), { recursive: true });
 
 // ---------- e-mail (verification codes) ----------
-// Credentials come only from the environment (server/.env), never from the repository.
-const SMTP = {
-  host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
-  port: Number(process.env.SMTP_PORT ?? 465),
-  user: process.env.SMTP_USER ?? '',
-  pass: (process.env.SMTP_PASS ?? '').replace(/\s+/g, ''), // Gmail shows app passwords with spaces
-  from: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? '',
-};
-const EMAIL_AUTH = !!(SMTP.user && SMTP.pass);
+// Resend uses HTTPS (443), avoiding SMTP ports blocked by some VPS providers.
+const RESEND_API_KEY = process.env.RESEND_API_KEY ?? '';
+const MAIL_FROM = process.env.MAIL_FROM ?? '';
+const EMAIL_AUTH = !!(RESEND_API_KEY && MAIL_FROM);
 /** Only for local tests: return the code in the API response instead of mailing it */
 const DEV_SHOW_CODE = process.env.DEV_SHOW_CODE === '1';
-const mailer = EMAIL_AUTH
-  ? nodemailer.createTransport({ host: SMTP.host, port: SMTP.port, secure: SMTP.port === 465, auth: { user: SMTP.user, pass: SMTP.pass } })
-  : null;
 
 interface PendingCode {
   hash: string;
@@ -503,7 +494,7 @@ const pendingSignups = new Map<string, { username: string; passHash: string }>()
 
 /** Make, store and mail a 6-digit code. Returns an error text, or the dev code / null on success. */
 async function sendCode(purpose: Purpose, email: string): Promise<{ error?: string; status?: number; devCode?: string }> {
-  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return { error: 'Serverdə e-poçt qurulmayıb (SMTP_USER / SMTP_PASS)', status: 503 };
+  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return { error: 'Serverdə e-poçt xidməti qurulmayıb (RESEND_API_KEY / MAIL_FROM)', status: 503 };
   const key = codeKey(purpose, email);
   const old = codes.get(key);
   if (old && Date.now() - old.sentAt < 60_000) return { error: 'Kod artıq göndərilib, 1 dəqiqə sonra yenidən yoxla', status: 429 };
@@ -512,22 +503,34 @@ async function sendCode(purpose: Purpose, email: string): Promise<{ error?: stri
   if (DEV_SHOW_CODE) return { devCode: code };
   const what = purpose === 'register' ? 'Qeydiyyat kodun' : 'Şifrəni yeniləmək üçün kodun';
   try {
-    await mailer!.sendMail({
-      from: `"Tengri: War of Khans" <${SMTP.from}>`,
-      to: email,
-      subject: `Tengri təsdiq kodu: ${code}`,
-      text: `Salam!\n\n${what}: ${code}\n\nKod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.`,
-      html: `<div style="font-family:sans-serif;max-width:420px;margin:auto;text-align:center">
-        <h2 style="color:#b8860b">🐺 Tengri: War of Khans</h2>
-        <p>${what}:</p>
-        <p style="font-size:36px;font-weight:900;letter-spacing:8px">${code}</p>
-        <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: MAIL_FROM,
+        to: [email],
+        subject: `Tengri təsdiq kodu: ${code}`,
+        text: `Salam!\\n\\n${what}: ${code}\\n\\nKod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.`,
+        html: `<div style="font-family:sans-serif;max-width:420px;margin:auto;text-align:center">
+          <h2 style="color:#b8860b">🐺 Tengri: War of Khans</h2>
+          <p>${what}:</p>
+          <p style="font-size:36px;font-weight:900;letter-spacing:8px">${code}</p>
+          <p style="color:#777">Kod 10 dəqiqə etibarlıdır. Bunu sən istəməmisənsə, məktubu sadəcə sil.</p></div>`,
+      }),
+      signal: AbortSignal.timeout(12_000),
     });
+    if (!response.ok) {
+      const details = await response.text();
+      throw new Error(`Resend API ${response.status}: ${details.slice(0, 500)}`);
+    }
     return {};
   } catch (e) {
     codes.delete(key);
-    console.error('mail error', e);
-    return { error: 'Məktub göndərilmədi — serverin e-poçt ayarlarını yoxla', status: 502 };
+    console.error('email delivery error', e);
+    return { error: 'Təsdiq məktubu göndərilmədi — e-poçt xidmətinin ayarlarını yoxla', status: 502 };
   }
 }
 
