@@ -1672,5 +1672,5 @@ wss.on('connection', (ws, req) => {
 setInterval(() => wss.clients.forEach((c) => c.readyState === WebSocket.OPEN && c.ping()), 25000);
 
 server.listen(PORT, () =>
-  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, admins: ${ADMIN_EMAILS.size}, e-mail login: ${EMAIL_AUTH ? SMTP.user : DEV_SHOW_CODE ? 'dev codes' : 'OFF — nobody can register until SMTP_USER / SMTP_PASS are set'}`),
+  console.log(`Tengri server on :${PORT}, data in ${DATA_DIR}, admins: ${ADMIN_EMAILS.size}, e-mail login: ${EMAIL_AUTH ? MAIL_FROM : DEV_SHOW_CODE ? 'dev codes' : 'OFF — nobody can register until RESEND_API_KEY / MAIL_FROM are set'}`),
 );
