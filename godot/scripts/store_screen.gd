@@ -14,6 +14,10 @@ var _detail_holder: VBoxContainer  ## the bottom panel; choosing a ruler rebuild
 var _card_rims := {}  ## civ -> the card's StyleBoxFlat
 var _slot_rims := {}  ## "civ:lvl" -> the portrait frame's StyleBoxFlat
 var _press_scroll := 0  ## where the list stood when a ruler was pressed: a drag is not a tap
+var _touch_scroll_active := false
+var _touch_scroll_index := -1
+var _touch_scroll_y := 0.0
+var _touch_scroll_start := 0
 
 
 func _ready() -> void:
@@ -38,6 +42,29 @@ func _ready() -> void:
 		sel_civ = Data.civ_ids[0]
 	sel_lvl = _first_locked(sel_civ)
 	_build()
+
+
+## Capture mobile swipe gestures before child portrait buttons can consume them.
+## ScrollContainer's native drag handling is inconsistent when a Button is under the finger.
+func _input(event: InputEvent) -> void:
+	if _scroll == null or not is_instance_valid(_scroll):
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if _scroll.get_global_rect().has_point(event.position):
+				_touch_scroll_active = true
+				_touch_scroll_index = event.index
+				_touch_scroll_y = event.position.y
+				_touch_scroll_start = _scroll.scroll_vertical
+		else:
+			if _touch_scroll_active and event.index == _touch_scroll_index:
+				_touch_scroll_active = false
+	elif event is InputEventScreenDrag:
+		if _touch_scroll_active and event.index == _touch_scroll_index:
+			var delta_y := _touch_scroll_y - event.position.y
+			if absf(delta_y) > 6.0:
+				_scroll.scroll_vertical = maxi(0, _touch_scroll_start + roundi(delta_y))
+				get_viewport().set_input_as_handled()
 
 
 func _first_locked(civ: String) -> int:
