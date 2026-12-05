@@ -73,10 +73,14 @@ export function buyBlocker(e: Entitlements, p: Product): string | undefined {
     if (l > 1 && !own(l - 1)) return 'Əvvəl {n}-ci səviyyəni al';
     return undefined;
   }
-  if (p.levels.includes(1)) return own(1) || own(2) || own(3) ? 'Paketi almaq üçün heç bir səviyyə alınmamalıdır' : undefined;
-  // pack 2+3
+  if (p.levels.includes(1)) {
+    // The kingdom offer stays visible until both the level-1 and level-2 rulers are owned.
+    if (own(1) && own(2)) return 'Krallıq təklifi artıq əlçatan deyil';
+    return undefined;
+  }
+  // Keep the kingdom bundle available whenever level 2 is missing, even if level 3 is already owned.
   if (!own(1)) return 'Əvvəl 1-ci səviyyəni al';
-  if (own(2) || own(3)) return 'Qalan səviyyəni ayrıca al';
+  if (own(2)) return 'Qalan səviyyəni ayrıca al';
   return undefined;
 }
 

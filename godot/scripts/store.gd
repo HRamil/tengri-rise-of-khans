@@ -120,10 +120,12 @@ func buy_blocker(p: Dictionary) -> String:
 			return I18n.t("Əvvəl {n}-ci səviyyəni al", {"n": l - 1})
 		return ""
 	if levels.has(1):
-		return "Paketi almaq üçün heç bir səviyyə alınmamalıdır" if (owns(civ, 1) or owns(civ, 2) or owns(civ, 3)) else ""
+		# Krallıq təklifi 1-ci və 2-ci hökmdarlar birlikdə alınana qədər görünür.
+		return "Krallıq təklifi artıq əlçatan deyil" if (owns(civ, 1) and owns(civ, 2)) else ""
 	if not owns(civ, 1):
 		return "Əvvəl 1-ci səviyyəni al"
-	if owns(civ, 2) or owns(civ, 3):
+	# Krallıq paketi 2-ci hökmdar alınmayıbsa, 3-cü artıq olsa belə təklif edilir.
+	if owns(civ, 2):
 		return "Qalan səviyyəni ayrıca al"
 	return ""
 
