@@ -4,7 +4,7 @@ extends Node
 ## The screens are laid out for a phone (720x1280). In a wide window (Windows, a desktop browser)
 ## that made everything tiny and stretched the menus across the whole width. Here:
 ## - landscape windows use a 1600x1000 base size, so text and HUD stay crisp and compact on PC;
-## - menu screens become a centred column on the dark background; the game screen stays full width;
+## - the PC home screen uses the full monitor width; other menu screens stay in a centred column;
 ## - on Windows/PC a compact top-right window bar gives Minimize (—), Fullscreen (⛶ / F11) and Quit (✕);
 ##   it stays hidden and slides in only when the mouse touches the top edge of the screen (as in most games);
 ## - on Windows the window opens at 1280x800 (or where the player left it) and is remembered.
@@ -80,7 +80,10 @@ func _fit() -> void:
 		return
 	var c := s as Control
 	var w := root.get_visible_rect().size.x
-	if wide and w > COLUMN:
+	# The home screen has a full-bleed background image. Keep its root full-screen
+	# on PC while its buttons remain centred by Home's own layout.
+	var full_width_menu := s.scene_file_path.ends_with("/home.tscn")
+	if wide and w > COLUMN and not full_width_menu:
 		c.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		c.anchor_bottom = 1.0
 		c.offset_left = -COLUMN / 2.0
