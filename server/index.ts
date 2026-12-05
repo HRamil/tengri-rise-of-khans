@@ -494,7 +494,7 @@ const pendingSignups = new Map<string, { username: string; passHash: string }>()
 
 /** Make, store and mail a 6-digit code. Returns an error text, or the dev code / null on success. */
 async function sendCode(purpose: Purpose, email: string): Promise<{ error?: string; status?: number; devCode?: string }> {
-  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return { error: 'Serverdə e-poçt xidməti qurulmayıb (RESEND_API_KEY / MAIL_FROM)', status: 503 };
+  if (!EMAIL_AUTH && !DEV_SHOW_CODE) return { error: 'Serverdə e-poçt xidməti qurulmayıb', status: 503 };
   const key = codeKey(purpose, email);
   const old = codes.get(key);
   if (old && Date.now() - old.sentAt < 60_000) return { error: 'Kod artıq göndərilib, 1 dəqiqə sonra yenidən yoxla', status: 429 };
@@ -530,7 +530,7 @@ async function sendCode(purpose: Purpose, email: string): Promise<{ error?: stri
   } catch (e) {
     codes.delete(key);
     console.error('email delivery error', e);
-    return { error: 'Təsdiq məktubu göndərilmədi — e-poçt xidmətinin ayarlarını yoxla', status: 502 };
+    return { error: 'Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et', status: 502 };
   }
 }
 
