@@ -3,9 +3,30 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { buyBlocker, parseProduct } from '../src/game/store';
 
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
+
+function checkKingdomOffers() {
+  const all = parseProduct('pack_ottoman_all')!;
+  const twoThree = parseProduct('pack_ottoman_23')!;
+  const cases: [string, string[], boolean][] = [
+    ['no rulers owned', [], true],
+    ['only level 1 owned', ['ottoman:1'], true],
+    ['levels 2 and 3 owned', ['ottoman:2', 'ottoman:3'], true],
+    ['levels 1 and 3 owned', ['ottoman:1', 'ottoman:3'], true],
+    ['levels 1 and 2 owned', ['ottoman:1', 'ottoman:2'], false],
+  ];
+  for (const [name, owned, visible] of cases) {
+    const actual = buyBlocker({ owned }, all) === undefined;
+    if (actual !== visible) throw new Error(`kingdom offer rule failed: ${name}`);
+    console.log('ok: kingdom offer —', name);
+  }
+  if (buyBlocker({ owned: ['ottoman:1'] }, twoThree) !== undefined) throw new Error('2+3 bundle should be available after level 1');
+  if (buyBlocker({ owned: ['ottoman:1', 'ottoman:3'] }, twoThree) === undefined) throw new Error('2+3 bundle must not re-sell an owned level 3');
+}
+checkKingdomOffers();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tengri-'));
 const srv = spawn('npx', ['tsx', 'index.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, DEV_SHOW_CODE: '1', ADMIN_EMAILS: 'ramil@example.com', ITCH_SECRET: 'itch-test-secret', ITCH_GAME_URL: 'https://example.itch.io/tengri' }, stdio: 'inherit' });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
