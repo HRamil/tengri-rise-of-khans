@@ -85,7 +85,7 @@ func _input(event: InputEvent) -> void:
 				_touch_scroll_active = false
 	elif event is InputEventScreenDrag:
 		if _touch_scroll_active and event.index == _touch_scroll_index:
-			var delta_y := _touch_scroll_y - event.position.y
+			var delta_y: float = _touch_scroll_y - float(event.position.y)
 			if absf(delta_y) > 6.0:
 				_scroll.scroll_vertical = maxi(0, _touch_scroll_start + roundi(delta_y))
 				get_viewport().set_input_as_handled()
