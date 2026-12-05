@@ -84,7 +84,7 @@ func _build() -> void:
 		lock.add_child(lv)
 		lv.add_child(UiKit.label("🔒 " + I18n.t("Onlayn oynamaq üçün ən azı bir hökmdar al"), 22, UiKit.GOLD, true))
 		lv.add_child(UiKit.label(I18n.t("Bir dəfə istənilən hökmdarı alandan sonra onlayn rejim həmişəlik açılır — istədiyin qədər oynaya bilərsən."), 18, UiKit.TEXT))
-		lv.add_child(UiKit.button("🛒 " + I18n.t("Hökmdarlara bax"), func(): Setup.mode = "ai"; App.go("setup"), "main"))
+		lv.add_child(UiKit.button("🛒 " + I18n.t("Hökmdarlara bax"), func(): StoreScreen.return_to_scene = "online"; App.go("store"), "main"))
 		body.add_child(lock)
 	body.add_child(UiKit.button("➕ " + I18n.t("Oyun yarat"), func(): Setup.mode = "create"; App.go("setup"), "main", Store.can_play_online()))
 
@@ -194,7 +194,7 @@ func _open_row(g: Dictionary) -> Control:
 	var sub := Net.turn_time_label(int(st.turnSeconds))
 	if int(st.aiCount) > 0:
 		sub += " · " + I18n.t("{n} kompüter", {"n": st.aiCount})
-	var b := UiKit.button("%s\n%s" % [line, sub], func(): _join_code(str(g.code)))
+	var b := UiKit.button("%s\\n%s" % [line, sub], func(): _join_code(str(g.code)))
 	b.custom_minimum_size = Vector2(0, 80)
 	b.clip_text = true
 	return b
