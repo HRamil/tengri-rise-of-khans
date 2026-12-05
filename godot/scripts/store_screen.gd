@@ -1,5 +1,8 @@
 class_name StoreScreen
 extends Control
+
+## Screen to return to after opening the store; defaults to the main menu.
+static var return_to_scene := "home"
 ## The khans store (mock-up "Rulers Store"): every state as a card with its banner and three rulers
 ## (owned / free / price, a lock on the ones not owned); tap a ruler to see it below and buy it,
 ## or buy the state's pack. Prices are real money (Google Play / itch), see Store.
@@ -20,6 +23,12 @@ var _touch_scroll_y := 0.0
 var _touch_scroll_start := 0
 var _built_for := Vector2.ZERO
 var _resize_queued := false
+
+
+func _back() -> void:
+	var destination := return_to_scene
+	return_to_scene = "home"
+	App.go(destination)
 
 
 func _ready() -> void:
@@ -131,7 +140,7 @@ func _build() -> void:
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 10)
 	hv.add_child(hrow)
-	hrow.add_child(UiKit.round_icon_button(MapArt.icon("g-back"), func(): App.go("home"), 58.0, UiKit.GOLD))
+	hrow.add_child(UiKit.round_icon_button(MapArt.icon("g-back"), func(): _back(), 58.0, UiKit.GOLD))
 	var plate := Control.new()
 	plate.custom_minimum_size = Vector2(0, 58)
 	plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -489,7 +498,7 @@ func _detail() -> Control:
 	var buy := _plate_btn(I18n.t("Al"), func(): Store.buy(p), "plate_gold", 150.0)
 	buy.disabled = mine or why != ""
 	btns.add_child(buy)
-	btns.add_child(_plate_btn(I18n.t("Geri"), func(): App.go("home"), "plate_navy", 150.0))
+	btns.add_child(_plate_btn(I18n.t("Geri"), func(): _back(), "plate_navy", 150.0))
 	return wrap
 
 
