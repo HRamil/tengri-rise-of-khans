@@ -78,9 +78,9 @@ export function buyBlocker(e: Entitlements, p: Product): string | undefined {
     if (own(1) && own(2)) return 'Krallıq təklifi artıq əlçatan deyil';
     return undefined;
   }
-  // The 2+3 bundle is offered while level 2 is still missing (level 1 is free for these states).
+  // The 2+3 bundle is only for an owner of level 1 who owns neither level 2 nor 3.
   if (!own(1)) return 'Əvvəl 1-ci səviyyəni al';
-  if (own(2)) return 'Bu paket artıq əlçatan deyil';
+  if (own(2) || own(3)) return 'Qalan səviyyəni ayrıca al';
   return undefined;
 }
 
