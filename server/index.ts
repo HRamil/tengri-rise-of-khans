@@ -777,7 +777,7 @@ app.get('/api/me', auth, (req, res) => {
     const pid = `p${i}`;
     if (g.state.winner === pid || g.state.winners?.includes(pid)) won++;
   }
-  res.json({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, stats: { played, won, playing, friends: u.friends?.length ?? 0 }, owned: u.owned ?? [], premium: !!u.premium });
+  res.json({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, stats: { played, won, playing, friends: u.friends?.length ?? 0 }, owned: u.owned ?? [], premium: hasPremium(u) });
 });
 
 // ---------- usage (app opens, time in the app, offline games) ----------
@@ -896,7 +896,7 @@ app.post('/api/store/purchase', auth, async (req, res) => {
   const p = parseProduct(productId);
   if (!p || !token) return bad(res, 'Məhsul tapılmadı');
   // the same purchase sent again (e.g. restored on a new phone) just answers with what is owned
-  if ((u.purchases ?? []).some((x) => x.token === token)) return void res.json({ owned: u.owned ?? [], premium: !!u.premium });
+  if ((u.purchases ?? []).some((x) => x.token === token)) return void res.json({ owned: u.owned ?? [], premium: hasPremium(u) });
   let verified: boolean | undefined;
   try {
     verified = await verifyPlayPurchase(productId, token);
@@ -909,7 +909,7 @@ app.post('/api/store/purchase', auth, async (req, res) => {
   (u.purchases ??= []).push({ productId, token, at: Date.now(), verified: verified === true });
   grant(u, p.levels, p.civId);
   saveUsers();
-  res.json({ owned: u.owned ?? [], premium: !!u.premium });
+  res.json({ owned: u.owned ?? [], premium: hasPremium(u) });
 });
 
 // ---------- itch.io (Windows / web): sub-products sold with itch's own payment ----------
@@ -1083,14 +1083,15 @@ app.post('/api/invites/dismiss', auth, (req, res) => {
 });
 
 /** Online play needs at least one ruler bought (or gifted, or a premium account); the free level-1 rulers don't count */
-const canPlayOnline = (u: User) => !!u.premium || (u.owned?.length ?? 0) > 0;
+const canPlayOnline = (u: User) => hasPremium(u) || (u.owned?.length ?? 0) > 0;
 const ONLINE_LOCKED = 'Onlayn oynamaq üçün ən azı bir hökmdar almalısan — bir dəfə alandan sonra istədiyin qədər oynaya bilərsən';
 
 /** The ruler this player may sit with: the one asked for if owned, else their best owned one; undefined = none owned */
 function pickRuler(u: User, civId: string, asked: unknown): number | undefined {
   const r = validRuler(asked);
-  if (r !== undefined) return ownsLevel(u, civId, r + 1) ? r : undefined;
-  return bestOwnedRuler(u, civId);
+  const entitlements = { ...u, premium: hasPremium(u) };
+  if (r !== undefined) return ownsLevel(entitlements, civId, r + 1) ? r : undefined;
+  return bestOwnedRuler(entitlements, civId);
 }
 
 /** Game settings from a request body (create, or the host changing them in the lobby); a string = what is wrong */
@@ -1420,6 +1421,8 @@ const ADMIN_EMAILS = new Set(
 );
 const STARTED_AT = Date.now();
 const isAdmin = (u: User) => !!u.email && ADMIN_EMAILS.has(u.email);
+/** Admin accounts always receive Premium entitlements, independently of the stored flag. */
+const hasPremium = (u: User) => !!u.premium || isAdmin(u);
 
 function adminAuth(req: Request, res: Response, next: NextFunction) {
   auth(req, res, () => {
@@ -1439,7 +1442,7 @@ app.get(['/', '/admin'], (_req, res) => {
 
 app.get('/api/admin/me', adminAuth, (req, res) => {
   const u = (req as AuthedRequest).user;
-  res.json({ name: u.name, email: u.email });
+  res.json({ name: u.name, email: u.email, premium: hasPremium(u) });
 });
 
 app.get('/api/admin/stats', adminAuth, (_req, res) => {
@@ -1493,7 +1496,7 @@ app.get('/api/admin/users', adminAuth, (_req, res) => {
           playing: gs.filter((g) => g.status === 'playing').length,
           onlinePlayed: gs.filter((g) => g.status !== 'lobby').length,
           hasPassword: !!u.passHash,
-          premium: !!u.premium,
+          premium: hasPremium(u),
           owned: (u.owned ?? []).length,
           purchases: (u.purchases ?? []).length,
           logins: u.usage?.logins ?? 0,
@@ -1535,6 +1538,12 @@ app.get('/api/admin/civs', adminAuth, (_req, res) => {
 app.post('/api/admin/users/:id/premium', adminAuth, (req, res) => {
   const u = users.get(String(req.params.id));
   if (!u) return bad(res, 'Tapılmadı', 404);
+  if (isAdmin(u)) {
+    // Admin Premium is mandatory and cannot be switched off from the panel.
+    u.premium = true;
+    saveUsers();
+    return void res.json({ ok: true, premium: true });
+  }
   u.premium = !!req.body?.premium;
   saveUsers();
   res.json({ ok: true, premium: u.premium });
