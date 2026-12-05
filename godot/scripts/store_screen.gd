@@ -18,6 +18,8 @@ var _touch_scroll_active := false
 var _touch_scroll_index := -1
 var _touch_scroll_y := 0.0
 var _touch_scroll_start := 0
+var _built_for := Vector2.ZERO
+var _resize_queued := false
 
 
 func _ready() -> void:
@@ -41,6 +43,28 @@ func _ready() -> void:
 	if sel_civ == "":
 		sel_civ = Data.civ_ids[0]
 	sel_lvl = _first_locked(sel_civ)
+	_build()
+	_built_for = size
+	resized.connect(_on_resized)
+	# Layout centres desktop menus after the scene enters the tree. Rebuild once that
+	# final size has been applied, just as the home screen does.
+	_on_resized.call_deferred()
+
+
+func _on_resized() -> void:
+	if not is_inside_tree() or _resize_queued:
+		return
+	if size.distance_to(_built_for) <= 1.0:
+		return
+	_resize_queued = true
+	call_deferred("_rebuild_for_size")
+
+
+func _rebuild_for_size() -> void:
+	_resize_queued = false
+	if not is_inside_tree() or size.distance_to(_built_for) <= 1.0:
+		return
+	_built_for = size
 	_build()
 
 
