@@ -124,8 +124,8 @@ func buy_blocker(p: Dictionary) -> String:
 		return "Krallıq təklifi artıq əlçatan deyil" if (owns(civ, 1) and owns(civ, 2)) else ""
 	if not owns(civ, 1):
 		return "Əvvəl 1-ci səviyyəni al"
-	# 2+3 paketi yalnız 1-ci hökmdarı olan, 2-ci və 3-cü hökmdarı almayan oyunçu üçündür.
-	if owns(civ, 2) or owns(civ, 3):
+	# Krallıq paketi 2-ci hökmdar alınmayıbsa, 3-cü artıq olsa belə təklif edilir.
+	if owns(civ, 2):
 		return "Qalan səviyyəni ayrıca al"
 	return ""
 
