@@ -8,7 +8,6 @@ var f := {"login": "", "username": "", "email": "", "password": "", "password2":
 var error := ""
 var info := ""
 var busy := false
-var show_server := false
 var _inputs := {}
 
 
@@ -82,14 +81,6 @@ func _build() -> void:
 		body.add_child(UiKit.label(info, 19, UiKit.TURQ))
 	if error != "":
 		body.add_child(UiKit.label(error, 20, Color("ff8a80"), true))
-	# for testing: the server address (hidden behind a small button)
-	var srv := UiKit.button("⚙ " + I18n.t("Server"), func(): _read(); show_server = not show_server; _build())
-	srv.custom_minimum_size = Vector2(0, 48)
-	body.add_child(srv)
-	if show_server:
-		var e := UiKit.input(Net.DEFAULT_SERVER, Net.server)
-		e.text_changed.connect(func(t): Net.set_server(t if t.strip_edges() != "" else Net.DEFAULT_SERVER))
-		body.add_child(e)
 	var texts := {"login": "Daxil ol", "signup": "Kodu göndər", "signupCode": "Təsdiqlə", "reset": "Kodu göndər", "resetCode": "Şifrəni yenilə"}
 	bottom.add_child(UiKit.button(I18n.t("Gözlə…") if busy else I18n.t(texts[mode]), _submit, "main", not busy))
 
