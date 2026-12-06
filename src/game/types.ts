@@ -299,6 +299,7 @@ export type Order =
 
 export type GameEvent =
   | { kind: 'phase'; playerId: string; text: string }
+  | { kind: 'movementBoundary'; playerId: ''; boundary: 'start' | 'end' }
   | { kind: 'move'; playerId: string; unitId: string; from: [number, number]; to: [number, number] }
   | {
       kind: 'attack';
