@@ -209,28 +209,47 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 	var s: Dictionary = g.plan
 	var me := Rules.player(s, g.ME)
 	var st := {"give": {}, "want": {}, "giveCities": [], "wantCities": []}
+	var viewport_size := g.get_viewport_rect().size
+	var panel_w := minf(620.0, maxf(300.0, viewport_size.x - 24.0))
+	var panel_h := minf(700.0, maxf(360.0, viewport_size.y - 24.0))
 	var overlay := ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.6)
+	overlay.color = Color(0, 0, 0, 0.68)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 100
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.GOLD))
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(620, 0)
+	panel.custom_minimum_size = Vector2(panel_w, panel_h)
 	overlay.add_child(panel)
+	var shell := VBoxContainer.new()
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.add_theme_constant_override("separation", 8)
+	panel.add_child(shell)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	shell.add_child(head)
+	var title: String = {"trade": I18n.t("Təklif"), "demand": I18n.t("Tələb (ultimatum)"), "gift": I18n.t("Hədiyyə")}[mode]
+	var heading := UiKit.label("%s → %s" % [title, I18n.player_name(p)], 21, UiKit.GOLD, true)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(heading)
+	var close_btn := UiKit.button("× " + I18n.t("Bağla"), func(): overlay.queue_free(), "second")
+	close_btn.custom_minimum_size = Vector2(104, 44)
+	head.add_child(close_btn)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(600, 640)
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.custom_minimum_size = Vector2(0, maxf(240.0, panel_h - 76.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(sc)
+	shell.add_child(sc)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
 	sc.add_child(body)
-	var title: String = {"trade": I18n.t("Təklif"), "demand": I18n.t("Tələb (ultimatum)"), "gift": I18n.t("Hədiyyə")}[mode]
 	var rebuild: Callable
 	rebuild = func():
 		UiKit.clear(body)
-		body.add_child(UiKit.title("%s → %s" % [title, I18n.player_name(p)], 26))
 		if mode == "demand":
 			body.add_child(UiKit.label(I18n.t("Rədd etsə, müharibə başlayır."), 16, UiKit.GOLD))
 		if mode == "gift":
@@ -246,8 +265,8 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 				body.add_child(h)
 				var n: int = int(st[side].get(k, 0))
 				var cap: int = int(owner_res[k])
-				var lbl := UiKit.label("%s %d / %d" % [Diplomacy.RES_ICON[k], n, cap], 20)
-				lbl.custom_minimum_size.x = 200
+				var lbl := UiKit.label("%s %d / %d" % [Diplomacy.RES_ICON[k], n, cap], 18)
+				lbl.custom_minimum_size.x = 150
 				h.add_child(lbl)
 				for step in [-5, -1, 1, 5]:
 					var kk: String = k
@@ -296,6 +315,6 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 				o = {"kind": "offer", "to": p.id, "give": give, "want": want}
 			if g.order(o):
 				overlay.queue_free()
-				g.open_screen("diplomacy"), "main"))
+		, "main"))
 	rebuild.call()
 	g._ui.add_child(overlay)
