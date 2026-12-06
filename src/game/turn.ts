@@ -250,6 +250,11 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       attacker.x = first.from[0]; attacker.y = first.from[1];
       attacker.moved = true; target.moved = true; target.attacked = true;
       doAttack(s, first.p, attacker, target, ev, false);
+      // If the disembarking attacker survives without taking the shore, return it to its ship.
+      if (first.ship && s.units[attacker.id] && attacker.x === first.from[0] && attacker.y === first.from[1]) {
+        delete s.units[attacker.id]; attacker.x = first.ship.x; attacker.y = first.ship.y;
+        (first.ship.cargo ??= []).push(attacker);
+      }
       if (first.ship) ev.push({ kind: 'disembark', playerId: first.p.id, unitId: attacker.id, shipId: first.ship.id, x: first.to[0], y: first.to[1] });
       if (defender.ship) ev.push({ kind: 'disembark', playerId: defender.p.id, unitId: target.id, shipId: defender.ship.id, x: defender.to[0], y: defender.to[1] });
       for (const extra of group) if (extra !== first && extra !== defender) fail(ev, extra.p, 'Bu xanada artıq döyüş baş verib');
