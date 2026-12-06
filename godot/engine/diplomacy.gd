@@ -38,6 +38,8 @@ static func treaty_age(s: Dictionary, a: String, b: String) -> int:
 
 
 static func war_grace_remaining(s: Dictionary, a: String, b: String) -> int:
+	if relation(s, a, b) != "war":
+		return 0
 	var d = s.get("diplomacy")
 	var until = d.get("warGrace", {}).get(key(a, b)) if d != null else null
 	return maxi(0, int(until) - int(s.round)) if until != null else 0
