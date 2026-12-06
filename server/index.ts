@@ -1511,6 +1511,53 @@ app.get('/api/admin/users', adminAuth, (_req, res) => {
   );
 });
 
+app.post('/api/admin/users/create', adminAuth, (req, res) => {
+  const name = String(req.body?.name ?? '').trim();
+  const username = String(req.body?.username ?? '').trim();
+  const email = normEmail(req.body?.email);
+  const password = String(req.body?.password ?? '');
+  const premium = req.body?.premium === true;
+
+  if (!name || name.length > 40) return bad(res, 'Ad 1–40 simvol olmalıdır');
+  if (!validUsername(username)) return bad(res, 'Username 3–20 simvol olmalıdır');
+  if (!validEmail(email)) return bad(res, 'E-poçt ünvanı düzgün deyil');
+  if (password.length < PASS_MIN || password.length > 128) {
+    return bad(res, 'Şifrə 6–128 simvol olmalıdır');
+  }
+  if (byEmail.has(email)) return bad(res, 'Bu e-poçt artıq istifadə olunur', 409);
+  if (byUsername.has(username.toLowerCase())) {
+    return bad(res, 'Bu username artıq tutulub', 409);
+  }
+
+  const u: User = {
+    id: newId(),
+    name,
+    username,
+    email,
+    passHash: hashPassword(password),
+    token: crypto.randomBytes(24).toString('base64url'),
+    createdAt: Date.now(),
+    premium,
+  };
+
+  users.set(u.id, u);
+  byToken.set(u.token, u);
+  byEmail.set(email, u);
+  byUsername.set(username.toLowerCase(), u);
+  saveUsers();
+
+  res.status(201).json({
+    ok: true,
+    user: {
+      id: u.id,
+      name: u.name,
+      username: u.username,
+      email: u.email,
+      premium: hasPremium(u),
+    },
+  });
+});
+
 app.get('/api/admin/users/:id', adminAuth, (req, res) => {
   const u = users.get(String(req.params.id));
   if (!u) return bad(res, 'Tapılmadı', 404);
