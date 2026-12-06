@@ -855,7 +855,8 @@
     "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Не удалось отправить письмо с подтверждением. Попробуйте позже.",
     "Təsdiq": "Подтвердить",
     "İmperiyanı bota verib oyundan çıxmaq istəyirsən?": "Вы хотите передать свою империю боту и выйти из игры?",
-    "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "После выхода из игры вашей империей будет управлять бот. Продолжить?"
+    "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "После выхода из игры вашей империей будет управлять бот. Продолжить?",
+    "Təklif göndərmək üçün \"{tech}\" araşdırması lazımdır": "Чтобы отправлять предложения, изучите «{tech}»."
   },
   "data": {
     "civs": {
