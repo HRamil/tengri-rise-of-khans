@@ -296,7 +296,7 @@ function waitingFor(g: Game): string[] {
 
 /** A player counts as gone after this many silent rounds, or this long without a connection while the round waits for them */
 const AWAY_ROUNDS = 3;
-const AWAY_MS = 60_000;
+const AWAY_MS = 5 * 60_000;
 
 /** People who seem to have left: their seat can be handed to the computer */
 function awayPlayers(g: Game): string[] {
@@ -311,6 +311,30 @@ function awayPlayers(g: Game): string[] {
     const gone = !!seat.awaySince && now - seat.awaySince >= AWAY_MS && waiting.has(p.id);
     return silent || gone ? [p.id] : [];
   });
+}
+
+/** After five minutes without a live connection, automatically let the computer manage the player's empire. */
+function autoTakeoverAway(g: Game): void {
+  const s = g.state;
+  if (!s || g.status !== 'playing') return;
+  const now = Date.now();
+  let changed = false;
+  for (let i = 0; i < g.seats.length; i++) {
+    const seat = g.seats[i];
+    const p = s.players[i];
+    if (!p || !p.alive || isBot(p) || !seat.awaySince) continue;
+    if (online(seat.userId) || now - seat.awaySince < AWAY_MS) continue;
+    p.controlledBy = 'bot';
+    delete g.orders[p.id];
+    if (g.drafts) delete g.drafts[p.id];
+    pingBot(g, p.id, true, 'TENGRI');
+    changed = true;
+  }
+  if (changed) {
+    saveGame(g);
+    ping(g);
+    maybeResolve(g);
+  }
 }
 
 /** Nobody is really playing any more: every human empire is dead, run by the computer, or silent for several rounds.
@@ -401,7 +425,11 @@ function maybeResolve(g: Game) {
 
 // turn timers
 setInterval(() => {
-  for (const g of games.values()) if (g.status === 'playing' && g.deadline && Date.now() >= g.deadline && !closeAbandoned(g)) resolve(g);
+  for (const g of games.values()) {
+    if (g.status !== 'playing') continue;
+    autoTakeoverAway(g);
+    if (g.status === 'playing' && g.deadline && Date.now() >= g.deadline && !closeAbandoned(g)) resolve(g);
+  }
 }, 2000);
 // lobbies nobody started
 setInterval(dropStaleLobbies, 10 * 60_000);
