@@ -802,6 +802,7 @@ static func _answer_offer(s: Dictionary, offer: Dictionary, accept: bool, ev: Ar
 	ev.append(e2)
 
 
+# Keep expulsion deterministic so both clients resolve the same nearest legal tile.
 static func _expel_war_units(s: Dictionary, a: Dictionary, b: Dictionary, ev: Array) -> void:
 	for pair in [[a, b], [b, a]]:
 		var owner: Dictionary = pair[0]
