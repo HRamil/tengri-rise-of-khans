@@ -56,7 +56,8 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				continue
 			var before: int = ev.size()
 			apply_order(s, p, o, ev)
-			if ev.size() > before and ev[ev.size() - 1].kind == "fail" and o.kind == "train":
+			var blocked_by_occupied_barracks: bool = o.kind == "train" and not Rules.is_naval(o.unitType) and o.unitType != "militia" and ev.size() > before and ev[ev.size() - 1].kind == "fail" and str(ev[ev.size() - 1].get("text", "")).contains("boş qışla yoxdur")
+			if blocked_by_occupied_barracks:
 				ev.resize(before)
 				if not deferred.has(p.id):
 					deferred[p.id] = []
