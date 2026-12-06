@@ -128,13 +128,8 @@ static func execute_offer(s: Dictionary, o: Dictionary):
 	return null
 
 
-static func has_offer_room(s: Dictionary, from: String, to: String) -> bool:
-	var d = s.get("diplomacy")
-	if d == null:
-		return true
-	for o in d.offers:
-		if o.from == from and o.to == to:
-			return false
+## Legacy UI helper: sending a new offer replaces the old pending offer.
+static func has_offer_room(_s: Dictionary, _from: String, _to: String) -> bool:
 	return true
 
 
