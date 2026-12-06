@@ -35,6 +35,7 @@ export function treatyAge(s: GameState, a: string, b: string): number {
 
 /** Remaining protected rounds before the declared war becomes active. */
 export function warGraceRemaining(s: GameState, a: string, b: string): number {
+  if (relation(s, a, b) !== 'war') return 0;
   const until = (s.diplomacy as any)?.warGrace?.[key(a, b)];
   return until == null ? 0 : Math.max(0, Number(until) - s.round);
 }
