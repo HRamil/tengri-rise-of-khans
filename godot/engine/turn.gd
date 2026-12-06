@@ -843,7 +843,7 @@ static func _clean_deal(d) -> Dictionary:
 		for c in d.cities:
 			if c is String and not cities.has(c):
 				cities.append(c)
-		cities = cities.slice(0, 999)
+		
 	if cities.size():
 		out.cities = cities
 	return out
