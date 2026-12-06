@@ -232,7 +232,6 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const blockedAttacker = spawnUnit(blockedDeparture, blockedFoe, 'warrior', blockedApproach.x, blockedApproach.y);
   blockedAttacker.fresh = false; blockedAttacker.moved = false;
   blockedOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
-  const oldDefenderResources = { ...blockedOwner.resources };
   const blockedResult = round(blockedDeparture, {
     [blockedOwner.id]: [
       { kind: 'train', cityId: blockedCity.id, unitType: 'warrior' },
@@ -252,23 +251,23 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const embarkBarracksTile = embarkedBarracks.tiles.find(t => t.ownerCity === embarkCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
   embarkBarracksTile.terrain = 'field';
   embarkBarracksTile.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
-  const adjacentWater = tileAt(embarkedBarracks, embarkBarracksTile.x, embarkBarracksTile.y - 1)!;
-  adjacentWater.terrain = 'water'; adjacentWater.cityId = undefined; adjacentWater.building = undefined;
-  const ship = spawnUnit(embarkedBarracks, embarkOwner, 'boat', adjacentWater.x, adjacentWater.y);
-  ship.fresh = false;
+  const embarkWater = tileAt(embarkedBarracks, embarkBarracksTile.x, embarkBarracksTile.y - 1)!
+  embarkWater.terrain = 'water'; embarkWater.cityId = undefined; embarkWater.building = undefined;
+  const embarkShip = spawnUnit(embarkedBarracks, embarkOwner, 'boat', embarkWater.x, embarkWater.y);
+  embarkShip.fresh = false;
   const oldBarracksSoldier = spawnUnit(embarkedBarracks, embarkOwner, 'warrior', embarkBarracksTile.x, embarkBarracksTile.y);
   oldBarracksSoldier.fresh = false;
   embarkOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
   const afterEmbark = round(embarkedBarracks, {
     [embarkOwner.id]: [
       { kind: 'train', cityId: embarkCity.id, unitType: 'warrior' },
-      { kind: 'embark', unitId: oldBarracksSoldier.id, shipId: ship.id },
+      { kind: 'embark', unitId: oldBarracksSoldier.id, shipId: embarkShip.id },
     ],
   });
   const afterEmbarkTrain = afterEmbark.lastEvents.find(e => e.kind === 'train');
   const afterEmbarkTrainId = afterEmbarkTrain && afterEmbarkTrain.kind === 'train' ? afterEmbarkTrain.unitId : '';
   check(!!afterEmbarkTrainId && afterEmbark.units[afterEmbarkTrainId]?.x === embarkBarracksTile.x && afterEmbark.units[afterEmbarkTrainId]?.y === embarkBarracksTile.y, 'a queued soldier spawns in the barracks in the same round its previous occupant embarks');
-  check(afterEmbark.units[ship.id]?.cargo?.some(u => u.id === oldBarracksSoldier.id), 'the old barracks soldier boards the ship');
+  check(!!afterEmbark.units[embarkShip.id]?.cargo?.some(u => u.id === oldBarracksSoldier.id), 'the old barracks soldier boards the ship');
 
   // A disembarking soldier and an enemy land unit contest the same initially empty shore tile.
   const landing = fresh();
