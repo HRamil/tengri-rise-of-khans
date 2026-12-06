@@ -174,7 +174,8 @@ static func diplomacy(g) -> Control:
 			sent_v.add_child(UiKit.label("%s ⇄ %s" % [Diplomacy.deal_text(s, o.give), Diplomacy.deal_text(s, o.want)], 18, UiKit.TURQ))
 			sent_v.add_child(UiKit.button("✕ " + I18n.t("Təklifi ləğv et"), func():
 				if g.order({"kind": "cancelOffer", "offerId": o.id}):
-					g.open_screen("diplomacy"), "danger"))
+					g.open_screen("diplomacy")
+			, "danger"))
 			body.add_child(sent_box)
 	var met: Array = me.get("met", [])
 	if met.is_empty():
