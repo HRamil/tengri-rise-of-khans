@@ -1,0 +1,9 @@
+{
+  "build": 428,
+  "base": "844ba142eab73578",
+  "pck": "tengri-428.pck",
+  "sha256": "b1b8b28ad4684c16c9132512f5b11b8ddccf811f9508a780fb75cc42317db978",
+  "installer": "Tengri-Setup.exe",
+  "commit": "dd5f8c4",
+  "date": "2026-12-06T17:08:06Z"
+}
