@@ -706,8 +706,37 @@ func _replay_step() -> void:
 		var f: Dictionary = _replay.pop_front()
 		var fs: Dictionary = f.state
 		var e = evs[f.events - 1] if f.events > 0 and f.events <= evs.size() else null
+		if e == null:
+			continue
+		# All consecutive movement events are one simultaneous visual step, not a player turn order.
+		if e.kind == "move":
+			var batch := [e]
+			var last_frame: Dictionary = f
+			while _replay.size():
+				var next_frame: Dictionary = _replay[0]
+				var next_index: int = int(next_frame.events) - 1
+				var next_event = evs[next_index] if next_index >= 0 and next_index < evs.size() else null
+				if next_event == null or next_event.kind != "move":
+					break
+				last_frame = _replay.pop_front()
+				batch.append(next_event)
+			fs = last_frame.state
+			var batch_vis := Rules.visible_tiles(fs, ME)
+			var visible_moves: Array = []
+			for move_event in batch:
+				if _event_seen(fs, move_event, batch_vis):
+					visible_moves.append(move_event)
+			if visible_moves.is_empty():
+				continue
+			_vis = batch_vis
+			plan = fs
+			_sync_units(fs, batch_vis)
+			_animate_events(visible_moves, prev)
+			say(I18n.t("Bütün ordular eyni anda hərəkət edir"))
+			_replay_t = STEP
+			return
 		var vis := Rules.visible_tiles(fs, ME)
-		if e == null or not _event_seen(fs, e, vis):
+		if not _event_seen(fs, e, vis):
 			continue
 		_vis = vis
 		plan = fs
@@ -715,8 +744,6 @@ func _replay_step() -> void:
 			map.viewer_id = ME
 			map.load_data(StateView.to_map(fs, ME))
 		_sync_units(fs, vis)
-		if e.kind == "move":
-			_animate_events([e], prev)
 		Sfx.event(e, prev if e.kind == "attack" else fs, 0.9)
 		say(_event_line([e], fs))
 		_float_losses([e], fs)
