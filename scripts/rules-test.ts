@@ -200,6 +200,25 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   });
   check(contested.lastEvents.some(e => e.kind === 'attack'), 'disembark and enemy movement to an initially empty shore tile cause a battle');
 
+  // An invalid first landing order must not reserve the passenger and block a later valid order.
+  const retryLanding = fresh();
+  const [retryOwner, shoreDefender] = retryLanding.players;
+  for (const id of Object.keys(retryLanding.units)) delete retryLanding.units[id];
+  const retryWater = tileAt(retryLanding, 6, 5)!; retryWater.terrain = 'water'; retryWater.cityId = undefined; retryWater.building = undefined;
+  const blockedShore = tileAt(retryLanding, 6, 6)!; blockedShore.terrain = 'field'; blockedShore.cityId = undefined; blockedShore.building = undefined;
+  const openShore = tileAt(retryLanding, 5, 5)!; openShore.terrain = 'field'; openShore.cityId = undefined; openShore.building = undefined;
+  const retryShip = spawnUnit(retryLanding, retryOwner, 'boat', retryWater.x, retryWater.y); retryShip.fresh = false;
+  const retryPassenger = spawnUnit(retryLanding, retryOwner, 'warrior', retryWater.x, retryWater.y);
+  delete retryLanding.units[retryPassenger.id]; retryShip.cargo = [retryPassenger];
+  spawnUnit(retryLanding, shoreDefender, 'warrior', blockedShore.x, blockedShore.y);
+  const retryResult = round(retryLanding, {
+    [retryOwner.id]: [
+      { kind: 'disembark', shipId: retryShip.id, unitId: retryPassenger.id, x: blockedShore.x, y: blockedShore.y },
+      { kind: 'disembark', shipId: retryShip.id, unitId: retryPassenger.id, x: openShore.x, y: openShore.y },
+    ],
+  });
+  check(retryResult.units[retryPassenger.id]?.x === openShore.x && retryResult.units[retryPassenger.id]?.y === openShore.y, 'an invalid landing order does not block a later valid order for the same passenger');
+
   // A shore tile occupied at phase start remains unavailable even if its defender moves away.
   const blockedLanding = fresh();
   const [carrier, shoreOwner] = blockedLanding.players;
