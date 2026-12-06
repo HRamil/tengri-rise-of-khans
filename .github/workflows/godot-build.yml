@@ -78,10 +78,15 @@ jobs:
         if: always()
         run: |
           mkdir -p build/conformance
-          if [ -f /tmp/godot_conf_17_32.json ]; then
-            cp /tmp/godot_conf_17_32.json build/conformance/godot-17-32.json
-            npx -y tsx scripts/conformance.ts dump 17 32 > build/conformance/typescript-17-32.json
-          fi
+          shopt -s nullglob
+          for f in /tmp/godot_conf_*.json; do
+            name="${f##*/godot_conf_}"
+            name="${name%.json}"
+            game="${name%_*}"
+            round="${name##*_}"
+            cp "$f" "build/conformance/godot-$game-$round.json"
+            npx -y tsx scripts/conformance.ts dump "$game" "$round" > "build/conformance/typescript-$game-$round.json"
+          done
 
       - name: Upload conformance diagnostics
         if: always()
