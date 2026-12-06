@@ -610,7 +610,7 @@ func _draw_building_level_badge(p: Vector2, lv: int) -> void:
 		])), Color("80551e"), 0.9 * s, true)
 
 
-func _city_picture(city: Dictionary) -> Texture2D:(city: Dictionary) -> Texture2D:
+func _city_picture(city: Dictionary) -> Texture2D:
 	var owner = city.get("owner")
 	if owner == null or not players.has(owner):
 		return null
