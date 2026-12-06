@@ -1752,6 +1752,7 @@ wss.on('connection', (ws, req) => {
   const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? '';
   const u = byToken.get(token);
   if (!u || !u.email || u.banned) return ws.close(4001, 'auth');
+  touch(u);
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
   // Reconnecting clears the away timer, but a bot-controlled empire stays under bot
