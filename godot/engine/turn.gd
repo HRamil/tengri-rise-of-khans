@@ -837,13 +837,13 @@ static func _clean_deal(d) -> Dictionary:
 		var v = d.get(k, 0)
 		var n := floori(float(v)) if (v is int or v is float) else 0
 		if n > 0:
-			out[k] = mini(n, 999)
+			out[k] = n
 	var cities := []
 	if d.get("cities") is Array:
 		for c in d.cities:
 			if c is String and not cities.has(c):
 				cities.append(c)
-		cities = cities.slice(0, 5)
+		cities = cities.slice(0, 999)
 	if cities.size():
 		out.cities = cities
 	return out
