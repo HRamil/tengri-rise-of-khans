@@ -852,7 +852,10 @@
   "Çox kiçik": "Very small",
   "Çox böyük": "Very large",
   "Serverdə e-poçt xidməti qurulmayıb": "The email service is temporarily unavailable. Please try again later.",
-  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "We couldn't send the verification email. Please try again later."
+  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "We couldn't send the verification email. Please try again later.",
+  "Təsdiq": "Confirm",
+  "İmperiyanı bota verib oyundan çıxmaq istəyirsən?": "Do you want to hand your empire over to the bot and leave the game?",
+  "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "When you leave the game, the bot will control your empire. Continue?"
  },
  "data": {
   "civs": {
