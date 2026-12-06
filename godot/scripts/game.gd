@@ -2016,7 +2016,7 @@ func _withdraw() -> void:
 func _on_bot_note(n: Dictionary) -> void:
 	if n.get("id") != game_id:
 		return
-	say(I18n.t("{name} xalqını artıq kompüter idarə edir", {"name": n.name}) if n.get("bot") else I18n.t("{name} idarəni geri aldı", {"name": n.name}))
+	say(I18n.t("{name} oyunçusunun yeri bota verildi", {"name": n.name}) if n.get("bot") else I18n.t("{name} idarəni geri aldı", {"name": n.name}))
 	load_online()
 
 
