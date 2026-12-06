@@ -49,9 +49,9 @@ export const BARRACKS_TECHS = BARRACKS_LEVEL_TECHS.flat();
 /** Why a barracks of this level can't be built / reached yet (undefined = allowed) */
 export function barracksLevelBlocker(p: Player, level: number): { text: string; params?: Record<string, string> } | undefined {
   const missing = (BARRACKS_LEVEL_TECHS[level - 1] ?? []).filter((t) => !hasTech(p.techs, p.civId, t));
-  if (missing.length === 1) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${missing[0]}` } };
+  if (missing.length === 1) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech_civ:${p.civId}:${missing[0]}` } };
   if (missing.length > 1)
-    return { text: 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', params: { a: `@tech:${missing[0]}`, b: `@tech:${missing[1]}` } };
+    return { text: 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', params: { a: `@tech_civ:${p.civId}:${missing[0]}`, b: `@tech_civ:${p.civId}:${missing[1]}` } };
   return undefined;
 }
 /** Price of raising a port to level 2 and to level 3 */
@@ -151,7 +151,7 @@ export function upgradeBlockerInfo(p: Player, t: Tile): { text: string; params?:
   if (lvl >= MAX_BUILDING_LEVEL) return { text: 'Bina ən yüksək səviyyədədir' };
   if (b.type === 'barracks') return barracksLevelBlocker(p, lvl + 1);
   const tech = b.type === 'port' ? PORT_LEVEL_TECH[lvl - 1] : LEVEL_TECH[b.type as Workplace][lvl - 1];
-  if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${tech}` } };
+  if (!hasTech(p.techs, p.civId, tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech_civ:${p.civId}:${tech}` } };
   return undefined;
 }
 
@@ -668,7 +668,7 @@ export function shipUpgradeInfo(s: GameState, u: Unit): { to: UnitType; cost: Pa
   const up = SHIP_UPGRADE[u.type];
   if (!up) return { text: 'Bu gəmini böyütmək olmur' };
   const p = player(s, u.owner);
-  if (!hasTech(p.techs, p.civId, up.tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech:${up.tech}` } };
+  if (!hasTech(p.techs, p.civId, up.tech)) return { text: 'Əvvəl "{tech}" araşdırılmalıdır', params: { tech: `@tech_civ:${p.civId}:${up.tech}` } };
   const t = tileAt(s, u.x, u.y);
   if (!t || t.owner !== u.owner || portLevel(t) === 0) return { text: 'Gəmi öz limanında olmalıdır' };
   const need = SHIP_PORT_LEVEL[up.to] ?? 1;
