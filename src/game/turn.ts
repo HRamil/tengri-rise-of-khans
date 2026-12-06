@@ -180,8 +180,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   for (const p of ordered) {
     if (!p.alive || p.rebellion > 0) continue;
     const acts = (orders[p.id] ?? []).filter((o) => ACTION_KINDS.has(o.kind));
-    const retry = deferred[p.id] ?? [];
-    if (!acts.length && !retry.length) continue;
+    if (!acts.length) continue;
     for (const o of acts) {
       if (o.kind === 'move') {
         const u = s.units[o.unitId];
@@ -214,7 +213,6 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         movementIntents.push({ p, o, unit, from: [ship.x, ship.y], to: [o.x, o.y], ship, cargoIndex });
       } else laterActions.push({ p, o });
     }
-    for (const o of retry) laterActions.push({ p, o });
   }
 
   const groups = new Map<string, MoveIntent[]>();
@@ -234,7 +232,15 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     s.units[intent.unit.id] = intent.unit;
   };
 
-  for (const [key, group] of groups) {
+  // Resolve moves into initially empty tiles first. This lets units leave a barracks
+  // before an incoming attack is evaluated, without giving occupied tiles a turn-order
+  // advantage. Deferred training is retried between departures and incoming moves.
+  const groupedIntents = [...groups.entries()];
+  for (const occupiedPass of [false, true]) {
+    for (const [key, group] of groupedIntents) {
+      const initialOccupant = phaseOccupancy.get(key);
+      const occupiedAtStart = !!initialOccupant && !group.some((x) => x.unit.id === initialOccupant.id);
+      if (occupiedAtStart !== occupiedPass) continue;
     if (group.length > 1) {
       // Keep event ordering identical across TypeScript and Godot, even when every contender fails.
       const orderedGroup = [...group].sort((a, b) => a.unit.id.localeCompare(b.unit.id));
@@ -285,7 +291,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     }
 
     const intent = group[0];
-    const occupant = phaseOccupancy.get(key);
+    // Read the live board: the phase-start occupant may already have moved away.
+    const occupant = unitAt(s, intent.to[0], intent.to[1]);
     if (occupant && occupant.id !== intent.unit.id) {
       if (!intent.ship && hostile(s, intent.p.id, occupant.owner)) {
         intent.unit.moved = true;
@@ -302,6 +309,19 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       ev.push({ kind: 'disembark', playerId: intent.p.id, unitId: intent.unit.id, shipId: intent.ship.id, x: intent.unit.x, y: intent.unit.y });
     } else moveUnit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev);
     snap();
+    }
+    if (!occupiedPass) {
+      // A barracks vacated by a successful move is now free. Spawn its queued unit
+      // before resolving enemies that are entering that barracks this same round.
+      for (const p of ordered) {
+        if (!p.alive || p.rebellion > 0) continue;
+        for (const o of deferred[p.id] ?? []) {
+          const before = ev.length;
+          applyOrder(s, p, o, ev);
+          if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
+        }
+      }
+    }
   }
 
   ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'end' });
