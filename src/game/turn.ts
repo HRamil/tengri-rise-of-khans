@@ -341,7 +341,6 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     } else moveUnit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev);
     snap();
     }
-    }
     retryDeferredTraining();
   }
 
