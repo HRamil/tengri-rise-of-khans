@@ -86,6 +86,11 @@ static func civ_tech_id(civ_id: String, common_id: String) -> String:
 	return civs[civ_id].uniqueTechs.get(common_id, common_id)
 
 
+## The actual technology id shown in a civilization's slot (including its unique replacement).
+static func tech_id_for_civ(civ_id: String, tech_id: String) -> String:
+	return civ_tech_id(civ_id, tech_id)
+
+
 static func has_tech(techs_list: Array, civ_id: String, common_id: String) -> bool:
 	return techs_list.has(civ_tech_id(civ_id, common_id)) or techs_list.has(common_id)
 
