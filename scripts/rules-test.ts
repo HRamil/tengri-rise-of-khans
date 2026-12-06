@@ -1259,13 +1259,13 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     check(buildableHere(g, p, t).includes('barracks'), 'barracks: built without any research');
     t.building = { type: 'barracks', growIn: 0, worked: false, level: 1 };
     const b2 = upgradeBlockerInfo(p, t);
-    check(!!b2 && b2.text.includes('{a}') && b2.params?.a === '@tech:smithing' && b2.params?.b === '@tech:horsemanship', 'barracks: level 2 names both missing techs (Dəmirçilik, Atçılıq)');
+    check(!!b2 && b2.text.includes('{a}') && b2.params?.a === '@tech_civ:ottoman:smithing' && b2.params?.b === '@tech_civ:ottoman:horsemanship', 'barracks: level 2 names both missing techs (Dəmirçilik, Atçılıq)');
     p.techs.push('horsemanship', 'archery');
-    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech:smithing', 'barracks: level 2 with Atçılıq only still asks for Dəmirçilik (other techs do not count)');
+    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech_civ:ottoman:smithing', 'barracks: level 2 with Atçılıq only still asks for Dəmirçilik (other techs do not count)');
     p.techs.push('mountaineering', 'mining', 'janissaryCorps'); // Osmanlı: Yeniçəri ocağı stands in for Dəmirçilik
     check(!upgradeBlocker(p, t), 'barracks: level 2 with Dəmirçilik (own tech) + Atçılıq');
     t.building.level = 2;
-    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech:siege', 'barracks: level 3 with Ox atma asks for Mühasirə');
+    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech_civ:ottoman:siege', 'barracks: level 3 with Ox atma asks for Mühasirə');
     p.techs.push('forestry', 'siege');
     check(!upgradeBlocker(p, t), 'barracks: level 3 with Ox atma + Mühasirə');
   } else check(false, 'barracks test: no free field');
