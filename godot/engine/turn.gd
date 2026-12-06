@@ -1,7 +1,7 @@
 class_name Turn
 extends RefCounted
-## Port of src/game/turn.ts: one round is resolved from everyone's orders, player by player in the
-## fixed turn order, and every step is recorded as an event (lastEvents) for the replay.
+## Port of src/game/turn.ts: movement intents resolve simultaneously from one phase snapshot.
+## Other phases retain their shared rules and replay events (lastEvents).
 
 const TILE_EVENTS := ["build", "upgrade", "capture", "levelUp", "assign", "deal", "eliminated", "demolish"]
 
@@ -82,7 +82,6 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 		var retry: Array = deferred.get(p.id, [])
 		if acts.is_empty() and retry.is_empty():
 			continue
-		ev.append({"kind": "phase", "playerId": p.id, "text": "%s hərəkət edir" % p.name})
 		for o in acts:
 			if o.kind == "move":
 				var u = s.units.get(o.unitId)
