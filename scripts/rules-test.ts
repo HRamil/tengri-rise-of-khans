@@ -134,6 +134,17 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   check(clash.lastEvents.some(e => e.kind === 'attack' && e.targetId === right.id), 'simultaneous enemy moves to one empty tile cause a battle');
   check(!clash.units[left.id] || !clash.units[right.id] || clash.units[left.id].x !== clash.units[right.id].x || clash.units[left.id].y !== clash.units[right.id].y, 'a contested tile never leaves two surviving units stacked on one tile');
 
+  const duplicateOrder = fresh();
+  const duplicateUnit = spawnUnit(duplicateOrder, duplicateOrder.players[0], 'warrior', 5, 6);
+  duplicateUnit.fresh = false; duplicateUnit.moved = false;
+  const duplicateResult = round(duplicateOrder, {
+    [duplicateOrder.players[0].id]: [
+      { kind: 'move', unitId: duplicateUnit.id, x: 6, y: 6 },
+      { kind: 'move', unitId: duplicateUnit.id, x: 7, y: 6 },
+    ],
+  });
+  check(duplicateResult.units[duplicateUnit.id]?.x === 6 && duplicateResult.units[duplicateUnit.id]?.y === 6 && duplicateResult.lastEvents.some(e => e.kind === 'fail'), 'a unit can only receive one movement intent per round');
+
   const allies = fresh();
   const [aa, ab] = allies.players;
   setRelation(allies, aa.id, ab.id, 'alliance');
