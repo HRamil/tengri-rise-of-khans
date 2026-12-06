@@ -1485,7 +1485,18 @@ func _open_menu() -> void:
 				confirm.popup_centered(), "danger")
 			handoff.custom_minimum_size = Vector2(300, 60)
 			list.add_child(handoff)
-	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func(): _save(); App.go("online" if mode == "online" else "home"))
+	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func():
+		if mode == "online":
+			var confirm := ConfirmationDialog.new()
+			confirm.title = I18n.t("Təsdiq")
+			confirm.dialog_text = I18n.t("Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?")
+			confirm.ok_button_text = I18n.t("Yerimi bota ver")
+			confirm.confirmed.connect(func(): cover.queue_free(); _leave_to_bot())
+			_ui.add_child(confirm)
+			confirm.popup_centered()
+		else:
+			_save()
+			App.go("home"))
 	home.custom_minimum_size = Vector2(300, 60)
 	list.add_child(home)
 	var back := UiKit.button(I18n.t("Bağla"), func(): cover.queue_free())
