@@ -209,7 +209,7 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 	var s: Dictionary = g.plan
 	var me := Rules.player(s, g.ME)
 	var st := {"give": {}, "want": {}, "giveCities": [], "wantCities": []}
-	var viewport_size := g.get_viewport_rect().size
+	var viewport_size: Vector2 = g.get_viewport_rect().size
 	var panel_w := minf(620.0, maxf(300.0, viewport_size.x - 24.0))
 	var panel_h := minf(700.0, maxf(280.0, viewport_size.y - 32.0))
 	var overlay := ColorRect.new()
