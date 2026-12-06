@@ -163,6 +163,11 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     }
   }
 
+  // Explicit replay boundary: all successful moves in this phase animate together,
+  // even when combat/failure events are interleaved in the event stream.
+  ev.push({ kind: 'phase', playerId: '', text: 'movement_start' });
+  snap();
+
   // Faza 2: əvvəl bütün hərəkət niyyətləri eyni başlanğıc vəziyyətindən toplanır.
   // Hücum, qarət və gəmiyə minmə hərəkət toqquşmaları həll edildikdən sonra icra olunur.
   type MoveIntent = { p: Player; o: Order; unit: Unit; from: [number, number]; to: [number, number]; ship?: Unit; cargoIndex?: number };
@@ -298,6 +303,9 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     } else moveUnit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev);
     snap();
   }
+
+  ev.push({ kind: 'phase', playerId: '', text: 'movement_end' });
+  snap();
 
   // Qalan hücum/qarət/minmə əmrləri hərəkət toqquşmaları həll olunandan sonra işləyir.
   for (const { p, o } of laterActions) {
