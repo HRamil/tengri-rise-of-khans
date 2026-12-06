@@ -628,8 +628,6 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.treaty === 'peace' && rel !== 'war') return fail(ev, p, 'Bu xalqla onsuz da sülh var');
       if (o.treaty === 'alliance' && rel === 'alliance') return fail(ev, p, 'Onsuz da müttəfiqsiniz');
       if (o.treaty === 'alliance' && rel === 'war') return fail(ev, p, 'İttifaqdan əvvəl sülh bağlamaq lazımdır');
-      const why = dealBlocker(s, p.id, give);
-      if (why) return fail(ev, p, why.text, why.params);
       for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
       // Check affordability including resources escrowed by the offer this one replaces.
       const d = dip(s);
@@ -670,8 +668,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
     case 'gift': {
       const to = s.players.find((pp) => pp.id === o.to);
       if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya hədiyyə göndərmək olmaz');
-      const team = p.team !== undefined && p.team === to.team;
-      if (relation(s, p.id, to.id) !== 'alliance' && !team) return fail(ev, p, 'Hədiyyə yalnız müttəfiqə göndərilir');
+      if (relation(s, p.id, to.id) !== 'alliance') return fail(ev, p, 'Hədiyyə yalnız müttəfiqə göndərilir');
       const give = cleanDeal(o.give);
       if (dealEmpty(give)) return fail(ev, p, 'Hədiyyə boşdur');
       const why = dealBlocker(s, p.id, give);
@@ -684,7 +681,8 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const t = s.players.find((pp) => pp.id === o.target);
       if (!t || !t.alive || t.id === p.id) return fail(ev, p, 'Belə oyunçu yoxdur');
       if (relation(s, p.id, t.id) === 'war') return fail(ev, p, 'Onsuz da müharibədəsiniz');
-      if (p.team !== undefined && p.team === t.team) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
+      const botTeammate = p.team !== undefined && p.team === t.team && isBot(t);
+      if (p.team !== undefined && p.team === t.team && !botTeammate) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
       const _wasPeace = relation(s, p.id, t.id) !== 'war';
       setRelation(s, p.id, t.id, 'war');
       if (_wasPeace) {
