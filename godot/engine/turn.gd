@@ -174,25 +174,35 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 					intent.unit.x = intent.from[0]
 					intent.unit.y = intent.from[1]
 					s.units[intent.unit.id] = intent.unit
+			# Resolve combat on the contested tile, even if both units marched several tiles.
+			attacker.x = first.to[0]
+			attacker.y = first.to[1]
 			target.x = opponent.to[0]
 			target.y = opponent.to[1]
-			attacker.x = first.from[0]
-			attacker.y = first.from[1]
 			attacker.moved = true
 			target.moved = true
 			target.attacked = true
 			_do_attack(s, first.p, attacker, target, ev, false)
-			# A surviving disembarking attacker that did not take the shore stays aboard.
-			if first.has("ship") and s.units.has(attacker.id) and attacker.x == first.from[0] and attacker.y == first.from[1]:
-				s.units.erase(attacker.id)
-				attacker.x = first.ship.x
-				attacker.y = first.ship.y
-				if not first.ship.has("cargo"):
-					first.ship.cargo = []
-				first.ship.cargo.append(attacker)
-			for intent in [first, opponent]:
-				if intent.has("ship"):
-					ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
+			var attacker_alive: bool = s.units.has(attacker.id)
+			var target_alive: bool = s.units.has(target.id)
+			# If both survive, neither wins the contested tile: both return to their origins.
+			if attacker_alive and target_alive:
+				attacker.x = first.from[0]
+				attacker.y = first.from[1]
+				target.x = opponent.from[0]
+				target.y = opponent.from[1]
+				for intent in [first, opponent]:
+					if intent.has("ship") and s.units.has(intent.unit.id):
+						s.units.erase(intent.unit.id)
+						intent.unit.x = intent.ship.x
+						intent.unit.y = intent.ship.y
+						if not intent.ship.has("cargo"):
+							intent.ship.cargo = []
+						intent.ship.cargo.append(intent.unit)
+			else:
+				for intent in [first, opponent]:
+					if intent.has("ship") and s.units.has(intent.unit.id):
+						ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
 			for extra in group:
 				if extra != first and extra != opponent:
 					_fail(ev, extra.p, "Bu xanada artıq döyüş baş verib")
