@@ -298,7 +298,7 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 					var kk: String = k
 					var sd: String = side
 					var stp: int = cap if step == 999999 else step
-					var ok: bool = (n + step >= 0) and (n + step <= cap)
+					var ok: bool = n < cap if step == 999999 else ((n + step >= 0) and (n + step <= cap))
 					h.add_child(UiKit.button((I18n.t("Hamısı") if step == 999999 else ("%+d" % step)), func():
 						st[sd][kk] = clampi(int(st[sd].get(kk, 0)) + stp, 0, cap)
 						rebuild.call(), "second", ok))
