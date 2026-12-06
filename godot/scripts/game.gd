@@ -2134,7 +2134,7 @@ func _refresh_net() -> void:
 	if my_player.alive:
 		v.add_child(UiKit.label(I18n.t("Oyundan çıxanda imperiyanı bot idarə edə bilər."), 17, UiKit.DIM))
 		v.add_child(UiKit.button(I18n.t("Yerimi bota ver"), func():
-			confirm(I18n.t("Oyundan çıxmaq istəyirsən?"), I18n.t("İmperiyanı bot idarə edəcək. İstədiyin vaxt oyuna qayıdıb "Botdan al" düyməsi ilə idarəni geri götürə bilərsən."), I18n.t("Yerimi bota ver"), _leave_to_bot), "main"))
+			confirm(I18n.t("Oyundan çıxmaq istəyirsən?"), I18n.t("İmperiyanı bot idarə edəcək. İstədiyin vaxt oyuna qayıdıb Botdan al düyməsi ilə idarəni geri götürə bilərsən."), I18n.t("Yerimi bota ver"), _leave_to_bot), "main"))
 		_banner.visible = true
 		return
 	for pid in net.away:
