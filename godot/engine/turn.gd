@@ -83,8 +83,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 		for o in orders.get(p.id, []):
 			if action_kinds.has(o.kind):
 				acts.append(o)
-		var retry: Array = deferred.get(p.id, [])
-		if acts.is_empty() and retry.is_empty():
+		if acts.is_empty():
 			continue
 		for o in acts:
 			if o.kind == "move":
@@ -140,8 +139,6 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				movement_intents.append({"p": p, "o": o, "unit": unit, "from": [ship.x, ship.y], "to": [o.x, o.y], "ship": ship})
 			else:
 				later_actions.append({"p": p, "o": o})
-		for o in retry:
-			later_actions.append({"p": p, "o": o})
 
 	var groups := {}
 	var group_keys: Array[String] = []
@@ -152,10 +149,17 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			group_keys.append(key)
 		groups[key].append(intent)
 
-	# Match TypeScript Map insertion order exactly; Dictionary iteration order is
-	# not a safe cross-engine ordering contract for replay events.
-	for key in group_keys:
-		var group: Array = groups[key]
+	# Match TypeScript: resolve departures into initially empty tiles first, then
+	# retry queued training, then resolve incoming moves against the live board.
+	for occupied_pass in [false, true]:
+		for key in group_keys:
+			var group: Array = groups[key]
+			var initial_occupant = phase_occupancy.get(key)
+			var occupied_at_start: bool = initial_occupant != null
+			if occupied_at_start and group.any(func(x): return x.unit.id == initial_occupant.id):
+				occupied_at_start = false
+			if occupied_at_start != occupied_pass:
+				continue
 		if group.size() > 1:
 			# Stable unit ordering keeps failure events identical to TypeScript.
 			group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
@@ -227,7 +231,8 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			continue
 
 		var intent: Dictionary = group[0]
-		var occupant = phase_occupancy.get(key)
+		# The phase-start occupant may already have moved away.
+		var occupant = Rules.unit_at(s, intent.to[0], intent.to[1])
 		if occupant != null and occupant.id != intent.unit.id:
 			if not intent.has("ship") and Diplomacy.hostile(s, intent.p.id, occupant.owner):
 				intent.unit.moved = true
@@ -255,6 +260,16 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 		else:
 			_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
 		snap.call()
+		if not occupied_pass:
+			# A vacated barracks trains its queued soldier before incoming enemies arrive.
+			for owner in ordered:
+				if not owner.alive or owner.rebellion > 0:
+					continue
+				for queued in deferred.get(owner.id, []):
+					var before_train: int = ev.size()
+					apply_order(s, owner, queued, ev)
+					if ev.size() > before_train and ev[ev.size() - 1].kind != "fail":
+						snap.call()
 
 	ev.append({"kind": "movementBoundary", "playerId": "", "boundary": "end"})
 	snap.call()
