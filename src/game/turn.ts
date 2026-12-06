@@ -169,6 +169,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   const phaseOccupancy = new Map<string, Unit>();
   for (const u of Object.values(s.units)) phaseOccupancy.set(`${u.x},${u.y}`, u);
   const movementIntents: MoveIntent[] = [];
+  const plannedUnitIds = new Set<string>();
   const laterActions: { p: Player; o: Order }[] = [];
 
   for (const p of ordered) {
@@ -181,6 +182,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       if (o.kind === 'move') {
         const u = s.units[o.unitId];
         if (!u || u.owner !== p.id || u.fresh || u.moved) { fail(ev, p, 'Vahid hərəkət edə bilmir'); continue; }
+        if (plannedUnitIds.has(u.id)) { fail(ev, p, 'Bu vahid üçün artıq hərəkət əmri verilib'); continue; }
+        plannedUnitIds.add(u.id);
         const reach = reachable(s, u);
         let dest: [number, number] | undefined = (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
         if (!dest) {
@@ -200,6 +203,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         if (!ship || ship.owner !== p.id) { fail(ev, p, 'Gəmi yoxdur'); continue; }
         if (!unit) { fail(ev, p, 'Bu əsgər gəmidə deyil'); continue; }
         if (!tile || dist(ship.x, ship.y, o.x, o.y) !== 1 || !canEnter(s, unit, tile)) { fail(ev, p, 'Əsgər yalnız gəminin yanındakı quruya düşə bilər'); continue; }
+        if (plannedUnitIds.has(unit.id)) { fail(ev, p, 'Bu vahid üçün artıq hərəkət əmri verilib'); continue; }
+        plannedUnitIds.add(unit.id);
         // Sahil hərəkət fazasının başlanğıcında boş olmalıdır.
         if (phaseOccupancy.has(`${o.x},${o.y}`)) { fail(ev, p, 'Sahildəki xana doludur'); continue; }
         movementIntents.push({ p, o, unit, from: [ship.x, ship.y], to: [o.x, o.y], ship, cargoIndex });
