@@ -183,7 +183,9 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         if (!u || u.owner !== p.id || u.fresh || u.moved) { fail(ev, p, 'Vahid hərəkət edə bilmir'); continue; }
         if (plannedUnitIds.has(u.id)) { fail(ev, p, 'Bu vahid üçün artıq hərəkət əmri verilib'); continue; }
         const reach = reachable(s, u);
-        let dest: [number, number] | undefined = (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
+        const requestedTile = tileAt(s, o.x, o.y);
+        const blockedByWarGrace = !!requestedTile?.owner && inWarGrace(s, p.id, requestedTile.owner);
+        let dest: [number, number] | undefined = !blockedByWarGrace && (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
         if (!dest) {
           let bd = dist(u.x, u.y, o.x, o.y);
           for (const k of reach.keys()) {
