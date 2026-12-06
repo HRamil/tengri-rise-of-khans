@@ -70,6 +70,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 	for u in s.units.values():
 		phase_occupancy["%d,%d" % [u.x, u.y]] = u
 	var movement_intents: Array = []
+	var planned_unit_ids := {}
 	var later_actions: Array = []
 	for p in ordered:
 		if not p.alive or p.rebellion > 0:
@@ -88,6 +89,10 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				if u == null or u.owner != p.id or u.get("fresh", false) or u.get("moved", false):
 					_fail(ev, p, "Vahid hərəkət edə bilmir")
 					continue
+				if planned_unit_ids.has(u.id):
+					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
+					continue
+				planned_unit_ids[u.id] = true
 				var reach := Rules.reachable(s, u)
 				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range)) else null
 				if dest == null:
@@ -121,6 +126,10 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				if tile == null or Rules.idist(ship.x, ship.y, o.x, o.y) != 1 or not Rules.can_enter(s, unit, tile):
 					_fail(ev, p, "Əsgər yalnız gəminin yanındakı quruya düşə bilər")
 					continue
+				if planned_unit_ids.has(unit.id):
+					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
+					continue
+				planned_unit_ids[unit.id] = true
 				var key := "%d,%d" % [o.x, o.y]
 				if phase_occupancy.has(key):
 					_fail(ev, p, "Sahildəki xana doludur")
