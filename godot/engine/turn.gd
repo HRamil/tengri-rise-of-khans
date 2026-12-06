@@ -92,7 +92,9 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
 					continue
 				var reach := Rules.reachable(s, u)
-				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range)) else null
+				var requested_tile = Rules.tile_at(s, o.x, o.y)
+				var blocked_by_war_grace: bool = requested_tile != null and requested_tile.get("owner") != null and Diplomacy.in_war_grace(s, p.id, requested_tile.owner)
+				var dest = [o.x, o.y] if not blocked_by_war_grace and (reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range))) else null
 				if dest == null:
 					var bd := Rules.idist(u.x, u.y, o.x, o.y)
 					for k in reach:
@@ -124,6 +126,9 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				var tile = Rules.tile_at(s, o.x, o.y)
 				if tile == null or Rules.idist(ship.x, ship.y, o.x, o.y) != 1 or not Rules.can_enter(s, unit, tile):
 					_fail(ev, p, "Əsgər yalnız gəminin yanındakı quruya düşə bilər")
+					continue
+				if tile.get("owner") != null and Diplomacy.in_war_grace(s, p.id, tile.owner):
+					_fail(ev, p, "Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz")
 					continue
 				if planned_unit_ids.has(unit.id):
 					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
@@ -521,6 +526,8 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			var u: Dictionary = cargo[i]
 			if t == null or Rules.idist(ship.x, ship.y, o.x, o.y) != 1 or not Rules.can_enter(s, u, t):
 				return _fail(ev, p, "Əsgər yalnız gəminin yanındakı quruya düşə bilər")
+			if t.get("owner") != null and Diplomacy.in_war_grace(s, p.id, t.owner):
+				return _fail(ev, p, "Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz")
 			if Rules.unit_at(s, o.x, o.y) != null:
 				return _fail(ev, p, "Sahildəki xana doludur")
 			cargo.remove_at(i)
@@ -632,8 +639,10 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 					s["diplomacy"] = {"relations": {}, "since": {}, "offers": []}
 				if not s.diplomacy.has("warGrace"):
 					s.diplomacy["warGrace"] = {}
-				s.diplomacy["warGrace"][Diplomacy.key(p.id, t.id)] = int(s.round) + 1
-				ev.append({"kind": "notice", "playerId": t.id, "text": "{who} sülhü pozdu! 1 tur sonra hücum edə bilər.", "params": {"who": p.name}})
+				s.diplomacy["warGrace"][Diplomacy.key(p.id, t.id)] = int(s.round) + 3
+				ev.append({"kind": "notice", "playerId": t.id, "text": "{who} ittifaqı pozdu — müharibə 3 tur sonra başlayacaq.", "params": {"who": p.name}})
+				ev.append({"kind": "notice", "playerId": p.id, "text": "{who} ilə müharibə 3 tur sonra başlayacaq.", "params": {"who": t.name}})
+				_expel_war_units(s, p, t, ev)
 			var d := Diplomacy.dip(s)
 			var between := func(x): return (x.from == p.id and x.to == t.id) or (x.from == t.id and x.to == p.id)
 			for x in d.offers:
@@ -791,6 +800,50 @@ static func _answer_offer(s: Dictionary, offer: Dictionary, accept: bool, ev: Ar
 	if offer.get("treaty") != null:
 		e2.treaty = offer.treaty
 	ev.append(e2)
+
+
+# Keep expulsion deterministic so both clients resolve the same nearest legal tile.
+static func _expel_war_units(s: Dictionary, a: Dictionary, b: Dictionary, ev: Array) -> void:
+	for pair in [[a, b], [b, a]]:
+		var owner: Dictionary = pair[0]
+		var foreign: Dictionary = pair[1]
+		var ids: Array = s.units.keys()
+		ids.sort()
+		for id in ids:
+			if not s.units.has(id):
+				continue
+			var u: Dictionary = s.units[id]
+			var here = Rules.tile_at(s, u.x, u.y)
+			if u.owner != owner.id or here == null or here.get("owner") != foreign.id:
+				continue
+			var candidates := [[], []]
+			for tile in s.tiles:
+				if Rules.unit_at(s, tile.x, tile.y) != null or not Rules.can_enter(s, u, tile):
+					continue
+				if tile.get("owner") == owner.id:
+					candidates[0].append(tile)
+				elif tile.get("owner") == null:
+					candidates[1].append(tile)
+			var destination = null
+			for group in candidates:
+				group.sort_custom(func(x, y):
+					var dx := Rules.idist(u.x, u.y, x.x, x.y)
+					var dy := Rules.idist(u.x, u.y, y.x, y.y)
+					if dx == dy:
+						return x.y < y.y if x.y != y.y else x.x < y.x
+					return dx < dy)
+				if not group.is_empty():
+					destination = group[0]
+					break
+			if destination == null:
+				continue
+			var old := [u.x, u.y]
+			u.x = destination.x
+			u.y = destination.y
+			u.startX = u.x
+			u.startY = u.y
+			u.moved = true
+			ev.append({"kind": "move", "playerId": owner.id, "unitId": u.id, "from": old, "to": [u.x, u.y]})
 
 
 static func _move_unit(s: Dictionary, p: Dictionary, u: Dictionary, x: int, y: int, ev: Array) -> void:

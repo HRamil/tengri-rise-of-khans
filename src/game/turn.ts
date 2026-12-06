@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
-import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
+import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, inWarGrace, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -183,7 +183,9 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         if (!u || u.owner !== p.id || u.fresh || u.moved) { fail(ev, p, 'Vahid hərəkət edə bilmir'); continue; }
         if (plannedUnitIds.has(u.id)) { fail(ev, p, 'Bu vahid üçün artıq hərəkət əmri verilib'); continue; }
         const reach = reachable(s, u);
-        let dest: [number, number] | undefined = (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
+        const requestedTile = tileAt(s, o.x, o.y);
+        const blockedByWarGrace = !!requestedTile?.owner && inWarGrace(s, p.id, requestedTile.owner);
+        let dest: [number, number] | undefined = !blockedByWarGrace && (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
         if (!dest) {
           let bd = dist(u.x, u.y, o.x, o.y);
           for (const k of reach.keys()) {
@@ -202,6 +204,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         if (!ship || ship.owner !== p.id) { fail(ev, p, 'Gəmi yoxdur'); continue; }
         if (!unit) { fail(ev, p, 'Bu əsgər gəmidə deyil'); continue; }
         if (!tile || dist(ship.x, ship.y, o.x, o.y) !== 1 || !canEnter(s, unit, tile)) { fail(ev, p, 'Əsgər yalnız gəminin yanındakı quruya düşə bilər'); continue; }
+        if (tile.owner && inWarGrace(s, p.id, tile.owner)) { fail(ev, p, 'Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz'); continue; }
         if (plannedUnitIds.has(unit.id)) { fail(ev, p, 'Bu vahid üçün artıq hərəkət əmri verilib'); continue; }
         // Sahil hərəkət fazasının başlanğıcında boş olmalıdır.
         if (phaseOccupancy.has(`${o.x},${o.y}`)) { fail(ev, p, 'Sahildəki xana doludur'); continue; }
@@ -535,6 +538,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const t = tileAt(s, o.x, o.y);
       const u = ship.cargo![i];
       if (!t || dist(ship.x, ship.y, o.x, o.y) !== 1 || !canEnter(s, u, t)) return fail(ev, p, 'Əsgər yalnız gəminin yanındakı quruya düşə bilər');
+      if (t.owner && inWarGrace(s, p.id, t.owner)) return fail(ev, p, 'Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz');
       if (unitAt(s, o.x, o.y)) return fail(ev, p, 'Sahildəki xana doludur');
       ship.cargo!.splice(i, 1);
       if (!ship.cargo!.length) delete ship.cargo;
@@ -611,8 +615,10 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
         const _dip: any = (s.diplomacy ??= { relations: {}, since: {}, offers: [] } as any);
         _dip.warGrace = _dip.warGrace ?? {};
         const _k = p.id < t.id ? `${p.id}|${t.id}` : `${t.id}|${p.id}`;
-        _dip.warGrace[_k] = s.round + 1;
-        ev.push({ kind: 'notice', playerId: t.id, text: '{who} sülhü pozdu! 1 tur sonra hücum edə bilər.', params: { who: p.name } });
+        _dip.warGrace[_k] = s.round + 3;
+        ev.push({ kind: 'notice', playerId: t.id, text: '{who} ittifaqı pozdu — müharibə 3 tur sonra başlayacaq.', params: { who: p.name } });
+        ev.push({ kind: 'notice', playerId: p.id, text: '{who} ilə müharibə 3 tur sonra başlayacaq.', params: { who: t.name } });
+        expelWarUnits(s, p, t, ev);
       }
       const d = dip(s);
       const between = (x: import('./types').Offer) => (x.from === p.id && x.to === t.id) || (x.from === t.id && x.to === p.id);
@@ -748,6 +754,24 @@ function answerOffer(s: GameState, offer: import('./types').Offer, accept: boole
     return;
   }
   ev.push({ kind: 'deal', playerId: offer.to, from: offer.from, accepted: true, treaty: offer.treaty, text });
+}
+
+function expelWarUnits(s: GameState, a: Player, b: Player, ev: GameEvent[]) {
+  for (const [owner, foreign] of [[a, b], [b, a]] as [Player, Player][]) {
+    const units = Object.values(s.units).filter((u) => u.owner === owner.id && tileAt(s, u.x, u.y)?.owner === foreign.id).sort((x, y) => x.id.localeCompare(y.id));
+    for (const u of units) {
+      const st = unitStats(s, u);
+      const candidates = (preferOwn: boolean) => s.tiles.filter((t) =>
+        !unitAt(s, t.x, t.y) && canEnter(s, u, t, st) && (preferOwn ? t.owner === owner.id : !t.owner),
+      ).sort((x, y) => dist(u.x, u.y, x.x, x.y) - dist(u.x, u.y, y.x, y.y) || x.y - y.y || x.x - y.x);
+      const destination = candidates(true)[0] ?? candidates(false)[0];
+      if (!destination) continue;
+      const from: [number, number] = [u.x, u.y];
+      u.x = destination.x; u.y = destination.y;
+      u.startX = u.x; u.startY = u.y; u.moved = true;
+      ev.push({ kind: 'move', playerId: owner.id, unitId: u.id, from, to: [u.x, u.y] });
+    }
+  }
 }
 
 function moveUnit(s: GameState, p: Player, u: Unit, x: number, y: number, ev: GameEvent[]) {

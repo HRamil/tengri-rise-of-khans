@@ -1,5 +1,5 @@
 import { BASE_UNITS, CIVS } from './civs';
-import { allies, hostile } from './diplomacy';
+import { allies, hostile, inWarGrace } from './diplomacy';
 import { ALL_TECHS, hasTech, techTreeFor } from './techs';
 import type {
   Building,
@@ -796,6 +796,7 @@ export function reachable(s: GameState, u: Unit): Map<string, number> {
     const from = tileAt(s, x, y)!;
     for (const t of neighbors(s, x, y)) {
       if (!canEnter(s, u, t, st)) continue;
+      if (t.owner && inWarGrace(s, u.owner, t.owner)) continue;
       if (occ.has(t.y * s.width + t.x)) continue;
       const roadish = (tt: Tile) => tt.road || !!tt.cityId || (nomad && tt.terrain === 'field' && !st.naval && (u.type === 'rider' || u.type === 'horseArcher'));
       let cost = roadish(from) && roadish(t) ? 0.5 : 1;

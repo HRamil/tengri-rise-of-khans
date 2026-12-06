@@ -1,6 +1,7 @@
 name: Godot build (Android APK/AAB, Windows, Web)
 
-# Runs on every push that touches the Godot client (including generated conformance fixtures)
+# Runs on every push that touches the Godot client (including generated conformance fixtures).
+# CI rerun after war-grace conformance fixture regeneration.
 # or shared tables, and by hand. CI-generated fixture commits use GITHUB_TOKEN and do not
 # trigger workflows themselves, so this workflow can also be dispatched manually.
 # ("Run workflow" in the Actions tab). The files are under the run's "Artifacts".

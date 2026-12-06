@@ -841,7 +841,11 @@
   "Çox kiçik": "Очень мелкий",
   "Çox böyük": "Очень крупный",
   "Serverdə e-poçt xidməti qurulmayıb": "Сервис электронной почты временно недоступен. Попробуйте позже.",
-  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Не удалось отправить письмо с подтверждением. Попробуйте позже."
+  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Не удалось отправить письмо с подтверждением. Попробуйте позже.",
+  "{who} ittifaqı pozdu — müharibə 3 tur sonra başlayacaq.": "{who} разорвал союз — война начнётся через 3 хода.",
+  "{who} ilə müharibə 3 tur sonra başlayacaq.": "Война с {who} начнётся через 3 хода.",
+  "Müharibəyə {n} tur qalıb": "До начала войны: {n} хода",
+  "Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz": "Нельзя входить на территорию другой державы до окончания перемирия."
  },
  "data": {
   "civs": {

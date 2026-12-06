@@ -841,7 +841,11 @@
   "Çox kiçik": "Çok küçük",
   "Çox böyük": "Çok büyük",
   "Serverdə e-poçt xidməti qurulmayıb": "E-posta hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
-  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin."
+  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+  "{who} ittifaqı pozdu — müharibə 3 tur sonra başlayacaq.": "{who} ittifakı bozdu — savaş 3 tur sonra başlayacak.",
+  "{who} ilə müharibə 3 tur sonra başlayacaq.": "{who} ile savaş 3 tur sonra başlayacak.",
+  "Müharibəyə {n} tur qalıb": "Savaşın başlamasına {n} tur kaldı",
+  "Müharibə möhləti bitənədək qarşı tərəfin ərazisinə girmək olmaz": "Savaş erteleme süresi bitene kadar karşı tarafın topraklarına girilemez."
  },
  "data": {
   "civs": {
