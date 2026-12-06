@@ -49,6 +49,13 @@
   #login input { width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:12px; font-size:16px; }
   #login button { width:100%; margin-top:18px; background:var(--gold); color:var(--bg); border:0; border-radius:10px; padding:13px; font-weight:900; font-size:16px; cursor:pointer; }
   .err { color:var(--bad); font-weight:700; margin-top:12px; text-align:center; }
+  #createUserModal { position:fixed; inset:0; background:rgba(0,0,0,.72); align-items:center; justify-content:center; padding:16px; z-index:20; overflow:auto; }
+  #createUserModal[hidden] { display:none; }
+  #createUserModal:not([hidden]) { display:flex; }
+  #createUserModal .box { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:100%; max-width:520px; max-height:90vh; overflow:auto; }
+  #createUserModal .close { float:right; background:none; border:0; color:var(--dim); font-size:26px; cursor:pointer; line-height:1; }
+  #createUserModal label { display:block; font-weight:700; font-size:14px; margin:12px 0 6px; }
+  #createUserModal input.search { width:100%; }
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:flex-start; justify-content:center; padding:5vh 12px; z-index:10; overflow:auto; }
   #modal .box { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:100%; max-width:820px; }
   #modal .close { float:right; background:none; border:0; color:var(--dim); font-size:26px; cursor:pointer; line-height:1; }
