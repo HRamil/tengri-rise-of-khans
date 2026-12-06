@@ -211,17 +211,24 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 	var st := {"give": {}, "want": {}, "giveCities": [], "wantCities": []}
 	var viewport_size := g.get_viewport_rect().size
 	var panel_w := minf(620.0, maxf(300.0, viewport_size.x - 24.0))
-	var panel_h := minf(700.0, maxf(360.0, viewport_size.y - 24.0))
+	var panel_h := minf(700.0, maxf(280.0, viewport_size.y - 32.0))
 	var overlay := ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0.68)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 100
+	# A real full-screen centering container keeps the dialog inside short phone,
+	# tablet, desktop and browser viewports instead of relying on center anchors.
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 18, UiKit.GOLD))
-	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(panel_w, panel_h)
-	overlay.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	center.add_child(panel)
 	var shell := VBoxContainer.new()
 	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -240,8 +247,10 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 	var sc := ScrollContainer.new()
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.custom_minimum_size = Vector2(0, maxf(240.0, panel_h - 76.0))
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	sc.mouse_filter = Control.MOUSE_FILTER_PASS
 	shell.add_child(sc)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
