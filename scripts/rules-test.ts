@@ -1371,7 +1371,8 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   teamGift.teamMode = true; giver.team = 0; ally.team = 0;
   setRelation(teamGift, giver.id, ally.id, 'alliance');
   giver.resources = { food: 500, wood: 500, stone: 500, gold: 500 };
-  const town = citiesOf(teamGift, giver.id).find(city => !city.isCapital)!;
+  const town = Object.values(teamGift.cities).find(city => !city.isCapital)!;
+  town.owner = giver.id;
   applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 120, wood: 90, stone: 80, gold: 70, cities: [town.id] } }, (ev = []));
   applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 130, wood: 110, stone: 100, gold: 90 } }, (ev = []));
   check(!ev.some(e => e.kind === 'fail') && ally.resources.food === 250 && ally.resources.wood === 200 && ally.resources.stone === 180 && ally.resources.gold === 160, 'team gifts: multiple large gifts work without Embassy or a per-turn amount limit');
