@@ -111,6 +111,81 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   if (!after.units[boat.id]) check(!Object.values(after.units).some((u) => u.id === w1.id), 'soldiers sink with their ship');
 }
 
+// --- simultaneous movement: same-tile collisions, fresh defenders and disembark contests ---
+{
+  const g = fresh();
+  const [a, b] = g.players;
+  setRelation(g, a.id, b.id, 'war');
+  for (const id of Object.keys(g.units)) delete g.units[id];
+  for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) {
+    const t = tileAt(g, x, y)!; t.terrain = 'field'; t.cityId = undefined; t.building = undefined; t.resource = undefined;
+  }
+  const put = (owner: typeof a, id: string, x: number, y: number) => {
+    const u = spawnUnit(g, owner, 'warrior', x, y);
+    u.id = id; delete g.units[Object.keys(g.units).find(k => g.units[k] === u)!]; g.units[id] = u;
+    u.fresh = false; u.moved = false; u.attacked = false;
+    return u;
+  };
+  const left = put(a, 'collision-left', 5, 6);
+  const right = put(b, 'collision-right', 7, 6);
+  const clash = round(g, {
+    [a.id]: [{ kind: 'move', unitId: left.id, x: 6, y: 6 }],
+    [b.id]: [{ kind: 'move', unitId: right.id, x: 6, y: 6 }],
+  });
+  check(clash.lastEvents.some(e => e.kind === 'attack' && e.targetId === right.id), 'simultaneous enemy moves to one empty tile cause a battle');
+
+  const allies = fresh();
+  const [aa, ab] = allies.players;
+  setRelation(allies, aa.id, ab.id, 'alliance');
+  for (const id of Object.keys(allies.units)) delete allies.units[id];
+  for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) { const t = tileAt(allies, x, y)!; t.terrain = 'field'; t.cityId = undefined; t.building = undefined; }
+  const al = spawnUnit(allies, aa, 'warrior', 5, 6); al.fresh = false; al.moved = false;
+  const ar = spawnUnit(allies, ab, 'warrior', 7, 6); ar.fresh = false; ar.moved = false;
+  const allied = round(allies, {
+    [aa.id]: [{ kind: 'move', unitId: al.id, x: 6, y: 6 }],
+    [ab.id]: [{ kind: 'move', unitId: ar.id, x: 6, y: 6 }],
+  });
+  check(allied.units[al.id]?.x === 5 && allied.units[ar.id]?.x === 7 && allied.lastEvents.some(e => e.kind === 'fail'), 'allied units targeting one tile both stay in place');
+
+  // A unit trained in phase 1 is already present when phase-2 movement is resolved.
+  const trained = fresh();
+  const [owner, invader] = trained.players;
+  setRelation(trained, owner.id, invader.id, 'war');
+  for (const id of Object.keys(trained.units)) delete trained.units[id];
+  const city = citiesOf(trained, owner.id)[0];
+  const barracks = trained.tiles.find(t => t.ownerCity === city.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  barracks.terrain = 'field'; barracks.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const enemyFrom = tileAt(trained, barracks.x + 1, barracks.y)!;
+  enemyFrom.terrain = 'field'; enemyFrom.cityId = undefined; enemyFrom.building = undefined;
+  const attacker = spawnUnit(trained, invader, 'warrior', enemyFrom.x, enemyFrom.y); attacker.fresh = false; attacker.moved = false;
+  owner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const afterTrain = round(trained, {
+    [owner.id]: [{ kind: 'train', cityId: city.id, unitType: 'warrior' }],
+    [invader.id]: [{ kind: 'move', unitId: attacker.id, x: barracks.x, y: barracks.y }],
+  });
+  const trainedEvent = afterTrain.lastEvents.find(e => e.kind === 'train');
+  const trainedId = trainedEvent && trainedEvent.kind === 'train' ? trainedEvent.unitId : '';
+  check(!!trainedId && afterTrain.lastEvents.some(e => e.kind === 'attack' && (e.unitId === attacker.id || e.targetId === trainedId)), 'a freshly trained barracks unit can defend against a phase-2 attack');
+
+  // A disembarking soldier and an enemy land unit contest the same initially empty shore tile.
+  const landing = fresh();
+  const [sailor, foe] = landing.players;
+  setRelation(landing, sailor.id, foe.id, 'war');
+  for (const id of Object.keys(landing.units)) delete landing.units[id];
+  const shore = tileAt(landing, 6, 6)!; shore.terrain = 'field'; shore.cityId = undefined; shore.building = undefined;
+  const water = tileAt(landing, 6, 5)!; water.terrain = 'water'; water.cityId = undefined; water.building = undefined;
+  const landFrom = tileAt(landing, 5, 6)!; landFrom.terrain = 'field'; landFrom.cityId = undefined; landFrom.building = undefined;
+  const ship = spawnUnit(landing, sailor, 'boat', water.x, water.y); ship.fresh = false;
+  const passenger = spawnUnit(landing, sailor, 'warrior', water.x, water.y);
+  delete landing.units[passenger.id]; ship.cargo = [passenger];
+  const landEnemy = spawnUnit(landing, foe, 'warrior', landFrom.x, landFrom.y); landEnemy.fresh = false; landEnemy.moved = false;
+  const contested = round(landing, {
+    [sailor.id]: [{ kind: 'disembark', shipId: ship.id, unitId: passenger.id, x: shore.x, y: shore.y }],
+    [foe.id]: [{ kind: 'move', unitId: landEnemy.id, x: shore.x, y: shore.y }],
+  });
+  check(contested.lastEvents.some(e => e.kind === 'attack'), 'disembark and enemy movement to an initially empty shore tile cause a battle');
+}
+ 
 // --- upgrades grow the city, every level from 4 gives a commander ---
 {
   let s = fresh();
