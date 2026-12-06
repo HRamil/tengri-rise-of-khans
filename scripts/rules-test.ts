@@ -132,6 +132,7 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     [b.id]: [{ kind: 'move', unitId: right.id, x: 6, y: 6 }],
   });
   check(clash.lastEvents.some(e => e.kind === 'attack' && e.targetId === right.id), 'simultaneous enemy moves to one empty tile cause a battle');
+  check(!!clash.units[left.id] && !!clash.units[right.id] && clash.units[left.id].x !== clash.units[right.id].x || !clash.units[left.id] || !clash.units[right.id], 'a contested tile never leaves two surviving units stacked on one tile');
 
   const allies = fresh();
   const [aa, ab] = allies.players;
