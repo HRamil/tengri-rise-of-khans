@@ -307,8 +307,9 @@ function awayPlayers(g: Game): string[] {
   return g.seats.flatMap((seat, i) => {
     const p = s.players[i];
     if (!p || !p.alive || isBot(p)) return [];
+    const lastActivity = Math.max(seat.awaySince ?? 0, users.get(seat.userId)?.lastSeen ?? 0);
     const silent = (seat.missed ?? 0) >= AWAY_ROUNDS;
-    const gone = !!seat.awaySince && now - seat.awaySince >= AWAY_MS && waiting.has(p.id);
+    const gone = !online(seat.userId) && lastActivity > 0 && now - lastActivity >= AWAY_MS && waiting.has(p.id);
     return silent || gone ? [p.id] : [];
   });
 }
@@ -322,8 +323,9 @@ function autoTakeoverAway(g: Game): void {
   for (let i = 0; i < g.seats.length; i++) {
     const seat = g.seats[i];
     const p = s.players[i];
-    if (!p || !p.alive || isBot(p) || !seat.awaySince) continue;
-    if (online(seat.userId) || now - seat.awaySince < AWAY_MS) continue;
+    if (!p || !p.alive || isBot(p)) continue;
+    const lastActivity = Math.max(seat.awaySince ?? 0, users.get(seat.userId)?.lastSeen ?? 0);
+    if (online(seat.userId) || lastActivity <= 0 || now - lastActivity < AWAY_MS) continue;
     p.controlledBy = 'bot';
     delete g.orders[p.id];
     if (g.drafts) delete g.drafts[p.id];
@@ -1415,6 +1417,28 @@ app.post('/api/games/:id/replace-with-bot', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+// The owner explicitly leaves the active match and hands their own seat to the bot.
+app.post('/api/games/:id/leave-to-bot', auth, (req, res) => {
+  const u = (req as AuthedRequest).user;
+  const g = games.get(String(req.params.id));
+  const pid = g ? pidOf(g, u.id) : undefined;
+  if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
+  if (g.status !== 'playing') return bad(res, 'Oyun bitib');
+  const me = g.state.players.find((p) => p.id === pid)!;
+  if (!me.alive) return bad(res, 'Məğlub olmuş oyunçunun idarəsi dəyişdirilə bilməz');
+  if (isBot(me)) return void res.json({ ok: true, bot: true });
+  me.controlledBy = 'bot';
+  const seat = g.seats[Number(pid.slice(1))];
+  seat.awaySince = Date.now();
+  delete g.orders[pid];
+  if (g.drafts) delete g.drafts[pid];
+  saveGame(g);
+  pingBot(g, pid, true, me.name);
+  ping(g);
+  maybeResolve(g);
+  res.json({ ok: true, bot: true });
+});
+
 // back in the game: take your empire back from the computer (from the next orders on)
 app.post('/api/games/:id/take-back', auth, (req, res) => {
   const u = (req as AuthedRequest).user;
@@ -1730,22 +1754,14 @@ wss.on('connection', (ws, req) => {
   if (!u || !u.email || u.banned) return ws.close(4001, 'auth');
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
-  // Reconnecting players automatically reclaim any empire currently controlled by the bot.
+  // Reconnecting clears the away timer, but a bot-controlled empire stays under bot
+  // control until its owner explicitly presses "Botdan al".
   for (const g of gamesOf(u.id)) {
     let changed = false;
-    for (let i = 0; i < g.seats.length; i++) {
-      const seat = g.seats[i];
-      if (seat.userId !== u.id) continue;
+    for (const seat of g.seats) {
+      if (seat.userId !== u.id || !seat.awaySince) continue;
       delete seat.awaySince;
-      const player = g.state?.players[i];
-      if (g.status === 'playing' && player?.alive && player.controlledBy === 'bot') {
-        player.controlledBy = 'human';
-        seat.missed = 0;
-        delete g.orders[player.id];
-        if (g.drafts) delete g.drafts[player.id];
-        pingBot(g, player.id, false, player.name);
-        changed = true;
-      }
+      changed = true;
     }
     if (changed) {
       saveGame(g);
@@ -1759,6 +1775,7 @@ wss.on('connection', (ws, req) => {
     for (const g of gamesOf(u.id)) {
       if (g.status !== 'playing') continue;
       for (const seat of g.seats) if (seat.userId === u.id) seat.awaySince = Date.now();
+      saveGame(g);
       setTimeout(() => awayPlayers(g).length && ping(g), AWAY_MS + 1000);
     }
   });
