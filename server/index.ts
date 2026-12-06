@@ -1730,7 +1730,28 @@ wss.on('connection', (ws, req) => {
   if (!u || !u.email || u.banned) return ws.close(4001, 'auth');
   if (!sockets.has(u.id)) sockets.set(u.id, new Set());
   sockets.get(u.id)!.add(ws);
-  for (const g of gamesOf(u.id)) for (const seat of g.seats) if (seat.userId === u.id) delete seat.awaySince;
+  // Reconnecting players automatically reclaim any empire currently controlled by the bot.
+  for (const g of gamesOf(u.id)) {
+    let changed = false;
+    for (let i = 0; i < g.seats.length; i++) {
+      const seat = g.seats[i];
+      if (seat.userId !== u.id) continue;
+      delete seat.awaySince;
+      const player = g.state?.players[i];
+      if (g.status === 'playing' && player?.alive && player.controlledBy === 'bot') {
+        player.controlledBy = 'human';
+        seat.missed = 0;
+        delete g.orders[player.id];
+        if (g.drafts) delete g.drafts[player.id];
+        pingBot(g, player.id, false, player.name);
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveGame(g);
+      ping(g);
+    }
+  }
   ws.on('close', () => {
     sockets.get(u.id)?.delete(ws);
     if (online(u.id)) return;
