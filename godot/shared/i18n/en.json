@@ -1,5 +1,16 @@
 {
  "ui": {
+  "Botdan al": "Take back from bot",
+  "Oyundan çıxanda imperiyanı bot idarə edə bilər.": "The bot can manage your empire when you leave the game.",
+  "Yerimi bota ver": "Hand my seat to the bot",
+  "Oyundan çıxmaq istəyirsən?": "Do you want to leave the game?",
+  "İmperiyanı bot idarə edəcək. İstədiyin vaxt oyuna qayıdıb Botdan al düyməsi ilə idarəni geri götürə bilərsən.": "The bot will manage your empire. Return to the game any time and press Take back from bot to regain control.",
+  "Göndərdiyin təklif": "Your pending offer",
+  "Təklifi ləğv et": "Cancel offer",
+  "Hamısı": "All",
+  "Ləğv ediləcək təklif tapılmadı": "No offer found to cancel",
+  "Göndərdiyin təklif ləğv edildi və resurslar geri qaytarıldı.": "Your offer was cancelled and the resources were refunded.",
+  "Məğlub olmuş oyunçunun idarəsi dəyişdirilə bilməz": "A defeated player's control cannot be changed",
   "Almaq üçün hesaba daxil ol": "Sign in to buy",
   "itch.io-da ödə, sonra oyuna qayıt — hökmdar özü açılacaq": "Pay on itch.io, then come back — the ruler unlocks by itself",
   "itch.io satışı hələ qurulmayıb": "itch.io sales are not set up yet",
