@@ -160,106 +160,107 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				occupied_at_start = false
 			if occupied_at_start != occupied_pass:
 				continue
-		if group.size() > 1:
-			# Stable unit ordering keeps failure events identical to TypeScript.
-			group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
-			var all_allied := true
-			for a in group:
-				for b in group:
-					if a.p.id != b.p.id and Diplomacy.hostile(s, a.p.id, b.p.id):
-						all_allied = false
-			if all_allied:
-				for intent in group:
-					_fail(ev, intent.p, "Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz")
-				continue
-			var first: Dictionary = group[0]
-			var opponent = null
-			for candidate in group:
-				if Diplomacy.hostile(s, first.p.id, candidate.p.id):
-					opponent = candidate
-					break
-			if opponent == null:
-				for intent in group:
-					_fail(ev, intent.p, "Bu xanaya hərəkət etmək mümkün deyil")
-				continue
-			var attacker: Dictionary = first.unit
-			var target: Dictionary = opponent.unit
-			for intent in [first, opponent]:
-				if intent.has("ship"):
-					var cargo: Array = intent.ship.get("cargo", [])
-					for i in range(cargo.size() - 1, -1, -1):
-						if cargo[i].id == intent.unit.id:
-							cargo.remove_at(i)
-					if cargo.is_empty():
-						intent.ship.erase("cargo")
-					intent.unit.x = intent.from[0]
-					intent.unit.y = intent.from[1]
-					s.units[intent.unit.id] = intent.unit
-			# Resolve combat on the contested tile, even if both units marched several tiles.
-			attacker.x = first.to[0]
-			attacker.y = first.to[1]
-			target.x = opponent.to[0]
-			target.y = opponent.to[1]
-			attacker.moved = true
-			target.moved = true
-			target.attacked = true
-			_do_attack(s, first.p, attacker, target, ev, false)
-			var attacker_alive: bool = s.units.has(attacker.id)
-			var target_alive: bool = s.units.has(target.id)
-			# If both survive, neither wins the contested tile: both return to their origins.
-			if attacker_alive and target_alive:
-				attacker.x = first.from[0]
-				attacker.y = first.from[1]
-				target.x = opponent.from[0]
-				target.y = opponent.from[1]
+			if group.size() > 1:
+				# Stable unit ordering keeps failure events identical to TypeScript.
+				group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
+				var all_allied := true
+				for a in group:
+					for b in group:
+						if a.p.id != b.p.id and Diplomacy.hostile(s, a.p.id, b.p.id):
+							all_allied = false
+				if all_allied:
+					for intent in group:
+						_fail(ev, intent.p, "Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz")
+					continue
+				var first: Dictionary = group[0]
+				var opponent = null
+				for candidate in group:
+					if Diplomacy.hostile(s, first.p.id, candidate.p.id):
+						opponent = candidate
+						break
+				if opponent == null:
+					for intent in group:
+						_fail(ev, intent.p, "Bu xanaya hərəkət etmək mümkün deyil")
+					continue
+				var attacker: Dictionary = first.unit
+				var target: Dictionary = opponent.unit
 				for intent in [first, opponent]:
-					if intent.has("ship") and s.units.has(intent.unit.id):
-						s.units.erase(intent.unit.id)
-						intent.unit.x = intent.ship.x
-						intent.unit.y = intent.ship.y
-						if not intent.ship.has("cargo"):
-							intent.ship.cargo = []
-						intent.ship.cargo.append(intent.unit)
-			else:
-				for intent in [first, opponent]:
-					if intent.has("ship") and s.units.has(intent.unit.id):
-						ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
-			for extra in group:
-				if extra != first and extra != opponent:
-					_fail(ev, extra.p, "Bu xanada artıq döyüş baş verib")
-			snap.call()
-			continue
-
-		var intent: Dictionary = group[0]
-		# The phase-start occupant may already have moved away.
-		var occupant = Rules.unit_at(s, intent.to[0], intent.to[1])
-		if occupant != null and occupant.id != intent.unit.id:
-			if not intent.has("ship") and Diplomacy.hostile(s, intent.p.id, occupant.owner):
+					if intent.has("ship"):
+						var cargo: Array = intent.ship.get("cargo", [])
+						for i in range(cargo.size() - 1, -1, -1):
+							if cargo[i].id == intent.unit.id:
+								cargo.remove_at(i)
+						if cargo.is_empty():
+							intent.ship.erase("cargo")
+						intent.unit.x = intent.from[0]
+						intent.unit.y = intent.from[1]
+						s.units[intent.unit.id] = intent.unit
+				# Resolve combat on the contested tile, even if both units marched several tiles.
+				attacker.x = first.to[0]
+				attacker.y = first.to[1]
+				target.x = opponent.to[0]
+				target.y = opponent.to[1]
+				attacker.moved = true
+				target.moved = true
+				target.attacked = true
+				_do_attack(s, first.p, attacker, target, ev, false)
+				var attacker_alive: bool = s.units.has(attacker.id)
+				var target_alive: bool = s.units.has(target.id)
+				# If both survive, neither wins the contested tile: both return to their origins.
+				if attacker_alive and target_alive:
+					attacker.x = first.from[0]
+					attacker.y = first.from[1]
+					target.x = opponent.from[0]
+					target.y = opponent.from[1]
+					for intent in [first, opponent]:
+						if intent.has("ship") and s.units.has(intent.unit.id):
+							s.units.erase(intent.unit.id)
+							intent.unit.x = intent.ship.x
+							intent.unit.y = intent.ship.y
+							if not intent.ship.has("cargo"):
+								intent.ship.cargo = []
+							intent.ship.cargo.append(intent.unit)
+				else:
+					for intent in [first, opponent]:
+						if intent.has("ship") and s.units.has(intent.unit.id):
+							ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
+				for extra in group:
+					if extra != first and extra != opponent:
+						_fail(ev, extra.p, "Bu xanada artıq döyüş baş verib")
+				snap.call()
+				continue
+	
+			var intent: Dictionary = group[0]
+			# The phase-start occupant may already have moved away.
+			var occupant = Rules.unit_at(s, intent.to[0], intent.to[1])
+			if occupant != null and occupant.id != intent.unit.id:
+				if not intent.has("ship") and Diplomacy.hostile(s, intent.p.id, occupant.owner):
+					intent.unit.moved = true
+					_do_attack(s, intent.p, intent.unit, occupant, ev, false)
+				else:
+					_fail(ev, intent.p, "Sahildəki xana doludur" if intent.has("ship") else "Xana başqa vahid tərəfindən tutulub")
+				snap.call()
+				continue
+			if intent.has("ship"):
+				var ship: Dictionary = intent.ship
+				var cargo: Array = ship.get("cargo", [])
+				for i in range(cargo.size() - 1, -1, -1):
+					if cargo[i].id == intent.unit.id:
+						cargo.remove_at(i)
+				if cargo.is_empty():
+					ship.erase("cargo")
+				intent.unit.x = intent.to[0]
+				intent.unit.y = intent.to[1]
+				intent.unit.startX = intent.unit.x
+				intent.unit.startY = intent.unit.y
 				intent.unit.moved = true
-				_do_attack(s, intent.p, intent.unit, occupant, ev, false)
+				intent.unit.attacked = true
+				s.units[intent.unit.id] = intent.unit
+				ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": ship.id, "x": intent.unit.x, "y": intent.unit.y})
 			else:
-				_fail(ev, intent.p, "Sahildəki xana doludur" if intent.has("ship") else "Xana başqa vahid tərəfindən tutulub")
+				_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
 			snap.call()
-			continue
-		if intent.has("ship"):
-			var ship: Dictionary = intent.ship
-			var cargo: Array = ship.get("cargo", [])
-			for i in range(cargo.size() - 1, -1, -1):
-				if cargo[i].id == intent.unit.id:
-					cargo.remove_at(i)
-			if cargo.is_empty():
-				ship.erase("cargo")
-			intent.unit.x = intent.to[0]
-			intent.unit.y = intent.to[1]
-			intent.unit.startX = intent.unit.x
-			intent.unit.startY = intent.unit.y
-			intent.unit.moved = true
-			intent.unit.attacked = true
-			s.units[intent.unit.id] = intent.unit
-			ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": ship.id, "x": intent.unit.x, "y": intent.unit.y})
-		else:
-			_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
-		snap.call()
+	
 		if not occupied_pass:
 			# A vacated barracks trains its queued soldier before incoming enemies arrive.
 			for owner in ordered:
