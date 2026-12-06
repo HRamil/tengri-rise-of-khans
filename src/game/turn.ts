@@ -163,19 +163,111 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     }
   }
 
-  // Faza 2: Hereket, hucum ve seher tutma (her tur novbe ile deyisen sirada)
+  // Faza 2: Hərəkət əmrləri eyni vəziyyət snapshot-undan hesablanır.
+  // Hücum/qarət/gəmiyə minmə kimi digər əməliyyatlar öz adi qaydasında qalır.
+  const movementIntents: { p: Player; o: Order; from: [number, number]; to: [number, number]; disembark?: { ship: Unit; unit: Unit; index: number } }[] = [];
   for (const p of ordered) {
     if (!p.alive || p.rebellion > 0) continue;
     const acts = (orders[p.id] ?? []).filter((o) => ACTION_KINDS.has(o.kind));
     const retry = deferred[p.id] ?? [];
-    if (acts.length === 0 && retry.length === 0) continue;
-    ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
-    for (const o of [...acts, ...retry]) {
-      if (p.rebellion > 0) break;
-      const before = ev.length;
-      applyOrder(s, p, o, ev);
-      if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
+    if (acts.length || retry.length) {
+      ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
+      snap();
     }
+    for (const o of [...acts, ...retry]) {
+      if (o.kind === 'move') {
+        const u = s.units[o.unitId];
+        if (!u || u.owner !== p.id || u.fresh || u.moved) { fail(ev, p, 'Vahid hərəkət edə bilmir'); continue; }
+        const reach = reachable(s, u);
+        let dest: [number, number] | undefined = reach.has(`${o.x},${o.y}`) ? [o.x, o.y] : undefined;
+        if (!dest) {
+          let bd = dist(u.x, u.y, o.x, o.y);
+          for (const k of reach.keys()) {
+            const [x, y] = k.split(',').map(Number); const d = dist(x, y, o.x, o.y);
+            if (d < bd) { bd = d; dest = [x, y]; }
+          }
+        }
+        if (!dest) { fail(ev, p, 'Yol bağlıdır'); continue; }
+        movementIntents.push({ p, o, from: [u.x, u.y], to: dest });
+      } else if (o.kind === 'disembark') {
+        const ship = s.units[o.shipId];
+        const index = ship?.cargo?.findIndex(c => c.id === o.unitId) ?? -1;
+        const unit = index >= 0 ? ship!.cargo![index] : undefined;
+        const tile = tileAt(s, o.x, o.y);
+        if (!ship || ship.owner !== p.id) { fail(ev, p, 'Gəmi yoxdur'); continue; }
+        if (!unit) { fail(ev, p, 'Bu əsgər gəmidə deyil'); continue; }
+        if (!tile || dist(ship.x, ship.y, o.x, o.y) !== 1 || !canEnter(s, unit, tile)) { fail(ev, p, 'Əsgər yalnız gəminin yanındakı quruya düşə bilər'); continue; }
+        // Sahil hərəkət fazasının başlanğıcında boş olmalıdır.
+        if (unitAt(s, o.x, o.y)) { fail(ev, p, 'Sahildəki xana doludur'); continue; }
+        movementIntents.push({ p, o, from: [ship.x, ship.y], to: [o.x, o.y], disembark: { ship, unit, index } });
+      } else {
+        const before = ev.length;
+        applyOrder(s, p, o, ev);
+        if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
+      }
+    }
+  }
+
+  // Hədəf xanasına görə qrupla: müttəfiqlər toqquşarsa hamısının əmri ləğv edilir.
+  const groups = new Map<string, typeof movementIntents>();
+  for (const intent of movementIntents) {
+    const key = `${intent.to[0]},${intent.to[1]}`;
+    const group = groups.get(key) ?? []; group.push(intent); groups.set(key, group);
+  }
+  const phaseOccupancy = new Map<string, Unit>();
+  for (const u of Object.values(s.units)) phaseOccupancy.set(`${u.x},${u.y}`, u);
+  const reserved = new Set<string>();
+  for (const [key, group] of groups) {
+    if (group.length > 1) {
+      const owners = [...new Set(group.map(x => x.p.id))];
+      const allied = owners.every(id => owners.every(other => id === other || !hostile(s, id, other)));
+      if (allied) { reserved.add(key); for (const x of group) fail(ev, x.p, 'Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz'); continue; }
+      // Eyni boş xanaya düşən düşmənlər toqquşur. Sabit vahid ID-si yalnız
+      // döyüşün texniki tərəfini seçir; oyunçu növbə üstünlüyü tətbiq edilmir.
+      const first = [...group].sort((a,b) => (a.o.kind === 'move' ? a.o.unitId : a.o.unitId).localeCompare(b.o.unitId))[0];
+      const second = group.find(x => x.p.id !== first.p.id);
+      if (second) {
+        const a = first.disembark?.unit ?? s.units[first.o.kind === 'move' ? first.o.unitId : first.o.unitId];
+        const b = second.disembark?.unit ?? s.units[second.o.kind === 'move' ? second.o.unitId : second.o.unitId];
+        if (a && b && hostile(s, a.owner, b.owner)) {
+          const aFrom = [...first.from] as [number, number]; const bFrom = [...second.from] as [number, number];
+          if (first.disembark) { first.disembark.ship.cargo!.splice(first.disembark.index,1); if (!first.disembark.ship.cargo!.length) delete first.disembark.ship.cargo; s.units[a.id]=a; }
+          if (second.disembark) { second.disembark.ship.cargo!.splice(second.disembark.index,1); if (!second.disembark.ship.cargo!.length) delete second.disembark.ship.cargo; s.units[b.id]=b; }
+          a.x=first.to[0]; a.y=first.to[1]; b.x=second.to[0]; b.y=second.to[1];
+          const ap = player(s,a.owner); doAttack(s, ap, a, b, ev, false);
+          if (s.units[a.id] && s.units[b.id]) { a.x=aFrom[0]; a.y=aFrom[1]; killUnit(s, b, ev); }
+          for (const x of group) x.disembark && ev.push({kind:'disembark',playerId:x.p.id,unitId:x.disembark.unit.id,shipId:x.disembark.ship.id,x:x.to[0],y:x.to[1]});
+          snap();
+        }
+      }
+      reserved.add(key); continue;
+    }
+    const intent = group[0];
+    const u = intent.disembark?.unit ?? s.units[intent.o.kind === 'move' ? intent.o.unitId : intent.o.unitId];
+    if (!u) continue;
+    const occupant = phaseOccupancy.get(key);
+    if (occupant && occupant.id !== u.id) {
+      if (hostile(s, intent.p.id, occupant.owner)) {
+        const old = [u.x,u.y] as [number,number];
+        u.x=intent.to[0]; u.y=intent.to[1];
+        if (intent.disembark) { intent.disembark.ship.cargo!.splice(intent.disembark.index,1); if (!intent.disembark.ship.cargo!.length) delete intent.disembark.ship.cargo; s.units[u.id]=u; }
+        doAttack(s,intent.p,u,occupant,ev,false);
+        if (s.units[u.id] && s.units[occupant.id]) { u.x=old[0]; u.y=old[1]; }
+        if (intent.disembark) ev.push({kind:'disembark',playerId:intent.p.id,unitId:u.id,shipId:intent.disembark.ship.id,x:intent.to[0],y:intent.to[1]});
+      } else fail(ev,intent.p,'Xana müttəfiq vahid tərəfindən tutulub');
+      snap(); continue;
+    }
+    if (reserved.has(key)) continue;
+    if (intent.disembark) {
+      const {ship,unit,index}=intent.disembark;
+      const currentIndex=ship.cargo?.findIndex(c=>c.id===unit.id) ?? -1;
+      if (currentIndex >= 0) ship.cargo!.splice(currentIndex,1);
+      if (!ship.cargo?.length) delete ship.cargo;
+      unit.x=intent.to[0]; unit.y=intent.to[1]; unit.startX=unit.x; unit.startY=unit.y; unit.moved=true; unit.attacked=true;
+      s.units[unit.id]=unit;
+      ev.push({kind:'disembark',playerId:intent.p.id,unitId:unit.id,shipId:ship.id,x:unit.x,y:unit.y});
+    } else moveUnit(s,intent.p,u,intent.to[0],intent.to[1],ev);
+    snap();
   }
 
   endOfRound(s, ev);
