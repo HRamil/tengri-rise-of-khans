@@ -361,7 +361,7 @@ func _draw_node(n: Dictionary, font: Font) -> void:
 		draw_texture_rect(icon_tex, Rect2(p + Vector2(-isz * 0.5, -r * 0.74), Vector2(isz, isz)), false, Color(1, 1, 1, icon_alpha))
 	if fs_name >= 6:
 		# a long word ("Horsemanship") shrinks until it fits the circle instead of being cut
-		var name := I18n.tech_name(t.id)
+		var name := I18n.tech_name_for_civ(civ, t.id)
 		var longest := 0.0
 		for word in name.split(" "):
 			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name).x)
