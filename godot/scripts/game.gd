@@ -722,6 +722,7 @@ func _replay_step() -> void:
 			var phase_start: Dictionary = fs
 			var phase_end: Dictionary = fs
 			var phase_moves: Array = []
+			var phase_previous: Dictionary = phase_start
 			_replay_phase_events.clear()
 			var found_end := false
 			while _replay.size():
@@ -737,7 +738,8 @@ func _replay_step() -> void:
 				if phase_event.kind == "move":
 					phase_moves.append(phase_event)
 				elif phase_event.kind != "phase":
-					_replay_phase_events.append({"event": phase_event, "state": phase_frame.state})
+					_replay_phase_events.append({"event": phase_event, "state": phase_frame.state, "before": phase_previous})
+				phase_previous = phase_frame.state
 
 			if not found_end:
 				_replay_phase_events.clear()
@@ -765,6 +767,7 @@ func _replay_step() -> void:
 				return
 			continue
 
+		var previous_state: Dictionary = plan
 		var vis := Rules.visible_tiles(fs, ME)
 		if not _event_seen(fs, e, vis):
 			continue
@@ -774,7 +777,7 @@ func _replay_step() -> void:
 			map.viewer_id = ME
 			map.load_data(StateView.to_map(fs, ME))
 		_sync_units(fs, vis)
-		Sfx.event(e, fs, 0.9)
+		Sfx.event(e, previous_state if e.kind == "attack" else fs, 0.9)
 		say(_event_line([e], fs))
 		_float_losses([e], fs)
 		_replay_t = STEP
@@ -789,6 +792,7 @@ func _replay_phase_event_step() -> void:
 		var item: Dictionary = _replay_phase_events.pop_front()
 		var e: Dictionary = item.event
 		var fs: Dictionary = item.state
+		var before: Dictionary = item.get("before", fs)
 		var vis := Rules.visible_tiles(fs, ME)
 		if not _event_seen(fs, e, vis):
 			continue
@@ -796,7 +800,7 @@ func _replay_phase_event_step() -> void:
 		if Turn.TILE_EVENTS.has(e.kind):
 			map.viewer_id = ME
 			map.load_data(StateView.to_map(fs, ME))
-		Sfx.event(e, fs, 0.9)
+		Sfx.event(e, before if e.kind == "attack" else fs, 0.9)
 		say(_event_line([e], fs))
 		_float_losses([e], fs)
 		_replay_t = STEP
