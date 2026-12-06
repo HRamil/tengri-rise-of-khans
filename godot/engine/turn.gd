@@ -153,6 +153,8 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 	for key in group_keys:
 		var group: Array = groups[key]
 		if group.size() > 1:
+			# Stable unit ordering keeps failure events identical to TypeScript.
+			group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
 			var all_allied := true
 			for a in group:
 				for b in group:
@@ -162,7 +164,6 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				for intent in group:
 					_fail(ev, intent.p, "Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz")
 				continue
-			group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
 			var first: Dictionary = group[0]
 			var opponent = null
 			for candidate in group:
