@@ -135,6 +135,10 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   check(!clash.units[left.id] || !clash.units[right.id] || clash.units[left.id].x !== clash.units[right.id].x || clash.units[left.id].y !== clash.units[right.id].y, 'a contested tile never leaves two surviving units stacked on one tile');
 
   const duplicateOrder = fresh();
+  for (const id of Object.keys(duplicateOrder.units)) delete duplicateOrder.units[id];
+  for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) {
+    const tile = tileAt(duplicateOrder, x, y)!; tile.terrain = 'field'; tile.cityId = undefined; tile.building = undefined;
+  }
   const duplicateUnit = spawnUnit(duplicateOrder, duplicateOrder.players[0], 'warrior', 5, 6);
   duplicateUnit.fresh = false; duplicateUnit.moved = false;
   const duplicateResult = round(duplicateOrder, {
