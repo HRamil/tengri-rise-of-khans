@@ -1464,6 +1464,27 @@ func _open_menu() -> void:
 		UiKit.open_settings(_ui, _reopen))
 	sets.custom_minimum_size = Vector2(300, 60)
 	list.add_child(sets)
+	if mode == "online":
+		var me := Rules.player(plan, ME)
+		if me.alive and me.get("controlledBy", "human") == "bot":
+			var reclaim := UiKit.button("↩ " + I18n.t("Botdan al"), func():
+				cover.queue_free()
+				_take_back(), "main")
+			reclaim.custom_minimum_size = Vector2(300, 60)
+			list.add_child(reclaim)
+		else:
+			var handoff := UiKit.button("🤖 " + I18n.t("Yerimi bota ver"), func():
+				var confirm := ConfirmationDialog.new()
+				confirm.title = I18n.t("Təsdiq")
+				confirm.dialog_text = I18n.t("İmperiyanı bota verib oyundan çıxmaq istəyirsən?")
+				confirm.ok_button_text = I18n.t("Yerimi bota ver")
+				confirm.confirmed.connect(func():
+					cover.queue_free()
+					_leave_to_bot())
+				_ui.add_child(confirm)
+				confirm.popup_centered(), "danger")
+			handoff.custom_minimum_size = Vector2(300, 60)
+			list.add_child(handoff)
 	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func(): _save(); App.go("online" if mode == "online" else "home"))
 	home.custom_minimum_size = Vector2(300, 60)
 	list.add_child(home)
