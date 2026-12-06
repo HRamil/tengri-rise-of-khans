@@ -57,11 +57,36 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const hp = s.units[ub.id].hp;
   s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
   check(s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'fail'), 'no attack while at peace');
-  // breaking a peace gives the other side one round of warning: no attack in the same round
+  // Three protected rounds: declaration round plus the next two rounds.
   s = round(s, { p0: [{ kind: 'declareWar', target: 'p1' }, { kind: 'attack', unitId: ua.id, targetId: ub.id }] });
-  check(relation(s, 'p0', 'p1') === 'war' && s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'notice' && e.playerId === 'p1'), 'war declared: the victim is warned, no attack that round');
+  check(relation(s, 'p0', 'p1') === 'war' && s.units[ub.id].hp === hp && s.lastEvents.some((e) => e.kind === 'notice' && e.playerId === 'p1'), 'war declared: the victim is warned and combat is blocked');
+  for (let wait = 1; wait <= 2; wait++) {
+    s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
+    check(s.units[ub.id]?.hp === hp && s.lastEvents.some((e) => e.kind === 'fail'), `war grace: attack remains blocked during protected round ${wait + 1}`);
+  }
   s = round(s, { p0: [{ kind: 'attack', unitId: ua.id, targetId: ub.id }] });
-  check((s.units[ub.id]?.hp ?? 0) < hp, 'a round later the attack works again');
+  check((s.units[ub.id]?.hp ?? 0) < hp, 'combat becomes available after all three protected rounds');
+}
+
+// --- declaring war expels both armies and prevents border crossing during grace ---
+{
+  const g = fresh();
+  const [a, b] = g.players;
+  setRelation(g, a.id, b.id, 'peace');
+  const foreignA = g.tiles.find((t) => t.owner === b.id && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.cityId && !unitAt(g, t.x, t.y))!;
+  const foreignB = g.tiles.find((t) => t.owner === a.id && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.cityId && !unitAt(g, t.x, t.y))!;
+  const ua = spawnUnit(g, a, 'warrior', foreignA.x, foreignA.y);
+  const ub = spawnUnit(g, b, 'warrior', foreignB.x, foreignB.y);
+  ua.fresh = ub.fresh = false;
+  const after = round(g, { [a.id]: [{ kind: 'declareWar', target: b.id }] });
+  const uaTile = tileAt(after, after.units[ua.id].x, after.units[ua.id].y)!;
+  const ubTile = tileAt(after, after.units[ub.id].x, after.units[ub.id].y)!;
+  check(uaTile.owner === a.id && ubTile.owner === b.id, 'declareWar expels both sides to their own territory');
+  const border = after.tiles.find((t) => Math.max(Math.abs(t.x - ua.x), Math.abs(t.y - ua.y)) === 1 && t.owner === b.id && !unitAt(after, t.x, t.y));
+  if (border) {
+    const blocked = round(after, { [a.id]: [{ kind: 'move', unitId: ua.id, x: border.x, y: border.y }] });
+    check(tileAt(blocked, blocked.units[ua.id].x, blocked.units[ua.id].y)?.owner !== b.id, 'movement cannot cross the rival border during war grace');
+  } else check(false, 'border test has an adjacent rival-owned tile');
 }
 
 // --- trade a city for gold ---
