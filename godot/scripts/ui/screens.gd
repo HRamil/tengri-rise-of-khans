@@ -96,14 +96,14 @@ static func research(g) -> Control:
 		for t in Data.tree_for(me.civId):
 			if t.id == id:
 				tech = t
-		var title := UiKit.title(("★ " if tech.get("unique", false) else "") + I18n.tech_name(id), 28)
+		var title := UiKit.title(("★ " if tech.get("unique", false) else "") + I18n.tech_name_for_civ(me.civId, id), 28)
 		box.add_child(title)
 		box.add_child(UiKit.label(I18n.branch_name(tech.branch), 18, UiKit.TURQ))
 		box.add_child(UiKit.label(I18n.tech_text(id), 20, UiKit.TEXT))
 		var ex = tech.get("excludes")
 		var done: bool = me.techs.has(id)
 		if ex != null and not done and not me.techs.has(ex):
-			box.add_child(UiKit.label("⚖ " + I18n.t('Seçim: bunu öyrənsən "{tech}" oyunun sonuna qədər bağlanır', {"tech": "@tech:" + ex}), 18, UiKit.GOLD))
+			box.add_child(UiKit.label("⚖ " + I18n.t('Seçim: bunu öyrənsən "{tech}" oyunun sonuna qədər bağlanır', {"tech": "@tech_civ:" + me.civId + ":" + ex}), 18, UiKit.GOLD))
 		if ex != null and me.techs.has(ex) and not done:
 			box.add_child(UiKit.label("🔒 " + I18n.t('Bu yol bağlanıb — seçimin: "{tech}"', {"tech": "@tech:" + ex}), 18, UiKit.DANGER))
 		elif done:
@@ -119,7 +119,7 @@ static func research(g) -> Control:
 			var r2 = tech.get("requires2")
 			if r2 != null and not Data.has_tech(me.techs, me.civId, r2) and (miss == null or Data.has_tech(me.techs, me.civId, miss)):
 				miss = r2
-			box.add_child(UiKit.label("🔒 " + I18n.t('Əvvəl "{tech}" öyrənilməlidir', {"tech": "@tech:" + str(miss)}), 18, UiKit.DIM))
+			box.add_child(UiKit.label("🔒 " + I18n.t('Əvvəl "{tech}" öyrənilməlidir', {"tech": "@tech_civ:" + me.civId + ":" + str(miss)}), 18, UiKit.DIM))
 	tree.picked_changed.connect(fill)
 	fill.call("")
 	return bg
@@ -133,7 +133,7 @@ static func diplomacy(g) -> Control:
 	var can_talk := s.get("teamMode", false) or Data.has_tech(me.techs, me.civId, "embassy")
 	var can_ally := Data.has_tech(me.techs, me.civId, "covenant")
 	if not can_talk:
-		body.add_child(UiKit.label(I18n.t('Təklif göndərmək üçün "Elçilik" araşdırması lazımdır'), 20, UiKit.GOLD))
+		body.add_child(UiKit.label(I18n.t('Təklif göndərmək üçün "{tech}" araşdırması lazımdır', {"tech": "@tech_civ:" + me.civId + ":embassy"}), 20, UiKit.GOLD))
 	# offers waiting for my answer
 	var d = s.get("diplomacy")
 	if d != null:
