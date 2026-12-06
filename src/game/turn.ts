@@ -802,7 +802,7 @@ function cleanDeal(d: import('./types').Deal | undefined): import('./types').Dea
     const n = Math.floor(Number(d?.[k] ?? 0));
     if (n > 0) out[k] = n;
   }
-  const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))].slice(0, 999) : [];
+  const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))]: [];
   if (cities.length) out.cities = cities;
   return out;
 }
