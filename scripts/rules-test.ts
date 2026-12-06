@@ -1371,6 +1371,7 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   teamGift.teamMode = true; giver.team = 0; ally.team = 0;
   setRelation(teamGift, giver.id, ally.id, 'alliance');
   giver.resources = { food: 500, wood: 500, stone: 500, gold: 500 };
+  ally.resources = { food: 0, wood: 0, stone: 0, gold: 0 };
   const town = Object.values(teamGift.cities).find(city => !city.isCapital)!;
   town.owner = giver.id;
   applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 120, wood: 90, stone: 80, gold: 70, cities: [town.id] } }, (ev = []));
