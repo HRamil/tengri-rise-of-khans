@@ -7,7 +7,7 @@ import { CIVS, UNIT_NAMES } from '@/game/civs';
 import { DOCTRINES } from '@/game/doctrines';
 import { commanderTitle, rulersOf } from '@/game/rulers';
 import { BUILDING_NAMES } from '@/game/rules';
-import { ALL_TECHS, BRANCH_NAMES, type Branch, type Tech } from '@/game/techs';
+import { ALL_TECHS, BRANCH_NAMES, civTechId, type Branch, type Tech } from '@/game/techs';
 import type { BuildingType, CivId, GameState, Player, UnitType } from '@/game/types';
 import { getLang, setRefResolver, t } from './index';
 import { DATA_EN } from './data/en';
@@ -44,6 +44,8 @@ export function civLevels(id: CivId): { level: number; title: string; hero: stri
 export const techName = (tech: Pick<Tech, 'id' | 'name'>) => table()?.techs[tech.id]?.[0] ?? tech.name;
 export const techText = (tech: Pick<Tech, 'id' | 'text'>) => table()?.techs[tech.id]?.[1] ?? tech.text;
 export const techNameById = (id: string) => (ALL_TECHS[id] ? techName(ALL_TECHS[id]) : id);
+/** Resolve a common slot to the civilization's replacement before translating its name. */
+export const techNameForCiv = (civId: CivId, id: string) => techNameById(civTechId(civId, id));
 
 /** Unit name; ships show the civ's own ship name and commanders its own title (Paşa, Noyan…) when the civ is known */
 export function unitName(type: UnitType | 'villager', civ?: CivId): string {
@@ -73,10 +75,14 @@ export function setMessageState(s: GameState | undefined) {
   currentState = s;
 }
 
-// engine messages carry references like "@tech:farming" in their params
+// Engine messages can carry "@tech:id" or "@tech_civ:civId:id" references.
 setRefResolver((v) => {
   const [kind, id] = [v.slice(1, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
   if (kind === 'tech') return techNameById(id);
+  if (kind === 'tech_civ') {
+    const [civId, techId] = id.split(':');
+    return techNameForCiv(civId as CivId, techId);
+  }
   if (kind === 'unit') return unitName(id as UnitType);
   if (kind === 'building') return buildingName(id as BuildingType);
   if (kind === 'civ') return civShort(id as CivId);
