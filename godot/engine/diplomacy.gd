@@ -252,12 +252,7 @@ static func ai_diplomacy(s: Dictionary, pid: String, rnd: Callable) -> Array:
 	var d := dip(s)
 	var last: Dictionary = d.get("lastOffer", {}) if d.get("lastOffer") != null else {}
 	var can_offer := func(to: String, gap: int) -> bool:
-		if s.round - int(last.get(pid + ">" + to, -99)) < gap:
-			return false
-		for o in d.offers:
-			if o.from == pid and o.to == to:
-				return false
-		return true
+		return s.round - int(last.get(pid + ">" + to, -99)) >= gap
 	var mine := power(s, pid)
 	var can_talk := Data.has_tech(me.techs, me.civId, "embassy")
 	var can_ally: bool = can_talk and Data.has_tech(me.techs, me.civId, "covenant") and not s.get("teamMode", false)
