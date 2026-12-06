@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
-import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
+import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {COMMANDER_LEVEL,
   FARM_GROW_TURNS,
