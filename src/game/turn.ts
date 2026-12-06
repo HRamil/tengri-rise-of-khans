@@ -246,17 +246,29 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       removeCargo(defender);
       const attacker = first.unit;
       const target = defender.unit;
+      // Resolve the clash on the contested tile, even when both units marched more than one tile.
+      attacker.x = first.to[0]; attacker.y = first.to[1];
       target.x = defender.to[0]; target.y = defender.to[1];
-      attacker.x = first.from[0]; attacker.y = first.from[1];
       attacker.moved = true; target.moved = true; target.attacked = true;
       doAttack(s, first.p, attacker, target, ev, false);
-      // If the disembarking attacker survives without taking the shore, return it to its ship.
-      if (first.ship && s.units[attacker.id] && attacker.x === first.from[0] && attacker.y === first.from[1]) {
-        delete s.units[attacker.id]; attacker.x = first.ship.x; attacker.y = first.ship.y;
-        (first.ship.cargo ??= []).push(attacker);
+      const attackerAlive = !!s.units[attacker.id];
+      const targetAlive = !!s.units[target.id];
+      const returnToShip = (intent: MoveIntent) => {
+        if (!intent.ship || !s.units[intent.unit.id]) return;
+        delete s.units[intent.unit.id];
+        intent.unit.x = intent.ship.x; intent.unit.y = intent.ship.y;
+        (intent.ship.cargo ??= []).push(intent.unit);
+      };
+      // If both survive, neither wins the contested tile: both return to their origins.
+      if (attackerAlive && targetAlive) {
+        attacker.x = first.from[0]; attacker.y = first.from[1];
+        target.x = defender.from[0]; target.y = defender.from[1];
+        returnToShip(first); returnToShip(defender);
       }
-      if (first.ship) ev.push({ kind: 'disembark', playerId: first.p.id, unitId: attacker.id, shipId: first.ship.id, x: first.to[0], y: first.to[1] });
-      if (defender.ship) ev.push({ kind: 'disembark', playerId: defender.p.id, unitId: target.id, shipId: defender.ship.id, x: defender.to[0], y: defender.to[1] });
+      if (first.ship && attackerAlive && !s.units[attacker.id] === false && !(attackerAlive && targetAlive))
+        ev.push({ kind: 'disembark', playerId: first.p.id, unitId: attacker.id, shipId: first.ship.id, x: first.to[0], y: first.to[1] });
+      if (defender.ship && targetAlive && !(attackerAlive && targetAlive))
+        ev.push({ kind: 'disembark', playerId: defender.p.id, unitId: target.id, shipId: defender.ship.id, x: defender.to[0], y: defender.to[1] });
       for (const extra of group) if (extra !== first && extra !== defender) fail(ev, extra.p, 'Bu xanada artıq döyüş baş verib');
       snap();
       continue;
