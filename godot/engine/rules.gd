@@ -541,7 +541,7 @@ static func free_barracks(s: Dictionary, city: Dictionary, min_level := 1):
 	return null
 
 
-## Qışla: tikmək üçün araşdırma lazım deyil; hər səviyyə üçün iki konkret araşdırma (2: Dəmirçilik + Atçılıq, 3: Ox atma + Mühasirə)
+## Qışlanı tikmək üçün araşdırma lazım deyil; səviyyə tələbləri shared/buildings.json-dan oxunur.
 ## Why a barracks of this level can't be built / reached yet (null = allowed)
 static func barracks_level_blocker(p: Dictionary, level: int):
 	Data.ensure()
