@@ -74,6 +74,23 @@ jobs:
           $GODOT --headless --path godot -s res://tests/run_tests.gd
           $GODOT --headless --path godot -s res://tests/conformance.gd
 
+      - name: Capture TypeScript/Godot conformance states
+        if: always()
+        run: |
+          mkdir -p build/conformance
+          if [ -f /tmp/godot_conf_17_32.json ]; then
+            cp /tmp/godot_conf_17_32.json build/conformance/godot-17-32.json
+            npx -y tsx scripts/conformance.ts dump 17 32 > build/conformance/typescript-17-32.json
+          fi
+
+      - name: Upload conformance diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-diagnostics
+          path: build/conformance/
+          if-no-files-found: ignore
+
       - name: Game scene smoke (tutorial + map; loads the real game scene, no server)
         # NOT continue-on-error: these load game.gd / map2d.gd fully, so a parse or compile error
         # that only shows at scene load (which --import misses) fails the build here. They need no
