@@ -251,6 +251,10 @@ static func new_game(opts: Dictionary, pick = null) -> Dictionary:
 		t.cityId = id
 	if opts.get("teamMode", false):
 		s.teamMode = true
+		for p in s.players:
+			for tech in ["tore", "embassy"]:
+				if not p.techs.has(tech):
+					p.techs.append(tech)
 		for i in players.size():
 			if players[i].get("team") != null:
 				s.players[i].team = players[i].team
