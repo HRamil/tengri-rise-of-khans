@@ -244,6 +244,15 @@ try {
   const back = await call('GET', `/api/games/${tg2.id}/state`, b.token);
   if (back.view.players.find((p: any) => p.id === bId).controlledBy !== 'human' || !back.waitingFor.length) throw new Error('take back failed');
   console.log('ok: replace-with-bot + take back');
+  await call('POST', '/api/games/' + tg2.id + '/leave-to-bot', b.token);
+  const selfBotted = await call('GET', '/api/games/' + tg2.id + '/state', b.token);
+  if (selfBotted.view.players.find((p: any) => p.id === bId).controlledBy !== 'bot') throw new Error('self handoff did not activate bot control');
+  const stillBotted = await call('GET', '/api/games/' + tg2.id + '/state', b.token);
+  if (stillBotted.view.players.find((p: any) => p.id === bId).controlledBy !== 'bot') throw new Error('reconnecting automatically reclaimed bot control');
+  await call('POST', '/api/games/' + tg2.id + '/take-back', b.token);
+  const selfBack = await call('GET', '/api/games/' + tg2.id + '/state', b.token);
+  if (selfBack.view.players.find((p: any) => p.id === bId).controlledBy !== 'human') throw new Error('owner could not reclaim own seat');
+  console.log('ok: self handoff, reconnect prompt and take-back');
   await expectFail('replace yourself', () => call('POST', `/api/games/${og.id}/replace-with-bot`, a.token, { playerId: oa.me }), 'Öz yerini');
   const oc = await call('GET', `/api/games/${og.id}/state`, a.token);
   if (oc.view.turnOrder.join() !== oa.view.turnOrder.join()) throw new Error('turn order changed');
