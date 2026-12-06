@@ -578,8 +578,8 @@
       "branch": "state",
       "tier": 4,
       "requires": "covenant",
-      "text": "İttifaq təklifi göndərmək olar",
-      "desc": "Müttəfiqlərə qızıl və şəhər göndərməyi açır"
+      "text": "Hazırda əlavə oyun effekti yoxdur",
+      "desc": "Bu texnologiyanın hazırda əlavə oyun effekti yoxdur."
     }
   ],
   "unique": [
