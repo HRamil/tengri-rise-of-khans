@@ -82,7 +82,7 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const uaTile = tileAt(after, after.units[ua.id].x, after.units[ua.id].y)!;
   const ubTile = tileAt(after, after.units[ub.id].x, after.units[ub.id].y)!;
   check(uaTile.owner === a.id && ubTile.owner === b.id, 'declareWar expels both sides to their own territory');
-  const border = after.tiles.find((t) => Math.max(Math.abs(t.x - ua.x), Math.abs(t.y - ua.y)) === 1 && t.owner === b.id && !unitAt(after, t.x, t.y));
+  const border = after.tiles.find((t) => Math.max(Math.abs(t.x - after.units[ua.id].x), Math.abs(t.y - after.units[ua.id].y)) === 1 && t.owner === b.id && !unitAt(after, t.x, t.y));
   if (border) {
     const blocked = round(after, { [a.id]: [{ kind: 'move', unitId: ua.id, x: border.x, y: border.y }] });
     check(tileAt(blocked, blocked.units[ua.id].x, blocked.units[ua.id].y)?.owner !== b.id, 'movement cannot cross the rival border during war grace');
