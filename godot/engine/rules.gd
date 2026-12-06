@@ -135,7 +135,7 @@ static func upgrade_blocker_info(p: Dictionary, t: Dictionary):
 		return barracks_level_blocker(p, lvl + 1)
 	var tech: String = Data.buildings.portLevelTech[lvl - 1] if b.type == "port" else Data.buildings.levelTech[b.type][lvl - 1]
 	if not Data.has_tech(p.techs, p.civId, tech):
-		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + tech}}
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech_civ:" + p.civId + ":" + tech}}
 	return null
 
 
@@ -552,9 +552,9 @@ static func barracks_level_blocker(p: Dictionary, level: int):
 		if not Data.has_tech(p.techs, p.civId, t):
 			missing.append(t)
 	if missing.size() == 1:
-		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + missing[0]}}
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech_civ:" + p.civId + ":" + missing[0]}}
 	if missing.size() > 1:
-		return {"text": 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', "params": {"a": "@tech:" + missing[0], "b": "@tech:" + missing[1]}}
+		return {"text": 'Əvvəl "{a}" və "{b}" araşdırılmalıdır', "params": {"a": "@tech_civ:" + p.civId + ":" + missing[0], "b": "@tech_civ:" + p.civId + ":" + missing[1]}}
 	return null
 
 
@@ -755,7 +755,7 @@ static func ship_upgrade_info(s: Dictionary, u: Dictionary) -> Dictionary:
 		return {"text": "Bu gəmini böyütmək olmur"}
 	var p := player(s, u.owner)
 	if not Data.has_tech(p.techs, p.civId, up.tech):
-		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech:" + up.tech}}
+		return {"text": 'Əvvəl "{tech}" araşdırılmalıdır', "params": {"tech": "@tech_civ:" + p.civId + ":" + up.tech}}
 	var t = tile_at(s, u.x, u.y)
 	if t == null or t.get("owner") != u.owner or port_level(t) == 0:
 		return {"text": "Gəmi öz limanında olmalıdır"}
