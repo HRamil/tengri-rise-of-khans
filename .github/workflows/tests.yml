@@ -49,6 +49,14 @@ jobs:
           npx tsx scripts/conformance.ts
           git diff --quiet -- godot/tests/conformance || { echo "::error::godot/tests/conformance is stale: run npx tsx scripts/conformance.ts and commit"; exit 1; }
 
+      - name: Export regenerated conformance fixture for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-conformance-fixture
+          path: godot/tests/conformance/games.json
+          if-no-files-found: error
+
       - name: Translations (app)
         if: ${{ !cancelled() }}
         run: npx tsx scripts/i18n-check.ts
