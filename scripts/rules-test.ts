@@ -200,7 +200,7 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     [carrier.id]: [{ kind: 'disembark', shipId: carrierShip.id, unitId: cargo.id, x: occupiedShore.x, y: occupiedShore.y }],
     [shoreOwner.id]: [{ kind: 'move', unitId: shoreGuard.id, x: escapeTile.x, y: escapeTile.y }],
   });
-  check(blocked.units[shoreGuard.id]?.x === escapeTile.x && blocked.units[carrierShip.id]?.cargo?.some(u => u.id === cargo.id), 'disembark is rejected on a tile occupied at phase start even when its unit moves away');
+  check(!!(blocked.units[shoreGuard.id]?.x === escapeTile.x && blocked.units[carrierShip.id]?.cargo?.some(u => u.id === cargo.id)), 'disembark is rejected on a tile occupied at phase start even when its unit moves away');
 }
  
 // --- upgrades grow the city, every level from 4 gives a commander ---
