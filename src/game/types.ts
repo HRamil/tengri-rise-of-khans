@@ -286,6 +286,8 @@ export type Order =
   | { kind: 'gift'; to: string; give: Deal }
   /** Answer an offer someone sent you */
   | { kind: 'respond'; offerId: string; accept: boolean }
+  /** Cancel one of your own pending offers and refund its escrow */
+  | { kind: 'cancelOffer'; offerId: string }
   /** End peace or an alliance */
   | { kind: 'declareWar'; target: string }
   /** At a market: give 3 of one resource for 1 of another */
