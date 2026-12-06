@@ -89,7 +89,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 					_fail(ev, p, "Vahid hərəkət edə bilmir")
 					continue
 				var reach := Rules.reachable(s, u)
-				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) else null
+				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) or phase_occupancy.has("%d,%d" % [o.x, o.y]) else null
 				if dest == null:
 					var bd := Rules.idist(u.x, u.y, o.x, o.y)
 					for k in reach:
