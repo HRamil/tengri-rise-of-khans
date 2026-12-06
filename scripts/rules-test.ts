@@ -1349,6 +1349,42 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   // gift: only to an ally, arrives at once
   applyOrder(g, a, { kind: 'gift', to: b.id, give: { gold: 2 } }, (ev = []));
   check(ev.some((e) => e.kind === 'fail'), 'Hədiyyə: not to an enemy');
+
+  // A replacement offer refunds the old escrow before checking the new amount.
+  const replace = newGame({ seed: 52, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [sender, receiver] = replace.players;
+  sender.met = [receiver.id]; receiver.met = [sender.id];
+  sender.techs.push('embassy');
+  sender.resources.gold = 20;
+  applyOrder(replace, sender, { kind: 'offer', to: receiver.id, give: { gold: 8 }, want: {} }, (ev = []));
+  const oldOfferId = replace.diplomacy!.offers[0].id;
+  applyOrder(replace, sender, { kind: 'offer', to: receiver.id, give: { gold: 15 }, want: {} }, (ev = []));
+  check(!replace.diplomacy!.offers.some(o => o.id === oldOfferId) && replace.diplomacy!.offers.length === 1, 'offer refresh replaces the previous pending offer');
+  check(sender.resources.gold === 5 && replace.diplomacy!.offers[0].give.gold === 15, 'offer refresh refunds old escrow before reserving the replacement');
+  const replacementId = replace.diplomacy!.offers[0].id;
+  applyOrder(replace, sender, { kind: 'cancelOffer', offerId: replacementId }, (ev = []));
+  check(replace.diplomacy!.offers.length === 0 && sender.resources.gold === 20, 'sender cancellation removes the offer and refunds all escrow');
+
+  // Team allies can receive unlimited direct gifts from turn one without Embassy.
+  const teamGift = newGame({ seed: 53, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [giver, ally] = teamGift.players;
+  teamGift.teamMode = true; giver.team = 0; ally.team = 0;
+  setRelation(teamGift, giver.id, ally.id, 'alliance');
+  giver.resources = { food: 500, wood: 500, stone: 500, gold: 500 };
+  const town = citiesOf(teamGift, giver.id).find(city => !city.isCapital)!;
+  applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 120, wood: 90, stone: 80, gold: 70, cities: [town.id] } }, (ev = []));
+  applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 130, wood: 110, stone: 100, gold: 90 } }, (ev = []));
+  check(!ev.some(e => e.kind === 'fail') && ally.resources.food === 250 && ally.resources.wood === 200 && ally.resources.stone === 180 && ally.resources.gold === 160, 'team gifts: multiple large gifts work without Embassy or a per-turn amount limit');
+  check(teamGift.cities[town.id].owner === ally.id, 'team gifts: non-capital cities can be gifted');
+
+  // A bot occupying a teammate's seat can be attacked; war breaks that pair's alliance.
+  const botWar = newGame({ seed: 54, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [human, botAlly] = botWar.players;
+  botWar.teamMode = true; human.team = 1; botAlly.team = 1;
+  botAlly.controlledBy = 'bot';
+  setRelation(botWar, human.id, botAlly.id, 'alliance');
+  applyOrder(botWar, human, { kind: 'declareWar', target: botAlly.id }, (ev = []));
+  check(relation(botWar, human.id, botAlly.id) === 'war' && !ev.some(e => e.kind === 'fail'), 'team mode: declareWar is allowed against a bot-controlled teammate');
 }
 
 
