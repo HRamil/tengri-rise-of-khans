@@ -67,6 +67,7 @@ var _screen: Control
 var _screen_kind := ""
 var _thread: Thread
 var _replay: Array = [] ## frames still to show
+var _replay_phase_events: Array = [] ## non-movement events collected inside the simultaneous movement phase
 var _replay_t := 0.0
 var _replay_final: Dictionary
 var _skip: Button
@@ -692,49 +693,81 @@ func _after_round(res: Array) -> void:
 func _start_replay(next: Dictionary, frames: Array) -> void:
 	_replay_final = next
 	_replay = frames
+	_replay_phase_events.clear()
 	_replay_t = 0.0
 	_skip.visible = true
 	Sfx.play("turn", 0.8)
 	say(I18n.t("Tur oynanır…"))
 
 
-## One step of the round's replay: only steps something of ours could see are shown
+## One step of the round's replay: only steps something of ours could see
 func _replay_step() -> void:
+	if not _replay_phase_events.is_empty():
+		_replay_phase_event_step()
+		return
+
 	var evs: Array = _replay_final.lastEvents
-	var prev := plan
 	while _replay.size():
 		var f: Dictionary = _replay.pop_front()
 		var fs: Dictionary = f.state
 		var e = evs[f.events - 1] if f.events > 0 and f.events <= evs.size() else null
 		if e == null:
 			continue
-		# All consecutive movement events are one simultaneous visual step, not a player turn order.
-		if e.kind == "move":
-			var batch := [e]
-			var last_frame: Dictionary = f
-			while _replay.size():
-				var next_frame: Dictionary = _replay[0]
-				var next_index: int = int(next_frame.events) - 1
-				var next_event = evs[next_index] if next_index >= 0 and next_index < evs.size() else null
-				if next_event == null or next_event.kind != "move":
-					break
-				last_frame = _replay.pop_front()
-				batch.append(next_event)
-			fs = last_frame.state
-			var batch_vis := Rules.visible_tiles(fs, ME)
-			var visible_moves: Array = []
-			for move_event in batch:
-				if _event_seen(fs, move_event, batch_vis):
-					visible_moves.append(move_event)
-			if visible_moves.is_empty():
+
+		# A phase marker spans the complete simultaneous movement phase. Combat
+		# and failure events can be interleaved between successful move events.
+		if e.kind == "movementBoundary":
+			if e.get("boundary", "") != "start":
 				continue
-			_vis = batch_vis
-			plan = fs
-			_sync_units(fs, batch_vis)
-			_animate_events(visible_moves, prev)
-			say(I18n.t("Bütün ordular eyni anda hərəkət edir"))
-			_replay_t = STEP
-			return
+			var phase_start: Dictionary = fs
+			var phase_end: Dictionary = fs
+			var phase_moves: Array = []
+			var phase_previous: Dictionary = phase_start
+			_replay_phase_events.clear()
+			var found_end := false
+			while _replay.size():
+				var phase_frame: Dictionary = _replay.pop_front()
+				var phase_index: int = int(phase_frame.events) - 1
+				var phase_event = evs[phase_index] if phase_index >= 0 and phase_index < evs.size() else null
+				if phase_event == null:
+					continue
+				phase_end = phase_frame.state
+				if phase_event.kind == "movementBoundary" and phase_event.get("boundary", "") == "end":
+					found_end = true
+					break
+				if phase_event.kind == "move":
+					phase_moves.append(phase_event)
+				elif phase_event.kind != "movementBoundary":
+					_replay_phase_events.append({"event": phase_event, "state": phase_frame.state, "before": phase_previous})
+				phase_previous = phase_frame.state
+
+			if not found_end:
+				_replay_phase_events.clear()
+				continue
+
+			var phase_vis := Rules.visible_tiles(phase_end, ME)
+			var start_vis := Rules.visible_tiles(phase_start, ME)
+			for tile_id in start_vis:
+				phase_vis[tile_id] = true
+			var visible_moves: Array = []
+			for move_event in phase_moves:
+				if _event_seen(phase_end, move_event, phase_vis):
+					visible_moves.append(move_event)
+
+			if not visible_moves.is_empty():
+				_vis = phase_vis
+				plan = phase_end
+				_sync_units(phase_end, phase_vis)
+				_animate_events(visible_moves, phase_start)
+				say(I18n.t("Bütün ordular eyni anda hərəkət edir"))
+				_replay_t = STEP
+				return
+			if not _replay_phase_events.is_empty():
+				_replay_phase_event_step()
+				return
+			continue
+
+		var previous_state: Dictionary = plan
 		var vis := Rules.visible_tiles(fs, ME)
 		if not _event_seen(fs, e, vis):
 			continue
@@ -744,7 +777,7 @@ func _replay_step() -> void:
 			map.viewer_id = ME
 			map.load_data(StateView.to_map(fs, ME))
 		_sync_units(fs, vis)
-		Sfx.event(e, prev if e.kind == "attack" else fs, 0.9)
+		Sfx.event(e, previous_state if e.kind == "attack" else fs, 0.9)
 		say(_event_line([e], fs))
 		_float_losses([e], fs)
 		_replay_t = STEP
@@ -752,8 +785,30 @@ func _replay_step() -> void:
 	_finish_replay()
 
 
+## Show interleaved combat/other events after movement, without resetting units
+## to intermediate snapshots and interrupting their simultaneous animations.
+func _replay_phase_event_step() -> void:
+	while not _replay_phase_events.is_empty():
+		var item: Dictionary = _replay_phase_events.pop_front()
+		var e: Dictionary = item.event
+		var fs: Dictionary = item.state
+		var before: Dictionary = item.get("before", fs)
+		var vis := Rules.visible_tiles(fs, ME)
+		if not _event_seen(fs, e, vis):
+			continue
+		_vis = vis
+		if Turn.TILE_EVENTS.has(e.kind):
+			map.viewer_id = ME
+			map.load_data(StateView.to_map(fs, ME))
+		Sfx.event(e, before if e.kind == "attack" else fs, 0.9)
+		say(_event_line([e], fs))
+		_float_losses([e], fs)
+		_replay_t = STEP
+		return
+
+
 func _event_seen(fs: Dictionary, e: Dictionary, vis: Dictionary) -> bool:
-	if e.kind == "phase" or e.kind == "fail":
+	if e.kind == "movementBoundary" or e.kind == "phase" or e.kind == "fail":
 		return false
 	if e.get("playerId") == ME:
 		return true
@@ -774,6 +829,7 @@ func _event_seen(fs: Dictionary, e: Dictionary, vis: Dictionary) -> bool:
 
 func skip_replay() -> void:
 	_replay.clear()
+	_replay_phase_events.clear()
 	_finish_replay()
 
 
@@ -1408,7 +1464,39 @@ func _open_menu() -> void:
 		UiKit.open_settings(_ui, _reopen))
 	sets.custom_minimum_size = Vector2(300, 60)
 	list.add_child(sets)
-	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func(): _save(); App.go("online" if mode == "online" else "home"))
+	if mode == "online":
+		var me := Rules.player(plan, ME)
+		if me.alive and me.get("controlledBy", "human") == "bot":
+			var reclaim := UiKit.button("↩ " + I18n.t("Botdan al"), func():
+				cover.queue_free()
+				_take_back(), "main")
+			reclaim.custom_minimum_size = Vector2(300, 60)
+			list.add_child(reclaim)
+		else:
+			var handoff := UiKit.button("🤖 " + I18n.t("Yerimi bota ver"), func():
+				var confirm := ConfirmationDialog.new()
+				confirm.title = I18n.t("Təsdiq")
+				confirm.dialog_text = I18n.t("İmperiyanı bota verib oyundan çıxmaq istəyirsən?")
+				confirm.ok_button_text = I18n.t("Yerimi bota ver")
+				confirm.confirmed.connect(func():
+					cover.queue_free()
+					_leave_to_bot())
+				_ui.add_child(confirm)
+				confirm.popup_centered(), "danger")
+			handoff.custom_minimum_size = Vector2(300, 60)
+			list.add_child(handoff)
+	var home := UiKit.button("⌂ " + I18n.t("Əsas menyu"), func():
+		if mode == "online":
+			var confirm := ConfirmationDialog.new()
+			confirm.title = I18n.t("Təsdiq")
+			confirm.dialog_text = I18n.t("Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?")
+			confirm.ok_button_text = I18n.t("Yerimi bota ver")
+			confirm.confirmed.connect(func(): cover.queue_free(); _leave_to_bot())
+			_ui.add_child(confirm)
+			confirm.popup_centered()
+		else:
+			_save()
+			App.go("home"))
 	home.custom_minimum_size = Vector2(300, 60)
 	list.add_child(home)
 	var back := UiKit.button(I18n.t("Bağla"), func(): cover.queue_free())
@@ -2071,9 +2159,15 @@ func _refresh_net() -> void:
 	_banner.add_child(v)
 	if _bot_me():
 		v.add_child(UiKit.label("🤖 " + I18n.t("Xalqını indi kompüter idarə edir."), 20, UiKit.TEXT, true))
-		v.add_child(UiKit.button(I18n.t("İdarəni geri al"), _take_back, "main"))
+		v.add_child(UiKit.button(I18n.t("Botdan al"), _take_back, "main"))
 		_banner.visible = true
 		return
+	var my_player := Rules.player(plan, ME)
+	if my_player.alive:
+		v.add_child(UiKit.label(I18n.t("Oyundan çıxanda imperiyanı bot idarə edə bilər."), 17, UiKit.DIM))
+		v.add_child(UiKit.button(I18n.t("Yerimi bota ver"), func():
+			confirm(I18n.t("Oyundan çıxmaq istəyirsən?"), I18n.t("İmperiyanı bot idarə edəcək. İstədiyin vaxt oyuna qayıdıb Botdan al düyməsi ilə idarəni geri götürə bilərsən."), I18n.t("Yerimi bota ver"), _leave_to_bot), "main"))
+		_banner.visible = true
 	for pid in net.away:
 		if _away_closed.has(pid):
 			continue
@@ -2100,6 +2194,14 @@ func _hand_to_bot(pid: String) -> void:
 		say(r.error)
 	_away_closed.append(pid)
 	load_online()
+
+
+func _leave_to_bot() -> void:
+	var r: Dictionary = await Net.call_api("POST", "/api/games/%s/leave-to-bot" % game_id)
+	if not r.ok:
+		say(r.error)
+		return
+	App.go("online")
 
 
 func _take_back() -> void:

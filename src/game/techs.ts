@@ -108,6 +108,7 @@ export function civTechId(civId: CivId, commonId: string): string {
   return CIVS[civId].uniqueTechs[commonId] ?? commonId;
 }
 
+
 /** The fork partner this civ has locked by its choice (undefined = still open) */
 export function lockedBy(techs: string[], civId: CivId, techId: string): string | undefined {
   const t = techTreeFor(civId).find((x) => x.id === techId);

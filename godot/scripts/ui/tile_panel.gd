@@ -426,7 +426,7 @@ static func _land(g, box: VBoxContainer, t: Dictionary) -> void:
 				var cost: Dictionary = Rules.upgrade_cost(me, t)
 				flow.add_child(_action_btn("up", I18n.t("Yüksəlt"), cost, func(): g.order({"kind": "upgrade", "x": t.x, "y": t.y}), "second", Rules.can_afford(me.resources, cost)))
 			elif lvl < Rules.max_level():
-				box.add_child(UiKit.label(_clear_upgrade_hint(b, lvl, why), 15, UiKit.GOLD))
+				box.add_child(UiKit.label(_clear_upgrade_hint(b, lvl, why, String(me.civId)), 15, UiKit.GOLD))
 		if t.get("owner") == g.ME:
 			flow.add_child(_action_btn("trash", I18n.t("Dağıt"), {}, func(): g.ask_demolish(t), "danger"))
 	for kind in Rules.buildable_here(s, me, t):
@@ -465,7 +465,7 @@ static func _branch_label(branch: String) -> String:
 		_: return I18n.t("Araşdırma ağacı")
 
 
-static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary) -> String:
+static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary, civ_id: String) -> String:
 	var next_lv := lvl + 1
 	var btype := str(b.get("type", ""))
 	var tech_id := ""
@@ -483,7 +483,7 @@ static func _clear_upgrade_hint(b: Dictionary, lvl: int, why: Dictionary) -> Str
 			tech_id = str(arr3[lvl - 1])
 	if tech_id != "" and Data.all_techs.has(tech_id):
 		var td: Dictionary = Data.all_techs[tech_id]
-		var tname := str(td.get("name", tech_id))
+		var tname := I18n.tech_name_for_civ(civ_id, tech_id)
 		var bname := _branch_label(str(td.get("branch", "")))
 		var extra := ""
 		if btype == "barracks":

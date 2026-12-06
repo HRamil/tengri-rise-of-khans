@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Net": the online server (server/index.ts, the same one the phone app uses).
-## The address, the account token and the player's name are kept in user://net.cfg.
+## The fixed production endpoint, account token and player's name are kept in user://net.cfg.
 ## call_api() is awaited: var r := await Net.call_api("GET", "/api/games") → {ok, status, data, error}.
 ## A WebSocket brings "something changed" pings (game / friends / bot) and reconnects by itself.
 
@@ -9,10 +9,10 @@ signal friends_changed
 signal bot_note(note: Dictionary)
 
 const CFG := "user://net.cfg"
-## the game's server, behind the ocaq.net HTTPS proxy (the proxy strips /ramilisaugur)
-const DEFAULT_SERVER := "https://api.ocaq.net/ramilisaugur"
+## Fixed production endpoint. Server selection is intentionally not exposed in the client UI.
+const SERVER_URL := "https://api.ocaq.net/ramilisaugur"
 
-var server := DEFAULT_SERVER
+var server := SERVER_URL
 var token := ""
 var user_name := ""
 
@@ -23,10 +23,10 @@ var _ws_retry := 0.0
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CFG) == OK:
-		server = cfg.get_value("net", "server", DEFAULT_SERVER)
 		token = cfg.get_value("net", "token", "")
 		user_name = cfg.get_value("net", "name", "")
 	# tests and a local server: TENGRI_SERVER=http://127.0.0.1:1313
+	# Test builds may target a local server; this environment override is never shown in the UI.
 	var env := OS.get_environment("TENGRI_SERVER")
 	if env != "":
 		server = env
@@ -34,7 +34,6 @@ func _ready() -> void:
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("net", "server", server)
 	cfg.set_value("net", "token", token)
 	cfg.set_value("net", "name", user_name)
 	cfg.save(CFG)
@@ -51,11 +50,6 @@ func logout() -> void:
 	if _ws != null:
 		_ws.close()
 	_ws = null
-
-
-func set_server(url: String) -> void:
-	server = url.strip_edges().trim_suffix("/")
-	_save()
 
 
 ## One request. The server answers errors in Azerbaijani; they come back translated.

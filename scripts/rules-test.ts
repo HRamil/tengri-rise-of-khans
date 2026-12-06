@@ -183,6 +183,92 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const trainedId = trainedEvent && trainedEvent.kind === 'train' ? trainedEvent.unitId : '';
   check(!!trainedId && afterTrain.lastEvents.some(e => e.kind === 'attack' && (e.unitId === attacker.id || e.targetId === trainedId)), 'a freshly trained barracks unit can defend against a phase-2 attack');
 
+  // A soldier leaving an occupied barracks frees the slot before an incoming enemy arrives.
+  const vacated = fresh();
+  const [barracksOwner, barracksFoe] = vacated.players;
+  setRelation(vacated, barracksOwner.id, barracksFoe.id, 'war');
+  for (const id of Object.keys(vacated.units)) delete vacated.units[id];
+  const vacatedCity = citiesOf(vacated, barracksOwner.id)[0];
+  const occupiedBarracks = vacated.tiles.find(t => t.ownerCity === vacatedCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  occupiedBarracks.terrain = 'field';
+  occupiedBarracks.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const escape = tileAt(vacated, occupiedBarracks.x, occupiedBarracks.y + 1)!;
+  escape.terrain = 'field'; escape.cityId = undefined; escape.building = undefined;
+  const enemyApproach = tileAt(vacated, occupiedBarracks.x + 1, occupiedBarracks.y)!;
+  enemyApproach.terrain = 'field'; enemyApproach.cityId = undefined; enemyApproach.building = undefined;
+  const oldGuard = spawnUnit(vacated, barracksOwner, 'warrior', occupiedBarracks.x, occupiedBarracks.y);
+  oldGuard.fresh = false; oldGuard.moved = false;
+  const incoming = spawnUnit(vacated, barracksFoe, 'warrior', enemyApproach.x, enemyApproach.y);
+  incoming.fresh = false; incoming.moved = false;
+  barracksOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const defendedAfterDeparture = round(vacated, {
+    [barracksOwner.id]: [
+      { kind: 'train', cityId: vacatedCity.id, unitType: 'warrior' },
+      { kind: 'move', unitId: oldGuard.id, x: escape.x, y: escape.y },
+    ],
+    [barracksFoe.id]: [{ kind: 'move', unitId: incoming.id, x: occupiedBarracks.x, y: occupiedBarracks.y }],
+  });
+  const queuedDefenderEvent = defendedAfterDeparture.lastEvents.find(e => e.kind === 'train');
+  const queuedDefenderId = queuedDefenderEvent && queuedDefenderEvent.kind === 'train' ? queuedDefenderEvent.unitId : '';
+  check(defendedAfterDeparture.units[oldGuard.id]?.x === escape.x, 'the original barracks soldier leaves before the enemy movement is resolved');
+  check(!!queuedDefenderId && defendedAfterDeparture.lastEvents.some(e => e.kind === 'attack' && (e.unitId === incoming.id || e.targetId === queuedDefenderId)), 'a queued barracks soldier spawns and fights an enemy entering the vacated barracks in the same round');
+
+  // If the old soldier cannot leave, the queued order stays unpaid and the old soldier defends.
+  const blockedDeparture = fresh();
+  const [blockedOwner, blockedFoe] = blockedDeparture.players;
+  setRelation(blockedDeparture, blockedOwner.id, blockedFoe.id, 'war');
+  for (const id of Object.keys(blockedDeparture.units)) delete blockedDeparture.units[id];
+  const blockedCity = citiesOf(blockedDeparture, blockedOwner.id)[0];
+  const blockedBarracks = blockedDeparture.tiles.find(t => t.ownerCity === blockedCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  blockedBarracks.terrain = 'field';
+  blockedBarracks.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const blockedEscape = tileAt(blockedDeparture, blockedBarracks.x, blockedBarracks.y + 1)!;
+  blockedEscape.terrain = 'field'; blockedEscape.cityId = undefined; blockedEscape.building = undefined;
+  const blockedApproach = tileAt(blockedDeparture, blockedBarracks.x + 1, blockedBarracks.y)!;
+  blockedApproach.terrain = 'field'; blockedApproach.cityId = undefined; blockedApproach.building = undefined;
+  const oldDefender = spawnUnit(blockedDeparture, blockedOwner, 'warrior', blockedBarracks.x, blockedBarracks.y);
+  oldDefender.fresh = false; oldDefender.moved = false;
+  spawnUnit(blockedDeparture, blockedOwner, 'warrior', blockedEscape.x, blockedEscape.y);
+  const blockedAttacker = spawnUnit(blockedDeparture, blockedFoe, 'warrior', blockedApproach.x, blockedApproach.y);
+  blockedAttacker.fresh = false; blockedAttacker.moved = false;
+  blockedOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const blockedResult = round(blockedDeparture, {
+    [blockedOwner.id]: [
+      { kind: 'train', cityId: blockedCity.id, unitType: 'warrior' },
+      { kind: 'move', unitId: oldDefender.id, x: blockedEscape.x, y: blockedEscape.y },
+    ],
+    [blockedFoe.id]: [{ kind: 'move', unitId: blockedAttacker.id, x: blockedBarracks.x, y: blockedBarracks.y }],
+  });
+  check(!blockedResult.lastEvents.some(e => e.kind === 'train'), 'a queued barracks soldier does not spawn when the old defender fails to leave');
+  check(blockedResult.lastEvents.some(e => e.kind === 'attack' && (e.unitId === blockedAttacker.id || e.targetId === oldDefender.id)), 'the old barracks defender fights when its attempted departure is blocked');
+  check(blockedResult.units[oldDefender.id]?.x === blockedBarracks.x && blockedResult.units[oldDefender.id]?.y === blockedBarracks.y, 'the old defender remains in its barracks after a blocked move');
+
+  // Embarking also frees a barracks slot before the round ends.
+  const embarkedBarracks = fresh();
+  const [embarkOwner] = embarkedBarracks.players;
+  for (const id of Object.keys(embarkedBarracks.units)) delete embarkedBarracks.units[id];
+  const embarkCity = citiesOf(embarkedBarracks, embarkOwner.id)[0];
+  const embarkBarracksTile = embarkedBarracks.tiles.find(t => t.ownerCity === embarkCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  embarkBarracksTile.terrain = 'field';
+  embarkBarracksTile.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const embarkWater = tileAt(embarkedBarracks, embarkBarracksTile.x, embarkBarracksTile.y - 1)!
+  embarkWater.terrain = 'water'; embarkWater.cityId = undefined; embarkWater.building = undefined;
+  const embarkShip = spawnUnit(embarkedBarracks, embarkOwner, 'boat', embarkWater.x, embarkWater.y);
+  embarkShip.fresh = false;
+  const oldBarracksSoldier = spawnUnit(embarkedBarracks, embarkOwner, 'warrior', embarkBarracksTile.x, embarkBarracksTile.y);
+  oldBarracksSoldier.fresh = false;
+  embarkOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const afterEmbark = round(embarkedBarracks, {
+    [embarkOwner.id]: [
+      { kind: 'train', cityId: embarkCity.id, unitType: 'warrior' },
+      { kind: 'embark', unitId: oldBarracksSoldier.id, shipId: embarkShip.id },
+    ],
+  });
+  const afterEmbarkTrain = afterEmbark.lastEvents.find(e => e.kind === 'train');
+  const afterEmbarkTrainId = afterEmbarkTrain && afterEmbarkTrain.kind === 'train' ? afterEmbarkTrain.unitId : '';
+  check(!!afterEmbarkTrainId && afterEmbark.units[afterEmbarkTrainId]?.x === embarkBarracksTile.x && afterEmbark.units[afterEmbarkTrainId]?.y === embarkBarracksTile.y, 'a queued soldier spawns in the barracks in the same round its previous occupant embarks');
+  check(!!afterEmbark.units[embarkShip.id]?.cargo?.some(u => u.id === oldBarracksSoldier.id), 'the old barracks soldier boards the ship');
+
   // A disembarking soldier and an enemy land unit contest the same initially empty shore tile.
   const landing = fresh();
   const [sailor, foe] = landing.players;
@@ -1173,13 +1259,13 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     check(buildableHere(g, p, t).includes('barracks'), 'barracks: built without any research');
     t.building = { type: 'barracks', growIn: 0, worked: false, level: 1 };
     const b2 = upgradeBlockerInfo(p, t);
-    check(!!b2 && b2.text.includes('{a}') && b2.params?.a === '@tech:smithing' && b2.params?.b === '@tech:horsemanship', 'barracks: level 2 names both missing techs (Dəmirçilik, Atçılıq)');
+    check(!!b2 && b2.text.includes('{a}') && b2.params?.a === '@tech_civ:ottoman:smithing' && b2.params?.b === '@tech_civ:ottoman:horsemanship', 'barracks: level 2 names both missing techs (Dəmirçilik, Atçılıq)');
     p.techs.push('horsemanship', 'archery');
-    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech:smithing', 'barracks: level 2 with Atçılıq only still asks for Dəmirçilik (other techs do not count)');
+    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech_civ:ottoman:smithing', 'barracks: level 2 with Atçılıq only still asks for Dəmirçilik (other techs do not count)');
     p.techs.push('mountaineering', 'mining', 'janissaryCorps'); // Osmanlı: Yeniçəri ocağı stands in for Dəmirçilik
     check(!upgradeBlocker(p, t), 'barracks: level 2 with Dəmirçilik (own tech) + Atçılıq');
     t.building.level = 2;
-    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech:siege', 'barracks: level 3 with Ox atma asks for Mühasirə');
+    check(upgradeBlockerInfo(p, t)?.params?.tech === '@tech_civ:ottoman:siege', 'barracks: level 3 with Ox atma asks for Mühasirə');
     p.techs.push('forestry', 'siege');
     check(!upgradeBlocker(p, t), 'barracks: level 3 with Ox atma + Mühasirə');
   } else check(false, 'barracks test: no free field');
@@ -1263,6 +1349,44 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   // gift: only to an ally, arrives at once
   applyOrder(g, a, { kind: 'gift', to: b.id, give: { gold: 2 } }, (ev = []));
   check(ev.some((e) => e.kind === 'fail'), 'Hədiyyə: not to an enemy');
+
+  // A replacement offer refunds the old escrow before checking the new amount.
+  const replace = newGame({ seed: 52, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [sender, receiver] = replace.players;
+  sender.met = [receiver.id]; receiver.met = [sender.id];
+  sender.techs.push('embassy');
+  sender.resources.gold = 20;
+  applyOrder(replace, sender, { kind: 'offer', to: receiver.id, give: { gold: 8 }, want: {} }, (ev = []));
+  const oldOfferId = replace.diplomacy!.offers[0].id;
+  applyOrder(replace, sender, { kind: 'offer', to: receiver.id, give: { gold: 15 }, want: {} }, (ev = []));
+  check(!replace.diplomacy!.offers.some(o => o.id === oldOfferId) && replace.diplomacy!.offers.length === 1, 'offer refresh replaces the previous pending offer');
+  check(sender.resources.gold === 5 && replace.diplomacy!.offers[0].give.gold === 15, 'offer refresh refunds old escrow before reserving the replacement');
+  const replacementId = replace.diplomacy!.offers[0].id;
+  applyOrder(replace, sender, { kind: 'cancelOffer', offerId: replacementId }, (ev = []));
+  check(replace.diplomacy!.offers.length === 0 && sender.resources.gold === 20, 'sender cancellation removes the offer and refunds all escrow');
+
+  // Team allies can receive unlimited direct gifts from turn one without Embassy.
+  const teamGift = newGame({ seed: 53, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [giver, ally] = teamGift.players;
+  teamGift.teamMode = true; giver.team = 0; ally.team = 0;
+  setRelation(teamGift, giver.id, ally.id, 'alliance');
+  giver.resources = { food: 500, wood: 500, stone: 500, gold: 500 };
+  ally.resources = { food: 0, wood: 0, stone: 0, gold: 0 };
+  const town = Object.values(teamGift.cities).find(city => !city.isCapital)!;
+  town.owner = giver.id;
+  applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 120, wood: 90, stone: 80, gold: 70, cities: [town.id] } }, (ev = []));
+  applyOrder(teamGift, giver, { kind: 'gift', to: ally.id, give: { food: 130, wood: 110, stone: 100, gold: 90 } }, (ev = []));
+  check(!ev.some(e => e.kind === 'fail') && ally.resources.food === 250 && ally.resources.wood === 200 && ally.resources.stone === 180 && ally.resources.gold === 160, 'team gifts: multiple large gifts work without Embassy or a per-turn amount limit');
+  check(teamGift.cities[town.id].owner === ally.id, 'team gifts: non-capital cities can be gifted');
+
+  // A bot occupying a teammate's seat can be attacked; war breaks that pair's alliance.
+  const botWar = newGame({ seed: 54, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
+  const [human, botAlly] = botWar.players;
+  botWar.teamMode = true; human.team = 1; botAlly.team = 1;
+  botAlly.controlledBy = 'bot';
+  setRelation(botWar, human.id, botAlly.id, 'alliance');
+  applyOrder(botWar, human, { kind: 'declareWar', target: botAlly.id }, (ev = []));
+  check(relation(botWar, human.id, botAlly.id) === 'war' && !ev.some(e => e.kind === 'fail'), 'team mode: declareWar is allowed against a bot-controlled teammate');
 }
 
 

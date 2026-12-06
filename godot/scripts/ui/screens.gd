@@ -96,14 +96,14 @@ static func research(g) -> Control:
 		for t in Data.tree_for(me.civId):
 			if t.id == id:
 				tech = t
-		var title := UiKit.title(("★ " if tech.get("unique", false) else "") + I18n.tech_name(id), 28)
+		var title := UiKit.title(("★ " if tech.get("unique", false) else "") + I18n.tech_name_for_civ(me.civId, id), 28)
 		box.add_child(title)
 		box.add_child(UiKit.label(I18n.branch_name(tech.branch), 18, UiKit.TURQ))
 		box.add_child(UiKit.label(I18n.tech_text(id), 20, UiKit.TEXT))
 		var ex = tech.get("excludes")
 		var done: bool = me.techs.has(id)
 		if ex != null and not done and not me.techs.has(ex):
-			box.add_child(UiKit.label("⚖ " + I18n.t('Seçim: bunu öyrənsən "{tech}" oyunun sonuna qədər bağlanır', {"tech": "@tech:" + ex}), 18, UiKit.GOLD))
+			box.add_child(UiKit.label("⚖ " + I18n.t('Seçim: bunu öyrənsən "{tech}" oyunun sonuna qədər bağlanır', {"tech": "@tech_civ:" + me.civId + ":" + ex}), 18, UiKit.GOLD))
 		if ex != null and me.techs.has(ex) and not done:
 			box.add_child(UiKit.label("🔒 " + I18n.t('Bu yol bağlanıb — seçimin: "{tech}"', {"tech": "@tech:" + ex}), 18, UiKit.DANGER))
 		elif done:
@@ -119,7 +119,7 @@ static func research(g) -> Control:
 			var r2 = tech.get("requires2")
 			if r2 != null and not Data.has_tech(me.techs, me.civId, r2) and (miss == null or Data.has_tech(me.techs, me.civId, miss)):
 				miss = r2
-			box.add_child(UiKit.label("🔒 " + I18n.t('Əvvəl "{tech}" öyrənilməlidir', {"tech": "@tech:" + str(miss)}), 18, UiKit.DIM))
+			box.add_child(UiKit.label("🔒 " + I18n.t('Əvvəl "{tech}" öyrənilməlidir', {"tech": "@tech_civ:" + me.civId + ":" + str(miss)}), 18, UiKit.DIM))
 	tree.picked_changed.connect(fill)
 	fill.call("")
 	return bg
@@ -130,10 +130,10 @@ static func diplomacy(g) -> Control:
 	var me := Rules.player(s, g.ME)
 	var parts := sheet(g, I18n.t("Diplomatiya"))
 	var body: VBoxContainer = parts[1]
-	var can_talk := Data.has_tech(me.techs, me.civId, "embassy")
+	var can_talk := s.get("teamMode", false) or Data.has_tech(me.techs, me.civId, "embassy")
 	var can_ally := Data.has_tech(me.techs, me.civId, "covenant")
 	if not can_talk:
-		body.add_child(UiKit.label(I18n.t('Təklif göndərmək üçün "Elçilik" araşdırması lazımdır'), 20, UiKit.GOLD))
+		body.add_child(UiKit.label(I18n.t('Təklif göndərmək üçün "{tech}" araşdırması lazımdır', {"tech": "@tech_civ:" + me.civId + ":embassy"}), 20, UiKit.GOLD))
 	# offers waiting for my answer
 	var d = s.get("diplomacy")
 	if d != null:
@@ -161,6 +161,22 @@ static func diplomacy(g) -> Control:
 			row.add_child(UiKit.button(I18n.t("Qəbul et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": true}); g.open_screen("diplomacy"), "main", why == null))
 			row.add_child(UiKit.button(I18n.t("Rədd et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": false}); g.open_screen("diplomacy")))
 			body.add_child(box)
+		# Offers I sent: I can cancel any one and get its escrow back.
+		for o in d.offers:
+			if o.from != g.ME:
+				continue
+			var to_player := Rules.player(s, o.to)
+			var sent_box := PanelContainer.new()
+			sent_box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 14, UiKit.TURQ))
+			var sent_v := VBoxContainer.new()
+			sent_box.add_child(sent_v)
+			sent_v.add_child(UiKit.label("%s: %s" % [I18n.t("Göndərdiyin təklif"), I18n.player_name(to_player)], 20, UiKit.TEXT, true))
+			sent_v.add_child(UiKit.label("%s ⇄ %s" % [Diplomacy.deal_text(s, o.give), Diplomacy.deal_text(s, o.want)], 18, UiKit.TURQ))
+			sent_v.add_child(UiKit.button("✕ " + I18n.t("Təklifi ləğv et"), func():
+				if g.order({"kind": "cancelOffer", "offerId": o.id}):
+					g.open_screen("diplomacy")
+			, "danger"))
+			body.add_child(sent_box)
 	var met: Array = me.get("met", [])
 	if met.is_empty():
 		body.add_child(UiKit.label(I18n.t("Hələ heç bir xalqla qarşılaşmamısan. Kəşfə çıx!"), 20, UiKit.DIM))
@@ -183,7 +199,8 @@ static func diplomacy(g) -> Control:
 			var row := HFlowContainer.new()
 			row.add_theme_constant_override("h_separation", 8)
 			v.add_child(row)
-			var room := Diplomacy.has_offer_room(s, g.ME, p.id)
+			var room := true
+			var bot_teammate: bool = p.get("team") != null and p.get("team") == me.get("team") and (p.get("isAI", false) or p.get("controlledBy") == "bot")
 			if rel == "war":
 				row.add_child(UiKit.button("🕊 " + I18n.t("Sülh təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "peace"}), "main", can_talk and room))
 				row.add_child(UiKit.button("🪙5 + 🕊", func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 5}, "want": {}, "treaty": "peace"}), "second", can_talk and room and me.resources.gold >= 5))
@@ -192,7 +209,7 @@ static func diplomacy(g) -> Control:
 					row.add_child(UiKit.button("🤝 " + I18n.t("İttifaq təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "alliance"}), "second", can_ally and room and not s.get("teamMode", false)))
 				if rel == "alliance":
 					row.add_child(UiKit.button("🎁 " + I18n.t("Hədiyyə göndər"), func(): composer(g, p, "gift"), "main"))
-				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger"))
+				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger", rel != "alliance" or bot_teammate))
 			# trade / ultimatum: pick resources and towns on both sides
 			row.add_child(UiKit.button("📜 " + I18n.t("Təklif hazırla"), func(): composer(g, p, "trade"), "second", can_talk and room))
 			if rel != "alliance":
@@ -277,14 +294,19 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 				var lbl := UiKit.label("%s %d / %d" % [Diplomacy.RES_ICON[k], n, cap], 18)
 				lbl.custom_minimum_size.x = 150
 				h.add_child(lbl)
-				for step in [-5, -1, 1, 5]:
+				for step in [-5, -1, 1, 5, 999999]:
 					var kk: String = k
 					var sd: String = side
-					var stp: int = step
-					var ok: bool = (n + step >= 0) and (n + step <= cap)
-					h.add_child(UiKit.button(("%+d" % step), func():
+					var stp: int = cap if step == 999999 else step
+					var ok: bool = n < cap if step == 999999 else ((n + step >= 0) and (n + step <= cap))
+					h.add_child(UiKit.button((I18n.t("Hamısı") if step == 999999 else ("%+d" % step)), func():
 						st[sd][kk] = clampi(int(st[sd].get(kk, 0)) + stp, 0, cap)
 						rebuild.call(), "second", ok))
+				if mode == "gift" and side == "give":
+					var all_key: String = k
+					h.add_child(UiKit.button(I18n.t("Hamısı"), func():
+						st.give[all_key] = cap
+						rebuild.call(), "main", n < cap))
 			# towns (never a capital)
 			var towns := []
 			for c in Rules.cities_of(s, g.ME if side == "give" else p.id):

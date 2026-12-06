@@ -1,7 +1,7 @@
 import { CIVS } from './civs';
 import { RULERS } from './rulers';
 import { difficultyOf } from './mapgen';
-import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hasOfferRoom, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
+import { aiAccepts, dealBlocker, dealEmpty, dealText, dip, executeOffer, expireOffers, hostile, relation, removeOffer, setRelation, refundOffer, power, DEMAND_RATIO, hand } from './diplomacy';
 import { lockedBy, ALL_TECHS, hasTech, techCost } from './techs';
 import {COMMANDER_LEVEL,
   FARM_GROW_TURNS,
@@ -154,7 +154,14 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       if (ACTION_KINDS.has(o.kind)) continue;
       const before = ev.length;
       applyOrder(s, p, o, ev);
-      if (ev.length > before && ev[ev.length - 1].kind === 'fail' && o.kind === 'train') {
+      const lastEvent = ev[ev.length - 1];
+      const trainBlockedByOccupiedBarracks = o.kind === 'train'
+        && !isNaval(o.unitType)
+        && o.unitType !== 'militia'
+        && ev.length > before
+        && lastEvent?.kind === 'fail'
+        && lastEvent.text.includes('boş qışla yoxdur');
+      if (trainBlockedByOccupiedBarracks) {
         ev.length = before;
         (deferred[p.id] ??= []).push(o);
       } else if (ev.length > before && ev[ev.length - 1].kind !== 'fail') {
@@ -162,6 +169,11 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       }
     }
   }
+
+  // Explicit replay boundary: all successful moves in this phase animate together,
+  // even when combat/failure events are interleaved in the event stream.
+  ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'start' });
+  snap();
 
   // Faza 2: əvvəl bütün hərəkət niyyətləri eyni başlanğıc vəziyyətindən toplanır.
   // Hücum, qarət və gəmiyə minmə hərəkət toqquşmaları həll edildikdən sonra icra olunur.
@@ -175,8 +187,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   for (const p of ordered) {
     if (!p.alive || p.rebellion > 0) continue;
     const acts = (orders[p.id] ?? []).filter((o) => ACTION_KINDS.has(o.kind));
-    const retry = deferred[p.id] ?? [];
-    if (!acts.length && !retry.length) continue;
+    if (!acts.length) continue;
     for (const o of acts) {
       if (o.kind === 'move') {
         const u = s.units[o.unitId];
@@ -209,7 +220,6 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         movementIntents.push({ p, o, unit, from: [ship.x, ship.y], to: [o.x, o.y], ship, cargoIndex });
       } else laterActions.push({ p, o });
     }
-    for (const o of retry) laterActions.push({ p, o });
   }
 
   const groups = new Map<string, MoveIntent[]>();
@@ -229,7 +239,49 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     s.units[intent.unit.id] = intent.unit;
   };
 
-  for (const [key, group] of groups) {
+  // Retry queued barracks orders only when a slot is actually free. A failed retry
+  // stays queued and does not emit a misleading failure or spend resources.
+  const retryDeferredTraining = () => {
+    for (const p of ordered) {
+      if (!p.alive || p.rebellion > 0) continue;
+      const pending = deferred[p.id] ?? [];
+      for (let i = 0; i < pending.length;) {
+        const before = ev.length;
+        applyOrder(s, p, pending[i], ev);
+        if (ev.length > before && ev[ev.length - 1].kind === 'fail') {
+          ev.length = before;
+          i++;
+        } else {
+          pending.splice(i, 1);
+          if (ev.length > before) snap();
+        }
+      }
+    }
+  };
+
+  // Resolve departures into initially empty tiles first. In the occupied pass,
+  // process queued-barracks departures before incoming attacks on those barracks.
+  const groupedIntents = [...groups.entries()];
+  const queuedCityIds = new Set<string>();
+  for (const pending of Object.values(deferred)) {
+    for (const o of pending) if (o.kind === 'train') queuedCityIds.add(o.cityId);
+  }
+  const leavesQueuedBarracks = (group: MoveIntent[]) => group.some((intent) => {
+    const from = tileAt(s, intent.from[0], intent.from[1]);
+    return !!from?.building && from.building.type === 'barracks' && !!from.ownerCity && queuedCityIds.has(from.ownerCity);
+  });
+  for (const occupiedPass of [false, true]) {
+    const passGroups = groupedIntents.filter(([key, group]) => {
+      const initialOccupant = phaseOccupancy.get(key);
+      const occupiedAtStart = !!initialOccupant && !group.some((x) => x.unit.id === initialOccupant.id);
+      return occupiedAtStart === occupiedPass;
+    });
+    if (occupiedPass) passGroups.sort((a, b) => Number(leavesQueuedBarracks(b[1])) - Number(leavesQueuedBarracks(a[1])));
+    for (const [key, group] of passGroups) {
+      retryDeferredTraining();
+      const initialOccupant = phaseOccupancy.get(key);
+      const occupiedAtStart = !!initialOccupant && !group.some((x) => x.unit.id === initialOccupant.id);
+      if (occupiedAtStart !== occupiedPass) continue;
     if (group.length > 1) {
       // Keep event ordering identical across TypeScript and Godot, even when every contender fails.
       const orderedGroup = [...group].sort((a, b) => a.unit.id.localeCompare(b.unit.id));
@@ -280,7 +332,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     }
 
     const intent = group[0];
-    const occupant = phaseOccupancy.get(key);
+    // Read the live board: the phase-start occupant may already have moved away.
+    const occupant = unitAt(s, intent.to[0], intent.to[1]);
     if (occupant && occupant.id !== intent.unit.id) {
       if (!intent.ship && hostile(s, intent.p.id, occupant.owner)) {
         intent.unit.moved = true;
@@ -297,7 +350,12 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       ev.push({ kind: 'disembark', playerId: intent.p.id, unitId: intent.unit.id, shipId: intent.ship.id, x: intent.unit.x, y: intent.unit.y });
     } else moveUnit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev);
     snap();
+    }
+    retryDeferredTraining();
   }
+
+  ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'end' });
+  snap();
 
   // Qalan hücum/qarət/minmə əmrləri hərəkət toqquşmaları həll olunandan sonra işləyir.
   for (const { p, o } of laterActions) {
@@ -306,6 +364,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     applyOrder(s, p, o, ev);
     if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
   }
+  // Embarking can also vacate a barracks; finish queued training before healing/income.
+  retryDeferredTraining();
   endOfRound(s, ev);
   for (const pl of s.players) updateExplored(s, pl.id);
   s.lastEvents = ev;
@@ -553,7 +613,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya təklif göndərmək olmaz');
       if (!(p.met ?? []).includes(to.id)) return fail(ev, p, 'Bu xalqla hələ qarşılaşmamısan');
       // diplomacy is learned: Elçilik for trade and peace, Andlaşma for alliances
-      if (!hasTech(p.techs, p.civId, 'embassy')) return fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır');
+      if (!s.teamMode && !hasTech(p.techs, p.civId, 'embassy')) return fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır');
       if (o.treaty === 'alliance' && !hasTech(p.techs, p.civId, 'covenant')) return fail(ev, p, 'İttifaq təklifi üçün "Andlaşma" araşdırması lazımdır');
       if (o.treaty === 'alliance' && s.teamMode) return fail(ev, p, 'İttifaq modunda ittifaqlar oyunun əvvəlində qurulur');
       const give = cleanDeal(o.give);
@@ -568,10 +628,20 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (o.treaty === 'peace' && rel !== 'war') return fail(ev, p, 'Bu xalqla onsuz da sülh var');
       if (o.treaty === 'alliance' && rel === 'alliance') return fail(ev, p, 'Onsuz da müttəfiqsiniz');
       if (o.treaty === 'alliance' && rel === 'war') return fail(ev, p, 'İttifaqdan əvvəl sülh bağlamaq lazımdır');
-      const why = dealBlocker(s, p.id, give);
-      if (why) return fail(ev, p, why.text, why.params);
       for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
-      if (!hasOfferRoom(s, p.id, to.id)) return fail(ev, p, 'Bu oyunçuya artıq təklif göndərmisən — cavab gözlə');
+      // Check affordability including resources escrowed by the offer this one replaces.
+      const d = dip(s);
+      const replaced = d.offers.filter((x) => x.from === p.id && x.to === to.id);
+      for (const old of replaced) if (old.paid) {
+        for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] += old.give[k] ?? 0;
+      }
+      const whyWithRefund = dealBlocker(s, p.id, give);
+      for (const old of replaced) if (old.paid) {
+        for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] -= old.give[k] ?? 0;
+      }
+      if (whyWithRefund) return fail(ev, p, whyWithRefund.text, whyWithRefund.params);
+      for (const old of replaced) refundOffer(s, old);
+      d.offers = d.offers.filter((x) => !(x.from === p.id && x.to === to.id));
       const offerId = newId(s, 'o');
       // what is offered is set aside now, so the other side can always accept (returned if it fails)
       for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] -= give[k] ?? 0;
@@ -587,11 +657,18 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       answerOffer(s, offer, o.accept, ev);
       return;
     }
+    case 'cancelOffer': {
+      const offer = s.diplomacy?.offers.find((x) => x.id === o.offerId && x.from === p.id);
+      if (!offer) return fail(ev, p, 'Ləğv ediləcək təklif tapılmadı');
+      refundOffer(s, offer);
+      removeOffer(s, offer.id);
+      ev.push({ kind: 'notice', playerId: p.id, text: 'Göndərdiyin təklif ləğv edildi və resurslar geri qaytarıldı.' });
+      return;
+    }
     case 'gift': {
       const to = s.players.find((pp) => pp.id === o.to);
       if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya hədiyyə göndərmək olmaz');
-      const team = p.team !== undefined && p.team === to.team;
-      if (relation(s, p.id, to.id) !== 'alliance' && !team) return fail(ev, p, 'Hədiyyə yalnız müttəfiqə göndərilir');
+      if (relation(s, p.id, to.id) !== 'alliance') return fail(ev, p, 'Hədiyyə yalnız müttəfiqə göndərilir');
       const give = cleanDeal(o.give);
       if (dealEmpty(give)) return fail(ev, p, 'Hədiyyə boşdur');
       const why = dealBlocker(s, p.id, give);
@@ -604,9 +681,11 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const t = s.players.find((pp) => pp.id === o.target);
       if (!t || !t.alive || t.id === p.id) return fail(ev, p, 'Belə oyunçu yoxdur');
       if (relation(s, p.id, t.id) === 'war') return fail(ev, p, 'Onsuz da müharibədəsiniz');
-      if (p.team !== undefined && p.team === t.team) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
+      const botTeammate = p.team !== undefined && p.team === t.team && isBot(t);
+      if (p.team !== undefined && p.team === t.team && !botTeammate) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
       const _wasPeace = relation(s, p.id, t.id) !== 'war';
       setRelation(s, p.id, t.id, 'war');
+      if (botTeammate) delete t.team;
       if (_wasPeace) {
         const _dip: any = (s.diplomacy ??= { relations: {}, since: {}, offers: [] } as any);
         _dip.warGrace = _dip.warGrace ?? {};
@@ -721,9 +800,9 @@ function cleanDeal(d: import('./types').Deal | undefined): import('./types').Dea
   const out: import('./types').Deal = {};
   for (const k of ['food', 'wood', 'stone', 'gold'] as const) {
     const n = Math.floor(Number(d?.[k] ?? 0));
-    if (n > 0) out[k] = Math.min(n, 999);
+    if (n > 0) out[k] = n;
   }
-  const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))].slice(0, 5) : [];
+  const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))]: [];
   if (cities.length) out.cities = cities;
   return out;
 }
