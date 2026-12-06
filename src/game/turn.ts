@@ -232,12 +232,43 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     s.units[intent.unit.id] = intent.unit;
   };
 
-  // Resolve moves into initially empty tiles first. This lets units leave a barracks
-  // before an incoming attack is evaluated, without giving occupied tiles a turn-order
-  // advantage. Deferred training is retried between departures and incoming moves.
+  // Retry queued barracks orders only when a slot is actually free. A failed retry
+  // stays queued and does not emit a misleading failure or spend resources.
+  const retryDeferredTraining = () => {
+    for (const p of ordered) {
+      if (!p.alive || p.rebellion > 0) continue;
+      const pending = deferred[p.id] ?? [];
+      for (let i = 0; i < pending.length;) {
+        const before = ev.length;
+        applyOrder(s, p, pending[i], ev);
+        if (ev.length > before && ev[ev.length - 1].kind === 'fail') {
+          ev.length = before;
+          i++;
+        } else {
+          pending.splice(i, 1);
+          if (ev.length > before) snap();
+        }
+      }
+    }
+  };
+
+  // Resolve departures into initially empty tiles first. In the occupied pass,
+  // process queued-barracks departures before incoming attacks on those barracks.
   const groupedIntents = [...groups.entries()];
+  const queuedCityIds = new Set(Object.values(deferred).flat().map((o) => o.cityId));
+  const leavesQueuedBarracks = (group: MoveIntent[]) => group.some((intent) => {
+    const from = tileAt(s, intent.from[0], intent.from[1]);
+    return !!from?.building && from.building.type === 'barracks' && !!from.ownerCity && queuedCityIds.has(from.ownerCity);
+  });
   for (const occupiedPass of [false, true]) {
-    for (const [key, group] of groupedIntents) {
+    const passGroups = groupedIntents.filter(([key, group]) => {
+      const initialOccupant = phaseOccupancy.get(key);
+      const occupiedAtStart = !!initialOccupant && !group.some((x) => x.unit.id === initialOccupant.id);
+      return occupiedAtStart === occupiedPass;
+    });
+    if (occupiedPass) passGroups.sort((a, b) => Number(leavesQueuedBarracks(b[1])) - Number(leavesQueuedBarracks(a[1])));
+    for (const [key, group] of passGroups) {
+      retryDeferredTraining();
       const initialOccupant = phaseOccupancy.get(key);
       const occupiedAtStart = !!initialOccupant && !group.some((x) => x.unit.id === initialOccupant.id);
       if (occupiedAtStart !== occupiedPass) continue;
@@ -310,18 +341,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     } else moveUnit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev);
     snap();
     }
-    if (!occupiedPass) {
-      // A barracks vacated by a successful move is now free. Spawn its queued unit
-      // before resolving enemies that are entering that barracks this same round.
-      for (const p of ordered) {
-        if (!p.alive || p.rebellion > 0) continue;
-        for (const o of deferred[p.id] ?? []) {
-          const before = ev.length;
-          applyOrder(s, p, o, ev);
-          if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
-        }
-      }
     }
+    retryDeferredTraining();
   }
 
   ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'end' });
@@ -334,6 +355,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     applyOrder(s, p, o, ev);
     if (ev.length > before && ev[ev.length - 1].kind !== 'fail') snap();
   }
+  // Embarking can also vacate a barracks; finish queued training before healing/income.
+  retryDeferredTraining();
   endOfRound(s, ev);
   for (const pl of s.players) updateExplored(s, pl.id);
   s.lastEvents = ev;
