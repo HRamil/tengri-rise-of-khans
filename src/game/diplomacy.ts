@@ -101,9 +101,9 @@ export function executeOffer(s: GameState, o: Offer, setOwner: (cityId: string, 
   return undefined;
 }
 
-/** One waiting offer per sender and receiver */
-export function hasOfferRoom(s: GameState, from: string, to: string): boolean {
-  return !(s.diplomacy?.offers ?? []).some((o) => o.from === from && o.to === to);
+/** Kept for older UI callers: offers may now be refreshed without a per-pair limit. */
+export function hasOfferRoom(_s: GameState, _from: string, _to: string): boolean {
+  return true;
 }
 
 /** Give the sender back what was set aside for an offer that will not happen */
