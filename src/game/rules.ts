@@ -41,7 +41,7 @@ export const UPGRADE_COST = buildings.upgradeCost as Record<Workplace, [Partial<
 
 /** Tech that opens port level 2 (Liman) and level 3 (Tərsanə); level 1 (Körpü) comes with Balıqçılıq */
 export const PORT_LEVEL_TECH = buildings.portLevelTech as [string, string];
-/** Qışla: tikmək üçün araşdırma lazım deyil; hər səviyyə üçün iki konkret araşdırma (2: Dəmirçilik + Atçılıq, 3: Ox atma + Mühasirə) */
+/** Qışla: tikmək üçün araşdırma lazım deyil; səviyyə tələbləri shared/buildings.json-da saxlanılır. */
 export const BARRACKS_LEVEL_TECHS = (buildings as any).barracksLevelTechs as string[][];
 /** Every tech any barracks level asks for */
 export const BARRACKS_TECHS = BARRACKS_LEVEL_TECHS.flat();
