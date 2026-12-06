@@ -595,43 +595,34 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const drawn = start.map((id) => s.turnDraw?.[id]);
   check(drawn.join() === '1,2,3,4', `the order follows the numbers drawn (${drawn.join(' ')})`);
   check(newGame({ seed: 21, size: 16, players: (['ottoman', 'rome', 'china', 'persia'] as const).map((civId, k) => ({ civId, isAI: k > 0 })) }).turnOrder!.join() === start.join(), 'same seed, same order');
-  // since the phased turns (f01302f) the drawn order rotates by one place every round,
-  // and only rulers who move or attack get a 'phase' step: give everyone one move order
+  // Movement is simultaneous: the drawn turn order remains stored for other rules,
+  // but it must not create player-by-player movement announcements.
   const wave = (st: GameState) => Object.fromEntries(st.players.filter((p) => p.alive).map((p) => {
     const u = Object.values(st.units).find((x) => x.owner === p.id)!;
     return [p.id, u ? [{ kind: 'move', unitId: u.id, x: u.x, y: u.y } as Order] : []];
   }));
-  const rotated = (base: string[], r: number) => { const k = ((r - 1) % base.length + base.length) % base.length; return [...base.slice(k), ...base.slice(0, k)]; };
-  const acted = (st: GameState) => st.lastEvents.filter((e) => e.kind === 'phase').map((e) => e.playerId);
   let g = s;
-  const phases: string[][] = [];
-  const want: string[][] = [];
   for (let k = 0; k < 4; k++) {
-    want.push(rotated(start, g.round));
     g = round(g, wave(g));
-    phases.push(acted(g));
+    check(!g.lastEvents.some((e) => e.kind === 'phase'), `round ${k + 1}: movement has no player-by-player phase event`);
   }
-  check(phases.every((p, k) => p.join() === want[k].join()), `the order rotates by one every round (${phases.map((p) => p.join('')).join(' / ')})`);
-  check(new Set(phases.map((p) => p[0])).size === 4, 'everyone acts first once in four rounds');
-  check(g.turnOrder!.join() === start.join(), 'the stored order never changes');
+  check(g.turnOrder!.join() === start.join(), 'the stored draw order remains unchanged');
 
-  // a knocked-out ruler leaves the order, the others keep their places
+  // A knocked-out ruler leaves the stored order; remaining rulers keep their relative order.
   const out = start[1];
   for (const c of citiesOf(g, out)) g.cities[c.id].owner = null;
   g = round(g, {});
-  check(!g.players.find((p) => p.id === out)!.alive && g.turnOrder!.join() === start.filter((id) => id !== out).join(), `knocked-out ${out} leaves: ${g.turnOrder!.join(' ')}`);
-  const rest = start.filter((id) => id !== out);
-  const wantRest = rotated(rest, g.round);
+  check(!g.players.find((p) => p.id === out)!.alive && g.turnOrder!.join() === start.filter((id) => id !== out).join(), `knocked-out ${out} leaves the stored order`);
   g = round(g, wave(g));
-  check(acted(g).join() === wantRest.join(), 'the rest keep rotating without the knocked-out ruler');
+  check(!g.lastEvents.some((e) => e.kind === 'phase'), 'remaining rulers still move without turn-order announcements');
 
-  // an old save without an order gets one, once, from the player list
+  // An old save without an order gets one once; the order is not used to sequence movement.
   const old: GameState = JSON.parse(JSON.stringify(s));
   delete old.turnOrder;
   delete old.turnDraw;
   const after = round(old, wave(old));
   check(after.turnOrder!.join() === old.players.map((p) => p.id).join(), 'old save: order made from the player list');
-  check(acted(after).join() === rotated(old.players.map((p) => p.id), old.round).join(), 'old save: that order is used');
+  check(!after.lastEvents.some((e) => e.kind === 'phase'), 'old save: no player-by-player movement phase');
 
   // a seat handed to the computer: the computer plans it and answers its offers
   const h = newGame({ seed: 5, size: 14, players: [{ civId: 'ottoman', isAI: false }, { civId: 'rome', isAI: false }] });
