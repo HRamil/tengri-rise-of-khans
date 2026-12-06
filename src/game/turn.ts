@@ -255,7 +255,10 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
   // Resolve departures into initially empty tiles first. In the occupied pass,
   // process queued-barracks departures before incoming attacks on those barracks.
   const groupedIntents = [...groups.entries()];
-  const queuedCityIds = new Set(Object.values(deferred).flat().map((o) => o.cityId));
+  const queuedCityIds = new Set<string>();
+  for (const pending of Object.values(deferred)) {
+    for (const o of pending) if (o.kind === 'train') queuedCityIds.add(o.cityId);
+  }
   const leavesQueuedBarracks = (group: MoveIntent[]) => group.some((intent) => {
     const from = tileAt(s, intent.from[0], intent.from[1]);
     return !!from?.building && from.building.type === 'barracks' && !!from.ownerCity && queuedCityIds.has(from.ownerCity);
