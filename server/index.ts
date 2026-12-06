@@ -1447,6 +1447,7 @@ app.post('/api/games/:id/take-back', auth, (req, res) => {
   if (!g || !pid || !g.state) return bad(res, 'Oyun tapılmadı', 404);
   if (g.status !== 'playing') return bad(res, 'Oyun bitib');
   const me = g.state.players.find((p) => p.id === pid)!;
+  if (!me.alive) return bad(res, 'Məğlub olmuş oyunçunun idarəsi dəyişdirilə bilməz');
   if (me.controlledBy === 'bot') {
     me.controlledBy = 'human';
     const seat = g.seats[Number(pid.slice(1))];
