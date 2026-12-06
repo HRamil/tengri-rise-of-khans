@@ -84,7 +84,10 @@
   <main>
     <section id="overview"></section>
     <section id="users" hidden>
-      <input class="search" id="usearch" placeholder="Ad və ya e-poçt ilə axtar…">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <input class="search" id="usearch" placeholder="Ad və ya e-poçt ilə axtar…">
+        <button class="act" id="createUserBtn">+ Sürətli hesab yarat</button>
+      </div>
       <div class="card scroll"><table><thead><tr>
         <th>İstifadəçi</th><th class="hide-sm">E-poçt</th><th>Onlayn oyun</th><th>Oflayn oyun</th><th>Girişlər</th><th>Tətbiqdə vaxt</th><th class="hide-sm">Qeydiyyat</th><th>Son giriş</th><th>Status</th>
       </tr></thead><tbody id="ubody"></tbody></table></div>
@@ -99,6 +102,21 @@
 </div>
 
 <div id="modal"><div class="box"><button class="close" id="mclose">×</button><div id="mbody"></div></div></div>
+<div id="createUserModal" class="modal" hidden>
+  <div class="box">
+    <button class="close" id="createUserClose">×</button>
+    <h2 style="margin-top:0">Sürətli hesab yarat</h2>
+    <form id="createUserForm">
+      <label>Ad</label><input class="search" name="name" required maxlength="40" autocomplete="name">
+      <label>Username</label><input class="search" name="username" required minlength="3" maxlength="20" autocomplete="username">
+      <label>E-poçt</label><input class="search" name="email" type="email" required autocomplete="email">
+      <label>Şifrə</label><input class="search" name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password">
+      <label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input name="premium" type="checkbox"> Premium hesab</label>
+      <p id="createUserError" class="dim"></p>
+      <button class="act" type="submit">Hesabı yarat</button>
+    </form>
+  </div>
+</div>
 
 <script>
 const BASE = location.pathname.replace(/\/(admin\/?)?$/, ''); // '/ramilisaugur/', '/ramilisaugur/admin' → '/ramilisaugur'
@@ -231,6 +249,37 @@ function renderGames() {
       <td class="hide-sm dim">${g.waitingFor.map(esc).join(', ') || '—'}</td>
     </tr>`).join('') : '<tr><td colspan="6" class="dim">Oyun yoxdur</td></tr>';
 }
+
+$('createUserBtn').onclick = () => {
+  $('createUserModal').hidden = false;
+  $('createUserError').textContent = '';
+};
+$('createUserClose').onclick = () => { $('createUserModal').hidden = true; };
+$('createUserForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.currentTarget);
+  const payload = {
+    name: String(form.get('name') || '').trim(),
+    username: String(form.get('username') || '').trim(),
+    email: String(form.get('email') || '').trim(),
+    password: String(form.get('password') || ''),
+    premium: form.get('premium') === 'on',
+  };
+  const submit = e.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  $('createUserError').textContent = '';
+  try {
+    await api('/api/admin/users/create', { method: 'POST', body: payload });
+    e.currentTarget.reset();
+    $('createUserModal').hidden = true;
+    await refresh();
+    alert('Hesab uğurla yaradıldı. E-poçt təsdiqi tələb olunmur.');
+  } catch (err) {
+    $('createUserError').textContent = err.message || 'Hesab yaradılmadı';
+  } finally {
+    submit.disabled = false;
+  }
+};
 
 $('usearch').oninput = renderUsers;
 $('gsearch').oninput = renderGames;
