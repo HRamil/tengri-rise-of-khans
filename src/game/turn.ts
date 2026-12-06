@@ -165,7 +165,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
 
   // Explicit replay boundary: all successful moves in this phase animate together,
   // even when combat/failure events are interleaved in the event stream.
-  ev.push({ kind: 'phase', playerId: '', text: 'movement_start' });
+  ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'start' });
   snap();
 
   // Faza 2: əvvəl bütün hərəkət niyyətləri eyni başlanğıc vəziyyətindən toplanır.
@@ -304,7 +304,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     snap();
   }
 
-  ev.push({ kind: 'phase', playerId: '', text: 'movement_end' });
+  ev.push({ kind: 'movementBoundary', playerId: '', boundary: 'end' });
   snap();
 
   // Qalan hücum/qarət/minmə əmrləri hərəkət toqquşmaları həll olunandan sonra işləyir.
