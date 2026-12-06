@@ -130,7 +130,7 @@ static func diplomacy(g) -> Control:
 	var me := Rules.player(s, g.ME)
 	var parts := sheet(g, I18n.t("Diplomatiya"))
 	var body: VBoxContainer = parts[1]
-	var can_talk := Data.has_tech(me.techs, me.civId, "embassy")
+	var can_talk := s.get("teamMode", false) or Data.has_tech(me.techs, me.civId, "embassy")
 	var can_ally := Data.has_tech(me.techs, me.civId, "covenant")
 	if not can_talk:
 		body.add_child(UiKit.label(I18n.t('Təklif göndərmək üçün "Elçilik" araşdırması lazımdır'), 20, UiKit.GOLD))
@@ -199,7 +199,8 @@ static func diplomacy(g) -> Control:
 			var row := HFlowContainer.new()
 			row.add_theme_constant_override("h_separation", 8)
 			v.add_child(row)
-			var room := Diplomacy.has_offer_room(s, g.ME, p.id)
+			var room := true
+			var bot_teammate: bool = p.get("team") != null and p.get("team") == me.get("team") and (p.get("isAI", false) or p.get("controlledBy") == "bot")
 			if rel == "war":
 				row.add_child(UiKit.button("🕊 " + I18n.t("Sülh təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "peace"}), "main", can_talk and room))
 				row.add_child(UiKit.button("🪙5 + 🕊", func(): g.order({"kind": "offer", "to": p.id, "give": {"gold": 5}, "want": {}, "treaty": "peace"}), "second", can_talk and room and me.resources.gold >= 5))
@@ -208,7 +209,7 @@ static func diplomacy(g) -> Control:
 					row.add_child(UiKit.button("🤝 " + I18n.t("İttifaq təklif et"), func(): g.order({"kind": "offer", "to": p.id, "give": {}, "want": {}, "treaty": "alliance"}), "second", can_ally and room and not s.get("teamMode", false)))
 				if rel == "alliance":
 					row.add_child(UiKit.button("🎁 " + I18n.t("Hədiyyə göndər"), func(): composer(g, p, "gift"), "main"))
-				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger"))
+				row.add_child(UiKit.button("⚔ " + I18n.t("Müharibə elan et"), func(): g.order({"kind": "declareWar", "target": p.id}), "danger", rel != "alliance" or bot_teammate))
 			# trade / ultimatum: pick resources and towns on both sides
 			row.add_child(UiKit.button("📜 " + I18n.t("Təklif hazırla"), func(): composer(g, p, "trade"), "second", can_talk and room))
 			if rel != "alliance":
@@ -293,12 +294,12 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 				var lbl := UiKit.label("%s %d / %d" % [Diplomacy.RES_ICON[k], n, cap], 18)
 				lbl.custom_minimum_size.x = 150
 				h.add_child(lbl)
-				for step in [-5, -1, 1, 5]:
+				for step in [-5, -1, 1, 5, 999999]:
 					var kk: String = k
 					var sd: String = side
-					var stp: int = step
+					var stp: int = cap if step == 999999 else step
 					var ok: bool = (n + step >= 0) and (n + step <= cap)
-					h.add_child(UiKit.button(("%+d" % step), func():
+					h.add_child(UiKit.button((I18n.t("Hamısı") if step == 999999 else ("%+d" % step)), func():
 						st[sd][kk] = clampi(int(st[sd].get(kk, 0)) + stp, 0, cap)
 						rebuild.call(), "second", ok))
 				if mode == "gift" and side == "give":
