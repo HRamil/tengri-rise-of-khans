@@ -631,7 +631,19 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       const why = dealBlocker(s, p.id, give);
       if (why) return fail(ev, p, why.text, why.params);
       for (const id of want.cities ?? []) if (s.cities[id]?.owner !== to.id || s.cities[id]?.isCapital) return fail(ev, p, 'Bu şəhəri istəmək olmaz');
-      if (!hasOfferRoom(s, p.id, to.id)) return fail(ev, p, 'Bu oyunçuya artıq təklif göndərmisən — cavab gözlə');
+      // Check affordability including resources escrowed by the offer this one replaces.
+      const d = dip(s);
+      const replaced = d.offers.filter((x) => x.from === p.id && x.to === to.id);
+      for (const old of replaced) if (old.paid) {
+        for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] += old.give[k] ?? 0;
+      }
+      const whyWithRefund = dealBlocker(s, p.id, give);
+      for (const old of replaced) if (old.paid) {
+        for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] -= old.give[k] ?? 0;
+      }
+      if (whyWithRefund) return fail(ev, p, whyWithRefund.text, whyWithRefund.params);
+      for (const old of replaced) refundOffer(s, old);
+      d.offers = d.offers.filter((x) => !(x.from === p.id && x.to === to.id));
       const offerId = newId(s, 'o');
       // what is offered is set aside now, so the other side can always accept (returned if it fails)
       for (const k of ['food', 'wood', 'stone', 'gold'] as const) p.resources[k] -= give[k] ?? 0;
@@ -645,6 +657,14 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!offer) return fail(ev, p, 'Bu təklif artıq yoxdur');
       removeOffer(s, offer.id);
       answerOffer(s, offer, o.accept, ev);
+      return;
+    }
+    case 'cancelOffer': {
+      const offer = s.diplomacy?.offers.find((x) => x.id === o.offerId && x.from === p.id);
+      if (!offer) return fail(ev, p, 'Ləğv ediləcək təklif tapılmadı');
+      refundOffer(s, offer);
+      removeOffer(s, offer.id);
+      ev.push({ kind: 'notice', playerId: p.id, text: 'Göndərdiyin təklif ləğv edildi və resurslar geri qaytarıldı.' });
       return;
     }
     case 'gift': {
