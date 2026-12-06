@@ -902,10 +902,13 @@ func _building_3d(bt: String, lv: int) -> Texture2D:
 	if not _b3d_tex.has(key):
 		var p_lv := "res://art/buildings/%s_%d.png" % [bt, lv]
 		var p_base := "res://art/buildings/%s.png" % bt
+		var p_mine := "res://art/buildings/mine.png"
 		if ResourceLoader.exists(p_lv):
 			_b3d_tex[key] = load(p_lv)
 		elif ResourceLoader.exists(p_base):
 			_b3d_tex[key] = load(p_base)
+		elif bt in ["quarry", "goldmine"] and ResourceLoader.exists(p_mine):
+			_b3d_tex[key] = load(p_mine)
 		else:
 			_b3d_tex[key] = null
 	return _b3d_tex[key]
