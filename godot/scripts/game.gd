@@ -716,8 +716,8 @@ func _replay_step() -> void:
 
 		# A phase marker spans the complete simultaneous movement phase. Combat
 		# and failure events can be interleaved between successful move events.
-		if e.kind == "phase":
-			if e.get("text", "") != "movement_start":
+		if e.kind == "movementBoundary":
+			if e.get("boundary", "") != "start":
 				continue
 			var phase_start: Dictionary = fs
 			var phase_end: Dictionary = fs
@@ -732,12 +732,12 @@ func _replay_step() -> void:
 				if phase_event == null:
 					continue
 				phase_end = phase_frame.state
-				if phase_event.kind == "phase" and phase_event.get("text", "") == "movement_end":
+				if phase_event.kind == "movementBoundary" and phase_event.get("boundary", "") == "end":
 					found_end = true
 					break
 				if phase_event.kind == "move":
 					phase_moves.append(phase_event)
-				elif phase_event.kind != "phase":
+				elif phase_event.kind != "movementBoundary":
 					_replay_phase_events.append({"event": phase_event, "state": phase_frame.state, "before": phase_previous})
 				phase_previous = phase_frame.state
 
@@ -808,7 +808,7 @@ func _replay_phase_event_step() -> void:
 
 
 func _event_seen(fs: Dictionary, e: Dictionary, vis: Dictionary) -> bool:
-	if e.kind == "phase" or e.kind == "fail":
+	if e.kind == "movementBoundary" or e.kind == "phase" or e.kind == "fail":
 		return false
 	if e.get("playerId") == ME:
 		return true
