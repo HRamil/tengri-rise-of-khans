@@ -120,14 +120,13 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) {
     const t = tileAt(g, x, y)!; t.terrain = 'field'; t.cityId = undefined; t.building = undefined; t.resource = undefined;
   }
-  const put = (owner: typeof a, id: string, x: number, y: number) => {
+  const put = (owner: typeof a, x: number, y: number) => {
     const u = spawnUnit(g, owner, 'warrior', x, y);
-    u.id = id; delete g.units[Object.keys(g.units).find(k => g.units[k] === u)!]; g.units[id] = u;
     u.fresh = false; u.moved = false; u.attacked = false;
     return u;
   };
-  const left = put(a, 'collision-left', 5, 6);
-  const right = put(b, 'collision-right', 7, 6);
+  const left = put(a, 5, 6);
+  const right = put(b, 7, 6);
   const clash = round(g, {
     [a.id]: [{ kind: 'move', unitId: left.id, x: 6, y: 6 }],
     [b.id]: [{ kind: 'move', unitId: right.id, x: 6, y: 6 }],
@@ -184,6 +183,24 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
     [foe.id]: [{ kind: 'move', unitId: landEnemy.id, x: shore.x, y: shore.y }],
   });
   check(contested.lastEvents.some(e => e.kind === 'attack'), 'disembark and enemy movement to an initially empty shore tile cause a battle');
+
+  // A shore tile occupied at phase start remains unavailable even if its defender moves away.
+  const blockedLanding = fresh();
+  const [carrier, shoreOwner] = blockedLanding.players;
+  setRelation(blockedLanding, carrier.id, shoreOwner.id, 'war');
+  for (const id of Object.keys(blockedLanding.units)) delete blockedLanding.units[id];
+  const occupiedShore = tileAt(blockedLanding, 6, 6)!; occupiedShore.terrain = 'field'; occupiedShore.cityId = undefined; occupiedShore.building = undefined;
+  const adjacentWater = tileAt(blockedLanding, 6, 5)!; adjacentWater.terrain = 'water'; adjacentWater.cityId = undefined; adjacentWater.building = undefined;
+  const escapeTile = tileAt(blockedLanding, 7, 6)!; escapeTile.terrain = 'field'; escapeTile.cityId = undefined; escapeTile.building = undefined;
+  const carrierShip = spawnUnit(blockedLanding, carrier, 'boat', adjacentWater.x, adjacentWater.y); carrierShip.fresh = false;
+  const cargo = spawnUnit(blockedLanding, carrier, 'warrior', adjacentWater.x, adjacentWater.y);
+  delete blockedLanding.units[cargo.id]; carrierShip.cargo = [cargo];
+  const shoreGuard = spawnUnit(blockedLanding, shoreOwner, 'warrior', occupiedShore.x, occupiedShore.y); shoreGuard.fresh = false; shoreGuard.moved = false;
+  const blocked = round(blockedLanding, {
+    [carrier.id]: [{ kind: 'disembark', shipId: carrierShip.id, unitId: cargo.id, x: occupiedShore.x, y: occupiedShore.y }],
+    [shoreOwner.id]: [{ kind: 'move', unitId: shoreGuard.id, x: escapeTile.x, y: escapeTile.y }],
+  });
+  check(blocked.units[shoreGuard.id]?.x === escapeTile.x && blocked.units[carrierShip.id]?.cargo?.some(u => u.id === cargo.id), 'disembark is rejected on a tile occupied at phase start even when its unit moves away');
 }
  
 // --- upgrades grow the city, every level from 4 gives a commander ---
