@@ -182,7 +182,7 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
         const u = s.units[o.unitId];
         if (!u || u.owner !== p.id || u.fresh || u.moved) { fail(ev, p, 'Vahid hərəkət edə bilmir'); continue; }
         const reach = reachable(s, u);
-        let dest: [number, number] | undefined = (reach.has(`${o.x},${o.y}`) || phaseOccupancy.has(`${o.x},${o.y}`)) ? [o.x, o.y] : undefined;
+        let dest: [number, number] | undefined = (reach.has(`${o.x},${o.y}`) || (phaseOccupancy.has(`${o.x},${o.y}`) && dist(u.x, u.y, o.x, o.y) <= unitStats(s, u).range)) ? [o.x, o.y] : undefined;
         if (!dest) {
           let bd = dist(u.x, u.y, o.x, o.y);
           for (const k of reach.keys()) {
