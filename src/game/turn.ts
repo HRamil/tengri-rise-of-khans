@@ -227,15 +227,17 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       const first = [...group].sort((a,b) => (a.o.kind === 'move' ? a.o.unitId : a.o.unitId).localeCompare(b.o.unitId))[0];
       const second = group.find(x => x.p.id !== first.p.id);
       if (second) {
-        const a = first.disembark?.unit ?? s.units[first.o.kind === 'move' ? first.o.unitId : first.o.unitId];
-        const b = second.disembark?.unit ?? s.units[second.o.kind === 'move' ? second.o.unitId : second.o.unitId];
+        const firstId = first.disembark?.unit.id ?? (first.o.kind === 'move' || first.o.kind === 'disembark' ? first.o.unitId : '');
+        const secondId = second.disembark?.unit.id ?? (second.o.kind === 'move' || second.o.kind === 'disembark' ? second.o.unitId : '');
+        const a = first.disembark?.unit ?? s.units[firstId];
+        const b = second.disembark?.unit ?? s.units[secondId];
         if (a && b && hostile(s, a.owner, b.owner)) {
           const aFrom = [...first.from] as [number, number]; const bFrom = [...second.from] as [number, number];
           if (first.disembark) { first.disembark.ship.cargo!.splice(first.disembark.index,1); if (!first.disembark.ship.cargo!.length) delete first.disembark.ship.cargo; s.units[a.id]=a; }
           if (second.disembark) { second.disembark.ship.cargo!.splice(second.disembark.index,1); if (!second.disembark.ship.cargo!.length) delete second.disembark.ship.cargo; s.units[b.id]=b; }
           a.x=first.to[0]; a.y=first.to[1]; b.x=second.to[0]; b.y=second.to[1];
           const ap = player(s,a.owner); doAttack(s, ap, a, b, ev, false);
-          if (s.units[a.id] && s.units[b.id]) { a.x=aFrom[0]; a.y=aFrom[1]; killUnit(s, b, ev); }
+          if (s.units[a.id] && s.units[b.id]) { a.x=aFrom[0]; a.y=aFrom[1]; b.x=bFrom[0]; b.y=bFrom[1]; }
           for (const x of group) x.disembark && ev.push({kind:'disembark',playerId:x.p.id,unitId:x.disembark.unit.id,shipId:x.disembark.ship.id,x:x.to[0],y:x.to[1]});
           snap();
         }
@@ -243,7 +245,8 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       reserved.add(key); continue;
     }
     const intent = group[0];
-    const u = intent.disembark?.unit ?? s.units[intent.o.kind === 'move' ? intent.o.unitId : intent.o.unitId];
+    const unitId = intent.disembark?.unit.id ?? (intent.o.kind === 'move' || intent.o.kind === 'disembark' ? intent.o.unitId : '');
+    const u = intent.disembark?.unit ?? s.units[unitId];
     if (!u) continue;
     const occupant = phaseOccupancy.get(key);
     if (occupant && occupant.id !== u.id) {
