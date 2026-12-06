@@ -231,18 +231,19 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
 
   for (const [key, group] of groups) {
     if (group.length > 1) {
-      const owners = [...new Set(group.map(x => x.p.id))];
+      // Keep event ordering identical across TypeScript and Godot, even when every contender fails.
+      const orderedGroup = [...group].sort((a, b) => a.unit.id.localeCompare(b.unit.id));
+      const owners = [...new Set(orderedGroup.map(x => x.p.id))];
       const allAllied = owners.every(id => owners.every(other => id === other || !hostile(s, id, other)));
       if (allAllied) {
-        for (const x of group) fail(ev, x.p, 'Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz');
+        for (const x of orderedGroup) fail(ev, x.p, 'Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz');
         continue;
       }
       // Düşmənlər eyni boş xanaya gəlirsə, heç bir oyunçuya növbə üstünlüyü verilmir.
-      const orderedGroup = [...group].sort((a, b) => a.unit.id.localeCompare(b.unit.id));
       const first = orderedGroup[0];
       const opponent = orderedGroup.find(x => hostile(s, first.p.id, x.p.id));
       if (!opponent) {
-        for (const x of group) fail(ev, x.p, 'Bu xanaya hərəkət etmək mümkün deyil');
+        for (const x of orderedGroup) fail(ev, x.p, 'Bu xanaya hərəkət etmək mümkün deyil');
         continue;
       }
       const defender = opponent;
