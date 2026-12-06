@@ -64,7 +64,13 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			elif ev.size() > before and ev[ev.size() - 1].kind != "fail":
 				snap.call()
 
-	# Faza 2: Hereket, hucum ve seher tutma (her tur novbe ile deyisen sirada)
+	# Faza 2: butun hereket niyyetleri eyni baslangic snapshot-undan toplanir.
+	# Hucum/qarət/gəmiyə minmə əmrləri toqquşmalar həll olunandan sonra icra edilir.
+	var phase_occupancy := {}
+	for u in s.units.values():
+		phase_occupancy["%d,%d" % [u.x, u.y]] = u
+	var movement_intents: Array = []
+	var later_actions: Array = []
 	for p in ordered:
 		if not p.alive or p.rebellion > 0:
 			continue
@@ -76,15 +82,154 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 		if acts.is_empty() and retry.is_empty():
 			continue
 		ev.append({"kind": "phase", "playerId": p.id, "text": "%s hərəkət edir" % p.name})
-		var step_orders: Array = acts.duplicate()
-		step_orders.append_array(retry)
-		for o in step_orders:
-			if p.rebellion > 0:
-				break
-			var before: int = ev.size()
-			apply_order(s, p, o, ev)
-			if ev.size() > before and ev[ev.size() - 1].kind != "fail":
-				snap.call()
+		for o in acts:
+			if o.kind == "move":
+				var u = s.units.get(o.unitId)
+				if u == null or u.owner != p.id or u.get("fresh", false) or u.get("moved", false):
+					_fail(ev, p, "Vahid hərəkət edə bilmir")
+					continue
+				var reach := Rules.reachable(s, u)
+				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) else null
+				if dest == null:
+					var bd := Rules.idist(u.x, u.y, o.x, o.y)
+					for k in reach:
+						var xy := _xy(k)
+						var d := Rules.idist(xy[0], xy[1], o.x, o.y)
+						if d < bd:
+							bd = d
+							dest = xy
+				if dest == null:
+					_fail(ev, p, "Yol bağlıdır")
+					continue
+				movement_intents.append({"p": p, "o": o, "unit": u, "from": [u.x, u.y], "to": dest})
+			elif o.kind == "disembark":
+				var ship = s.units.get(o.shipId)
+				if ship == null or ship.owner != p.id:
+					_fail(ev, p, "Gəmi yoxdur")
+					continue
+				var cargo: Array = ship.get("cargo", [])
+				var cargo_index := -1
+				for i in cargo.size():
+					if cargo[i].id == o.unitId:
+						cargo_index = i
+						break
+				if cargo_index < 0:
+					_fail(ev, p, "Bu əsgər gəmidə deyil")
+					continue
+				var unit: Dictionary = cargo[cargo_index]
+				var tile = Rules.tile_at(s, o.x, o.y)
+				if tile == null or Rules.idist(ship.x, ship.y, o.x, o.y) != 1 or not Rules.can_enter(s, unit, tile):
+					_fail(ev, p, "Əsgər yalnız gəminin yanındakı quruya düşə bilər")
+					continue
+				var key := "%d,%d" % [o.x, o.y]
+				if phase_occupancy.has(key):
+					_fail(ev, p, "Sahildəki xana doludur")
+					continue
+				movement_intents.append({"p": p, "o": o, "unit": unit, "from": [ship.x, ship.y], "to": [o.x, o.y], "ship": ship})
+			else:
+				later_actions.append({"p": p, "o": o})
+		for o in retry:
+			later_actions.append({"p": p, "o": o})
+
+	var groups := {}
+	for intent in movement_intents:
+		var key := "%d,%d" % [intent.to[0], intent.to[1]]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(intent)
+
+	for key in groups:
+		var group: Array = groups[key]
+		if group.size() > 1:
+			var all_allied := true
+			for a in group:
+				for b in group:
+					if a.p.id != b.p.id and Diplomacy.hostile(s, a.p.id, b.p.id):
+						all_allied = false
+			if all_allied:
+				for intent in group:
+					_fail(ev, intent.p, "Müttəfiq vahidlər eyni xanaya hərəkət edə bilməz")
+				continue
+			group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
+			var first: Dictionary = group[0]
+			var opponent = null
+			for candidate in group:
+				if Diplomacy.hostile(s, first.p.id, candidate.p.id):
+					opponent = candidate
+					break
+			if opponent == null:
+				for intent in group:
+					_fail(ev, intent.p, "Bu xanaya hərəkət etmək mümkün deyil")
+				continue
+			var attacker: Dictionary = first.unit
+			var target: Dictionary = opponent.unit
+			for intent in [first, opponent]:
+				if intent.has("ship"):
+					var cargo: Array = intent.ship.get("cargo", [])
+					for i in range(cargo.size() - 1, -1, -1):
+						if cargo[i].id == intent.unit.id:
+							cargo.remove_at(i)
+					if cargo.is_empty():
+						intent.ship.erase("cargo")
+					intent.unit.x = intent.from[0]
+					intent.unit.y = intent.from[1]
+					s.units[intent.unit.id] = intent.unit
+			target.x = opponent.to[0]
+			target.y = opponent.to[1]
+			attacker.x = first.from[0]
+			attacker.y = first.from[1]
+			attacker.moved = true
+			target.moved = true
+			target.attacked = true
+			_do_attack(s, first.p, attacker, target, ev, false)
+			for intent in [first, opponent]:
+				if intent.has("ship"):
+					ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
+			for extra in group:
+				if extra != first and extra != opponent:
+					_fail(ev, extra.p, "Bu xanada artıq döyüş baş verib")
+			snap.call()
+			continue
+
+		var intent: Dictionary = group[0]
+		var occupant = phase_occupancy.get(key)
+		if occupant != null and occupant.id != intent.unit.id:
+			if not intent.has("ship") and Diplomacy.hostile(s, intent.p.id, occupant.owner):
+				intent.unit.moved = true
+				_do_attack(s, intent.p, intent.unit, occupant, ev, false)
+			else:
+				_fail(ev, intent.p, "Sahildəki xana doludur" if intent.has("ship") else "Xana başqa vahid tərəfindən tutulub")
+			snap.call()
+			continue
+		if intent.has("ship"):
+			var ship: Dictionary = intent.ship
+			var cargo: Array = ship.get("cargo", [])
+			for i in range(cargo.size() - 1, -1, -1):
+				if cargo[i].id == intent.unit.id:
+					cargo.remove_at(i)
+			if cargo.is_empty():
+				ship.erase("cargo")
+			intent.unit.x = intent.to[0]
+			intent.unit.y = intent.to[1]
+			intent.unit.startX = intent.unit.x
+			intent.unit.startY = intent.unit.y
+			intent.unit.moved = true
+			intent.unit.attacked = true
+			s.units[intent.unit.id] = intent.unit
+			ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": ship.id, "x": intent.unit.x, "y": intent.unit.y})
+		else:
+			_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
+		snap.call()
+
+	# Qalan hücum/qarət/minmə əmrləri hərəkət toqquşmalarından sonra icra olunur.
+	for item in later_actions:
+		var p: Dictionary = item.p
+		if not p.alive or p.rebellion > 0:
+			continue
+		var before: int = ev.size()
+		apply_order(s, p, item.o, ev)
+		if ev.size() > before and ev[ev.size() - 1].kind != "fail":
+			snap.call()
 	_end_of_round(s, ev)
 	for pl in s.players:
 		Rules.update_explored(s, pl.id)
