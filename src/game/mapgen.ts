@@ -286,6 +286,7 @@ export function newGame(opts: NewGameOptions): GameState {
   // team mode: teammates know each other and are allies from the first round
   if (opts.teamMode) {
     s.teamMode = true;
+    for (const p of s.players) for (const tech of ['tore', 'embassy'] as const) if (!p.techs.includes(tech)) p.techs.push(tech);
     opts.players.forEach((po, i) => {
       if (po.team !== undefined) s.players[i].team = po.team;
     });
