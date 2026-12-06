@@ -84,8 +84,8 @@ export function clone(s: GameState): GameState {
 }
 
 /**
- * Resolve one round: everyone planned at the same time, now orders run
- * player by player (in the fixed dice order) and every step is recorded as an event.
+ * Resolve one round: movement intents are collected from the same phase-start state
+ * and resolved simultaneously; non-movement orders retain their phase rules.
  */
 export interface Frame {
   state: GameState;
@@ -177,7 +177,6 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
     const acts = (orders[p.id] ?? []).filter((o) => ACTION_KINDS.has(o.kind));
     const retry = deferred[p.id] ?? [];
     if (!acts.length && !retry.length) continue;
-    ev.push({ kind: 'phase', playerId: p.id, text: `${p.name} hərəkət edir` });
     for (const o of acts) {
       if (o.kind === 'move') {
         const u = s.units[o.unitId];
