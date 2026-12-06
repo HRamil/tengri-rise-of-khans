@@ -92,7 +92,6 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				if planned_unit_ids.has(u.id):
 					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
 					continue
-				planned_unit_ids[u.id] = true
 				var reach := Rules.reachable(s, u)
 				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range)) else null
 				if dest == null:
@@ -106,6 +105,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				if dest == null:
 					_fail(ev, p, "Yol bağlıdır")
 					continue
+				planned_unit_ids[u.id] = true
 				movement_intents.append({"p": p, "o": o, "unit": u, "from": [u.x, u.y], "to": dest})
 			elif o.kind == "disembark":
 				var ship = s.units.get(o.shipId)
@@ -129,11 +129,11 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				if planned_unit_ids.has(unit.id):
 					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
 					continue
-				planned_unit_ids[unit.id] = true
 				var key := "%d,%d" % [o.x, o.y]
 				if phase_occupancy.has(key):
 					_fail(ev, p, "Sahildəki xana doludur")
 					continue
+				planned_unit_ids[unit.id] = true
 				movement_intents.append({"p": p, "o": o, "unit": unit, "from": [ship.x, ship.y], "to": [o.x, o.y], "ship": ship})
 			else:
 				later_actions.append({"p": p, "o": o})
