@@ -33,6 +33,17 @@ export function treatyAge(s: GameState, a: string, b: string): number {
   return at === undefined ? s.round : s.round - at;
 }
 
+/** Remaining protected rounds before the declared war becomes active. */
+export function warGraceRemaining(s: GameState, a: string, b: string): number {
+  const until = (s.diplomacy as any)?.warGrace?.[key(a, b)];
+  return until == null ? 0 : Math.max(0, Number(until) - s.round);
+}
+
+/** Whether a player is still barred from crossing the other player's border. */
+export function inWarGrace(s: GameState, a: string, b: string | null | undefined): boolean {
+  return !!b && b !== a && warGraceRemaining(s, a, b) > 0;
+}
+
 /** Can a and b fight? (null = neutral villages: always) */
 export function hostile(s: GameState, a: string, b: string | null | undefined): boolean {
   if (!b) return true;

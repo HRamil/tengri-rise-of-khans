@@ -37,6 +37,16 @@ static func treaty_age(s: Dictionary, a: String, b: String) -> int:
 	return s.round if at == null else s.round - at
 
 
+static func war_grace_remaining(s: Dictionary, a: String, b: String) -> int:
+	var d = s.get("diplomacy")
+	var until = d.get("warGrace", {}).get(key(a, b)) if d != null else null
+	return maxi(0, int(until) - int(s.round)) if until != null else 0
+
+
+static func in_war_grace(s: Dictionary, a: String, b: String) -> bool:
+	return b != null and b != "" and b != a and war_grace_remaining(s, a, b) > 0
+
+
 static func hostile(s: Dictionary, a: String, b) -> bool:
 	if not b:
 		return true

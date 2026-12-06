@@ -176,6 +176,9 @@ static func diplomacy(g) -> Control:
 		var name_l := UiKit.label("%s · %s" % [I18n.player_name(p), I18n.ruler_name(p)], 24, Color(p.color).lightened(0.25), true)
 		v.add_child(name_l)
 		var status := I18n.t({"war": "müharibə", "peace": "sülh", "alliance": "ittifaq"}[rel])
+		var grace_left := Diplomacy.war_grace_remaining(s, g.ME, p.id)
+		if grace_left > 0:
+			status = I18n.t("Müharibəyə {n} tur qalıb", {"n": grace_left})
 		if not p.alive:
 			status = I18n.t("məğlub olub")
 		v.add_child(UiKit.label("%s   ·   %s %d   ·   %s %d" % [status, I18n.t("Xal"), Rules.score(s, p.id), I18n.t("Güc"), Diplomacy.power(s, p.id)], 20, rel_col))

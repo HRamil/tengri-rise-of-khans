@@ -900,6 +900,8 @@ static func reachable(s: Dictionary, u: Dictionary) -> Dictionary:
 		for t in neighbors(s, x, y):
 			if not can_enter(s, u, t, st):
 				continue
+			if t.get("owner") != null and Diplomacy.in_war_grace(s, u.owner, t.owner):
+				continue
 			if occ.has(int(t.y) * w + int(t.x)):
 				continue
 			var cost := 0.5 if roadish.call(from) and roadish.call(t) else 1.0
