@@ -92,7 +92,9 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 					_fail(ev, p, "Bu vahid üçün artıq hərəkət əmri verilib")
 					continue
 				var reach := Rules.reachable(s, u)
-				var dest = [o.x, o.y] if reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range)) else null
+				var requested_tile = Rules.tile_at(s, o.x, o.y)
+				var blocked_by_war_grace: bool = requested_tile != null and requested_tile.get("owner") != null and Diplomacy.in_war_grace(s, p.id, requested_tile.owner)
+				var dest = [o.x, o.y] if not blocked_by_war_grace and (reach.has("%d,%d" % [o.x, o.y]) or (phase_occupancy.has("%d,%d" % [o.x, o.y]) and Rules.idist(u.x, u.y, o.x, o.y) <= int(Rules.unit_stats(s, u).range))) else null
 				if dest == null:
 					var bd := Rules.idist(u.x, u.y, o.x, o.y)
 					for k in reach:
