@@ -613,7 +613,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (!to || !to.alive || to.id === p.id) return fail(ev, p, 'Bu oyunçuya təklif göndərmək olmaz');
       if (!(p.met ?? []).includes(to.id)) return fail(ev, p, 'Bu xalqla hələ qarşılaşmamısan');
       // diplomacy is learned: Elçilik for trade and peace, Andlaşma for alliances
-      if (!hasTech(p.techs, p.civId, 'embassy')) return fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır');
+      if (!s.teamMode && !hasTech(p.techs, p.civId, 'embassy')) return fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır');
       if (o.treaty === 'alliance' && !hasTech(p.techs, p.civId, 'covenant')) return fail(ev, p, 'İttifaq təklifi üçün "Andlaşma" araşdırması lazımdır');
       if (o.treaty === 'alliance' && s.teamMode) return fail(ev, p, 'İttifaq modunda ittifaqlar oyunun əvvəlində qurulur');
       const give = cleanDeal(o.give);
@@ -685,6 +685,7 @@ function applyOrderInner(s: GameState, p: Player, o: Order, ev: GameEvent[]): vo
       if (p.team !== undefined && p.team === t.team && !botTeammate) return fail(ev, p, 'Komanda yoldaşına müharibə elan etmək olmaz');
       const _wasPeace = relation(s, p.id, t.id) !== 'war';
       setRelation(s, p.id, t.id, 'war');
+      if (botTeammate) delete t.team;
       if (_wasPeace) {
         const _dip: any = (s.diplomacy ??= { relations: {}, since: {}, offers: [] } as any);
         _dip.warGrace = _dip.warGrace ?? {};
@@ -799,7 +800,7 @@ function cleanDeal(d: import('./types').Deal | undefined): import('./types').Dea
   const out: import('./types').Deal = {};
   for (const k of ['food', 'wood', 'stone', 'gold'] as const) {
     const n = Math.floor(Number(d?.[k] ?? 0));
-    if (n > 0) out[k] = Math.min(n, 999);
+    if (n > 0) out[k] = n;
   }
   const cities = Array.isArray(d?.cities) ? [...new Set(d!.cities.filter((c) => typeof c === 'string'))].slice(0, 5) : [];
   if (cities.length) out.cities = cities;
