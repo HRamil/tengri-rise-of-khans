@@ -182,6 +182,14 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			target.moved = true
 			target.attacked = true
 			_do_attack(s, first.p, attacker, target, ev, false)
+			# A surviving disembarking attacker that did not take the shore stays aboard.
+			if first.has("ship") and s.units.has(attacker.id) and attacker.x == first.from[0] and attacker.y == first.from[1]:
+				s.units.erase(attacker.id)
+				attacker.x = first.ship.x
+				attacker.y = first.ship.y
+				if not first.ship.has("cargo"):
+					first.ship.cargo = []
+				first.ship.cargo.append(attacker)
 			for intent in [first, opponent]:
 				if intent.has("ship"):
 					ev.append({"kind": "disembark", "playerId": intent.p.id, "unitId": intent.unit.id, "shipId": intent.ship.id, "x": intent.to[0], "y": intent.to[1]})
