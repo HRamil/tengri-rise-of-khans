@@ -855,7 +855,8 @@
     "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "We couldn't send the verification email. Please try again later.",
     "Təsdiq": "Confirm",
     "İmperiyanı bota verib oyundan çıxmaq istəyirsən?": "Do you want to hand your empire over to the bot and leave the game?",
-    "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "When you leave the game, the bot will control your empire. Continue?"
+    "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "When you leave the game, the bot will control your empire. Continue?",
+    "Təklif göndərmək üçün \"{tech}\" araşdırması lazımdır": "Research \"{tech}\" is required to send offers."
   },
   "data": {
     "civs": {
