@@ -149,17 +149,59 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			group_keys.append(key)
 		groups[key].append(intent)
 
-	# Match TypeScript: resolve departures into initially empty tiles first, then
-	# retry queued training, then resolve incoming moves against the live board.
+	# Retry queued training only when a barracks slot is actually free. Failed
+	# retries stay queued silently and never spend resources.
+	var retry_deferred_training := func() -> void:
+		for owner in ordered:
+			if not owner.alive or owner.rebellion > 0:
+				continue
+			var pending: Array = deferred.get(owner.id, [])
+			var i := 0
+			while i < pending.size():
+				var before_train: int = ev.size()
+				apply_order(s, owner, pending[i], ev)
+				if ev.size() > before_train and ev[ev.size() - 1].kind == "fail":
+					ev.resize(before_train)
+					i += 1
+				else:
+					pending.remove_at(i)
+					if ev.size() > before_train:
+						snap.call()
+	var queued_city_ids := {}
+	for owner_id in deferred:
+		for queued in deferred[owner_id]:
+			queued_city_ids[queued.cityId] = true
+	var leaves_queued_barracks := func(key: String) -> bool:
+		for move_intent in groups[key]:
+			var from_tile = Rules.tile_at(s, move_intent.from[0], move_intent.from[1])
+			var building = from_tile.get("building") if from_tile != null else null
+			if building is Dictionary and building.get("type") == "barracks" and queued_city_ids.has(from_tile.get("ownerCity", "")):
+				return true
+		return false
+
+	# Resolve departures into initially empty tiles first. In the occupied pass,
+	# process queued-barracks departures before incoming attacks on those barracks.
 	for occupied_pass in [false, true]:
+		var pass_keys: Array[String] = []
 		for key in group_keys:
-			var group: Array = groups[key]
 			var initial_occupant = phase_occupancy.get(key)
 			var occupied_at_start: bool = initial_occupant != null
-			if occupied_at_start and group.any(func(x): return x.unit.id == initial_occupant.id):
+			if occupied_at_start and groups[key].any(func(x): return x.unit.id == initial_occupant.id):
 				occupied_at_start = false
-			if occupied_at_start != occupied_pass:
-				continue
+			if occupied_at_start == occupied_pass:
+				pass_keys.append(key)
+		if occupied_pass:
+			var priority_keys: Array[String] = []
+			var other_keys: Array[String] = []
+			for key in pass_keys:
+				if leaves_queued_barracks.call(key):
+					priority_keys.append(key)
+				else:
+					other_keys.append(key)
+			pass_keys = priority_keys + other_keys
+		for key in pass_keys:
+			retry_deferred_training.call()
+			var group: Array = groups[key]
 			if group.size() > 1:
 				# Stable unit ordering keeps failure events identical to TypeScript.
 				group.sort_custom(func(a, b): return str(a.unit.id) < str(b.unit.id))
@@ -261,17 +303,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
 			snap.call()
 	
-		if not occupied_pass:
-			# A vacated barracks trains its queued soldier before incoming enemies arrive.
-			for owner in ordered:
-				if not owner.alive or owner.rebellion > 0:
-					continue
-				for queued in deferred.get(owner.id, []):
-					var before_train: int = ev.size()
-					apply_order(s, owner, queued, ev)
-					if ev.size() > before_train and ev[ev.size() - 1].kind != "fail":
-						snap.call()
-
+		retry_deferred_training.call()
 	ev.append({"kind": "movementBoundary", "playerId": "", "boundary": "end"})
 	snap.call()
 
@@ -284,6 +316,8 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 		apply_order(s, p, item.o, ev)
 		if ev.size() > before and ev[ev.size() - 1].kind != "fail":
 			snap.call()
+	# Embarking may also vacate a barracks; retry before healing and income.
+	retry_deferred_training.call()
 	_end_of_round(s, ev)
 	for pl in s.players:
 		Rules.update_explored(s, pl.id)
