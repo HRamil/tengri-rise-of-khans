@@ -65,7 +65,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 				snap.call()
 
 	# Explicit replay boundary shared with TypeScript: animate the whole movement phase together.
-	ev.append({"kind": "phase", "playerId": "", "text": "movement_start"})
+	ev.append({"kind": "movementBoundary", "playerId": "", "boundary": "start"})
 	snap.call()
 
 	# Faza 2: butun hereket niyyetleri eyni baslangic snapshot-undan toplanir.
@@ -256,7 +256,7 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			_move_unit(s, intent.p, intent.unit, intent.to[0], intent.to[1], ev)
 		snap.call()
 
-	ev.append({"kind": "phase", "playerId": "", "text": "movement_end"})
+	ev.append({"kind": "movementBoundary", "playerId": "", "boundary": "end"})
 	snap.call()
 
 	# Qalan hücum/qarət/minmə əmrləri hərəkət toqquşmalarından sonra icra olunur.
