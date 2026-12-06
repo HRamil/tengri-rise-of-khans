@@ -1,5 +1,16 @@
 {
  "ui": {
+  "Botdan al": "Вернуть управление у бота",
+  "Oyundan çıxanda imperiyanı bot idarə edə bilər.": "Когда вы выйдете из игры, вашей империей сможет управлять бот.",
+  "Yerimi bota ver": "Передать моё место боту",
+  "Oyundan çıxmaq istəyirsən?": "Вы хотите выйти из игры?",
+  "İmperiyanı bot idarə edəcək. İstədiyin vaxt oyuna qayıdıb Botdan al düyməsi ilə idarəni geri götürə bilərsən.": "Империей будет управлять бот. Вы можете вернуться в игру в любое время и нажать «Вернуть управление у бота».",
+  "Göndərdiyin təklif": "Ваше ожидающее предложение",
+  "Təklifi ləğv et": "Отменить предложение",
+  "Hamısı": "Всё",
+  "Ləğv ediləcək təklif tapılmadı": "Не найдено предложение для отмены",
+  "Göndərdiyin təklif ləğv edildi və resurslar geri qaytarıldı.": "Ваше предложение отменено, ресурсы возвращены.",
+  "Məğlub olmuş oyunçunun idarəsi dəyişdirilə bilməz": "Нельзя изменить управление игроком, потерпевшим поражение",
   "Almaq üçün hesaba daxil ol": "Войдите, чтобы купить",
   "itch.io-da ödə, sonra oyuna qayıt — hökmdar özü açılacaq": "Оплатите на itch.io и вернитесь — правитель откроется сам",
   "itch.io satışı hələ qurulmayıb": "Продажи на itch.io ещё не настроены",
