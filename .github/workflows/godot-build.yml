@@ -15,6 +15,12 @@ name: Godot build (Android APK/AAB, Windows, Web)
 # project.godot or the global classes) a pack is not enough: the game offers the installer.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "godot/**"
+      - "shared/**"
+      - "server/**"
+      - ".github/workflows/godot-build.yml"
   push:
     paths:
       - "godot/**"
