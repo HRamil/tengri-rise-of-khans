@@ -396,36 +396,221 @@ func _decor(t: Dictionary, p: Vector2) -> void:
 		MapArt.piece(self, "pearl", p)
 	if b == null or bt in ["road", "walls"]:
 		return
+
 	var lv := clampi(int(b.get("level", 1)), 1, 3)
-	var _btex := _building_3d(bt, lv)
-	if _btex != null:
-		var _bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04))
-		var _bsz := Vector2(_bw, _bw)
-		draw_texture_rect(_btex, Rect2(Vector2(p.x - _bw * 0.5, p.y + TH * 0.34 - _bw), _bsz), false)
+	# Market visuals have historically grown with connected road links; retain that gameplay cue.
+	if bt == "market":
+		lv = clampi(1 + int(t.get("links", 0)), 1, 3)
+
+	var tex := _building_3d(bt, lv)
+	var has_level_art := ResourceLoader.exists("res://art/buildings/%s_%d.png" % [bt, lv])
+	var scale_factor := 1.0 if lv == 1 else (1.08 if lv == 2 else 1.16)
+	if tex != null:
+		var bw := TW * (0.70 if bt != "barracks" else (0.72 + (lv - 1) * 0.04)) * scale_factor
+		var bsz := Vector2(bw, bw)
+		var tint := Color.WHITE
+		# quarry and goldmine intentionally share mine.png only as a base; their material tones differ.
+		if not has_level_art and bt == "quarry":
+			tint = Color("c4cbd0")
+		elif not has_level_art and bt == "goldmine":
+			tint = Color("ffe0a0")
+		# Upgrade plinths are drawn first so the building sits on top of them.
+		if not has_level_art and lv >= 2:
+			_draw_building_plinth(p, lv)
+		draw_texture_rect(tex, Rect2(Vector2(p.x - bw * 0.5, p.y + TH * 0.34 - bw), bsz), false, tint)
+		if not has_level_art and lv >= 2:
+			_draw_building_upgrade_details(bt, lv, p, t.get("owner"))
 		if t.get("owner") != null:
 			_draw_civ_flag(p + Vector2(14, -6), t.get("owner"), 16.0, 12.0, 7.5, true)
+		if lv >= 3 and t.get("owner") != null:
+			_draw_building_owner_trim(p, t.get("owner"))
+		if lv >= 2:
+			_draw_building_level_badge(p, lv)
 		_draw_building_hp(p, b)
 		if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 			MapArt.piece(self, "idle", p)
 		return
+
 	if bt == "barracks":
 		_barracks(p, lv, t.get("owner"))
 		_draw_building_hp(p, b)
 		return
-	if bt == "market":
-		lv = 1 + mini(2, int(t.get("links", 0)))
-	if bt == "port":
-		lv = 1
+
+	# Legacy MapArt fallback: still add the same level language around the existing piece.
 	var key := "b_%s_%d%s" % [bt, lv, "_grow" if bt == "farm" and b.get("grow", false) else ""]
+	if bt == "quarry" or bt == "goldmine":
+		key = "b_mine_%d" % lv
 	MapArt.piece(self, key, p)
+	if lv >= 2:
+		_draw_building_plinth(p, lv)
+		_draw_building_upgrade_details(bt, lv, p, t.get("owner"))
 	if t.get("owner") != null and not bt in ["port", "market"]:
 		_draw_civ_flag(p + Vector2(12, -2), t.get("owner"), 16.0, 12.0, 7.5, true)
+	if lv >= 3 and t.get("owner") != null:
+		_draw_building_owner_trim(p, t.get("owner"))
+	if lv >= 2:
+		_draw_building_level_badge(p, lv)
 	_draw_building_hp(p, b)
 	if not b.get("worked", true) and t.get("mine", false) and not bt in ["port", "market", "barracks"]:
 		MapArt.piece(self, "idle", p)
 
 
-func _city_picture(city: Dictionary) -> Texture2D:
+## Level 2 uses a timber/earth plinth; level 3 upgrades it to a broad stone foundation.
+func _draw_building_plinth(p: Vector2, lv: int) -> void:
+	var s := TW / 64.0
+	if lv == 2:
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-20, 7) * s, p + Vector2(0, -2) * s,
+			p + Vector2(20, 7) * s, p + Vector2(0, 16) * s
+		]), Color(0.12, 0.09, 0.06, 0.30))
+		draw_polyline(PackedVector2Array([
+			p + Vector2(-20, 7) * s, p + Vector2(0, 16) * s,
+			p + Vector2(20, 7) * s
+		]), Color("9b7044"), 2.0 * s, true)
+	else:
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(-23, 7) * s, p + Vector2(0, -3) * s,
+			p + Vector2(23, 7) * s, p + Vector2(0, 18) * s
+		]), Color("77766f"))
+		draw_polyline(_closed(PackedVector2Array([
+			p + Vector2(-23, 7) * s, p + Vector2(0, -3) * s,
+			p + Vector2(23, 7) * s, p + Vector2(0, 18) * s
+		])), Color("d0c9b8"), 2.0 * s, true)
+		for i in 3:
+			draw_line(p + Vector2(-13 + i * 13, 9) * s, p + Vector2(-13 + i * 13, 14) * s, Color("555650"), 1.2 * s, true)
+
+
+## Small, tile-relative accents. These are drawn only for fallback art, not for dedicated *_level PNGs.
+func _draw_building_upgrade_details(bt: String, lv: int, p: Vector2, owner: Variant) -> void:
+	var s := TW / 64.0
+	var wood := Color("8b5b32")
+	var wood_hi := Color("c18a4e")
+	var stone := Color("aeb1b0")
+	var gold := Color("f2c64b")
+	var green := Color("477d3a")
+	if lv == 2:
+		match bt:
+			"farm":
+				draw_line(p + Vector2(-22, 2) * s, p + Vector2(-15, 9) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(-15, 9) * s, p + Vector2(-7, 12) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(7, 12) * s, p + Vector2(15, 9) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(15, 9) * s, p + Vector2(22, 2) * s, wood, 2.0 * s, true)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-19, -1) * s, p + Vector2(-14, -5) * s, p + Vector2(-9, -1) * s, p + Vector2(-14, 3) * s]), Color("d8b45a"))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(10, 1) * s, p + Vector2(15, -3) * s, p + Vector2(20, 1) * s, p + Vector2(15, 5) * s]), Color("d8b45a"))
+			"lumber":
+				for i in 3:
+					draw_line(p + Vector2(-20, 2 + i * 3) * s, p + Vector2(-9, 2 + i * 3) * s, wood_hi, 3.0 * s, true)
+				draw_line(p + Vector2(10, -3) * s, p + Vector2(22, -3) * s, wood, 3.0 * s, true)
+				draw_line(p + Vector2(12, -7) * s, p + Vector2(12, 4) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(20, -7) * s, p + Vector2(20, 4) * s, wood, 2.0 * s, true)
+			"hunter":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-21, -3) * s, p + Vector2(-10, -12) * s, p + Vector2(1, -3) * s]), Color("9a633d"))
+				draw_line(p + Vector2(13, 8) * s, p + Vector2(13, -15) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(9, -11) * s, p + Vector2(17, -11) * s, wood_hi, 2.0 * s, true)
+			"gatherer":
+				for i in 3:
+					var q := p + Vector2(-19 + i * 13, -4 + (i % 2) * 5) * s
+					draw_circle(q, 5.0 * s, green)
+					draw_circle(q + Vector2(2, -1) * s, 1.7 * s, Color("d84b37"))
+				draw_rect(Rect2(p + Vector2(13, 5) * s, Vector2(7, 5) * s), Color("b98549"))
+			"quarry":
+				for i in 3:
+					var q := p + Vector2(-20 + i * 9, 5 - (i % 2) * 5) * s
+					draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0) * s, q + Vector2(0, -4) * s, q + Vector2(5, -2) * s, q + Vector2(4, 4) * s, q + Vector2(-3, 5) * s]), stone)
+				draw_line(p + Vector2(10, 5) * s, p + Vector2(20, -12) * s, wood, 2.5 * s, true)
+				draw_line(p + Vector2(7, -10) * s, p + Vector2(22, -10) * s, wood_hi, 2.0 * s, true)
+			"goldmine":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 5) * s, p + Vector2(-12, -3) * s, p + Vector2(-4, 5) * s]), wood)
+				draw_rect(Rect2(p + Vector2(8, 2) * s, Vector2(10, 6) * s), wood)
+				draw_circle(p + Vector2(11, 1) * s, 3.0 * s, gold)
+				draw_circle(p + Vector2(19, 1) * s, 3.0 * s, Color("ffe28a"))
+			"fishery":
+				draw_line(p + Vector2(-22, 7) * s, p + Vector2(20, 7) * s, wood_hi, 3.0 * s, true)
+				draw_line(p + Vector2(12, 7) * s, p + Vector2(12, -12) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(12, -12) * s, p + Vector2(23, -2) * s, Color("d7e3df"), 1.5 * s, true)
+				draw_line(p + Vector2(12, -12) * s, p + Vector2(4, -1) * s, Color("d7e3df"), 1.5 * s, true)
+			"market":
+				for i in 2:
+					var x := -18 + i * 24
+					draw_colored_polygon(PackedVector2Array([p + Vector2(x - 6, 1) * s, p + Vector2(x, -9) * s, p + Vector2(x + 7, 1) * s]), Color("b94735") if i == 0 else Color("2d9b83"))
+					draw_line(p + Vector2(x - 6, 1) * s, p + Vector2(x + 7, 1) * s, wood, 2.0 * s, true)
+			"port":
+				draw_line(p + Vector2(-21, 9) * s, p + Vector2(22, 9) * s, wood_hi, 4.0 * s, true)
+				draw_line(p + Vector2(-14, 5) * s, p + Vector2(-14, 12) * s, wood, 2.0 * s, true)
+				draw_line(p + Vector2(14, 5) * s, p + Vector2(14, 12) * s, wood, 2.0 * s, true)
+				draw_rect(Rect2(p + Vector2(8, -1) * s, Vector2(9, 7) * s), Color("b77b3e"))
+	else:
+		match bt:
+			"farm":
+				draw_rect(Rect2(p + Vector2(12, -10) * s, Vector2(13, 11) * s), Color("9c7650"))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(10, -10) * s, p + Vector2(18, -17) * s, p + Vector2(27, -10) * s]), Color("6e4930"))
+				for i in 4:
+					draw_line(p + Vector2(-20 + i * 10, 7) * s, p + Vector2(-16 + i * 10, 3) * s, gold, 2.0 * s, true)
+			"lumber":
+				draw_rect(Rect2(p + Vector2(8, -12) * s, Vector2(18, 14) * s), Color("8d6037"))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(6, -12) * s, p + Vector2(17, -21) * s, p + Vector2(28, -12) * s]), Color("5b3b25"))
+				for i in 4:
+					draw_line(p + Vector2(-22, 2 + i * 3) * s, p + Vector2(-7, 2 + i * 3) * s, wood_hi, 3.0 * s, true)
+			"hunter":
+				draw_rect(Rect2(p + Vector2(9, -12) * s, Vector2(16, 15) * s), Color("8e8c82"))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(7, -12) * s, p + Vector2(17, -22) * s, p + Vector2(27, -12) * s]), Color("565b58"))
+			"gatherer":
+				draw_polyline(_closed(PackedVector2Array([p + Vector2(-23, 7) * s, p + Vector2(0, -3) * s, p + Vector2(23, 7) * s, p + Vector2(0, 18) * s])), Color("d0c7a8"), 3.0 * s, true)
+				for i in 4:
+					draw_circle(p + Vector2(-17 + i * 11, -4 + (i % 2) * 5) * s, 5.0 * s, green)
+					draw_circle(p + Vector2(-15 + i * 11, -5 + (i % 2) * 5) * s, 1.8 * s, Color("e34b3d"))
+			"quarry":
+				for i in 5:
+					var q := p + Vector2(-21 + (i % 3) * 12, 2 - int(i / 3) * 7) * s
+					draw_rect(Rect2(q, Vector2(8, 6) * s), stone)
+					draw_rect(Rect2(q, Vector2(8, 6) * s), Color("6e7478"), false, 1.0 * s)
+				draw_line(p + Vector2(10, 9) * s, p + Vector2(21, -20) * s, wood, 3.0 * s, true)
+				draw_line(p + Vector2(4, -13) * s, p + Vector2(25, -13) * s, wood_hi, 3.0 * s, true)
+			"goldmine":
+				draw_line(p + Vector2(-20, 7) * s, p + Vector2(20, 7) * s, Color("d6a52f"), 3.0 * s, true)
+				draw_line(p + Vector2(-18, 2) * s, p + Vector2(18, 2) * s, Color("f6d45c"), 2.0 * s, true)
+				for i in 4:
+					draw_circle(p + Vector2(-16 + i * 10, -2 - (i % 2) * 5) * s, 3.0 * s, gold)
+				draw_rect(Rect2(p + Vector2(10, -12) * s, Vector2(12, 9) * s), Color("8b6037"))
+			"fishery", "port":
+				draw_rect(Rect2(p + Vector2(-22, 5) * s, Vector2(44, 9) * s), Color("8d9291"))
+				draw_line(p + Vector2(13, 8) * s, p + Vector2(13, -24) * s, wood, 3.0 * s, true)
+				draw_line(p + Vector2(13, -23) * s, p + Vector2(27, -23) * s, wood_hi, 3.0 * s, true)
+				draw_line(p + Vector2(27, -23) * s, p + Vector2(27, -5) * s, wood, 2.0 * s, true)
+				if bt == "port":
+					draw_colored_polygon(PackedVector2Array([p + Vector2(-22, -7) * s, p + Vector2(-10, -14) * s, p + Vector2(2, -7) * s]), Color("e6dfc9"))
+			"market":
+				for i in 3:
+					var x := -20 + i * 19
+					var c := [Color("b94735"), Color("2d9b83"), Color("d4a83f")][i]
+					draw_colored_polygon(PackedVector2Array([p + Vector2(x - 7, 3) * s, p + Vector2(x, -14) * s, p + Vector2(x + 8, 3) * s]), c)
+					draw_line(p + Vector2(x, -14) * s, p + Vector2(x, -22) * s, wood, 1.6 * s, true)
+
+
+func _draw_building_owner_trim(p: Vector2, owner: Variant) -> void:
+	var col := _owner_color(owner)
+	if col.a < 0.1:
+		return
+	var s := TW / 64.0
+	draw_line(p + Vector2(-17, 13) * s, p + Vector2(17, 13) * s, col, 3.0 * s, true)
+	draw_line(p + Vector2(-17, 15) * s, p + Vector2(17, 15) * s, Color(0.9, 0.82, 0.58, 0.9), 1.0 * s, true)
+
+
+func _draw_building_level_badge(p: Vector2, lv: int) -> void:
+	var s := TW / 64.0
+	var origin := p + Vector2(TW * 0.27, TH * 0.19)
+	for i in lv:
+		var q := origin + Vector2(-5.0 * (lv - 1) + i * 10.0, 0) * s
+		var r := 3.3 * s
+		draw_colored_polygon(PackedVector2Array([
+			q + Vector2(0, -r), q + Vector2(r, 0), q + Vector2(0, r), q + Vector2(-r, 0)
+		]), Color("f5d36b"))
+		draw_polyline(_closed(PackedVector2Array([
+			q + Vector2(0, -r), q + Vector2(r, 0), q + Vector2(0, r), q + Vector2(-r, 0)
+		])), Color("80551e"), 0.9 * s, true)
+
+
+func _city_picture(city: Dictionary) -> Texture2D:(city: Dictionary) -> Texture2D:
 	var owner = city.get("owner")
 	if owner == null or not players.has(owner):
 		return null
