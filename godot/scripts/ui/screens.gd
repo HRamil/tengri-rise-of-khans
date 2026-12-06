@@ -161,6 +161,21 @@ static func diplomacy(g) -> Control:
 			row.add_child(UiKit.button(I18n.t("Qəbul et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": true}); g.open_screen("diplomacy"), "main", why == null))
 			row.add_child(UiKit.button(I18n.t("Rədd et"), func(): g.order({"kind": "respond", "offerId": o.id, "accept": false}); g.open_screen("diplomacy")))
 			body.add_child(box)
+		# Offers I sent: I can cancel any one and get its escrow back.
+		for o in d.offers:
+			if o.from != g.ME:
+				continue
+			var to_player := Rules.player(s, o.to)
+			var sent_box := PanelContainer.new()
+			sent_box.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL2, 14, UiKit.TURQ))
+			var sent_v := VBoxContainer.new()
+			sent_box.add_child(sent_v)
+			sent_v.add_child(UiKit.label("%s: %s" % [I18n.t("Göndərdiyin təklif"), I18n.player_name(to_player)], 20, UiKit.TEXT, true))
+			sent_v.add_child(UiKit.label("%s ⇄ %s" % [Diplomacy.deal_text(s, o.give), Diplomacy.deal_text(s, o.want)], 18, UiKit.TURQ))
+			sent_v.add_child(UiKit.button("✕ " + I18n.t("Təklifi ləğv et"), func():
+				if g.order({"kind": "cancelOffer", "offerId": o.id}):
+					g.open_screen("diplomacy"), "danger"))
+			body.add_child(sent_box)
 	var met: Array = me.get("met", [])
 	if met.is_empty():
 		body.add_child(UiKit.label(I18n.t("Hələ heç bir xalqla qarşılaşmamısan. Kəşfə çıx!"), 20, UiKit.DIM))
@@ -285,6 +300,11 @@ static func composer(g, p: Dictionary, mode: String) -> void:
 					h.add_child(UiKit.button(("%+d" % step), func():
 						st[sd][kk] = clampi(int(st[sd].get(kk, 0)) + stp, 0, cap)
 						rebuild.call(), "second", ok))
+				if mode == "gift" and side == "give":
+					var all_key: String = k
+					h.add_child(UiKit.button(I18n.t("Hamısı"), func():
+						st.give[all_key] = cap
+						rebuild.call(), "main", n < cap))
 			# towns (never a capital)
 			var towns := []
 			for c in Rules.cities_of(s, g.ME if side == "give" else p.id):
