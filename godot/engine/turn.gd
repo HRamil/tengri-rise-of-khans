@@ -624,17 +624,28 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Onsuz da müttəfiqsiniz")
 			if treaty == "alliance" and rel == "war":
 				return _fail(ev, p, "İttifaqdan əvvəl sülh bağlamaq lazımdır")
-			var why = Diplomacy.deal_blocker(s, p.id, give)
-			if why != null:
-				return _fail(ev, p, why.text, why.get("params"))
 			for id in want.get("cities", []):
 				var wc = s.cities.get(id)
 				if wc == null or wc.get("owner") != to.id or wc.isCapital:
 					return _fail(ev, p, "Bu şəhəri istəmək olmaz")
-			if not Diplomacy.has_offer_room(s, p.id, to.id):
-				return _fail(ev, p, "Bu oyunçuya artıq təklif göndərmisən — cavab gözlə")
-			var offer_id := Rules.new_id(s, "o")
 			var d := Diplomacy.dip(s)
+			var replaced: Array = d.offers.filter(func(x): return x.from == p.id and x.to == to.id)
+			# Temporarily include escrowed resources when validating the replacement offer.
+			for old_offer in replaced:
+				if old_offer.get("paid", false):
+					for k in ["food", "wood", "stone", "gold"]:
+						p.resources[k] += int(old_offer.give.get(k, 0))
+			var why = Diplomacy.deal_blocker(s, p.id, give)
+			for old_offer in replaced:
+				if old_offer.get("paid", false):
+					for k in ["food", "wood", "stone", "gold"]:
+						p.resources[k] -= int(old_offer.give.get(k, 0))
+			if why != null:
+				return _fail(ev, p, why.text, why.get("params"))
+			for old_offer in replaced:
+				Diplomacy.refund_offer(s, old_offer)
+			d.offers = d.offers.filter(func(x): return not (x.from == p.id and x.to == to.id))
+			var offer_id := Rules.new_id(s, "o")
 			# what is offered is set aside now, so the other side can always accept (returned if it fails)
 			for k in ["food", "wood", "stone", "gold"]:
 				p.resources[k] -= int(give.get(k, 0))
@@ -648,6 +659,19 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				d.lastOffer = {}
 			d.lastOffer[p.id + ">" + to.id] = s.round
 			ev.append({"kind": "offer", "playerId": p.id, "to": to.id, "offerId": offer_id})
+		"cancelOffer":
+			var cancel_offer = null
+			var cancel_d = s.get("diplomacy")
+			if cancel_d != null:
+				for pending in cancel_d.offers:
+					if pending.id == o.offerId and pending.from == p.id:
+						cancel_offer = pending
+						break
+			if cancel_offer == null:
+				return _fail(ev, p, "Ləğv ediləcək təklif tapılmadı")
+			Diplomacy.refund_offer(s, cancel_offer)
+			Diplomacy.remove_offer(s, cancel_offer.id)
+			ev.append({"kind": "notice", "playerId": p.id, "text": "Göndərdiyin təklif ləğv edildi və resurslar geri qaytarıldı."})
 		"respond":
 			var offer = null
 			var d = s.get("diplomacy")
@@ -664,8 +688,7 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 			var to = Rules.find_player(s, o.to)
 			if to == null or not to.alive or to.id == p.id:
 				return _fail(ev, p, "Bu oyunçuya hədiyyə göndərmək olmaz")
-			var team: bool = p.get("team") != null and p.get("team") == to.get("team")
-			if Diplomacy.relation(s, p.id, to.id) != "alliance" and not team:
+			if Diplomacy.relation(s, p.id, to.id) != "alliance":
 				return _fail(ev, p, "Hədiyyə yalnız müttəfiqə göndərilir")
 			var give := _clean_deal(o.get("give"))
 			if Diplomacy.deal_empty(give):
@@ -681,7 +704,8 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Belə oyunçu yoxdur")
 			if Diplomacy.relation(s, p.id, t.id) == "war":
 				return _fail(ev, p, "Onsuz da müharibədəsiniz")
-			if p.get("team") != null and p.get("team") == t.get("team"):
+			var bot_teammate: bool = p.get("team") != null and p.get("team") == t.get("team") and (t.get("isAI", false) or t.get("controlledBy") == "bot")
+			if p.get("team") != null and p.get("team") == t.get("team") and not bot_teammate:
 				return _fail(ev, p, "Komanda yoldaşına müharibə elan etmək olmaz")
 			var _was_peace: bool = Diplomacy.relation(s, p.id, t.id) != "war"
 			Diplomacy.set_relation(s, p.id, t.id, "war")
