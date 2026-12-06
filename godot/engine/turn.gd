@@ -598,7 +598,7 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Bu oyunçuya təklif göndərmək olmaz")
 			if not p.get("met", []).has(to.id):
 				return _fail(ev, p, "Bu xalqla hələ qarşılaşmamısan")
-			if not Data.has_tech(p.techs, p.civId, "embassy"):
+			if not s.get("teamMode", false) and not Data.has_tech(p.techs, p.civId, "embassy"): 
 				return _fail(ev, p, 'Təklif göndərmək üçün "Elçilik" araşdırması lazımdır')
 			var treaty = o.get("treaty")
 			if treaty == "alliance" and not Data.has_tech(p.techs, p.civId, "covenant"):
@@ -709,6 +709,8 @@ static func _apply_inner(s: Dictionary, p: Dictionary, o: Dictionary, ev: Array)
 				return _fail(ev, p, "Komanda yoldaşına müharibə elan etmək olmaz")
 			var _was_peace: bool = Diplomacy.relation(s, p.id, t.id) != "war"
 			Diplomacy.set_relation(s, p.id, t.id, "war")
+			if bot_teammate:
+				t.erase("team")
 			if _was_peace:
 				if not s.has("diplomacy") or s.diplomacy == null:
 					s["diplomacy"] = {"relations": {}, "since": {}, "offers": []}
