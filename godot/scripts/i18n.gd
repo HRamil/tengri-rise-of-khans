@@ -31,6 +31,10 @@ static func t(az: String, params := {}) -> String:
 static func _ref(v: String) -> String:
 	if v.begins_with("@t:"):
 		return t(v.substr(3))
+	if v.begins_with("@tech_civ:"):
+		var parts := v.substr(10).split(":", false, 1)
+		if parts.size() == 2:
+			return tech_name_for_civ(parts[0], parts[1])
 	if v.begins_with("@tech:"):
 		return tech_name(v.substr(6))
 	return v
@@ -46,6 +50,11 @@ static func _data(kind: String, id: String):
 static func tech_name(id: String) -> String:
 	var r = _data("techs", id)
 	return r[0] if r != null else String(Data.all_techs.get(id, {}).get("name", id))
+
+
+## Resolve the common slot to this civilization's replacement, then translate that exact tech.
+static func tech_name_for_civ(civ_id: String, id: String) -> String:
+	return tech_name(Data.tech_id_for_civ(civ_id, id))
 
 
 static func tech_text(id: String) -> String:
