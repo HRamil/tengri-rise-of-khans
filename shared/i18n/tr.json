@@ -852,7 +852,10 @@
   "Çox kiçik": "Çok küçük",
   "Çox böyük": "Çok büyük",
   "Serverdə e-poçt xidməti qurulmayıb": "E-posta hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
-  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin."
+  "Təsdiq məktubu göndərilmədi — bir az sonra yenidən cəhd et": "Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+  "Təsdiq": "Onayla",
+  "İmperiyanı bota verib oyundan çıxmaq istəyirsən?": "İmparatorluğunu bota devredip oyundan çıkmak istiyor musun?",
+  "Oyundan çıxanda imperiyan bot idarə edəcək. Davam edilsin?": "Oyundan çıktığında imparatorluğunu bot yönetecek. Devam edilsin mi?"
  },
  "data": {
   "civs": {
