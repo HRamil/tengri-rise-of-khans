@@ -154,12 +154,13 @@ export function resolveRound(prev: GameState, orders: Record<string, Order[]>, f
       if (ACTION_KINDS.has(o.kind)) continue;
       const before = ev.length;
       applyOrder(s, p, o, ev);
+      const lastEvent = ev[ev.length - 1];
       const trainBlockedByOccupiedBarracks = o.kind === 'train'
         && !isNaval(o.unitType)
         && o.unitType !== 'militia'
         && ev.length > before
-        && ev[ev.length - 1].kind === 'fail'
-        && ev[ev.length - 1].text.includes('boş qışla yoxdur');
+        && lastEvent?.kind === 'fail'
+        && lastEvent.text.includes('boş qışla yoxdur');
       if (trainBlockedByOccupiedBarracks) {
         ev.length = before;
         (deferred[p.id] ??= []).push(o);
