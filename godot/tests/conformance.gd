@@ -40,6 +40,14 @@ func _init() -> void:
 			s = Turn.resolve_round(s, want.orders)
 			if Canon.hash16(s) != want.hash:
 				print("FAIL game %d round %d: state differs after the round" % [gi, r + 1])
+				# Print the first-level fields that differ, so CI logs identify the
+				# actual TS/Godot divergence instead of only reporting a hash mismatch.
+				var expected_state := _load_ts_state(gi, r + 1)
+				for field in expected_state:
+					var got_text := Canon.text(s.get(field))
+					var want_text := Canon.text(expected_state[field])
+					if got_text != want_text:
+						print("  field %s differs\\n    godot: %s\\n    ts:    %s" % [field, got_text.left(900), want_text.left(900)])
 				_dump(s, gi, r + 1)
 				ok = false
 				break
