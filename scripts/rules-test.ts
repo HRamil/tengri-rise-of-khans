@@ -183,6 +183,36 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   const trainedId = trainedEvent && trainedEvent.kind === 'train' ? trainedEvent.unitId : '';
   check(!!trainedId && afterTrain.lastEvents.some(e => e.kind === 'attack' && (e.unitId === attacker.id || e.targetId === trainedId)), 'a freshly trained barracks unit can defend against a phase-2 attack');
 
+  // A soldier leaving an occupied barracks frees the slot before an incoming enemy arrives.
+  const vacated = fresh();
+  const [barracksOwner, barracksFoe] = vacated.players;
+  setRelation(vacated, barracksOwner.id, barracksFoe.id, 'war');
+  for (const id of Object.keys(vacated.units)) delete vacated.units[id];
+  const vacatedCity = citiesOf(vacated, barracksOwner.id)[0];
+  const occupiedBarracks = vacated.tiles.find(t => t.ownerCity === vacatedCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  occupiedBarracks.terrain = 'field';
+  occupiedBarracks.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const escape = tileAt(vacated, occupiedBarracks.x, occupiedBarracks.y + 1)!;
+  escape.terrain = 'field'; escape.cityId = undefined; escape.building = undefined;
+  const enemyApproach = tileAt(vacated, occupiedBarracks.x + 1, occupiedBarracks.y)!;
+  enemyApproach.terrain = 'field'; enemyApproach.cityId = undefined; enemyApproach.building = undefined;
+  const oldGuard = spawnUnit(vacated, barracksOwner, 'warrior', occupiedBarracks.x, occupiedBarracks.y);
+  oldGuard.fresh = false; oldGuard.moved = false;
+  const incoming = spawnUnit(vacated, barracksFoe, 'warrior', enemyApproach.x, enemyApproach.y);
+  incoming.fresh = false; incoming.moved = false;
+  barracksOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const defendedAfterDeparture = round(vacated, {
+    [barracksOwner.id]: [
+      { kind: 'train', cityId: vacatedCity.id, unitType: 'warrior' },
+      { kind: 'move', unitId: oldGuard.id, x: escape.x, y: escape.y },
+    ],
+    [barracksFoe.id]: [{ kind: 'move', unitId: incoming.id, x: occupiedBarracks.x, y: occupiedBarracks.y }],
+  });
+  const queuedDefenderEvent = defendedAfterDeparture.lastEvents.find(e => e.kind === 'train');
+  const queuedDefenderId = queuedDefenderEvent && queuedDefenderEvent.kind === 'train' ? queuedDefenderEvent.unitId : '';
+  check(defendedAfterDeparture.units[oldGuard.id]?.x === escape.x, 'the original barracks soldier leaves before the enemy movement is resolved');
+  check(!!queuedDefenderId && defendedAfterDeparture.lastEvents.some(e => e.kind === 'attack' && (e.unitId === incoming.id || e.targetId === queuedDefenderId)), 'a queued barracks soldier spawns and fights an enemy entering the vacated barracks in the same round');
+
   // A disembarking soldier and an enemy land unit contest the same initially empty shore tile.
   const landing = fresh();
   const [sailor, foe] = landing.players;
