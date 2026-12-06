@@ -140,13 +140,17 @@ static func resolve_round(prev: Dictionary, orders: Dictionary, frames = null) -
 			later_actions.append({"p": p, "o": o})
 
 	var groups := {}
+	var group_keys: Array[String] = []
 	for intent in movement_intents:
 		var key := "%d,%d" % [intent.to[0], intent.to[1]]
 		if not groups.has(key):
 			groups[key] = []
+			group_keys.append(key)
 		groups[key].append(intent)
 
-	for key in groups:
+	# Match TypeScript Map insertion order exactly; Dictionary iteration order is
+	# not a safe cross-engine ordering contract for replay events.
+	for key in group_keys:
 		var group: Array = groups[key]
 		if group.size() > 1:
 			var all_allied := true
