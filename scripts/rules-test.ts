@@ -213,6 +213,37 @@ const withBarracks = (s: GameState, city: City, level = 3) => {
   check(defendedAfterDeparture.units[oldGuard.id]?.x === escape.x, 'the original barracks soldier leaves before the enemy movement is resolved');
   check(!!queuedDefenderId && defendedAfterDeparture.lastEvents.some(e => e.kind === 'attack' && (e.unitId === incoming.id || e.targetId === queuedDefenderId)), 'a queued barracks soldier spawns and fights an enemy entering the vacated barracks in the same round');
 
+  // If the old soldier cannot leave, the queued order stays unpaid and the old soldier defends.
+  const blockedDeparture = fresh();
+  const [blockedOwner, blockedFoe] = blockedDeparture.players;
+  setRelation(blockedDeparture, blockedOwner.id, blockedFoe.id, 'war');
+  for (const id of Object.keys(blockedDeparture.units)) delete blockedDeparture.units[id];
+  const blockedCity = citiesOf(blockedDeparture, blockedOwner.id)[0];
+  const blockedBarracks = blockedDeparture.tiles.find(t => t.ownerCity === blockedCity.id && !t.cityId && t.terrain !== 'water' && t.terrain !== 'ocean' && !t.building)!;
+  blockedBarracks.terrain = 'field';
+  blockedBarracks.building = { type: 'barracks', growIn: 0, worked: false, level: 3 };
+  const blockedEscape = tileAt(blockedDeparture, blockedBarracks.x, blockedBarracks.y + 1)!;
+  blockedEscape.terrain = 'field'; blockedEscape.cityId = undefined; blockedEscape.building = undefined;
+  const blockedApproach = tileAt(blockedDeparture, blockedBarracks.x + 1, blockedBarracks.y)!;
+  blockedApproach.terrain = 'field'; blockedApproach.cityId = undefined; blockedApproach.building = undefined;
+  const oldDefender = spawnUnit(blockedDeparture, blockedOwner, 'warrior', blockedBarracks.x, blockedBarracks.y);
+  oldDefender.fresh = false; oldDefender.moved = false;
+  spawnUnit(blockedDeparture, blockedOwner, 'warrior', blockedEscape.x, blockedEscape.y);
+  const blockedAttacker = spawnUnit(blockedDeparture, blockedFoe, 'warrior', blockedApproach.x, blockedApproach.y);
+  blockedAttacker.fresh = false; blockedAttacker.moved = false;
+  blockedOwner.resources = { food: 50, wood: 50, stone: 50, gold: 50 };
+  const oldDefenderResources = { ...blockedOwner.resources };
+  const blockedResult = round(blockedDeparture, {
+    [blockedOwner.id]: [
+      { kind: 'train', cityId: blockedCity.id, unitType: 'warrior' },
+      { kind: 'move', unitId: oldDefender.id, x: blockedEscape.x, y: blockedEscape.y },
+    ],
+    [blockedFoe.id]: [{ kind: 'move', unitId: blockedAttacker.id, x: blockedBarracks.x, y: blockedBarracks.y }],
+  });
+  check(!blockedResult.lastEvents.some(e => e.kind === 'train'), 'a queued barracks soldier does not spawn when the old defender fails to leave');
+  check(blockedResult.lastEvents.some(e => e.kind === 'attack' && (e.unitId === blockedAttacker.id || e.targetId === oldDefender.id)), 'the old barracks defender fights when its attempted departure is blocked');
+  check(blockedResult.units[oldDefender.id]?.x === blockedBarracks.x && blockedResult.units[oldDefender.id]?.y === blockedBarracks.y, 'the old defender remains in its barracks after a blocked move');
+
   // Embarking also frees a barracks slot before the round ends.
   const embarkedBarracks = fresh();
   const [embarkOwner] = embarkedBarracks.players;
