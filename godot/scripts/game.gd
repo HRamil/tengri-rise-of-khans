@@ -2061,6 +2061,7 @@ func _refresh_net() -> void:
 		x.custom_minimum_size = Vector2(56, 52)
 		h.add_child(x)
 		v.add_child(h)
+		v.add_child(UiKit.label(I18n.t("5 dəqiqə ərzində qayıtmasa, yerini bot avtomatik idarə edəcək."), 16, UiKit.GOLD))
 		v.add_child(UiKit.button(I18n.t("Yerini kompüterə ver"), func(): _hand_to_bot(pid), "main"))
 		_banner.visible = true
 		return
